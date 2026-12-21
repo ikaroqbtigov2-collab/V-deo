@@ -12,6 +12,7 @@ Net.Remotes = {
 	MatchEvent = "S2C", -- (kind: string, payload: table)
 	ClientReady = "C2S", -- ()
 	SetSetting = "C2S", -- (key: string, value: any)
+	CityEvent = "S2C", -- (kind: "Breaks" | "Panic" | "Reset", payload: table)
 }
 
 local FOLDER_NAME = "Remotes"

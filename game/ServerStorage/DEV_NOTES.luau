@@ -3,8 +3,10 @@ DEV_NOTES — Heróis vs Variantes
 Read this first when a session restarts. Source of truth: git repo (folder game/ mirrors the place).
 
 STATUS
-  Slice 1 (base, data, match, lobby, HUD, spectate): DONE, waiting for "próximo".
-  Next: Slice 2 — city ~3000x3000 around the lobby plaza (lobby stays at the origin).
+  Slice 1 (base, data, match, lobby, HUD, spectate): DONE.
+  Slice 2 (city, traffic, pedestrians, destruction, news, minimap, day/night): DONE in edit mode,
+  waiting for "próximo". Runtime behaviour (traffic motion, pedestrians, debris, news) needs the user's
+  manual test: Play is forbidden here.
 
 HARD RULES
   - Never start Play/Run (no play tool, no ui_action test/play/run, no run_luau server/client, no send_input).
@@ -18,16 +20,32 @@ STRUCTURE
   ReplicatedStorage.Remotes                   created at boot by Net.setup()
   ReplicatedStorage.MatchState (Folder)       attributes: Phase, PhaseEndsAt (server time), StatusText,
                                               HeroesAlive, VariantsAlive, HeroesTotal, VariantsTotal
-  ServerScriptService.Main                    entry: Net -> DataValidator -> Profile -> Lobby -> Dummy -> Match
+  ServerScriptService.Main                    entry: Net -> MatchState/CityState -> DataValidator -> Profile ->
+                                              Lobby -> Dummy -> Lighting -> Traffic -> News -> Destruction ->
+                                              Rescue -> Match
+  City services                               LightingService, TrafficService, NewsService,
+                                              DestructionService, RescueService (MatchService.onPhase hooks;
+                                              "Cleanup" resets everything between matches)
   ServerScriptService.Rules.*                 pure: TeamDraft, VariantPicker, MatchRules, ProfileSchema, ProfileStore
   ServerScriptService.Services.*              ProfileService, EconomyService, LobbyService, DummyService, MatchService
   ServerStorage.Tests.*                       TestRunner + *Spec (run: clone TestRunner, require, runAll)
   ServerStorage.Assets                        empty (Slice 3: character parts / VFX templates)
-  StarterPlayerScripts.ClientMain             entry: HudController -> SpectateController -> ClientReady
+  StarterPlayerScripts.ClientMain             entry: Hud -> Spectate -> CityHud -> Night -> Traffic ->
+                                              Pedestrian -> Debris controllers -> ClientReady
   StarterGui.HUD                              built by builders/hud.luau (repo), names bound by controllers
   Workspace.Lobby                             built by builders/lobby.luau (plaza, telão, podiums, placar,
                                               training dummies, shop entrance, spawns)
-  Workspace.MatchSpawns.Hero/Variant          PLACEHOLDER ring on the baseplate; Slice 2 replaces with city points
+  Workspace.MatchSpawns.Hero/Variant          8 + 8 sidewalk corners (CityBuilder.buildMatchSpawns)
+  Workspace.City                              Ground (sea, quay, hills), Streets (roads + centre lines),
+                                              Intersections/Row_k (zebras + traffic lights),
+                                              Regions/<Region>/Block_i_j (one Model per block)
+  Workspace.CityDynamic                       runtime: physics cars, civilians in danger (server)
+  ReplicatedStorage.Shared.City.*             CityLayout (grid/regions/routes/ped graph), TrafficRules,
+                                              NewsRules (pure), VehicleKit, PedKit (part figures)
+  ReplicatedStorage.Shared.Config.CityConfig  every city tunable
+  ReplicatedStorage.CityState (Folder)        TimeOfDay, NewsText/NewsKind/NewsRegion/NewsAt,
+                                              AlertRegion/AlertUntil, Taken_<vehicleId>
+  ServerStorage.DevTools                      CityKit (stud part kit) + CityBuilder (edit-mode builder)
 
 PLAYER ATTRIBUTES (server-set)
   Credits, EquippedHero, ProfileLoaded, ProfileTemporary,
@@ -36,6 +54,7 @@ PLAYER ATTRIBUTES (server-set)
 REMOTES
   S2C Notify(kind, text)         kinds: Warning, Elimination, Info
   S2C MatchEvent(kind, payload)  kinds: Phase, Draft, Roulette, Result, Profile
+  S2C CityEvent(kind, payload)   kinds: Breaks {from, power, list}, Panic {pos, radius}, Reset {}
   C2S ClientReady()              rate 2 burst / 0.5 per s
   C2S SetSetting(key, value)     validated by ProfileSchema.SETTINGS, rate 10 burst / 5 per s
 
@@ -53,11 +72,33 @@ DECISIONS
   - SavePedestrian reward exists in EconomyConfig; Slice 2 pedestrian events call EconomyService.reward(p, "SavePedestrian").
   - No MaterialVariants in the place: studs via SurfaceType (Universal fills, Studs floors, Weld structure).
   - Lighting base: Soft, PrioritizeLightingQuality, ClockTime 14.5, Atmosphere 0.25, CC +0.08/+0.06, weak Bloom,
-    DepthOfField disabled. Day/sunset/night draw per match comes in Slice 2.
+    DepthOfField disabled. Day/sunset/night draw per match: LightingService (CityConfig.Lighting).
   - Lobby screen (telão) is updated by the server (LobbyService) twice per second.
   - Characters are default avatars for now; CharacterBuilder (R6 blocky looks + skins) is Slice 3.
     Humanoid MaxHealth already comes from HeroData / VariantData at spawn.
   - Shop entrance is decorative until Slice 4 adds the shop screen (no dead prompt was added).
+
+CITY (Slice 2)
+  - Grid: 11 x 11 blocks of 250 studs (street 28, sidewalk 6, lot 210), city ~2780 studs + sea to the east.
+    Block (0,0) is the lobby plaza. Regions: CityLayout.regionOf. Rebuild a block:
+      local B = require(<clone of ServerStorage.DevTools>.CityBuilder); B.buildBlock(i, j)
+    Order for a full rebuild: buildGround, buildStreets, buildIntersectionsRow(-6..5), buildBlock(all),
+    buildMatchSpawns, trimLobby. One call per run_luau (< ~400 parts each); save_place between batches.
+  - Style: stud parts only (no meshes, no textures): SurfaceType Studs on floors/roofs, Universal on walls,
+    Weld on trims; stepped roofs, cornices, pilasters, awnings, signs in Portuguese.
+  - Tags: Breakable (+ BreakKind Glass|Panel|Prop), StreetProp (whole model), WindowGlass, NightLight,
+    TrafficLight, RescueSpot (Attachment), HeroOnlyPrompt, Civilian.
+  - Traffic: TrafficRules timelines from the shared server clock, light cycle 28 s (NS green 0-12, EW 14-26).
+    Vehicles of one route are spaced whole cycles apart; the client draws only those within 700 studs.
+    Server API: TrafficService.nearestVehicle(pos, r), take(id) -> physics Model, release(id),
+    knock(pos, r, power). Slice 3 "grab car" uses nearestVehicle + take.
+  - Destruction API (Slice 3 abilities call it): DestructionService.impact(pos, radius, power, attacker)
+    power >= 10 glass, >= 15 props, >= 35 panels; >= 30 also knocks cars. panic(pos, r) for fights.
+  - News: NewsService.report(kind, pos, detail) kinds Destruction|Fight|Danger|Reveal|Rescue; min 12 s apart;
+    variant still for 45 s -> Reveal. Slice 3 combat should call report("Fight", pos) on hero-vs-variant hits.
+  - Pedestrians are client-only (40 PC / 18 mobile). Civilians in danger are server NPCs on rooftops
+    (RescueService), prompt only for heroes, reward SavePedestrian.
+  - Lighting: LightingService draws Day/Sunset/Night at "Match"; NightController lights windows and lamps.
 
 RUSTUDIO NOTES
   - Web build on Android through the relay; the tab must stay in the foreground. A reload resets the window
@@ -70,8 +111,8 @@ RUSTUDIO NOTES
     MaterialVariant, SurfaceType studs, LightingStyle. JobId is "" in edit.
 
 NEXT STEP
-  Slice 2: city blocks around the plaza (ring road at |x|,|z| <= 136 already exists), real MatchSpawns,
-  regions + news, traffic by server clock, client pedestrians, light destruction, minimap, day/night draw.
+  Slice 3: heroes and variants (R6 part characters, abilities Q/E/R/G, combat validation). Abilities hook into
+  DestructionService.impact, TrafficService.take (grab/throw cars), NewsService.report("Fight").
 ]]
 
 return {}

@@ -170,7 +170,7 @@ label(roulette, "RouletteName", "???", UDim2.fromScale(0.05, 0.36), UDim2.fromSc
 roulette.Visible = false
 
 -- Temporary profile / server warnings
-local warning = frame(gui, "Warning", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 98), UDim2.new(0.62, 0, 0, 52), C.warning)
+local warning = frame(gui, "Warning", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 148), UDim2.new(0.62, 0, 0, 52), C.warning)
 local wt = label(warning, "WarningText", "", UDim2.new(0, 10, 0, 4), UDim2.new(1, -64, 1, -8), C.outline, 18, false)
 wt.TextXAlignment = Enum.TextXAlignment.Left
 local wts = wt:FindFirstChildOfClass("UIStroke")
@@ -179,6 +179,38 @@ if wts then
 end
 button(warning, "WarningClose", "X", UDim2.new(1, -48, 0.5, -22), UDim2.fromOffset(44, 44), C.panel)
 warning.Visible = false
+
+-- City news banner (CityHudController): red kicker + headline, under the status line
+local news = frame(gui, "NewsBanner", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 96), UDim2.new(0.66, 0, 0, 44), C.panel)
+local newsLimit = Instance.new("UISizeConstraint")
+newsLimit.MaxSize = Vector2.new(620, 44)
+newsLimit.Parent = news
+local kickerBox = frame(news, "NewsKickerBox", Vector2.zero, UDim2.fromScale(0, 0), UDim2.new(0, 108, 1, 0), C.red)
+label(kickerBox, "NewsKicker", "URGENTE", UDim2.new(0, 6, 0, 6), UDim2.new(1, -12, 1, -12), C.white, 20, true)
+local nt = label(news, "NewsText", "", UDim2.new(0, 116, 0, 4), UDim2.new(1, -122, 1, -8), C.white, 18, false)
+nt.TextXAlignment = Enum.TextXAlignment.Left
+nt.TextWrapped = true
+news.Visible = false
+
+-- Minimap (CityHudController): region cells are built at runtime from CityLayout; tap to enlarge
+local minimap = frame(gui, "Minimap", Vector2.zero, UDim2.new(0, 8, 0, 56), UDim2.fromOffset(150, 150), C.panel)
+local mapTitle = label(minimap, "MapTitle", "Praça Central", UDim2.new(0, 6, 0, 2), UDim2.new(1, -12, 0, 18), C.yellow, 14, true)
+mapTitle.TextXAlignment = Enum.TextXAlignment.Left
+local cellsFrame = frame(minimap, "MapCells", Vector2.zero, UDim2.new(0, 6, 0, 22), UDim2.new(1, -12, 1, -28), rgb(52, 54, 62))
+local aspect = Instance.new("UIAspectRatioConstraint")
+aspect.AspectRatio = 1
+aspect.Parent = cellsFrame
+local dot = frame(cellsFrame, "MapPlayerDot", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(10, 10), C.yellow)
+dot.ZIndex = 4
+local dotCorner = dot:FindFirstChildOfClass("UICorner") :: UICorner
+dotCorner.CornerRadius = UDim.new(1, 0)
+local mapButton = Instance.new("TextButton")
+mapButton.Name = "MapButton"
+mapButton.BackgroundTransparency = 1
+mapButton.Text = ""
+mapButton.Size = UDim2.fromScale(1, 1)
+mapButton.ZIndex = 5
+mapButton.Parent = minimap
 
 -- Toasts (right side), pooled by HudController
 local toasts = frame(gui, "Toasts", Vector2.new(1, 0), UDim2.new(1, -8, 0, 60), UDim2.fromOffset(300, 200), nil)

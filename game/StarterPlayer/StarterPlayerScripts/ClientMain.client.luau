@@ -1,5 +1,7 @@
 --!strict
--- Client entry point. Start order: HudController (owns the HUD), SpectateController.
+-- Client entry point. Start order: HudController (owns the HUD), SpectateController, then the
+-- city: CityHudController (news + minimap), NightController, TrafficController,
+-- PedestrianController, DebrisController.
 -- Then tells the server the client is ready so it can send the profile snapshot.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,7 +9,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("Net"))
 local Controllers = script.Parent:WaitForChild("Controllers")
 
-for _, name in { "HudController", "SpectateController" } do
+for _, name in {
+	"HudController",
+	"SpectateController",
+	"CityHudController",
+	"NightController",
+	"TrafficController",
+	"PedestrianController",
+	"DebrisController",
+} do
 	local controller = require(Controllers:WaitForChild(name)) :: any
 	local ok, err = pcall(controller.start)
 	if not ok then

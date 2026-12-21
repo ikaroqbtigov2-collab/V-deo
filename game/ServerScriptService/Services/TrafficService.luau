@@ -1,0 +1,203 @@
+--!strict
+-- Server side of traffic. Vehicles are client-side visuals that follow TrafficRules timelines
+-- (same clock on every machine). The server only knows where they are (same math) and swaps a
+-- vehicle for a physics copy when it is grabbed or hit; the client hides the visual while
+-- CityState has the attribute Taken_<id> = true.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local City = Shared:WaitForChild("City")
+local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
+local TrafficRules = require(City:WaitForChild("TrafficRules"))
+local VehicleKit = require(City:WaitForChild("VehicleKit"))
+
+local TrafficService = {}
+
+local timelines = TrafficRules.allTimelines()
+local vehicles = TrafficRules.vehicles(timelines)
+local byId: { [string]: TrafficRules.Vehicle } = {}
+for _, v in vehicles do
+	byId[v.id] = v
+end
+
+type Physical = { model: Model, id: string, expires: number }
+local physical: { [string]: Physical } = {}
+
+local function cityState(): Instance
+	return ReplicatedStorage:WaitForChild("CityState")
+end
+
+local function dynamicFolder(): Folder
+	local f = Workspace:FindFirstChild("CityDynamic")
+	if f == nil then
+		f = Instance.new("Folder")
+		f.Name = "CityDynamic"
+		f.Parent = Workspace
+	end
+	return f :: Folder
+end
+
+function TrafficService.vehicles(): { TrafficRules.Vehicle }
+	return vehicles
+end
+
+-- Where vehicle `id` is right now (lane position on the road surface and heading).
+function TrafficService.positionOf(id: string, now: number?): (Vector3?, Vector3?)
+	local v = byId[id]
+	if v == nil then
+		return nil, nil
+	end
+	local pos, dir = TrafficRules.vehicleAt(v, timelines, now or Workspace:GetServerTimeNow())
+	return pos, dir
+end
+
+-- Nearest vehicle still on its route within maxDist of pos.
+function TrafficService.nearestVehicle(pos: Vector3, maxDist: number): (string?, Vector3?)
+	local now = Workspace:GetServerTimeNow()
+	local bestId, bestPos, best = nil, nil, maxDist
+	for _, v in vehicles do
+		if physical[v.id] == nil then
+			local p = TrafficRules.vehicleAt(v, timelines, now)
+			local d = (p - pos).Magnitude
+			if d < best then
+				bestId, bestPos, best = v.id, p, d
+			end
+		end
+	end
+	return bestId, bestPos
+end
+
+-- Replaces the route vehicle with a physics car at the same spot. Returns the physics model.
+function TrafficService.take(id: string): Model?
+	local v = byId[id]
+	if v == nil or physical[id] then
+		return nil
+	end
+	local count = 0
+	for _ in physical do
+		count += 1
+	end
+	if count >= CityConfig.Traffic.MaxPhysical then
+		-- recycle the oldest one
+		local oldestId, oldest = nil, math.huge
+		for pid, ph in physical do
+			if ph.expires < oldest then
+				oldestId, oldest = pid, ph.expires
+			end
+		end
+		if oldestId then
+			TrafficService.release(oldestId)
+		end
+	end
+	local now = Workspace:GetServerTimeNow()
+	local pos, dir = TrafficRules.vehicleAt(v, timelines, now)
+	local model = VehicleKit.build(v.kind, v.colorIndex, true)
+	local spec = VehicleKit.Specs[v.kind] or VehicleKit.Specs.car
+	local at = pos + Vector3.new(0, spec.pivotY + 0.05, 0)
+	model:PivotTo(CFrame.lookAt(at, at + dir))
+	model:SetAttribute("VehicleId", id)
+	model.Parent = dynamicFolder()
+	local chassis = model.PrimaryPart
+	if chassis then
+		pcall(function()
+			chassis:SetNetworkOwner(nil)
+		end)
+		-- keep its momentum along the lane
+		local speed = (TrafficRules.SPEED :: any)[v.kind] or TrafficRules.SPEED.car
+		chassis.AssemblyLinearVelocity = dir * speed * 0.6
+	end
+	physical[id] = { model = model, id = id, expires = now + CityConfig.Traffic.PhysicsLifetime }
+	cityState():SetAttribute(`Taken_{id}`, true)
+	return model
+end
+
+function TrafficService.release(id: string)
+	local ph = physical[id]
+	if ph then
+		physical[id] = nil
+		ph.model:Destroy()
+	end
+	cityState():SetAttribute(`Taken_{id}`, nil)
+end
+
+-- Strong impacts throw nearby cars: they become physics cars with an outward kick.
+function TrafficService.knock(pos: Vector3, radius: number, power: number)
+	if power < CityConfig.Traffic.KnockPower then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	for _, v in vehicles do
+		if physical[v.id] == nil then
+			local p = TrafficRules.vehicleAt(v, timelines, now)
+			local away = p - pos
+			if away.Magnitude <= radius then
+				local model = TrafficService.take(v.id)
+				local chassis = model and model.PrimaryPart
+				if chassis then
+					local flat = Vector3.new(away.X, 0, away.Z)
+					local outward = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(1, 0, 0)
+					chassis:ApplyImpulse((outward * power * 1.2 + Vector3.new(0, power * 0.8, 0)) * chassis.AssemblyMass)
+				end
+			end
+		end
+	end
+end
+
+function TrafficService.reset()
+	local ids = {}
+	for id in physical do
+		table.insert(ids, id)
+	end
+	for _, id in ids do
+		TrafficService.release(id)
+	end
+	-- clear any stale flags too
+	local state = cityState()
+	for name in state:GetAttributes() do
+		if string.sub(name, 1, 6) == "Taken_" then
+			state:SetAttribute(name, nil)
+		end
+	end
+end
+
+-- Route sanity (used by tests): sample points along every timeline.
+function TrafficService.samplePoints(step: number): { Vector3 }
+	local out = {}
+	for _, tl in timelines do
+		local u = 0
+		while u < tl.period do
+			local p = TrafficRules.sample(tl, u)
+			table.insert(out, p)
+			u += step
+		end
+	end
+	return out
+end
+
+function TrafficService.start()
+	local MatchService = require(script.Parent:WaitForChild("MatchService")) :: any
+	MatchService.onPhase(function(phase: string)
+		if phase == "Cleanup" then
+			TrafficService.reset()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = Workspace:GetServerTimeNow()
+			local expired = {}
+			for id, ph in physical do
+				if now >= ph.expires or ph.model.Parent == nil or (ph.model.PrimaryPart and ph.model.PrimaryPart.Position.Y < -50) then
+					table.insert(expired, id)
+				end
+			end
+			for _, id in expired do
+				TrafficService.release(id)
+			end
+		end
+	end)
+end
+
+return TrafficService

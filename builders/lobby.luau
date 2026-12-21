@@ -1,6 +1,6 @@
 --!strict
--- Builds Workspace.Lobby (city-centre plaza), Workspace.MatchSpawns (placeholder until the city
--- exists) and the base daylight. Idempotent: deletes and rebuilds its own models only.
+-- Builds Workspace.Lobby (city-centre plaza on block 0,0) and the base daylight. Idempotent: deletes
+-- and rebuilds its own model only. Streets and MatchSpawns come from ServerStorage.DevTools.CityBuilder.
 -- Run in edit mode (run_luau target "edit").
 
 local Lighting = game:GetService("Lighting")
@@ -253,7 +253,7 @@ end
 
 -- Build ----------------------------------------------------------------------------------------
 
-for _, name in { "Lobby", "MatchSpawns" } do
+for _, name in { "Lobby" } do
 	local old = Workspace:FindFirstChild(name)
 	if old then
 		old:Destroy()
@@ -267,31 +267,15 @@ end
 local lobby = model(Workspace, "Lobby")
 local plaza = folder(lobby, "Plaza")
 
--- Ground: ring road, curb, plaza paving with a checker pattern made of tiles
-part(plaza, "RoadRing", Vector3.new(272, 0.4, 272), at(0, 0.2, 0), C.asphalt, { pattern = PATTERN.fill })
-part(plaza, "Curb", Vector3.new(214, 1, 214), at(0, 0.5, 0), C.curb, { pattern = PATTERN.structure })
+-- Ground: curb (same footprint as a city sidewalk block) and plaza paving with a checker pattern.
+-- The streets around the plaza are drawn by the city builder (ServerStorage.DevTools.CityBuilder).
+part(plaza, "Curb", Vector3.new(222, 1, 222), at(0, 0.5, 0), C.curb, { pattern = PATTERN.structure })
 part(plaza, "Paving", Vector3.new(210, 1, 210), at(0, 0.52, 0), C.paving, { top = PATTERN.floor })
 for ix = -4, 4 do
 	for iz = -4, 4 do
 		if (ix + iz) % 2 == 0 and math.max(math.abs(ix), math.abs(iz)) >= 1 then
 			part(plaza, "Tile", Vector3.new(22, 0.1, 22), at(ix * 22, 1.07, iz * 22), C.pavingDark, { decor = true, top = PATTERN.floor, collide = false })
 		end
-	end
-end
--- lane markings on the ring road: dashes along the four straight sides
-for _, dir in { 0, 90, 180, 270 } do
-	local side = at(0, 0, 0, dir)
-	for k = -10, 10 do
-		if math.abs(k) > 1 then -- leave the crosswalk clear
-			part(plaza, "LaneDash", Vector3.new(7, 0.1, 1), side * CFrame.new(k * 12, 0.45, -121), C.lane, { decor = true, collide = false })
-		end
-	end
-end
--- crosswalks at the four plaza exits
-for _, dir in { 0, 90, 180, 270 } do
-	local base = at(0, 0, 0, dir)
-	for k = -3, 3 do
-		part(plaza, "Crosswalk", Vector3.new(2.4, 0.1, 22), base * CFrame.new(k * 4.4, 0.46, -121), C.lane, { decor = true, collide = false })
 	end
 end
 
@@ -483,18 +467,7 @@ kiosk(lobby, -78, -30, -90, C.mint, "SORVETE")
 kiosk(lobby, 80, 34, 90, C.pink, "PIPOCA")
 kiosk(lobby, -20, 100, 0, rgb(130, 190, 250), "JORNAL")
 
--- Match spawns: placeholder ring on the baseplate until the city (Slice 2) provides real ones.
-local matchSpawns = Instance.new("Folder")
-matchSpawns.Name = "MatchSpawns"
-matchSpawns.Parent = Workspace
-local heroFolder = folder(matchSpawns, "Hero")
-local variantFolder = folder(matchSpawns, "Variant")
-for i = 1, 6 do
-	local a = math.rad(i * 60)
-	part(heroFolder, `HeroSpawn{i}`, Vector3.new(8, 1, 8), CFrame.new(math.sin(a) * 420, 0.5, math.cos(a) * 420), C.blue, { decor = true, collide = false, transparency = 0.5 })
-	local b = math.rad(i * 60 + 30)
-	part(variantFolder, `VariantSpawn{i}`, Vector3.new(8, 1, 8), CFrame.new(math.sin(b) * 760, 0.5, math.cos(b) * 760), C.red, { decor = true, collide = false, transparency = 0.5 })
-end
+-- Match spawns now come from the city: ServerStorage.DevTools.CityBuilder.buildMatchSpawns().
 
 -- Base daylight (Slice 2 adds the per-match day / sunset / night draw)
 pcall(function()

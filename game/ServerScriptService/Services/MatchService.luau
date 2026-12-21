@@ -55,6 +55,15 @@ local participants: { [Player]: Participant } = {}
 local matchMaid = Maid.new()
 local playerMaids: { [Player]: any } = {}
 local lastResultLines: { string } = {}
+local phaseListeners: { (string) -> () } = {}
+
+-- Phase hooks for the city services. Called with the new phase name, and with "Cleanup" after a
+-- match is torn down (reset destruction, traffic, rescue, lighting there).
+local function firePhase(name: string)
+	for _, listener in phaseListeners do
+		task.spawn(listener, name)
+	end
+end
 
 local sortedVariantIds: { string } = {}
 for id in VariantData do
@@ -85,6 +94,7 @@ local function setPhase(newPhase: string, duration: number?, status: string)
 	state:SetAttribute("PhaseEndsAt", phaseEndsAt)
 	state:SetAttribute("StatusText", status)
 	Net.get("MatchEvent"):FireAllClients("Phase", { phase = newPhase, endsAt = phaseEndsAt, status = status })
+	firePhase(newPhase)
 end
 
 local function setStatus(status: string)
@@ -367,6 +377,7 @@ local function cleanupMatch()
 	for _, player in toRespawn do
 		task.spawn(spawnInLobby, player)
 	end
+	firePhase("Cleanup")
 end
 
 local function enterMatch()
@@ -550,6 +561,10 @@ function MatchService.reportHit(attacker: Player, victim: Player)
 		return
 	end
 	v.hits[attacker] = now()
+end
+
+function MatchService.onPhase(listener: (string) -> ())
+	table.insert(phaseListeners, listener)
 end
 
 function MatchService.getPhase(): string

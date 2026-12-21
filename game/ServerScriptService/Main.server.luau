@@ -5,7 +5,8 @@
 --   3. ProfileService   (profiles load as players join)
 --   4. LobbyService     (telão, podiums, scoreboard)
 --   5. DummyService     (training dummies)
---   6. MatchService     (round loop; spawns players once their profile is ready)
+--   6. City services    (lighting, traffic, news, destruction, rescue: hook MatchService phases)
+--   7. MatchService     (round loop; spawns players once their profile is ready)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -27,6 +28,18 @@ if ReplicatedStorage:FindFirstChild("MatchState") == nil then
 	state.Parent = ReplicatedStorage
 end
 
+-- Replicated city state: news, alerts, time of day, taken vehicles (Taken_<id>).
+if ReplicatedStorage:FindFirstChild("CityState") == nil then
+	local city = Instance.new("Folder")
+	city.Name = "CityState"
+	city:SetAttribute("TimeOfDay", "Day")
+	city:SetAttribute("NewsText", "")
+	city:SetAttribute("NewsAt", 0)
+	city:SetAttribute("AlertRegion", "")
+	city:SetAttribute("AlertUntil", 0)
+	city.Parent = ReplicatedStorage
+end
+
 local DataValidator = require(Util:WaitForChild("DataValidator"))
 local report = DataValidator.validate(
 	require(Config:WaitForChild("HeroData")),
@@ -41,7 +54,17 @@ if not report.ok then
 	warn(`[DataValidator] {#report.errors} data error(s); fix the Config modules`)
 end
 
-local order = { "ProfileService", "LobbyService", "DummyService", "MatchService" }
+local order = {
+	"ProfileService",
+	"LobbyService",
+	"DummyService",
+	"LightingService",
+	"TrafficService",
+	"NewsService",
+	"DestructionService",
+	"RescueService",
+	"MatchService",
+}
 for _, name in order do
 	local service = require(Services:WaitForChild(name)) :: any
 	local ok, err = pcall(service.start)
