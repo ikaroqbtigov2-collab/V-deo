@@ -1,5 +1,6 @@
 --!strict
--- Checks on the BUILT city (run after the city builder): part budget, landmarks, interiors,
+-- Checks on the BUILT city (run after the city builder): part budget, landmarks, hollow buildings
+-- that can be crossed once broken, lobby off the map,
 -- car and pedestrian paths clear of buildings, destruction + reset, performance flags.
 
 local CollectionService = game:GetService("CollectionService")
@@ -49,19 +50,90 @@ return function(t: any)
 	end)
 
 	t.test("marcos de cada região existem", function()
-		for _, name in { "TwinTowerWest", "TwinTowerEast", "SkyBridge", "ShoppingGaleria", "Hospital", "Escola", "Court", "Coreto", "Water", "Capela", "Crane", "Chimney", "RoofSign" } do
+		for _, name in { "Prefeitura", "TwinTowerWest", "TwinTowerEast", "SkyBridge", "ShoppingGaleria", "Hospital", "Escola", "Court", "Coreto", "Water", "Capela", "Crane", "Chimney", "RoofSign" } do
 			t.ok(regions:FindFirstChild(name, true), `marco faltando: {name}`)
 		end
 	end)
 
-	t.test("pelo menos 10 prédios com interior", function()
-		local n = 0
-		for _, d in regions:GetDescendants() do
-			if d:IsA("Model") and d:GetAttribute("HasInterior") == true then
-				n += 1
+	t.test("prédios são ocos e dá para atravessar de fora a fora quebrando as fachadas", function()
+		local hollow, checked = 0, 0
+		local failures = {}
+		local withLobby = 0
+		for _, m in regions:GetDescendants() do
+			if not (m:IsA("Model") and m:GetAttribute("Hollow") == true) then
+				continue
+			end
+			hollow += 1
+			if m:GetAttribute("HasInterior") == true then
+				withLobby += 1
+			end
+			local slab = m:FindFirstChild("GroundSlab") :: BasePart?
+			if checked >= 16 or slab == nil or m:GetAttribute("HasInterior") == true or hollow % 7 ~= 0 then
+				continue
+			end
+			checked += 1
+			local own = OverlapParams.new()
+			own.FilterType = Enum.RaycastFilterType.Include
+			own.FilterDescendantsInstances = { m }
+			local c, size = slab.Position, slab.Size
+			local baseY = c.Y - 0.4
+			-- 1) the inside of the ground floor is empty
+			local inside = Workspace:GetPartBoundsInBox(CFrame.new(c.X, baseY + 4.5, c.Z + size.Z * 0.25), Vector3.new(4, 4, 4), own)
+			if #inside > 0 then
+				table.insert(failures, `{m.Name}: interior ocupado por {inside[1].Name}`)
+				continue
+			end
+			-- 2) on the second storey, some straight line from facade to facade crosses only breakable parts
+			local floorTop = math.huge
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") and p.Name == "Slab" then
+					floorTop = math.min(floorTop, p.Position.Y + p.Size.Y / 2)
+				end
+			end
+			if floorTop == math.huge then
+				continue -- single storey
+			end
+			local crossed = false
+			for _, k in { 0, 0.17, -0.17, 0.31, -0.31, 0.09, -0.09 } do
+				local z = c.Z + size.Z * k
+				local clear = true
+				local x = c.X - size.X / 2 - 0.6
+				while x <= c.X + size.X / 2 + 0.6 do
+					for _, p in Workspace:GetPartBoundsInBox(CFrame.new(x, floorTop + 2.6, z), Vector3.new(2.4, 4.4, 2.4), own) do
+						if p.CanCollide and not CollectionService:HasTag(p, "Breakable") then
+							clear = false
+							break
+						end
+					end
+					if not clear then
+						break
+					end
+					x += 1.5
+				end
+				if clear then
+					crossed = true
+					break
+				end
+			end
+			if not crossed then
+				table.insert(failures, `{m.Name} ({m.Parent and m.Parent.Name}): sem passagem no 2º andar`)
 			end
 		end
-		t.ok(n >= 10, `{n} interiores`)
+		t.ok(hollow >= 150, `{hollow} prédios ocos`)
+		t.ok(withLobby >= 8, `{withLobby} prédios com recepção`)
+		t.ok(checked >= 10, `{checked} prédios conferidos`)
+		t.eq(#failures, 0, table.concat(failures, "; "))
+	end)
+
+	t.test("lobby fica fora do mapa, longe das ruas", function()
+		local lobby = Workspace:FindFirstChild("Lobby") :: Model?
+		t.ok(lobby, "sem Lobby")
+		if lobby then
+			local cf, size = lobby:GetBoundingBox()
+			local gap = math.max(math.abs(cf.Position.X) - size.X / 2, math.abs(cf.Position.Z) - size.Z / 2) - CityLayout.EXTENT
+			t.ok(gap > 150, `lobby a {math.floor(gap)} studs da borda da cidade`)
+			t.ok(lobby:FindFirstChild("Parapet", true), "terraço sem parapeito")
+		end
 	end)
 
 	local params = OverlapParams.new()

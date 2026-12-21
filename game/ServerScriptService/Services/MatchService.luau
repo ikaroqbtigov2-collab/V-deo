@@ -381,8 +381,8 @@ local function cleanupMatch()
 end
 
 local function enterMatch()
-	setPhase("Match", MatchConfig.MatchSeconds, "As variantes chegaram à cidade!")
-	LobbyService.setNews("URGENTE: variantes atacando a cidade! Heróis, às ruas!")
+	setPhase("Match", MatchConfig.MatchSeconds, "As variantes chegaram à cidade.")
+	LobbyService.setNews("URGENTE: variantes atacam a cidade. Heróis convocados.")
 	local variantParts = spawnParts("Variant")
 	local shuffled = TeamDraft.selectParticipants(variantParts, #variantParts, rng)
 	local index = 0

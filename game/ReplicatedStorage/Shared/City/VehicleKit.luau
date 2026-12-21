@@ -16,21 +16,21 @@ VehicleKit.Specs = {
 } :: { [string]: Spec }
 
 VehicleKit.Colors = {
-	Color3.fromRGB(220, 60, 60),
-	Color3.fromRGB(60, 120, 220),
-	Color3.fromRGB(245, 245, 240),
-	Color3.fromRGB(60, 170, 100),
-	Color3.fromRGB(245, 150, 50),
-	Color3.fromRGB(150, 90, 200),
-	Color3.fromRGB(70, 75, 90),
-	Color3.fromRGB(110, 200, 220),
+	Color3.fromRGB(28, 30, 34), -- black
+	Color3.fromRGB(206, 206, 202), -- white
+	Color3.fromRGB(150, 152, 156), -- silver
+	Color3.fromRGB(38, 52, 78), -- dark blue
+	Color3.fromRGB(96, 30, 34), -- maroon
+	Color3.fromRGB(44, 64, 52), -- dark green
+	Color3.fromRGB(92, 94, 98), -- graphite
+	Color3.fromRGB(122, 106, 84), -- beige
 }
 
-local TAXI = Color3.fromRGB(250, 200, 40)
-local BUS = Color3.fromRGB(240, 120, 40)
-local GLASS = Color3.fromRGB(120, 180, 225)
+local TAXI = Color3.fromRGB(196, 160, 52)
+local BUS = Color3.fromRGB(150, 62, 42)
+local GLASS = Color3.fromRGB(44, 54, 62)
 local TYRE = Color3.fromRGB(35, 35, 40)
-local WHITE = Color3.fromRGB(245, 245, 240)
+local WHITE = Color3.fromRGB(206, 204, 198)
 
 local function part(model: Model, name: string, size: Vector3, offset: CFrame, color: Color3, top: Enum.SurfaceType?, physics: boolean): BasePart
 	local p = Instance.new("Part")
@@ -91,8 +91,8 @@ function VehicleKit.build(kind: string, colorIndex: number, physics: boolean): M
 		part(model, "Stripe", Vector3.new(s.X + 0.1, 0.8, s.Z - 2), CFrame.new(0, s.Y / 2 - 0.3, 0), WHITE, nil, physics)
 		part(model, "RouteSign", Vector3.new(cabin.X - 2, 1, 0.3), CFrame.new(0, cy + cabin.Y / 2 - 0.7, -cabin.Z / 2 - 0.15), Color3.fromRGB(20, 20, 25), nil, physics)
 	elseif kind == "van" then
-		part(model, "Logo", Vector3.new(0.3, 1.6, 5), CFrame.new(s.X / 2 + 0.25, cy, spec.cabinZ + 2), Color3.fromRGB(250, 200, 40), nil, physics)
-		part(model, "Logo", Vector3.new(0.3, 1.6, 5), CFrame.new(-s.X / 2 - 0.25, cy, spec.cabinZ + 2), Color3.fromRGB(250, 200, 40), nil, physics)
+		part(model, "Logo", Vector3.new(0.3, 1.6, 5), CFrame.new(s.X / 2 + 0.25, cy, spec.cabinZ + 2), Color3.fromRGB(206, 204, 198), nil, physics)
+		part(model, "Logo", Vector3.new(0.3, 1.6, 5), CFrame.new(-s.X / 2 - 0.25, cy, spec.cabinZ + 2), Color3.fromRGB(206, 204, 198), nil, physics)
 	end
 	if physics then
 		for _, p in model:GetChildren() do

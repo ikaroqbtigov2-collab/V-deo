@@ -4,7 +4,7 @@
 local MatchConfig = {
 	MaxPlayers = 10,
 	TeamSize = 5, -- per team on a full server
-	MinPlayers = 4, -- smallest match (2 v 2)
+	MinPlayers = 2, -- smallest match (1 v 1)
 
 	-- Intermission: a full server starts after FullWaitSeconds; otherwise, once
 	-- PartialWaitSeconds have passed, any even count >= MinPlayers starts.
@@ -39,8 +39,8 @@ local MatchConfig = {
 	},
 
 	TeamColors = {
-		Hero = Color3.fromRGB(45, 130, 235),
-		Variant = Color3.fromRGB(220, 40, 45),
+		Hero = Color3.fromRGB(70, 120, 180),
+		Variant = Color3.fromRGB(170, 40, 45),
 	},
 }
 

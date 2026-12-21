@@ -34,17 +34,17 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 CityLayout.Regions = {
-	Praca = { id = "Praca", name = "Praça Central", ground = rgb(232, 228, 218), accent = rgb(255, 205, 60), map = rgb(255, 235, 150), landmark = "Telão e fonte" },
-	Centro = { id = "Centro", name = "Centro", ground = rgb(205, 215, 230), accent = rgb(120, 180, 240), map = rgb(90, 150, 235), landmark = "Torres gêmeas com passarela" },
-	Comercial = { id = "Comercial", name = "Zona Comercial", ground = rgb(245, 220, 225), accent = rgb(255, 150, 190), map = rgb(245, 130, 185), landmark = "Shopping Galeria" },
-	Hoteis = { id = "Hoteis", name = "Avenida dos Hotéis", ground = rgb(250, 235, 200), accent = rgb(240, 190, 80), map = rgb(245, 195, 70), landmark = "Grande Hotel" },
-	Hospital = { id = "Hospital", name = "Hospital", ground = rgb(225, 245, 240), accent = rgb(230, 60, 70), map = rgb(235, 240, 245), landmark = "Hospital com heliponto" },
-	Escola = { id = "Escola", name = "Escola", ground = rgb(250, 240, 205), accent = rgb(90, 170, 240), map = rgb(170, 130, 230), landmark = "Escola com quadra" },
-	Parque = { id = "Parque", name = "Parque do Lago", ground = rgb(120, 205, 95), accent = rgb(90, 190, 240), map = rgb(90, 190, 90), landmark = "Lago com coreto" },
-	Casas = { id = "Casas", name = "Bairro das Casas", ground = rgb(150, 210, 110), accent = rgb(255, 170, 130), map = rgb(255, 165, 110), landmark = "Casinhas coloridas" },
-	Industrial = { id = "Industrial", name = "Zona Industrial", ground = rgb(200, 200, 195), accent = rgb(250, 190, 40), map = rgb(150, 150, 155), landmark = "Fábrica com chaminés" },
-	Porto = { id = "Porto", name = "Porto", ground = rgb(190, 195, 200), accent = rgb(240, 120, 40), map = rgb(70, 190, 200), landmark = "Guindastes do cais" },
-	Cemiterio = { id = "Cemiterio", name = "Cemitério", ground = rgb(140, 200, 120), accent = rgb(200, 200, 210), map = rgb(60, 110, 80), landmark = "Capela do cemitério" },
+	Praca = { id = "Praca", name = "Praça da Prefeitura", ground = rgb(150, 146, 138), accent = rgb(196, 176, 124), map = rgb(196, 184, 150), landmark = "Prefeitura com colunata" },
+	Centro = { id = "Centro", name = "Centro", ground = rgb(140, 138, 134), accent = rgb(96, 122, 150), map = rgb(84, 112, 150), landmark = "Torres gêmeas com passarela" },
+	Comercial = { id = "Comercial", name = "Zona Comercial", ground = rgb(146, 140, 132), accent = rgb(150, 112, 70), map = rgb(150, 116, 84), landmark = "Galeria Central" },
+	Hoteis = { id = "Hoteis", name = "Avenida dos Hotéis", ground = rgb(150, 144, 134), accent = rgb(196, 168, 110), map = rgb(176, 150, 96), landmark = "Grande Hotel" },
+	Hospital = { id = "Hospital", name = "Hospital", ground = rgb(150, 150, 146), accent = rgb(140, 36, 40), map = rgb(196, 198, 196), landmark = "Hospital com heliponto" },
+	Escola = { id = "Escola", name = "Escola", ground = rgb(144, 140, 132), accent = rgb(124, 70, 56), map = rgb(128, 100, 140), landmark = "Escola com quadra" },
+	Parque = { id = "Parque", name = "Parque do Lago", ground = rgb(96, 118, 80), accent = rgb(52, 74, 82), map = rgb(86, 122, 76), landmark = "Lago com coreto" },
+	Casas = { id = "Casas", name = "Bairro Residencial", ground = rgb(146, 142, 134), accent = rgb(124, 70, 56), map = rgb(140, 92, 72), landmark = "Prédios de tijolo" },
+	Industrial = { id = "Industrial", name = "Zona Industrial", ground = rgb(98, 98, 96), accent = rgb(150, 112, 50), map = rgb(110, 110, 112), landmark = "Fábrica com chaminés" },
+	Porto = { id = "Porto", name = "Porto", ground = rgb(96, 96, 96), accent = rgb(150, 62, 42), map = rgb(62, 110, 120), landmark = "Guindastes do cais" },
+	Cemiterio = { id = "Cemiterio", name = "Cemitério", ground = rgb(86, 104, 74), accent = rgb(126, 126, 124), map = rgb(60, 84, 64), landmark = "Capela do cemitério" },
 } :: { [string]: RegionDef }
 
 CityLayout.RegionOrder = { "Praca", "Centro", "Comercial", "Hoteis", "Hospital", "Escola", "Parque", "Casas", "Industrial", "Porto", "Cemiterio" }

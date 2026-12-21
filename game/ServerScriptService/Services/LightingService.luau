@@ -54,6 +54,9 @@ function LightingService.apply(name: string)
 	atmosphere.Color = rgb(preset.AtmosphereColor)
 	atmosphere.Decay = rgb(preset.AtmosphereDecay)
 	atmosphere.Density = preset.AtmosphereDensity
+	atmosphere.Offset = 0.12
+	atmosphere.Haze = 1.6
+	atmosphere.Glare = if name == "Night" then 0 else 0.2
 	local cc = child("ColorCorrectionEffect") :: ColorCorrectionEffect
 	cc.TintColor = rgb(preset.Tint)
 	cc.Saturation = preset.Saturation

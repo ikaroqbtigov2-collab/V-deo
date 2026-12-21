@@ -26,23 +26,24 @@ return function(t: any)
 		return out
 	end
 
-	t.test("canStart: cheio espera 30 s, incompleto espera 60 s, mínimo 4", function()
+	t.test("canStart: cheio espera 30 s, incompleto espera 60 s, mínimo 2", function()
 		local s, per = MatchRules.canStart(10, 29, MatchConfig)
 		t.eq(s, false, "10 jogadores com 29 s")
 		s, per = MatchRules.canStart(10, 30, MatchConfig)
 		t.ok(s and per == 5, "10 jogadores com 30 s")
 		s = MatchRules.canStart(8, 45, MatchConfig)
 		t.eq(s, false, "8 jogadores antes de 60 s")
-		for _, case in { { 4, 2 }, { 5, 2 }, { 6, 3 }, { 7, 3 }, { 8, 4 }, { 9, 4 }, { 10, 5 } } do
+		for _, case in { { 2, 1 }, { 3, 1 }, { 4, 2 }, { 5, 2 }, { 6, 3 }, { 7, 3 }, { 8, 4 }, { 9, 4 }, { 10, 5 } } do
 			s, per = MatchRules.canStart(case[1], 60, MatchConfig)
 			t.ok(s, `{case[1]} jogadores com 60 s deveria começar`)
 			t.eq(per, case[2], `{case[1]} jogadores -> por time`)
 		end
-		s = MatchRules.canStart(3, 600, MatchConfig)
-		t.eq(s, false, "3 jogadores nunca começa")
+		s = MatchRules.canStart(1, 600, MatchConfig)
+		t.eq(s, false, "1 jogador nunca começa")
+		t.eq(MatchConfig.MinPlayers, 2, "mínimo de 2 jogadores")
 	end)
 
-	for _, n in { 4, 6, 8, 10 } do
+	for _, n in { 2, 4, 6, 8, 10 } do
 		t.test(`sorteio com {n} jogadores: metade e metade, sem repetir ninguém`, function()
 			local _, per = MatchRules.canStart(n, 60, MatchConfig)
 			for seed = 1, 200 do

@@ -14,16 +14,16 @@ PedKit.Skins = {
 	Color3.fromRGB(85, 55, 40),
 }
 PedKit.Shirts = {
-	Color3.fromRGB(220, 60, 60), Color3.fromRGB(60, 120, 220), Color3.fromRGB(250, 200, 40),
-	Color3.fromRGB(60, 170, 100), Color3.fromRGB(245, 245, 240), Color3.fromRGB(150, 90, 200),
-	Color3.fromRGB(245, 140, 170), Color3.fromRGB(40, 45, 60), Color3.fromRGB(250, 150, 60),
+	Color3.fromRGB(120, 40, 40), Color3.fromRGB(52, 74, 110), Color3.fromRGB(156, 132, 84),
+	Color3.fromRGB(60, 84, 64), Color3.fromRGB(206, 204, 198), Color3.fromRGB(84, 70, 96),
+	Color3.fromRGB(150, 112, 104), Color3.fromRGB(40, 45, 60), Color3.fromRGB(130, 90, 60),
 }
 PedKit.Pants = {
 	Color3.fromRGB(50, 70, 120), Color3.fromRGB(40, 40, 45), Color3.fromRGB(120, 100, 80),
 	Color3.fromRGB(90, 90, 100), Color3.fromRGB(160, 140, 110),
 }
 PedKit.Hair = {
-	Color3.fromRGB(40, 30, 25), Color3.fromRGB(90, 60, 35), Color3.fromRGB(200, 160, 90),
+	Color3.fromRGB(40, 30, 25), Color3.fromRGB(90, 60, 35), Color3.fromRGB(150, 120, 74),
 	Color3.fromRGB(150, 60, 40), Color3.fromRGB(200, 200, 200),
 }
 

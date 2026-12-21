@@ -6,14 +6,14 @@ local NewsRules = {}
 
 -- Region id -> how the news names the place ("no Centro", "na Zona comercial"...).
 NewsRules.At = {
-	Praca = "na Praça Central",
+	Praca = "na Praça da Prefeitura",
 	Centro = "no Centro",
 	Comercial = "na Zona comercial",
 	Hoteis = "na Avenida dos hotéis",
 	Hospital = "perto do Hospital",
 	Escola = "perto da Escola",
 	Parque = "no Parque do Lago",
-	Casas = "no Bairro das casas",
+	Casas = "no Bairro Residencial",
 	Industrial = "na Zona industrial",
 	Porto = "no Porto",
 	Cemiterio = "no Cemitério",

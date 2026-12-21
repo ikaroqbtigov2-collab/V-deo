@@ -74,7 +74,7 @@ local function showToast(text: string, color: Color3?)
 	label.Text = text
 	local stripe = toast:FindFirstChild("Stripe") :: Frame?
 	if stripe then
-		stripe.BackgroundColor3 = color or Color3.fromRGB(255, 205, 60)
+		stripe.BackgroundColor3 = color or Color3.fromRGB(196, 176, 124)
 	end
 	toast.Parent = list
 	activeToasts += 1
@@ -208,14 +208,14 @@ local function onMatchEvent(kind: string, payload: any)
 		if phase == "Match" then
 			local team = player:GetAttribute("Team")
 			if team == "Variant" then
-				showBanner("DESTRUA A CIDADE!", "Sobreviva até o tempo acabar.", MatchConfig.TeamColors.Variant, 3)
+				showBanner("DESTRUA A CIDADE", "Sobreviva até o tempo acabar.", MatchConfig.TeamColors.Variant, 3)
 			elseif team == "Hero" then
-				showBanner("PROTEJA A CIDADE!", "Elimine todas as variantes.", MatchConfig.TeamColors.Hero, 3)
+				showBanner("PROTEJA A CIDADE", "Elimine todas as variantes.", MatchConfig.TeamColors.Hero, 3)
 			else
-				showBanner("PARTIDA COMEÇOU", "Assista pelo telão da praça.", nil, 3)
+				showBanner("PARTIDA COMEÇOU", "Acompanhe pelo telão do lobby.", nil, 3)
 			end
 		elseif phase == "Intermission" then
-			showBanner("INTERVALO", "A próxima partida já vai começar.", nil, 2)
+			showBanner("INTERVALO", "A próxima partida começa em instantes.", nil, 2)
 		end
 	elseif kind == "Draft" then
 		local team = player:GetAttribute("Team")
@@ -230,7 +230,7 @@ local function onMatchEvent(kind: string, payload: any)
 		end
 	elseif kind == "Result" then
 		local winner = payload.winner
-		local title = if winner == "Hero" then "HERÓIS VENCERAM!" elseif winner == "Variant" then "VARIANTES VENCERAM!" else "FIM DE PARTIDA"
+		local title = if winner == "Hero" then "HERÓIS VENCERAM" elseif winner == "Variant" then "VARIANTES VENCERAM" else "FIM DE PARTIDA"
 		local color = if winner then (MatchConfig.TeamColors :: any)[winner] else nil
 		local earned = 0
 		if type(payload.players) == "table" then
@@ -240,7 +240,7 @@ local function onMatchEvent(kind: string, payload: any)
 				end
 			end
 		end
-		local subtitle = if earned > 0 then `+{Format.credits(earned)}` else "Obrigado por jogar!"
+		local subtitle = if earned > 0 then `+{Format.credits(earned)}` else "Obrigado por jogar."
 		showBanner(title, subtitle, color, MatchConfig.ResultSeconds - 1)
 	end
 end

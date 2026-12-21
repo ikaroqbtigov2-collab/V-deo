@@ -113,11 +113,11 @@ local function buildMap()
 			label.Size = UDim2.fromScale(0.3, 0.07)
 			label.Text = CityLayout.Regions[id].name
 			label.TextScaled = true
-			label.Font = Enum.Font.GothamBlack
+			label.Font = Enum.Font.GothamMedium
 			label.TextColor3 = Color3.new(1, 1, 1)
 			label.ZIndex = 3
 			local stroke = Instance.new("UIStroke")
-			stroke.Thickness = 1.5
+			stroke.Thickness = 1
 			stroke.Color = Color3.fromRGB(12, 14, 20)
 			stroke.Parent = label
 			label.Visible = false
@@ -154,7 +154,7 @@ local function updateMap()
 	for id, list in cells do
 		local blink = alerting and id == region and on
 		for _, cell in list do
-			cell.BackgroundColor3 = if blink then Color3.fromRGB(230, 40, 45) else cell:GetAttribute("BaseColor") :: Color3
+			cell.BackgroundColor3 = if blink then Color3.fromRGB(170, 40, 45) else cell:GetAttribute("BaseColor") :: Color3
 		end
 	end
 	local title = find("MapTitle") :: TextLabel
