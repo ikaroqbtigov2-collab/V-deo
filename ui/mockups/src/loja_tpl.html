@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Loja e inventário</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&amp;family=Montserrat:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.bg{background-image:url(/_blob/940673399027f8cfa1ddab283f3854a5);background-size:cover;background-position:center}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</helmet>
+<div class="bg" style="width: 1280px; height: 720px; position: relative; overflow: hidden; font-family: Montserrat, sans-serif; color: #ECEAE4">
+<div style="position: absolute; inset: 0; background: rgba(8,9,12,0.74)"></div>
+<section style="position: absolute; left: 80px; top: 40px; width: 1120px; height: 640px; box-sizing: border-box; background: rgba(18,20,24,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; display: flex; flex-direction: column">
+<header style="height: 60px; flex-shrink: 0; box-sizing: border-box; padding: 0 12px 0 24px; display: flex; align-items: center; gap: 24px; border-bottom: 1px solid rgba(255,255,255,0.1)">
+<h1 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 500; font-size: 26px; letter-spacing: 2px; min-width: 132px">{{ title }}</h1>
+<div style="display: flex; gap: 4px; height: 60px">
+<button onClick="{{ goH }}" style="{{ tabH }}">HERÓIS</button>
+<button onClick="{{ goV }}" style="{{ tabV }}">VARIANTES</button>
+</div>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 12px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 20px">{{ credits }}</span></div>
+<button onClick="{{ toOther }}" style="all: unset; cursor: pointer; height: 44px; padding: 0 16px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; gap: 8px; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h16v12H4z"/><path d="M8 8V5h8v3"/><path d="M4 13h16"/></svg>{{ otherLabel }}</button>
+<button aria-label="Fechar" style="all: unset; cursor: pointer; width: 44px; height: 44px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 20px">X</button>
+</header>
+<div style="flex-grow: 1; display: flex; gap: 18px; padding: 18px; box-sizing: border-box; min-height: 0">
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+
+<sc-if value="{{ isResumo }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ hasNotice }}" hint-placeholder-val="{{ false }}">
+<div style="height: 40px; flex-shrink: 0; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-left: 2px solid #C4B07C; background: rgba(196,176,124,0.07); font-size: 12.5px; color: #CFCBBF"><svg class="ic" viewBox="0 0 24 24" style="color: #C4B07C; flex-shrink: 0"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>{{ notice }}</div>
+</sc-if>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: start">
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="8">
+<button onClick="{{ c.pick }}" style="{{ c.box }}">
+<div style="height: 84px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 2px">
+<div style="{{ c.head }}"></div>
+<div style="display: flex"><div style="{{ c.arm }}"></div><div style="{{ c.bodyC }}"></div><div style="{{ c.arm }}"></div></div>
+<div style="display: flex"><div style="{{ c.leg }}"></div><div style="{{ c.leg }}"></div></div>
+</div>
+<span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">{{ c.nm }}</span><span style="font-size: 11px; color: #9A9CA2">{{ c.tag }}</span></span>
+<sc-if value="{{ c.price }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="{{ c.stStyle }}">{{ c.st }}</span></span></sc-if>
+<sc-if value="{{ c.noprice }}" hint-placeholder-val="{{ true }}"><span style="{{ c.stStyle }}">{{ c.st }}</span></sc-if>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDet }}" hint-placeholder-val="{{ false }}">
+<div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 14px">
+<button onClick="{{ back }}" style="all: unset; cursor: pointer; height: 44px; padding: 0 14px 0 10px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; gap: 6px; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>VOLTAR</button>
+<span style="font-family: Oswald, sans-serif; font-size: 20px; letter-spacing: 1px">GOLPES DE {{ nm }}</span>
+<span style="margin-left: auto; display: flex; align-items: baseline; gap: 6px; font-size: 11px; letter-spacing: 1.5px; color: #9A9CA2">VIDA <span style="font-family: Oswald, sans-serif; font-size: 20px; letter-spacing: 0; color: #ECEAE4">{{ hp }}</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ moves }}" as="m" hint-placeholder-count="4">
+<div style="height: 96px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 16px; background: #1B1D23; border: 1px solid rgba(255,255,255,0.1); border-radius: 3px">
+<div style="{{ m.slot }}"><span style="{{ m.numStyle }}">{{ m.num }}</span><span style="position: absolute; right: 7px; top: 6px; font-family: Oswald, sans-serif; font-size: 13px; color: #9A9CA2">{{ m.key }}</span></div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<span style="display: flex; align-items: center; gap: 10px"><span style="font-family: Oswald, sans-serif; font-size: 19px; letter-spacing: 0.5px">{{ m.nm }}</span><span style="font-size: 10px; letter-spacing: 1.5px; font-weight: 700; color: #C4B07C; border: 1px solid rgba(196,176,124,0.5); border-radius: 2px; padding: 2px 6px">{{ m.kind }}</span></span>
+<span style="font-size: 12.5px; line-height: 18px; color: #B8BAC0">{{ m.why }}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSkins }}" hint-placeholder-val="{{ false }}">
+<div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 14px">
+<button onClick="{{ back }}" style="all: unset; cursor: pointer; height: 44px; padding: 0 14px 0 10px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; gap: 6px; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>VOLTAR</button>
+<span style="font-family: Oswald, sans-serif; font-size: 20px; letter-spacing: 1px">VISUAIS DE {{ nm }}</span>
+<span style="margin-left: auto; font-size: 12px; color: #9A9CA2">{{ skinCount }}</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start">
+<sc-for list="{{ skinCards }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.pick }}" style="{{ k.box }}">
+<div style="height: 92px; flex-shrink: 0; display: flex; gap: 3px; border-radius: 2px; overflow: hidden"><div style="{{ k.sw0 }}"></div><div style="{{ k.sw1 }}"></div><div style="{{ k.sw2 }}"></div></div>
+<span style="{{ k.rarStyle }}">{{ k.rar }}</span>
+<span style="font-family: Oswald, sans-serif; font-size: 19px; line-height: 22px">{{ k.nm }}</span>
+<span style="font-size: 11.5px; line-height: 16px; color: #9A9CA2; flex-grow: 1">{{ k.theme }}</span>
+<sc-if value="{{ k.price }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="{{ k.stStyle }}">{{ k.st }}</span></span></sc-if>
+<sc-if value="{{ k.noprice }}" hint-placeholder-val="{{ true }}"><span style="{{ k.stStyle }}">{{ k.st }}</span></sc-if>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{ noSkins }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px dashed rgba(255,255,255,0.18); border-radius: 3px; font-size: 12.5px; color: #B8BAC0">Você ainda não tem visuais para este personagem.<button onClick="{{ goShop }}" style="all: unset; cursor: pointer; margin-left: auto; height: 44px; padding: 0 16px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(196,176,124,0.6); display: flex; align-items: center; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px; color: #ECEAE4">VER NA LOJA</button></div>
+</sc-if>
+</sc-if>
+</div>
+
+<aside style="width: 400px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; background: #1B1D23; border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 14px; box-sizing: border-box">
+<div style="height: 236px; flex-shrink: 0; position: relative; border-radius: 2px; overflow: hidden; background: radial-gradient(ellipse at 50% 85%, #34373F 0%, #1E2026 55%, #16171B 100%); perspective: 900px">
+<div style="position: absolute; left: 50%; top: 86%; width: 200px; height: 34px; margin-left: -100px; margin-top: -17px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.55), rgba(0,0,0,0) 70%)"></div>
+<div style="{{ rigStyle }}">
+<sc-for list="{{ faces }}" as="f" hint-placeholder-count="0"><div style="{{ f.style }}"></div></sc-for>
+</div>
+<span style="position: absolute; left: 12px; top: 10px; font-size: 10px; letter-spacing: 1.5px; color: #6E7178">ARRASTE PARA GIRAR</span>
+<button aria-label="Girar para a esquerda" onClick="{{ rotL }}" style="all: unset; cursor: pointer; position: absolute; left: 8px; bottom: 8px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 3px; background: rgba(15,17,22,0.7); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24"><path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/></svg></button>
+<button aria-label="Girar para a direita" onClick="{{ rotR }}" style="all: unset; cursor: pointer; position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 3px; background: rgba(15,17,22,0.7); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24"><path d="M15 7h5V2"/><path d="M19.5 7A8 8 0 1 0 20 13"/></svg></button>
+</div>
+<span style="{{ teamStyle }}">{{ teamLine }}</span>
+<span style="font-family: Oswald, sans-serif; font-size: 30px; font-weight: 500; line-height: 32px; margin-top: -4px">{{ nm }}</span>
+<span style="font-size: 13px; line-height: 19px; color: #B8BAC0">{{ desc }}</span>
+<sc-if value="{{ hasSkinLine }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #C4B07C">{{ skinLine }}</span></sc-if>
+<div style="margin-top: auto; display: flex; gap: 8px">
+<button onClick="{{ openDet }}" style="{{ detBtn }}"><svg class="ic" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>MAIS DETALHES</button>
+<button onClick="{{ openSkins }}" style="{{ skinBtn }}"><svg class="ic" viewBox="0 0 24 24"><path d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 1.5-2.3 2-4 2s-3-.5-4-2z"/></svg>SKINS</button>
+</div>
+<button onClick="{{ actClick }}" style="{{ actStyle }}"><span style="font-family: Oswald, sans-serif; font-size: 17px; letter-spacing: 1px">{{ act.label }}</span><span style="{{ actSub }}">{{ act.sub }}</span></button>
+</aside>
+</div>
+</section>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ closeToast }}" style="all: unset; cursor: pointer; position: absolute; left: 50%; top: 56px; transform: translateX(-50%); height: 44px; padding: 0 18px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: rgba(15,17,22,0.95); border: 1px solid rgba(196,176,124,0.6); border-radius: 3px; font-size: 13px; font-weight: 600"><svg class="ic" viewBox="0 0 24 24" style="color: #C4B07C"><path d="M5 12l5 5 9-10"/></svg>{{ toast }}</button>
+</sc-if>
+
+<sc-if value="{{ showConfirm }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(6,7,9,0.7); display: flex; align-items: center; justify-content: center">
+<div style="width: 420px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 10px; background: #1B1D23; border: 1px solid rgba(255,255,255,0.16); border-radius: 4px">
+<span style="font-size: 11px; letter-spacing: 1.5px; font-weight: 700; color: #9A9CA2">{{ cfWhat }}</span>
+<span style="font-family: Oswald, sans-serif; font-size: 26px; font-weight: 500">{{ cfTitle }}</span>
+<span style="display: flex; align-items: center; gap: 8px; margin-top: 4px"><span style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 10px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 22px">{{ cfPrice }}</span><span style="font-size: 12px; color: #9A9CA2; margin-left: 6px">{{ cfLeft }}</span></span>
+<div style="display: flex; gap: 8px; margin-top: 12px">
+<button onClick="{{ cancel }}" style="all: unset; cursor: pointer; flex: 1; height: 48px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 16px; letter-spacing: 1px">CANCELAR</button>
+<button onClick="{{ doBuy }}" style="all: unset; cursor: pointer; flex: 1; height: 48px; box-sizing: border-box; border-radius: 3px; background: #C4B07C; color: #15161A; display: flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 16px; letter-spacing: 1px">CONFIRMAR</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='__PROPS__'>
+__LOGIC__
+</script>
+</body>
+</html>

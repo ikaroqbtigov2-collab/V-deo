@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Loja</title>
+<title>Loja e inventário</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -13,37 +13,285 @@
 <style>
 body{margin:0}
 .bg{background-image:url(/_blob/940673399027f8cfa1ddab283f3854a5);background-size:cover;background-position:center}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </helmet>
 <div class="bg" style="width: 1280px; height: 720px; position: relative; overflow: hidden; font-family: Montserrat, sans-serif; color: #ECEAE4">
-<div style="position: absolute; inset: 0; background: rgba(8,9,12,0.72)"></div>
-<section style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 1000px; height: 580px; box-sizing: border-box; background: rgba(18,20,24,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; display: flex; flex-direction: column">
-<header style="height: 64px; box-sizing: border-box; padding: 0 16px 0 24px; display: flex; align-items: center; gap: 28px; border-bottom: 1px solid rgba(255,255,255,0.1)">
-<h1 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 500; font-size: 26px; letter-spacing: 2px">LOJA</h1>
-<div style="display: flex; gap: 4px; height: 64px">
-<button style="all: unset; cursor: pointer; padding: 0 14px; display: flex; align-items: center; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px; border-bottom: 2px solid #C4B07C">HERÓIS</button>
-<button style="all: unset; cursor: pointer; padding: 0 14px; display: flex; align-items: center; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px; color: #9A9CA2">VISUAIS</button>
+<div style="position: absolute; inset: 0; background: rgba(8,9,12,0.74)"></div>
+<section style="position: absolute; left: 80px; top: 40px; width: 1120px; height: 640px; box-sizing: border-box; background: rgba(18,20,24,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; display: flex; flex-direction: column">
+<header style="height: 60px; flex-shrink: 0; box-sizing: border-box; padding: 0 12px 0 24px; display: flex; align-items: center; gap: 24px; border-bottom: 1px solid rgba(255,255,255,0.1)">
+<h1 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 500; font-size: 26px; letter-spacing: 2px; min-width: 132px">{{ title }}</h1>
+<div style="display: flex; gap: 4px; height: 60px">
+<button onClick="{{ goH }}" style="{{ tabH }}">HERÓIS</button>
+<button onClick="{{ goV }}" style="{{ tabV }}">VARIANTES</button>
 </div>
-<div style="margin-left: auto; display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 12px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 20px">1.250</span></div>
-<button aria-label="Fechar" style="all: unset; cursor: pointer; width: 44px; height: 44px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 20px">X</button>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 12px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 20px">{{ credits }}</span></div>
+<button onClick="{{ toOther }}" style="all: unset; cursor: pointer; height: 44px; padding: 0 16px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; gap: 8px; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h16v12H4z"/><path d="M8 8V5h8v3"/><path d="M4 13h16"/></svg>{{ otherLabel }}</button>
+<button aria-label="Fechar" style="all: unset; cursor: pointer; width: 44px; height: 44px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 20px">X</button>
 </header>
-<div style="flex-grow: 1; display: flex; gap: 20px; padding: 20px 24px; box-sizing: border-box; min-height: 0">
-<div style="flex-grow: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: start"><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">NOVATO</span><span style="font-size: 11px; color: #9A9CA2">Voo</span></span><span style="font-family: Oswald, sans-serif; font-size: 15px; color: #9A9CA2">COMPRADO</span></button><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">DISPARO</span><span style="font-size: 11px; color: #9A9CA2">Velocidade</span></span><span style="font-family: Oswald, sans-serif; font-size: 15px; color: #C4B07C">EQUIPADO</span></button><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 2px solid #C4B07C; border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">COTOVIA</span><span style="font-size: 11px; color: #9A9CA2">Vento</span></span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 15px">1.500</span></span></button><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">GANCHO</span><span style="font-size: 11px; color: #9A9CA2">Cabos</span></span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 15px">2.000</span></span></button><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">BALUARTE</span><span style="font-size: 11px; color: #9A9CA2">Defesa</span></span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 15px">3.500</span></span></button><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">VOLT</span><span style="font-size: 11px; color: #9A9CA2">Elétrico</span></span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 15px">4.500</span></span></button><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">SOCORRO</span><span style="font-size: 11px; color: #9A9CA2">Suporte</span></span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 15px">5.000</span></span></button><button style="all: unset; cursor: pointer; height: 150px; box-sizing: border-box; background: #1B1D23; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between"><div style="height: 70px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; align-items: flex-end; justify-content: center"><div style="width: 28px; height: 56px; background: #3A3E46; border-radius: 2px 2px 0 0"></div></div><span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">TITÃ</span><span style="font-size: 11px; color: #9A9CA2">Força</span></span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 15px">7.500</span></span></button></div>
-<aside style="width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; background: #1B1D23; border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 16px; box-sizing: border-box">
-<span style="font-size: 11px; letter-spacing: 1.5px; color: #8FB0D8">HERÓI · VENTO</span>
-<span style="font-family: Oswald, sans-serif; font-size: 30px; font-weight: 500; line-height: 32px">COTOVIA</span>
-<span style="font-size: 13px; line-height: 19px; color: #B8BAC0">Domina o vento entre os prédios e ataca de cima.</span>
-<div style="margin-top: 4px"><div style="display: flex; align-items: center; gap: 10px; height: 34px; border-bottom: 1px solid rgba(255,255,255,0.08)"><span style="width: 22px; font-family: Oswald, sans-serif; font-size: 18px; color: #ECEAE4">1</span><span style="font-size: 13px; font-weight: 600; flex-grow: 1">Mergulho</span><span style="font-size: 11px; color: #9A9CA2">Q</span></div><div style="display: flex; align-items: center; gap: 10px; height: 34px; border-bottom: 1px solid rgba(255,255,255,0.08)"><span style="width: 22px; font-family: Oswald, sans-serif; font-size: 18px; color: #ECEAE4">2</span><span style="font-size: 13px; font-weight: 600; flex-grow: 1">Rajada de vento</span><span style="font-size: 11px; color: #9A9CA2">E</span></div><div style="display: flex; align-items: center; gap: 10px; height: 34px; border-bottom: 1px solid rgba(255,255,255,0.08)"><span style="width: 22px; font-family: Oswald, sans-serif; font-size: 18px; color: #ECEAE4">3</span><span style="font-size: 13px; font-weight: 600; flex-grow: 1">Esquiva aérea</span><span style="font-size: 11px; color: #9A9CA2">R</span></div><div style="display: flex; align-items: center; gap: 10px; height: 34px; border-bottom: 1px solid rgba(255,255,255,0.08)"><span style="width: 22px; font-family: Oswald, sans-serif; font-size: 18px; color: #C4B07C">4</span><span style="font-size: 13px; font-weight: 600; flex-grow: 1">Olho do Furacão</span><span style="font-size: 11px; color: #9A9CA2">G</span></div></div>
-<button style="all: unset; margin-top: auto; height: 52px; border-radius: 3px; background: #2A2C32; border: 1px solid rgba(255,255,255,0.14); display: flex; flex-direction: column; align-items: center; justify-content: center"><span style="font-family: Oswald, sans-serif; font-size: 17px; letter-spacing: 1px">COMPRAR · 1.500</span><span style="font-size: 11px; color: #D88A8C">Faltam 250 créditos</span></button>
+<div style="flex-grow: 1; display: flex; gap: 18px; padding: 18px; box-sizing: border-box; min-height: 0">
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+
+<sc-if value="{{ isResumo }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ hasNotice }}" hint-placeholder-val="{{ false }}">
+<div style="height: 40px; flex-shrink: 0; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-left: 2px solid #C4B07C; background: rgba(196,176,124,0.07); font-size: 12.5px; color: #CFCBBF"><svg class="ic" viewBox="0 0 24 24" style="color: #C4B07C; flex-shrink: 0"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>{{ notice }}</div>
+</sc-if>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: start">
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="8">
+<button onClick="{{ c.pick }}" style="{{ c.box }}">
+<div style="height: 84px; border-radius: 2px; background: linear-gradient(180deg, #2A2D34, #1F2127); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 2px">
+<div style="{{ c.head }}"></div>
+<div style="display: flex"><div style="{{ c.arm }}"></div><div style="{{ c.bodyC }}"></div><div style="{{ c.arm }}"></div></div>
+<div style="display: flex"><div style="{{ c.leg }}"></div><div style="{{ c.leg }}"></div></div>
+</div>
+<span style="display: flex; flex-direction: column"><span style="font-family: Oswald, sans-serif; font-size: 18px; letter-spacing: 0.5px">{{ c.nm }}</span><span style="font-size: 11px; color: #9A9CA2">{{ c.tag }}</span></span>
+<sc-if value="{{ c.price }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="{{ c.stStyle }}">{{ c.st }}</span></span></sc-if>
+<sc-if value="{{ c.noprice }}" hint-placeholder-val="{{ true }}"><span style="{{ c.stStyle }}">{{ c.st }}</span></sc-if>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDet }}" hint-placeholder-val="{{ false }}">
+<div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 14px">
+<button onClick="{{ back }}" style="all: unset; cursor: pointer; height: 44px; padding: 0 14px 0 10px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; gap: 6px; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>VOLTAR</button>
+<span style="font-family: Oswald, sans-serif; font-size: 20px; letter-spacing: 1px">GOLPES DE {{ nm }}</span>
+<span style="margin-left: auto; display: flex; align-items: baseline; gap: 6px; font-size: 11px; letter-spacing: 1.5px; color: #9A9CA2">VIDA <span style="font-family: Oswald, sans-serif; font-size: 20px; letter-spacing: 0; color: #ECEAE4">{{ hp }}</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ moves }}" as="m" hint-placeholder-count="4">
+<div style="height: 96px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 16px; background: #1B1D23; border: 1px solid rgba(255,255,255,0.1); border-radius: 3px">
+<div style="{{ m.slot }}"><span style="{{ m.numStyle }}">{{ m.num }}</span><span style="position: absolute; right: 7px; top: 6px; font-family: Oswald, sans-serif; font-size: 13px; color: #9A9CA2">{{ m.key }}</span></div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<span style="display: flex; align-items: center; gap: 10px"><span style="font-family: Oswald, sans-serif; font-size: 19px; letter-spacing: 0.5px">{{ m.nm }}</span><span style="font-size: 10px; letter-spacing: 1.5px; font-weight: 700; color: #C4B07C; border: 1px solid rgba(196,176,124,0.5); border-radius: 2px; padding: 2px 6px">{{ m.kind }}</span></span>
+<span style="font-size: 12.5px; line-height: 18px; color: #B8BAC0">{{ m.why }}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSkins }}" hint-placeholder-val="{{ false }}">
+<div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 14px">
+<button onClick="{{ back }}" style="all: unset; cursor: pointer; height: 44px; padding: 0 14px 0 10px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; gap: 6px; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>VOLTAR</button>
+<span style="font-family: Oswald, sans-serif; font-size: 20px; letter-spacing: 1px">VISUAIS DE {{ nm }}</span>
+<span style="margin-left: auto; font-size: 12px; color: #9A9CA2">{{ skinCount }}</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start">
+<sc-for list="{{ skinCards }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.pick }}" style="{{ k.box }}">
+<div style="height: 92px; flex-shrink: 0; display: flex; gap: 3px; border-radius: 2px; overflow: hidden"><div style="{{ k.sw0 }}"></div><div style="{{ k.sw1 }}"></div><div style="{{ k.sw2 }}"></div></div>
+<span style="{{ k.rarStyle }}">{{ k.rar }}</span>
+<span style="font-family: Oswald, sans-serif; font-size: 19px; line-height: 22px">{{ k.nm }}</span>
+<span style="font-size: 11.5px; line-height: 16px; color: #9A9CA2; flex-grow: 1">{{ k.theme }}</span>
+<sc-if value="{{ k.price }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.3px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 8px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="{{ k.stStyle }}">{{ k.st }}</span></span></sc-if>
+<sc-if value="{{ k.noprice }}" hint-placeholder-val="{{ true }}"><span style="{{ k.stStyle }}">{{ k.st }}</span></sc-if>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{ noSkins }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px dashed rgba(255,255,255,0.18); border-radius: 3px; font-size: 12.5px; color: #B8BAC0">Você ainda não tem visuais para este personagem.<button onClick="{{ goShop }}" style="all: unset; cursor: pointer; margin-left: auto; height: 44px; padding: 0 16px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(196,176,124,0.6); display: flex; align-items: center; font-family: Oswald, sans-serif; font-size: 15px; letter-spacing: 1px; color: #ECEAE4">VER NA LOJA</button></div>
+</sc-if>
+</sc-if>
+</div>
+
+<aside style="width: 400px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; background: #1B1D23; border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 14px; box-sizing: border-box">
+<div style="height: 236px; flex-shrink: 0; position: relative; border-radius: 2px; overflow: hidden; background: radial-gradient(ellipse at 50% 85%, #34373F 0%, #1E2026 55%, #16171B 100%); perspective: 900px">
+<div style="position: absolute; left: 50%; top: 86%; width: 200px; height: 34px; margin-left: -100px; margin-top: -17px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.55), rgba(0,0,0,0) 70%)"></div>
+<div style="{{ rigStyle }}">
+<sc-for list="{{ faces }}" as="f" hint-placeholder-count="0"><div style="{{ f.style }}"></div></sc-for>
+</div>
+<span style="position: absolute; left: 12px; top: 10px; font-size: 10px; letter-spacing: 1.5px; color: #6E7178">ARRASTE PARA GIRAR</span>
+<button aria-label="Girar para a esquerda" onClick="{{ rotL }}" style="all: unset; cursor: pointer; position: absolute; left: 8px; bottom: 8px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 3px; background: rgba(15,17,22,0.7); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24"><path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/></svg></button>
+<button aria-label="Girar para a direita" onClick="{{ rotR }}" style="all: unset; cursor: pointer; position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 3px; background: rgba(15,17,22,0.7); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24"><path d="M15 7h5V2"/><path d="M19.5 7A8 8 0 1 0 20 13"/></svg></button>
+</div>
+<span style="{{ teamStyle }}">{{ teamLine }}</span>
+<span style="font-family: Oswald, sans-serif; font-size: 30px; font-weight: 500; line-height: 32px; margin-top: -4px">{{ nm }}</span>
+<span style="font-size: 13px; line-height: 19px; color: #B8BAC0">{{ desc }}</span>
+<sc-if value="{{ hasSkinLine }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #C4B07C">{{ skinLine }}</span></sc-if>
+<div style="margin-top: auto; display: flex; gap: 8px">
+<button onClick="{{ openDet }}" style="{{ detBtn }}"><svg class="ic" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>MAIS DETALHES</button>
+<button onClick="{{ openSkins }}" style="{{ skinBtn }}"><svg class="ic" viewBox="0 0 24 24"><path d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 1.5-2.3 2-4 2s-3-.5-4-2z"/></svg>SKINS</button>
+</div>
+<button onClick="{{ actClick }}" style="{{ actStyle }}"><span style="font-family: Oswald, sans-serif; font-size: 17px; letter-spacing: 1px">{{ act.label }}</span><span style="{{ actSub }}">{{ act.sub }}</span></button>
 </aside>
 </div>
 </section>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ closeToast }}" style="all: unset; cursor: pointer; position: absolute; left: 50%; top: 56px; transform: translateX(-50%); height: 44px; padding: 0 18px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: rgba(15,17,22,0.95); border: 1px solid rgba(196,176,124,0.6); border-radius: 3px; font-size: 13px; font-weight: 600"><svg class="ic" viewBox="0 0 24 24" style="color: #C4B07C"><path d="M5 12l5 5 9-10"/></svg>{{ toast }}</button>
+</sc-if>
+
+<sc-if value="{{ showConfirm }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(6,7,9,0.7); display: flex; align-items: center; justify-content: center">
+<div style="width: 420px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 10px; background: #1B1D23; border: 1px solid rgba(255,255,255,0.16); border-radius: 4px">
+<span style="font-size: 11px; letter-spacing: 1.5px; font-weight: 700; color: #9A9CA2">{{ cfWhat }}</span>
+<span style="font-family: Oswald, sans-serif; font-size: 26px; font-weight: 500">{{ cfTitle }}</span>
+<span style="display: flex; align-items: center; gap: 8px; margin-top: 4px"><span style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #C4B07C; font-family: Oswald, sans-serif; font-size: 10px; color: #C4B07C; display: flex; align-items: center; justify-content: center">C</span><span style="font-family: Oswald, sans-serif; font-size: 22px">{{ cfPrice }}</span><span style="font-size: 12px; color: #9A9CA2; margin-left: 6px">{{ cfLeft }}</span></span>
+<div style="display: flex; gap: 8px; margin-top: 12px">
+<button onClick="{{ cancel }}" style="all: unset; cursor: pointer; flex: 1; height: 48px; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 16px; letter-spacing: 1px">CANCELAR</button>
+<button onClick="{{ doBuy }}" style="all: unset; cursor: pointer; flex: 1; height: 48px; box-sizing: border-box; border-radius: 3px; background: #C4B07C; color: #15161A; display: flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 16px; letter-spacing: 1px">CONFIRMAR</button>
+</div>
+</div>
+</div>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
-class Component extends DCLogic {
-renderVals() { return {}; }
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 720}, "mode": {"editor": "enum", "options": ["loja", "inv"], "default": "loja"}, "tab": {"editor": "enum", "options": ["herois", "variantes"], "default": "herois"}, "sel": {"editor": "text", "default": ""}, "view": {"editor": "enum", "options": ["resumo", "detalhes", "skins"], "default": "resumo"}, "skin": {"editor": "text", "default": ""}, "confirm": {"editor": "text", "default": ""}}'>
+const DATA = {"chars": [{"id": "Rookie", "nm": "Novato", "desc": "Recém-chegado à cidade, voa rápido e não desiste nunca.", "team": "Hero", "price": 0, "hp": 650, "pal": ["#3478DC", "#F5F5F5", "#FFCD3C"], "moves": [{"k": "Q", "n": "Soco avante", "kind": "dash"}, {"k": "E", "n": "Subida rápida", "kind": "dash"}, {"k": "R", "n": "Guarda", "kind": "shield"}, {"k": "G", "n": "Última Força", "kind": "status"}]}, {"id": "Dash", "nm": "Disparo", "desc": "A pessoa mais rápida do bairro. Corre pelas paredes atrás de quem voa.", "team": "Hero", "price": 0, "hp": 600, "pal": ["#FFAA28", "#282830", "#FFF078"], "moves": [{"k": "Q", "n": "Corrida", "kind": "dash"}, {"k": "E", "n": "Rasteira", "kind": "dash"}, {"k": "R", "n": "Chute giratório", "kind": "area"}, {"k": "G", "n": "Mil Passos", "kind": "dash"}]}, {"id": "Skylark", "nm": "Cotovia", "desc": "Domina o vento entre os prédios e ataca de cima.", "team": "Hero", "price": 1500, "hp": 580, "pal": ["#78D2C8", "#FAFAF0", "#3C6EA0"], "moves": [{"k": "Q", "n": "Mergulho", "kind": "dash"}, {"k": "E", "n": "Rajada de vento", "kind": "projectile"}, {"k": "R", "n": "Esquiva aérea", "kind": "dash"}, {"k": "G", "n": "Olho do Furacão", "kind": "pull"}]}, {"id": "Hook", "nm": "Gancho", "desc": "Atravessa a cidade pendurado em cabos de aço.", "team": "Hero", "price": 2000, "hp": 620, "pal": ["#5A5A64", "#E6463C", "#FADC50"], "moves": [{"k": "Q", "n": "Gancho", "kind": "projectile"}, {"k": "E", "n": "Puxar inimigo", "kind": "pull"}, {"k": "R", "n": "Chute de balanço", "kind": "dash"}, {"k": "G", "n": "Teia de Cabos", "kind": "area"}]}, {"id": "Bastion", "nm": "Baluarte", "desc": "Escudo vivo do time. Segura a variante enquanto os outros batem.", "team": "Hero", "price": 3500, "hp": 850, "pal": ["#468C5A", "#DCD2B4", "#C8A03C"], "moves": [{"k": "Q", "n": "Escudo", "kind": "shield"}, {"k": "E", "n": "Empurrão", "kind": "area"}, {"k": "R", "n": "Provocar", "kind": "status"}, {"k": "G", "n": "Fortaleza", "kind": "shield"}]}, {"id": "Volt", "nm": "Volt", "desc": "Carrega a energia da rede elétrica da cidade.", "team": "Hero", "price": 4500, "hp": 600, "pal": ["#28325A", "#FFE132", "#78DCFF"], "moves": [{"k": "Q", "n": "Raio", "kind": "projectile"}, {"k": "E", "n": "Teleporte curto", "kind": "dash"}, {"k": "R", "n": "Campo elétrico", "kind": "area"}, {"k": "G", "n": "Tempestade", "kind": "area"}]}, {"id": "Medic", "nm": "Socorro", "desc": "Socorrista voadora. Mantém o time de pé.", "team": "Hero", "price": 5000, "hp": 600, "pal": ["#F5F5F5", "#E63C50", "#6EC88C"], "moves": [{"k": "Q", "n": "Cura em alvo", "kind": "status"}, {"k": "E", "n": "Barreira", "kind": "shield"}, {"k": "R", "n": "Impulso", "kind": "status"}, {"k": "G", "n": "Resgate", "kind": "status"}]}, {"id": "Titan", "nm": "Titã", "desc": "Força bruta a favor da cidade. Ergue o que estiver na frente.", "team": "Hero", "price": 7500, "hp": 900, "pal": ["#825A3C", "#3C466E", "#F0BE46"], "moves": [{"k": "Q", "n": "Salto enorme", "kind": "dash"}, {"k": "E", "n": "Erguer objeto", "kind": "projectile"}, {"k": "R", "n": "Terremoto", "kind": "area"}, {"k": "G", "n": "Punho Colossal", "kind": "area"}]}, {"id": "Tyrant", "nm": "Tirano", "desc": "Quer a cidade de joelhos. Bom em tudo.", "team": "Variant", "price": null, "hp": 1000, "pal": ["#96141E", "#1E1E23", "#E6BE3C"], "moves": [{"k": "Q", "n": "Investida voadora", "kind": "dash"}, {"k": "E", "n": "Agarrar e arremessar", "kind": "pull"}, {"k": "R", "n": "Palma sônica", "kind": "area"}, {"k": "G", "n": "Queda Meteoro", "kind": "area"}]}, {"id": "Butcher", "nm": "Carniceiro", "desc": "Cada soco derruba uma parede.", "team": "Variant", "price": null, "hp": 1150, "pal": ["#6E281E", "#505055", "#C83C28"], "moves": [{"k": "Q", "n": "Soco carregado", "kind": "dash"}, {"k": "E", "n": "Arremessar carro", "kind": "projectile"}, {"k": "R", "n": "Pisão", "kind": "area"}, {"k": "G", "n": "Prédio Abaixo", "kind": "area"}]}, {"id": "Comet", "nm": "Cometa", "desc": "Some e aparece do outro lado da cidade.", "team": "Variant", "price": null, "hp": 800, "pal": ["#C81E3C", "#FF9628", "#FFF0C8"], "moves": [{"k": "Q", "n": "Rasante", "kind": "dash"}, {"k": "E", "n": "Golpes em sequência", "kind": "area"}, {"k": "R", "n": "Giro no ar", "kind": "area"}, {"k": "G", "n": "Barreira do Som", "kind": "dash"}]}, {"id": "Eclipse", "nm": "Eclipse", "desc": "Apaga a luz e puxa quem estiver perto.", "team": "Variant", "price": null, "hp": 900, "pal": ["#3C1446", "#141419", "#C81E32"], "moves": [{"k": "Q", "n": "Pulso sombrio", "kind": "projectile"}, {"k": "E", "n": "Puxão", "kind": "pull"}, {"k": "R", "n": "Zona lenta", "kind": "area"}, {"k": "G", "n": "Noite Total", "kind": "status"}]}, {"id": "Ember", "nm": "Brasa", "desc": "Deixa a rua quente por onde passa.", "team": "Variant", "price": null, "hp": 900, "pal": ["#D23214", "#321914", "#FFBE28"], "moves": [{"k": "Q", "n": "Raio dos olhos", "kind": "projectile"}, {"k": "E", "n": "Explosão curta", "kind": "area"}, {"k": "R", "n": "Rastro quente", "kind": "area"}, {"k": "G", "n": "Sol Caído", "kind": "area"}]}, {"id": "Warden", "nm": "Carcereiro", "desc": "Prende heróis em correntes e muralhas.", "team": "Variant", "price": null, "hp": 1100, "pal": ["#464B55", "#A01E23", "#B4B4BE"], "moves": [{"k": "Q", "n": "Corrente", "kind": "pull"}, {"k": "E", "n": "Muralha", "kind": "shield"}, {"k": "R", "n": "Contra-ataque", "kind": "status"}, {"k": "G", "n": "Prisão Aérea", "kind": "status"}]}, {"id": "Howl", "nm": "Uivo", "desc": "Um grito dele estoura todas as vidraças da rua.", "team": "Variant", "price": null, "hp": 850, "pal": ["#AA1E5A", "#282332", "#E6E6F0"], "moves": [{"k": "Q", "n": "Grito em cone", "kind": "area"}, {"k": "E", "n": "Eco", "kind": "projectile"}, {"k": "R", "n": "Salto sônico", "kind": "dash"}, {"k": "G", "n": "Vidro Quebrado", "kind": "area"}]}, {"id": "Mirror", "nm": "Reflexo", "desc": "Nunca se sabe qual é o verdadeiro.", "team": "Variant", "price": null, "hp": 850, "pal": ["#BE1E28", "#C8CDD7", "#5A5A6E"], "moves": [{"k": "Q", "n": "Cópia falsa", "kind": "status"}, {"k": "E", "n": "Troca de lugar", "kind": "dash"}, {"k": "R", "n": "Devolver golpe", "kind": "shield"}, {"k": "G", "n": "Três de Mim", "kind": "status"}]}], "skins": [{"id": "RookieNightShift", "owner": "Rookie", "nm": "Plantão Noturno", "theme": "Uniforme escuro de quem patrulha de madrugada", "rar": "Common", "pal": ["#1E2850", "#5A648C", "#FFDC5A"]}, {"id": "RookieComicStar", "owner": "Rookie", "nm": "Capa de Gibi", "theme": "Cores fortes de revista em quadrinhos de banca", "rar": "Rare", "pal": ["#DC2832", "#FADC3C", "#285AC8"]}, {"id": "DashTrackStar", "owner": "Dash", "nm": "Atleta de Pista", "theme": "Agasalho de corrida com faixas laterais", "rar": "Common", "pal": ["#1E965A", "#F5F5F5", "#143C28"]}, {"id": "DashNeonCourier", "owner": "Dash", "nm": "Entregador Neon", "theme": "Mochila de entrega e detalhes que brilham", "rar": "Rare", "pal": ["#1E1E28", "#00E6D2", "#FF3CAA"]}, {"id": "SkylarkSunrise", "owner": "Skylark", "nm": "Aurora", "theme": "Tons de nascer do sol sobre o porto", "rar": "Rare", "pal": ["#FF965A", "#FFE6AA", "#C85078"]}, {"id": "SkylarkStormFront", "owner": "Skylark", "nm": "Frente Fria", "theme": "Capa cinza de nuvem carregada", "rar": "Legendary", "pal": ["#5A6478", "#C8D2E1", "#3CAAFF"]}, {"id": "HookDockWorker", "owner": "Hook", "nm": "Estivador", "theme": "Macacão laranja do porto e cabo grosso", "rar": "Common", "pal": ["#F08228", "#3C4650", "#FAE65A"]}, {"id": "HookCableCar", "owner": "Hook", "nm": "Bondinho", "theme": "Inspirado nos bondinhos e cabos da cidade alta", "rar": "Rare", "pal": ["#C82828", "#F5EBD2", "#3C3C3C"]}, {"id": "BastionFirefighter", "owner": "Bastion", "nm": "Brigada", "theme": "Roupa de bombeiro com escudo de porta de caminhão", "rar": "Rare", "pal": ["#C8281E", "#FAD23C", "#3C3C3C"]}, {"id": "BastionMonument", "owner": "Bastion", "nm": "Monumento", "theme": "Pedra clara de estátua da praça central", "rar": "Legendary", "pal": ["#D2CDBE", "#969187", "#C8AA50"]}, {"id": "VoltSubstation", "owner": "Volt", "nm": "Subestação", "theme": "Placas de aviso e fios amarelos", "rar": "Common", "pal": ["#FAD228", "#28282D", "#F0F0F0"]}, {"id": "VoltBlueArc", "owner": "Volt", "nm": "Arco Azul", "theme": "Eletricidade fria e azul-clara", "rar": "Legendary", "pal": ["#143C8C", "#B4E6FF", "#FFFFFF"]}, {"id": "MedicNightRound", "owner": "Medic", "nm": "Ronda da Noite", "theme": "Jaleco azul-marinho de plantão", "rar": "Common", "pal": ["#283C6E", "#E6EBF5", "#E63C50"]}, {"id": "MedicFieldUnit", "owner": "Medic", "nm": "Equipe de Campo", "theme": "Colete verde com bolsos de resgate", "rar": "Rare", "pal": ["#468250", "#E6E1C8", "#F0F0F0"]}, {"id": "TitanConstruction", "owner": "Titan", "nm": "Canteiro", "theme": "Capacete, colete refletivo e luvas de obra", "rar": "Rare", "pal": ["#FAAA1E", "#3C4650", "#F0F0F0"]}, {"id": "TitanBronzeGiant", "owner": "Titan", "nm": "Gigante de Bronze", "theme": "Corpo de estátua de bronze polido", "rar": "Legendary", "pal": ["#AA6E32", "#6E4623", "#F0C878"]}, {"id": "TyrantCrimsonCrown", "owner": "Tyrant", "nm": "Coroa Rubra", "theme": "Manto vermelho com coroa de pontas", "rar": "Rare", "pal": ["#AA0A19", "#F0C846", "#1E191E"]}, {"id": "TyrantObsidian", "owner": "Tyrant", "nm": "Obsidiana", "theme": "Armadura negra com rachaduras vermelhas", "rar": "Legendary", "pal": ["#191419", "#463C46", "#E62828"]}, {"id": "ButcherScrapyard", "owner": "Butcher", "nm": "Ferro-Velho", "theme": "Placas de lata e pneus amarrados", "rar": "Common", "pal": ["#785A3C", "#5A5A5F", "#C83C28"]}, {"id": "ButcherWreckingBall", "owner": "Butcher", "nm": "Bola de Demolição", "theme": "Corrente pesada e capacete amassado", "rar": "Rare", "pal": ["#3C3C41", "#FAC81E", "#C8281E"]}, {"id": "CometRedline", "owner": "Comet", "nm": "Linha Vermelha", "theme": "Traje de corrida com listras de velocidade", "rar": "Common", "pal": ["#DC1428", "#1E1E23", "#FFFFFF"]}, {"id": "CometSolarFlare", "owner": "Comet", "nm": "Erupção Solar", "theme": "Laranja e dourado de cauda de cometa", "rar": "Legendary", "pal": ["#FF7814", "#FFDC5A", "#B41E1E"]}, {"id": "EclipseNewMoon", "owner": "Eclipse", "nm": "Lua Nova", "theme": "Roxo profundo com prata", "rar": "Rare", "pal": ["#321E5A", "#BEBED2", "#783CC8"]}, {"id": "EclipseBloodMoon", "owner": "Eclipse", "nm": "Lua de Sangue", "theme": "Preto com aro vermelho de eclipse", "rar": "Legendary", "pal": ["#190F14", "#96141E", "#FF6E3C"]}, {"id": "EmberCharcoal", "owner": "Ember", "nm": "Carvão", "theme": "Brasa escondida sob o carvão", "rar": "Common", "pal": ["#2D2828", "#6E1E14", "#FF781E"]}, {"id": "EmberBlueFlame", "owner": "Ember", "nm": "Chama Azul", "theme": "Fogo de maçarico, azul e branco", "rar": "Legendary", "pal": ["#1E3CA0", "#DCF0FF", "#FF9628"]}, {"id": "WardenRustIron", "owner": "Warden", "nm": "Ferro Enferrujado", "theme": "Correntes velhas e cadeados", "rar": "Common", "pal": ["#8C5032", "#46413C", "#BE3228"]}, {"id": "WardenHighSecurity", "owner": "Warden", "nm": "Segurança Máxima", "theme": "Armadura blindada branca e vermelha", "rar": "Rare", "pal": ["#E1E1E6", "#AA191E", "#323741"]}, {"id": "HowlStaticNoise", "owner": "Howl", "nm": "Chiado", "theme": "Listras de TV fora do ar", "rar": "Common", "pal": ["#6E6E78", "#1E1E23", "#E63C78"]}, {"id": "HowlSubwoofer", "owner": "Howl", "nm": "Grave Máximo", "theme": "Caixas de som no peito e luz pulsante", "rar": "Rare", "pal": ["#1E192D", "#DC2878", "#50DCFF"]}, {"id": "MirrorGlassHouse", "owner": "Mirror", "nm": "Casa de Vidro", "theme": "Placas espelhadas de prédio comercial", "rar": "Rare", "pal": ["#96BEDC", "#3C465A", "#C81E28"]}, {"id": "MirrorInverted", "owner": "Mirror", "nm": "Invertido", "theme": "Cores trocadas, como num negativo", "rar": "Legendary", "pal": ["#28D2C8", "#322D28", "#F0F0F0"]}]}
+;
+const TAG = {Rookie:'Voo',Dash:'Velocidade',Skylark:'Vento',Hook:'Cabos',Bastion:'Defesa',Volt:'Elétrico',Medic:'Suporte',Titan:'Força',Tyrant:'Completo',Butcher:'Força bruta',Comet:'Velocidade',Eclipse:'Sombra',Ember:'Fogo',Warden:'Controle',Howl:'Som',Mirror:'Ilusão'};
+const KIND = {
+  dash:['AVANÇO','Te joga para frente num instante. Serve para entrar e sair da briga.'],
+  projectile:['PROJÉTIL','Atira de longe. Acerta quem tenta fugir.'],
+  area:['ÁREA','Atinge todo mundo em volta de uma vez.'],
+  pull:['PUXÃO','Traz o alvo para perto de você.'],
+  shield:['DEFESA','Bloqueia ou reduz o dano que você recebe.'],
+  status:['EFEITO','Muda a luta: cura, prende ou fortalece.']
+};
+const RAR = {Common:['COMUM',600,'#9A9CA2'],Rare:['RARA',1500,'#8FB0D8'],Legendary:['LENDÁRIA',4000,'#C4B07C']};
+const BR = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1),16); const c=[n>>16,(n>>8)&255,n&255].map(x=>Math.max(0,Math.min(255,Math.round(x*f))));
+  return 'rgb('+c.join(',')+')';
 }
+function cuboid(out, x,y,z,w,h,d,col,decal) {
+  const base='position:absolute;left:50%;top:50%;box-sizing:border-box;border:1px solid rgba(0,0,0,0.28);';
+  const f=(W,H,rot,t,c)=>out.push({style: base+'width:'+W+'px;height:'+H+'px;margin-left:'+(-W/2)+'px;margin-top:'+(-H/2)+'px;background:'+c+';transform:translate3d('+x+'px,'+y+'px,'+z+'px) '+rot+' translateZ('+t+'px)'});
+  f(w,h,'',d/2,shade(col,1));
+  f(w,h,'rotateY(180deg)',d/2,shade(col,0.62));
+  f(d,h,'rotateY(90deg)',w/2,shade(col,0.8));
+  f(d,h,'rotateY(-90deg)',w/2,shade(col,0.8));
+  f(w,d,'rotateX(90deg)',h/2,shade(col,1.12));
+  f(w,d,'rotateX(-90deg)',h/2,shade(col,0.5));
+  if (decal) out.push({style:'position:absolute;left:50%;top:50%;width:'+decal.w+'px;height:'+decal.h+'px;margin-left:'+(-decal.w/2)+'px;margin-top:'+(-decal.h/2)+'px;background:'+decal.c+';transform:translate3d('+(x+(decal.dx||0))+'px,'+(y+decal.dy)+'px,'+z+'px) translateZ('+(d/2+0.6)+'px)'});
+}
+function rigFaces(pal) {
+  const [p,s,a]=pal; const out=[]; const u=34;
+  cuboid(out,-u*1.5,-20,0,u,2*u,u,p);
+  cuboid(out,u*1.5,-20,0,u,2*u,u,p);
+  cuboid(out,-u/2,48,0,u,2*u,u,s);
+  cuboid(out,u/2,48,0,u,2*u,u,s);
+  cuboid(out,0,-20,0,2*u,2*u,u,p,{w:2*u-14,h:10,dy:-14,c:a});
+  cuboid(out,0,-74,0,40,40,40,s,{w:30,h:8,dy:-2,c:a});
+  return out;
+}
+const CH = {}; DATA.chars.forEach(c=>CH[c.id]=c);
+class Component extends DCLogic {
+  v(k,d){ const s=this.state||{}; const p=this.props||{}; if (s[k]!==undefined) return s[k]; if (p[k]!==undefined && p[k]!==null && p[k]!=='') return p[k]; return d; }
+  renderVals() {
+    const mode=this.v('mode','loja'), tab=this.v('tab','herois'), view=this.v('view','resumo');
+    const credits=this.v('credits',1250), angle=this.v('angle',-28);
+    const ownC=this.v('ownC',['Rookie','Dash']), ownS=this.v('ownS',['RookieNightShift','DashTrackStar','ButcherScrapyard']);
+    const eqHero=this.v('eqHero','Dash'), eqSkin=this.v('eqSkin',{Dash:'DashTrackStar',Butcher:'ButcherScrapyard'});
+    const team = tab==='herois'?'Hero':'Variant';
+    const inv = mode==='inv';
+    const has=(id)=>CH[id].team==='Variant'||ownC.indexOf(id)>=0;
+    let list=DATA.chars.filter(c=>c.team===team && (!inv || has(c.id)));
+    let sel=this.v('sel', (team==='Hero'&&!inv)?'Skylark':list[0].id); if (!list.find(c=>c.id===sel)) sel=list[0].id;
+    const C=CH[sel]; const isHero=C.team==='Hero';
+    const skinsOf=(id)=>[{id:'Default',owner:id,nm:'Padrão',theme:'O visual original',rar:null,pal:CH[id].pal}].concat(DATA.skins.filter(k=>k.owner===id));
+    const ownsSkin=(k)=>k.id==='Default'||ownS.indexOf(k.id)>=0;
+    const eqOf=(id)=>eqSkin[id]||'Default';
+    let skinId=this.v('skin', inv?eqOf(sel):'Default');
+    let skinList=skinsOf(sel).filter(k=>!inv||ownsSkin(k));
+    if (!skinList.find(k=>k.id===skinId)) skinId='Default';
+    const SK=skinList.find(k=>k.id===skinId)||skinList[0];
+    const shownPal = view==='skins' ? SK.pal : (inv ? (skinsOf(sel).find(k=>k.id===eqOf(sel))||{pal:C.pal}).pal : C.pal);
+    const set=(o)=>this.setState(o);
+    const coin=true;
+    // cards
+    const cards=list.map(c=>{
+      const selected=c.id===sel; const owned=has(c.id); let st='', stCol='#9A9CA2', price=false;
+      const nOwn=skinsOf(c.id).filter(ownsSkin).length;
+      if (c.team==='Variant') { st = inv ? nOwn+(nOwn===1?' VISUAL':' VISUAIS') : 'SÓ VISUAIS'; }
+      else if (inv) { st = c.id===eqHero?'EQUIPADO':nOwn+(nOwn===1?' VISUAL':' VISUAIS'); if (c.id===eqHero) stCol='#C4B07C'; }
+      else if (owned) { st = c.id===eqHero?'EQUIPADO':'COMPRADO'; if (c.id===eqHero) stCol='#C4B07C'; }
+      else { price=true; st=BR(c.price); stCol='#ECEAE4'; }
+      const pal = inv ? (skinsOf(c.id).find(k=>k.id===eqOf(c.id))||c).pal : c.pal;
+      return { nm:c.nm.toUpperCase(), tag:TAG[c.id], st, price, noprice:!price,
+        stStyle:'font-family:Oswald,sans-serif;font-size:14px;letter-spacing:0.5px;color:'+stCol,
+        box:'all:unset;cursor:pointer;height:176px;box-sizing:border-box;background:'+(selected?'#22252C':'#1B1D23')+';border:'+(selected?'2px solid #C4B07C':'1px solid rgba(255,255,255,0.12)')+';border-radius:3px;padding:10px;display:flex;flex-direction:column;justify-content:space-between',
+        head:'width:16px;height:16px;background:'+pal[1]+';border-radius:1px', bodyC:'width:34px;height:28px;background:'+pal[0]+';border-top:4px solid '+pal[2]+';box-sizing:border-box', arm:'width:14px;height:28px;background:'+shade(pal[0],0.8), leg:'width:16px;height:26px;background:'+pal[1],
+        pick:()=>set({sel:c.id, view:'resumo', skin:undefined}) };
+    });
+    // moves
+    const moves=C.moves.map((m,i)=>({ num:String(i+1), key:m.k, nm:m.n, kind:KIND[m.kind][0], why: i===3 ? 'Golpe final. A barra enche enquanto você luta; '+KIND[m.kind][1].charAt(0).toLowerCase()+KIND[m.kind][1].slice(1) : KIND[m.kind][1],
+      slot: 'width:64px;height:64px;flex-shrink:0;box-sizing:border-box;border-radius:3px;background:rgba(15,17,22,0.85);border:'+(i===3?'2px solid #C4B07C':'1px solid rgba(255,255,255,0.16)')+';position:relative',
+      numStyle:'position:absolute;left:6px;top:2px;font-family:Oswald,sans-serif;font-size:22px;color:'+(i===3?'#C4B07C':'#ECEAE4') }));
+    // skin cards
+    const skinCards=skinList.map(k=>{
+      const owned=ownsSkin(k), equipped=eqOf(sel)===k.id, selected=k.id===SK.id; const r=k.rar?RAR[k.rar]:null;
+      let st, stCol='#9A9CA2', price=false;
+      if (inv) { st = equipped?'EQUIPADO':'EQUIPAR'; stCol = equipped?'#C4B07C':'#ECEAE4'; }
+      else if (owned) st = equipped?'EQUIPADO':'JÁ É SEU';
+      else { price=true; st=BR(r[1]); stCol='#ECEAE4'; }
+      return { nm:k.nm, theme:k.theme, rar: r?r[0]:'PADRÃO', st, price, noprice:!price,
+        rarStyle:'font-size:11px;letter-spacing:1.5px;font-weight:700;color:'+(r?r[2]:'#9A9CA2'),
+        stStyle:'font-family:Oswald,sans-serif;font-size:15px;color:'+stCol,
+        box:'all:unset;cursor:pointer;box-sizing:border-box;height:236px;background:'+(selected?'#22252C':'#1B1D23')+';border:'+(selected?'2px solid #C4B07C':'1px solid rgba(255,255,255,0.12)')+';border-radius:3px;padding:12px;display:flex;flex-direction:column;gap:8px',
+        sw0:'flex-grow:2;background:'+k.pal[0], sw1:'flex-grow:1;background:'+k.pal[1], sw2:'flex-grow:1;background:'+k.pal[2],
+        pick:()=>set({skin:k.id}) };
+    });
+    // main action
+    let act={label:'',sub:'',subCol:'#9A9CA2',on:null,style:'off'};
+    const buy=(kind,id,price,title,what)=>()=>set({confirm:{kind,id,price,title,what}});
+    if (view==='skins') {
+      const owned=ownsSkin(SK), equipped=eqOf(sel)===SK.id;
+      if (inv) act = equipped ? {label:'EQUIPADO',sub:SK.nm+' está em uso',style:'off'} : {label:'EQUIPAR VISUAL',sub:SK.nm,style:'go',on:()=>{const e=Object.assign({},eqSkin); e[sel]=SK.id; set({eqSkin:e});}};
+      else if (owned) act={label:'JÁ É SEU',sub:'Equipe pelo inventário',style:'alt',on:()=>set({mode:'inv',view:'skins'})};
+      else if (isHero && !has(sel)) act={label:'COMPRE O HERÓI ANTES',sub:'Visual '+RAR[SK.rar][0].toLowerCase()+' · '+BR(RAR[SK.rar][1])+' créditos',style:'off'};
+      else { const pr=RAR[SK.rar][1]; act = credits>=pr ? {label:'COMPRAR VISUAL · '+BR(pr),sub:'Você fica com '+BR(credits-pr),style:'go',on:buy('skin',SK.id,pr,SK.nm,'Visual '+RAR[SK.rar][0].toLowerCase()+' para '+C.nm)} : {label:'COMPRAR VISUAL · '+BR(pr),sub:'Faltam '+BR(pr-credits)+' créditos',subCol:'#D88A8C',style:'off'}; }
+    } else if (!isHero) {
+      act={label:'SORTEADA NA PARTIDA',sub: inv?'O visual equipado vale quando ela cair com você':'Variantes não se compram. Compre visuais em Skins',style:'off'};
+    } else if (inv) {
+      act = eqHero===sel ? {label:'EQUIPADO',sub:'Você entra na partida com '+C.nm,style:'off'} : {label:'EQUIPAR',sub:'Usar '+C.nm+' na próxima partida',style:'go',on:()=>set({eqHero:sel})};
+    } else if (has(sel)) {
+      act={label:'JÁ É SEU',sub:'Equipe pelo inventário',style:'alt',on:()=>set({mode:'inv',view:'resumo'})};
+    } else {
+      act = credits>=C.price ? {label:'COMPRAR · '+BR(C.price),sub:'Você fica com '+BR(credits-C.price),style:'go',on:buy('hero',sel,C.price,C.nm,'Herói · '+TAG[sel])} : {label:'COMPRAR · '+BR(C.price),sub:'Faltam '+BR(C.price-credits)+' créditos',subCol:'#D88A8C',style:'off'};
+    }
+    const actStyle = 'all:unset;cursor:'+(act.on?'pointer':'default')+';height:56px;box-sizing:border-box;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;'+
+      (act.style==='go'?'background:#C4B07C;color:#15161A;':act.style==='alt'?'background:#2A2C32;border:1px solid rgba(196,176,124,0.6);':'background:#24262C;border:1px solid rgba(255,255,255,0.1);color:#B8BAC0;');
+    const actSub = 'font-size:11px;font-weight:600;color:'+(act.style==='go'?'rgba(21,22,26,0.75)':act.subCol||'#9A9CA2');
+    let cf=this.v('confirm',null);
+    if (typeof cf==='string') { const k=DATA.skins.find(x=>x.id===cf); cf = k ? {kind:'skin',id:k.id,price:RAR[k.rar][1],title:k.nm,what:'Visual '+RAR[k.rar][0].toLowerCase()+' para '+CH[k.owner].nm} : null; }
+    const doBuy=()=>{ if(!cf) return; const o={credits:credits-cf.price, confirm:null, toast:'Comprado: '+cf.title};
+      if (cf.kind==='hero') o.ownC=ownC.concat([cf.id]); else o.ownS=ownS.concat([cf.id]); set(o); };
+    const tabBtn=(on)=>'all:unset;cursor:pointer;padding:0 14px;display:flex;align-items:center;font-family:Oswald,sans-serif;font-size:15px;letter-spacing:1px;border-bottom:2px solid '+(on?'#C4B07C':'transparent')+';color:'+(on?'#ECEAE4':'#9A9CA2');
+    const subBtn=(on)=>'all:unset;cursor:pointer;flex:1;height:44px;box-sizing:border-box;border-radius:3px;display:flex;align-items:center;justify-content:center;gap:8px;font-family:Oswald,sans-serif;font-size:15px;letter-spacing:1px;background:'+(on?'#2A2C32':'#1F2127')+';border:1px solid '+(on?'#C4B07C':'rgba(255,255,255,0.16)');
+    const ownedHeroes = DATA.chars.filter(c=>c.team==='Hero'&&has(c.id)).length;
+    let notice='';
+    if (team==='Variant') notice = inv ? 'A variante é sorteada no começo da partida. Equipe aqui o visual de cada uma.' : 'Variantes não estão à venda: cada partida sorteia uma. Aqui você compra visuais para elas.';
+    else if (inv) notice = 'Só heróis que você já tem: '+ownedHeroes+' de 8.';
+    const ownedSkinCount=skinList.filter(ownsSkin).length, allSkinCount=skinsOf(sel).length;
+    let drag=null;
+    return {
+      title: inv?'INVENTÁRIO':'LOJA', otherLabel: inv?'LOJA':'INVENTÁRIO',
+      toOther:()=>set({mode: inv?'loja':'inv', view:'resumo', skin:undefined}),
+      tabH: tabBtn(tab==='herois'), tabV: tabBtn(tab==='variantes'),
+      goH:()=>set({tab:'herois',view:'resumo',sel:undefined,skin:undefined}), goV:()=>set({tab:'variantes',view:'resumo',sel:undefined,skin:undefined}),
+      credits: BR(credits), cards, notice, hasNotice: !!notice,
+      isResumo: view==='resumo', isDet: view==='detalhes', isSkins: view==='skins',
+      back:()=>set({view:'resumo',skin:undefined}),
+      openDet:()=>set({view: view==='detalhes'?'resumo':'detalhes'}), openSkins:()=>set({view: view==='skins'?'resumo':'skins', skin:undefined}),
+      detBtn: subBtn(view==='detalhes'), skinBtn: subBtn(view==='skins'),
+      nm: C.nm.toUpperCase(), desc: C.desc, hp: String(C.hp), teamLine: (isHero?'HERÓI · ':'VARIANTE · ')+TAG[sel].toUpperCase(),
+      teamStyle:'font-size:11px;letter-spacing:1.5px;font-weight:700;color:'+(isHero?'#8FB0D8':'#D88A8C'),
+      skinLine: SK.id==='Default'||view!=='skins' ? '' : 'Visual: '+SK.nm, hasSkinLine: view==='skins' && SK.id!=='Default',
+      moves, skinCards, skinCount: inv ? ownedSkinCount+' no inventário' : ownedSkinCount+' de '+allSkinCount+' seus',
+      noSkins: inv && skinList.length===1,
+      faces: rigFaces(shownPal), rigStyle:'position:absolute;left:50%;top:54%;width:0;height:0;transform-style:preserve-3d;transition:transform 0.35s ease;transform:rotateX(-10deg) rotateY('+angle+'deg)',
+      rotL:()=>set({angle:angle-45}), rotR:()=>set({angle:angle+45}),
+      act, actStyle, actSub, actClick: act.on,
+      showConfirm: !!cf, cfTitle: cf?'Comprar '+cf.title+'?':'', cfWhat: cf?cf.what:'', cfPrice: cf?BR(cf.price):'', cfLeft: cf?'Você fica com '+BR(credits-cf.price)+' créditos':'',
+      cancel:()=>set({confirm:null}), doBuy,
+      toast: this.v('toast',''), hasToast: !!this.v('toast',''), closeToast:()=>set({toast:''}),
+      goShop:()=>set({mode:'loja'})
+    };
+  }
+}
+
 </script>
 </body>
 </html>
