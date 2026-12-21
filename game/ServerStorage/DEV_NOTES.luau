@@ -34,9 +34,13 @@ STRUCTURE
   StarterPlayerScripts.ClientMain             entry: Hud -> Spectate -> CityHud -> Night -> Traffic ->
                                               Pedestrian -> Debris controllers -> ClientReady
   StarterGui.HUD                              built by builders/hud.luau (repo), names bound by controllers
-  Workspace.Lobby                             built by builders/lobby.luau (terrace on a stone mesa at
-                                              (0, 60, 2000), OFF the map; telão, podiums, placar,
-                                              training dummies, shop entrance, spawns, parapet + glass rail)
+  Workspace.Lobby                             built by builders/lobby.luau: "Estação Central", a closed
+                                              train-station hall at (0, 60, 2000), OFF the map. Board
+                                              (departures board = telão), Podiums (lineup under the board),
+                                              Clock, Spawns (face the board), Scoreboard (platform
+                                              indicator), Platform + parked Train, ShopEntrance (east wall),
+                                              Cafe, Training (west, glazed), EndWalls, Furniture. ~710 parts.
+                                              Stages: shell, fixtures, platform, rooms, lighting (set STAGE).
   Workspace.MatchSpawns.Hero/Variant          8 + 8 sidewalk corners (CityBuilder.buildMatchSpawns)
   Workspace.City                              Ground (sea, quay, hills), Streets (roads + centre lines),
                                               Intersections/Row_k (zebras + traffic lights),

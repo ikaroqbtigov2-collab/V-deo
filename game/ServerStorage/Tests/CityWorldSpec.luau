@@ -132,7 +132,8 @@ return function(t: any)
 			local cf, size = lobby:GetBoundingBox()
 			local gap = math.max(math.abs(cf.Position.X) - size.X / 2, math.abs(cf.Position.Z) - size.Z / 2) - CityLayout.EXTENT
 			t.ok(gap > 150, `lobby a {math.floor(gap)} studs da borda da cidade`)
-			t.ok(lobby:FindFirstChild("Parapet", true), "terraço sem parapeito")
+			t.ok(lobby:FindFirstChild("HallWall", true), "estação sem paredes")
+			t.ok(lobby:FindFirstChild("Train", true), "estação sem trem")
 		end
 	end)
 

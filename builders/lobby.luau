@@ -1,62 +1,77 @@
 --!strict
--- Builds Workspace.Lobby: a waiting terrace OFF the map (south of the city, raised, with a view of the
--- skyline), and the base daylight. Built around the origin, then moved to LOBBY_ORIGIN. Idempotent:
--- deletes and rebuilds its own model only. The city and MatchSpawns come from ServerStorage.DevTools.CityBuilder.
--- Run in edit mode (run_luau target "edit").
+-- Builds Workspace.Lobby: "Estação Central", a closed train-station hall OFF the map where players wait
+-- for the next match. Built directly at LOBBY_ORIGIN, in stages so each run_luau stays small:
+--   shell     -> deletes the old Lobby; floor, walls, gables, glass roof on steel arches
+--   fixtures  -> departures board (telão), team lineup (Podiums), clock, spawns, scoreboard
+--   platform  -> platform edge, track pit, rails, tunnel mouths, parked train, ticket gates
+--   rooms     -> shop front (ShopEntrance), café, training room (Training.Dummies), benches, lamps
+--   lighting  -> base daylight (LightingService applies the per-match draw)
+-- Run each stage in edit mode: replace the STAGE value below (tools: scratchpad lobby/run.sh).
+-- Names that game code binds to: Board.BoardGui(Title/Phase/Timer/Status/News), Scoreboard.ScoreGui
+-- (Title/Lines), Podiums.Hero1..5/Variant1..5 (Top, Label), Spawns, ShopEntrance, Training.Dummies.
+
+local STAGE: string = "all"
 
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
+
+local LOBBY_ORIGIN = CFrame.new(0, 60, 2000) -- beyond the city's south ridge; unreachable from the map
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 
 local C = {
-	paving = rgb(150, 146, 138),
-	pavingDark = rgb(132, 128, 122),
-	curb = rgb(110, 108, 104),
-	asphalt = rgb(46, 48, 52),
-	lane = rgb(220, 215, 200),
-	grass = rgb(96, 118, 80),
-	leaf1 = rgb(66, 96, 58),
-	leaf2 = rgb(78, 108, 64),
-	trunk = rgb(72, 56, 44),
-	water = rgb(52, 74, 82),
-	stone = rgb(176, 172, 164),
-	frame = rgb(38, 40, 44),
-	screen = rgb(16, 18, 22),
+	stone = rgb(178, 170, 156), -- limestone walls
+	stoneLight = rgb(198, 191, 178), -- trim, sills, cornices
+	stoneDark = rgb(146, 138, 126),
+	granite = rgb(98, 96, 94), -- plinths, risers
+	floor = rgb(186, 182, 172), -- terrazzo
+	floorBand = rgb(122, 116, 108),
+	floorInlay = rgb(156, 148, 136),
+	steel = rgb(50, 60, 58), -- station ironwork, dark green-grey
+	steelLight = rgb(74, 86, 84),
+	brass = rgb(176, 148, 92),
+	wood = rgb(104, 76, 54),
+	woodDark = rgb(78, 58, 42),
+	glassFrost = rgb(214, 220, 218),
+	glassRoof = rgb(176, 196, 202),
+	glassDark = rgb(30, 36, 40),
+	screen = rgb(14, 16, 18),
+	amber = rgb(232, 182, 84),
+	white = rgb(226, 222, 212),
 	blue = rgb(70, 120, 180),
 	blueLight = rgb(150, 180, 214),
 	red = rgb(170, 40, 45),
 	redLight = rgb(214, 140, 136),
-	mint = rgb(120, 124, 122), -- spawn pads
-	lilac = rgb(70, 72, 76), -- shop body (charcoal)
-	pink = rgb(60, 44, 40), -- awning (dark brown)
-	yellow = rgb(196, 176, 124), -- bronze
-	white = rgb(214, 210, 200),
-	wood = rgb(92, 68, 50),
-	metal = rgb(60, 62, 66),
-	gold = rgb(176, 148, 92),
+	tactile = rgb(196, 166, 76),
+	ballast = rgb(84, 80, 76),
+	rail = rgb(120, 118, 114),
+	tunnel = rgb(12, 12, 14),
+	train = rgb(60, 68, 78),
+	trainDark = rgb(40, 44, 50),
+	leaf1 = rgb(66, 92, 58),
+	leaf2 = rgb(80, 104, 66),
+	trunk = rgb(72, 56, 44),
+	rubber = rgb(52, 56, 58),
 }
 
--- Surface roles (no MaterialVariants in this place, so SurfaceType patterns stand in):
 local PATTERN = {
 	fill = Enum.SurfaceType.Smooth,
 	floor = Enum.SurfaceType.Studs,
 	structure = Enum.SurfaceType.Inlet,
 	smooth = Enum.SurfaceType.Smooth,
 }
-
 local FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
 
 type PartOpts = {
 	pattern: Enum.SurfaceType?,
 	top: Enum.SurfaceType?,
 	collide: boolean?,
-	decor: boolean?, -- small decoration: no touch/query, no shadow
+	decor: boolean?,
 	transparency: number?,
 	material: Enum.Material?,
-	shape: Enum.PartType?,
+	reflect: number?,
 }
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, opts: PartOpts?): Part
@@ -68,9 +83,6 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.CFrame = cf
 	p.Color = color
 	p.Material = o.material or Enum.Material.Plastic
-	if o.shape then
-		p.Shape = o.shape
-	end
 	local tiny = size.X < 0.5 and size.Y < 0.5 and size.Z < 0.5
 	local pattern = if tiny then PATTERN.smooth else (o.pattern or PATTERN.fill)
 	for _, face in FACES do
@@ -86,6 +98,7 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 		p.CastShadow = false
 	end
 	p.Transparency = o.transparency or 0
+	p.Reflectance = o.reflect or 0
 	p.Parent = parent
 	return p
 end
@@ -104,9 +117,17 @@ local function folder(parent: Instance, name: string): Folder
 	return f
 end
 
+-- Local hall space -> world. Floor top is y = 1; the hall interior spans x -90..90, z -60..60.
 local function at(x: number, y: number, z: number, yaw: number?): CFrame
-	return CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+	return LOBBY_ORIGIN * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 end
+
+-- Axis-aligned box from its centre and size (local hall space).
+local function box(parent: Instance, name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: Color3, opts: PartOpts?): Part
+	return part(parent, name, Vector3.new(sx, sy, sz), at(x, y, z), color, opts)
+end
+
+local GLASS: PartOpts = { pattern = PATTERN.smooth, material = Enum.Material.SmoothPlastic, transparency = 0.35, decor = true }
 
 local function textLabel(parent: Instance, name: string, text: string, pos: UDim2, size: UDim2, color: Color3, maxSize: number, bold: boolean): TextLabel
 	local l = Instance.new("TextLabel")
@@ -138,65 +159,456 @@ local function surfaceGui(parentPart: BasePart, name: string, face: Enum.NormalI
 	return g
 end
 
--- Square, chunky tree (one recipe for the whole plaza).
-local function tree(parent: Instance, x: number, z: number, leaf: Color3, scale: number)
-	local m = model(parent, "Tree")
-	local h = 7 * scale
-	part(m, "Trunk", Vector3.new(1.6, h, 1.6) * Vector3.new(scale, 1, scale), at(x, 1 + h / 2, z), C.trunk, { pattern = PATTERN.structure, decor = true })
-	part(m, "Canopy1", Vector3.new(8, 4, 8) * scale, at(x, 1 + h + 1.5 * scale, z), leaf, { decor = true })
-	part(m, "Canopy2", Vector3.new(6, 3, 6) * scale, at(x, 1 + h + 4.8 * scale, z, 15), leaf, { decor = true })
-	part(m, "Canopy3", Vector3.new(3.6, 2, 3.6) * scale, at(x, 1 + h + 7.1 * scale, z, 30), leaf, { decor = true })
+local function plate(parentPart: BasePart, face: Enum.NormalId, text: string, color: Color3, maxSize: number)
+	local g = surfaceGui(parentPart, "SignGui", face, 40)
+	textLabel(g, "Text", text, UDim2.fromScale(0.04, 0.1), UDim2.fromScale(0.92, 0.8), color, maxSize, true)
 end
 
-local function planter(parent: Instance, x: number, z: number, leaf: Color3)
-	local m = model(parent, "Planter")
-	part(m, "Box", Vector3.new(12, 1.6, 12), at(x, 1.8, z), C.stone, { pattern = PATTERN.structure })
-	part(m, "Soil", Vector3.new(10.6, 0.4, 10.6), at(x, 2.62, z), C.grass, { decor = true, top = PATTERN.floor })
-	tree(m, x, z + 0.01, leaf, 1)
+-- Roof arch: polygon nodes over the hall's width (z -62..62), springing at y 36, crown at y 58.
+local ARCH_SEGMENTS = 8
+local function archNode(k: number): (number, number)
+	local t = math.pi * k / ARCH_SEGMENTS
+	return -62 * math.cos(t), 36 + 22 * math.sin(t)
+end
+local function archSegmentCF(x: number, k: number): (CFrame, number)
+	local z0, y0 = archNode(k - 1)
+	local z1, y1 = archNode(k)
+	local a, b = Vector3.new(x, y0, z0), Vector3.new(x, y1, z1)
+	return LOBBY_ORIGIN * CFrame.lookAt((a + b) / 2, b), (b - a).Magnitude
 end
 
-local function bench(parent: Instance, x: number, z: number, yaw: number)
-	local m = model(parent, "Bench")
-	local base = at(x, 0, z, yaw)
-	part(m, "Seat", Vector3.new(6, 0.4, 1.8), base * CFrame.new(0, 2.6, 0), C.wood, { pattern = PATTERN.structure })
-	part(m, "Back", Vector3.new(6, 1.6, 0.4), base * CFrame.new(0, 3.8, 0.75), C.wood, { pattern = PATTERN.structure, decor = true })
-	for _, dx in { -2.4, 2.4 } do
-		part(m, "Leg", Vector3.new(0.5, 1.4, 1.6), base * CFrame.new(dx, 1.7, 0), C.metal, { pattern = PATTERN.structure, decor = true })
+local PIERS: { number } = {}
+for i = 0, 11 do
+	table.insert(PIERS, -88 + 16 * i)
+end
+
+local function count(root: Instance): number
+	local n = 0
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function lobbyModel(): Model
+	local lobby = Workspace:FindFirstChild("Lobby")
+	assert(lobby and lobby:IsA("Model"), "run the shell stage first")
+	return lobby
+end
+
+-- Removes every child with one of these names (so a stage can be re-run).
+local function clear(parent: Instance, names: { string })
+	for _, child in parent:GetChildren() do
+		if table.find(names, child.Name) then
+			child:Destroy()
+		end
 	end
 end
 
-local function lamp(parent: Instance, x: number, z: number)
-	local m = model(parent, "StreetLamp")
-	part(m, "Base", Vector3.new(1.4, 0.8, 1.4), at(x, 1.4, z), C.frame, { pattern = PATTERN.structure, decor = true })
-	part(m, "Pole", Vector3.new(0.6, 11, 0.6), at(x, 7.3, z), C.frame, { pattern = PATTERN.structure, decor = true })
-	local head = part(m, "Head", Vector3.new(1.8, 1, 1.8), at(x, 13.3, z), C.white, { decor = true })
-	part(m, "Glow", Vector3.new(1.4, 0.2, 1.4), at(x, 12.7, z), C.yellow, { decor = true, material = Enum.Material.Neon })
-	local light = Instance.new("PointLight")
-	light.Name = "NightLight"
-	light.Range = 22
-	light.Brightness = 1.2
-	light.Color = rgb(255, 225, 170)
-	light.Enabled = false -- night mode (Slice 2) switches these on
-	light.Parent = head
+local function fresh(parent: Instance, name: string): Model
+	local old = parent:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	return model(parent, name)
 end
 
-local function kiosk(parent: Instance, x: number, z: number, yaw: number, roof: Color3, sign: string)
-	local m = model(parent, "Kiosk")
-	local base = at(x, 0, z, yaw)
-	part(m, "Body", Vector3.new(8, 5, 6), base * CFrame.new(0, 3.5, 0), C.white, { pattern = PATTERN.fill })
-	part(m, "Counter", Vector3.new(8.4, 0.6, 1.4), base * CFrame.new(0, 3.3, -3.4), C.wood, { pattern = PATTERN.structure })
-	part(m, "Window", Vector3.new(6.4, 2.2, 0.2), base * CFrame.new(0, 4.9, -3.05), C.screen, { decor = true })
-	part(m, "Roof", Vector3.new(10, 0.8, 8), base * CFrame.new(0, 6.4, -0.4), roof, { top = PATTERN.floor })
-	part(m, "RoofLip", Vector3.new(10.4, 0.5, 0.6), base * CFrame.new(0, 5.85, -4.25), roof, { pattern = PATTERN.structure, decor = true })
-	local board = part(m, "SignBoard", Vector3.new(7, 1.6, 0.3), base * CFrame.new(0, 7.7, -1), roof, { decor = true })
-	local g = surfaceGui(board, "Sign", Enum.NormalId.Front, 40)
-	textLabel(g, "Text", sign, UDim2.fromScale(0.05, 0.05), UDim2.fromScale(0.9, 0.9), C.white, 60, true)
+-- Stage: shell ----------------------------------------------------------------------------------
+local function buildShell(): number
+	local old = Workspace:FindFirstChild("Lobby")
+	if old then
+		old:Destroy()
+	end
+	local defaultSpawn = Workspace:FindFirstChild("SpawnLocation")
+	if defaultSpawn then
+		defaultSpawn:Destroy() -- players are spawned by MatchService (CharacterAutoLoads = false)
+	end
+	local lobby = model(Workspace, "Lobby")
+	local hall = model(lobby, "Hall")
+
+	-- Floor: terrazzo concourse with a dark border band and an inlaid frame around the centre.
+	local floor = folder(hall, "Floor")
+	box(floor, "Concourse", 0, 0, -12, 180, 2, 96, C.floor, { top = PATTERN.floor })
+	box(floor, "BorderN", 0, 1.03, -57.5, 180, 0.06, 5, C.floorBand, { decor = true, collide = false })
+	box(floor, "BorderW", -87.5, 1.03, -12, 5, 0.06, 96, C.floorBand, { decor = true, collide = false })
+	box(floor, "BorderE", 87.5, 1.03, -12, 5, 0.06, 96, C.floorBand, { decor = true, collide = false })
+	for _, s in { { 0, -40, 96, 1.2 }, { 0, 20, 96, 1.2 }, { -48, -10, 1.2, 61.2 }, { 48, -10, 1.2, 61.2 } } do
+		box(floor, "Inlay", s[1], 1.03, s[2], s[3], 0.06, s[4], C.floorInlay, { decor = true, collide = false })
+	end
+	part(floor, "Medallion", Vector3.new(22, 0.08, 22), at(0, 1.04, 6, 45), C.floorBand, { decor = true, collide = false })
+	part(floor, "MedallionInner", Vector3.new(15, 0.1, 15), at(0, 1.06, 6, 45), C.floorInlay, { decor = true, collide = false })
+
+	-- Long walls (north z = -62, south z = +62): plinth, sills band, piers between tall windows, upper band,
+	-- two-step cornice; pilasters with capitals inside. North keeps three solid bays for the board.
+	local walls = folder(hall, "Walls")
+	for _, side in { -1, 1 } do
+		local zc = side * 62
+		local zi = side * 60 -- inner face
+		local bottom = if side == 1 then -4 else 1 -- the south wall drops into the track pit
+		box(walls, "HallWall", 0, (bottom + 12) / 2, zc, 188, 12 - bottom, 4, C.stone, { pattern = PATTERN.structure })
+		box(walls, "HallWall", 0, 33, zc, 188, 6, 4, C.stone, { pattern = PATTERN.structure })
+		box(walls, "Cornice", 0, 36.6, zc - side * 1, 188, 1.2, 6, C.stoneLight, { pattern = PATTERN.structure })
+		box(walls, "Cornice", 0, 37.6, zc - side * 1.4, 188, 0.8, 6.8, C.stoneDark, { pattern = PATTERN.structure, decor = true })
+		if side == -1 then
+			box(walls, "Plinth", 0, 2.5, zi - side * 0.5, 180, 3, 1, C.granite, { pattern = PATTERN.structure })
+		end
+		for _, x in PIERS do
+			box(walls, "Pier", x, 21, zc, 4, 18, 4, C.stone, { pattern = PATTERN.structure })
+			box(walls, "Pilaster", x, (bottom + 30) / 2, zi - side * 0.7, 3, 30 - bottom, 1.4, C.stoneLight, { pattern = PATTERN.structure })
+			box(walls, "Capital", x, 30.6, zi - side * 1, 4.2, 1.2, 2.2, C.stoneDark, { pattern = PATTERN.structure, decor = true })
+		end
+		for i = 1, #PIERS - 1 do
+			local cx = PIERS[i] + 8
+			if side == -1 and math.abs(cx) < 24 then
+				continue
+			end
+			box(walls, "Window", cx, 21, zc, 12, 18, 0.4, C.glassFrost, GLASS)
+			box(walls, "Mullion", cx, 21, zc - side * 0.3, 0.6, 18, 0.8, C.steel, { decor = true })
+			box(walls, "Transom", cx, 25, zc - side * 0.3, 12, 0.6, 0.8, C.steel, { decor = true })
+			box(walls, "Sill", cx, 12.3, zi - side * 0.6, 13, 0.8, 2.2, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+			box(walls, "Keystone", cx, 29.4, zi - side * 0.3, 2, 2.4, 1, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+		end
+		if side == -1 then
+			box(walls, "BoardWall", 0, 21, zc, 48, 18, 4, C.stone, { pattern = PATTERN.structure })
+		end
+	end
+
+	-- End walls (east x = +92, west x = -92): solid, cornice, a few pilasters, gable with a lunette.
+	for _, side in { -1, 1 } do
+		local xc = side * 92
+		local xi = side * 90
+		if side == 1 then
+			box(walls, "HallWall", xc, 16, 0, 4, 40, 128, C.stone, { pattern = PATTERN.structure })
+		else
+			-- west end: a glazed screen above y 12 lets the afternoon sun into the training room
+			box(walls, "HallWall", xc, 4, 0, 4, 16, 128, C.stone, { pattern = PATTERN.structure })
+			box(walls, "ScreenSill", xi + 0.4, 12.4, 0, 3.2, 0.8, 124, C.stoneLight, { pattern = PATTERN.structure })
+			box(walls, "Screen", xc, 24.4, 0, 0.4, 24, 124, C.glassFrost, GLASS)
+			for z = -56, 56, 8 do
+				box(walls, "ScreenBar", xc + 0.6, 24.4, z, 0.6, 24, 0.6, C.steel, { decor = true })
+			end
+			box(walls, "ScreenTransom", xc + 0.6, 26, 0, 0.6, 0.6, 124, C.steel, { decor = true })
+			for _, z in { -62.5, 62.5 } do
+				box(walls, "HallWall", xc, 24.4, z, 4, 24, 3, C.stone, { pattern = PATTERN.structure })
+			end
+			box(walls, "HallWall", xc, 36.6, 0, 4, 1.2, 128, C.stone, { pattern = PATTERN.structure })
+		end
+		box(walls, "Cornice", xc - side * 1, 36.6, 0, 6, 1.2, 128, C.stoneLight, { pattern = PATTERN.structure })
+		box(walls, "Plinth", xi - side * 0.5, 2.5, -12, 1, 3, 96, C.granite, { pattern = PATTERN.structure })
+		if side == 1 then
+			for _, z in { -52, 0, 28 } do
+				box(walls, "Pilaster", xi - 0.7, 15.5, z, 1.4, 29, 3, C.stoneLight, { pattern = PATTERN.structure })
+				box(walls, "Capital", xi - 1, 30.6, z, 2.2, 1.2, 4.2, C.stoneDark, { pattern = PATTERN.structure, decor = true })
+			end
+		end
+		for k = 1, ARCH_SEGMENTS do
+			local z0, y0 = archNode(k - 1)
+			local z1, y1 = archNode(k)
+			local top = math.max(y0, y1)
+			if k <= 2 or k >= ARCH_SEGMENTS - 1 then
+				box(walls, "Gable", xc, (37 + top) / 2, (z0 + z1) / 2, 4, top - 37, math.abs(z1 - z0), C.stone, { pattern = PATTERN.structure })
+			else
+				box(walls, "GableSill", xc, 38, (z0 + z1) / 2, 4, 2, math.abs(z1 - z0), C.stoneLight, { pattern = PATTERN.structure })
+				box(walls, "Lunette", xc, (39 + top) / 2, (z0 + z1) / 2, 0.4, top - 39, math.abs(z1 - z0), C.glassFrost, GLASS)
+				if k < ARCH_SEGMENTS - 1 then
+					box(walls, "LunetteBar", xc - side * 0.4, (39 + y1) / 2, z1, 0.8, y1 - 39, 0.8, C.steel, { decor = true })
+				end
+			end
+		end
+	end
+
+	-- Roof: steel arch ribs over every pier, purlins at the arch nodes, glass between.
+	local roof = folder(hall, "Roof")
+	for _, x in PIERS do
+		for k = 1, ARCH_SEGMENTS do
+			local cf, len = archSegmentCF(x, k)
+			part(roof, "Rib", Vector3.new(1.4, 1.8, len + 0.6), cf, C.steel, { pattern = PATTERN.structure, decor = true })
+		end
+	end
+	for k = 1, ARCH_SEGMENTS - 1 do
+		local z, y = archNode(k)
+		box(roof, "Purlin", 0, y + 0.6, z, 184, 1, 1, C.steelLight, { decor = true })
+	end
+	for k = 1, ARCH_SEGMENTS do
+		local cf, len = archSegmentCF(0, k)
+		part(roof, "RoofGlass", Vector3.new(188, 0.3, len + 0.4), cf * CFrame.new(0, 1.1, 0), C.glassRoof, {
+			pattern = PATTERN.smooth,
+			material = Enum.Material.SmoothPlastic,
+			transparency = 0.55,
+			decor = true,
+		})
+	end
+	return count(lobby)
 end
 
--- R6 training dummy (anchored root, welded limbs) -------------------------------------------
+-- Stage: fixtures -------------------------------------------------------------------------------
+local function dial(parent: Instance, center: CFrame)
+	part(parent, "Dial", Vector3.new(3.8, 3.8, 0.2), center, C.white, { decor = true, pattern = PATTERN.smooth })
+	part(parent, "HourHand", Vector3.new(0.3, 1.3, 0.12), center * CFrame.new(0.42, 0.25, -0.16) * CFrame.Angles(0, 0, math.rad(-60)), C.steel, { decor = true })
+	part(parent, "MinuteHand", Vector3.new(0.22, 1.7, 0.12), center * CFrame.new(0, -0.8, -0.18), C.steel, { decor = true })
+end
+
+local function buildFixtures(): number
+	local lobby = lobbyModel()
+	clear(lobby, { "Podiums", "Planter", "Clock", "Spawns" })
+
+	-- Departures board on the north wall (the telão). Screen faces +Z (its Back face).
+	local board = fresh(lobby, "Board")
+	box(board, "Frame", 0, 21, -59.2, 48, 24, 1.6, C.steel, { pattern = PATTERN.structure })
+	local screen = box(board, "Screen", 0, 21.2, -58.3, 44, 20, 0.3, C.screen, { pattern = PATTERN.smooth })
+	box(board, "Hood", 0, 33.4, -58.4, 50, 1, 3.4, C.steelLight, { pattern = PATTERN.structure, decor = true })
+	box(board, "Shelf", 0, 8.7, -58.6, 50, 0.8, 2.6, C.steelLight, { pattern = PATTERN.structure, decor = true })
+	for _, x in { -18, 18 } do
+		box(board, "Bracket", x, 34.6, -59.2, 1, 1.6, 1.6, C.steel, { decor = true })
+	end
+	do
+		local g = surfaceGui(screen, "BoardGui", Enum.NormalId.Back, 20)
+		local bg = Instance.new("Frame")
+		bg.Name = "Background"
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = rgb(14, 16, 18)
+		bg.BorderSizePixel = 0
+		bg.Parent = g
+		local rule = Instance.new("Frame")
+		rule.Name = "Rule"
+		rule.Position = UDim2.fromScale(0.04, 0.215)
+		rule.Size = UDim2.fromScale(0.92, 0.006)
+		rule.BackgroundColor3 = rgb(70, 66, 58)
+		rule.BorderSizePixel = 0
+		rule.Parent = bg
+		textLabel(bg, "Header", "PRÓXIMA PARTIDA", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.42, 0.11), C.amber, 80, true).TextXAlignment = Enum.TextXAlignment.Left
+		local title = textLabel(bg, "Title", "HERÓIS vs VARIANTES", UDim2.fromScale(0.56, 0.08), UDim2.fromScale(0.4, 0.08), rgb(150, 146, 136), 56, false)
+		title.TextXAlignment = Enum.TextXAlignment.Right
+		textLabel(bg, "Phase", "INTERVALO", UDim2.fromScale(0.04, 0.27), UDim2.fromScale(0.5, 0.14), C.white, 110, true).TextXAlignment = Enum.TextXAlignment.Left
+		local timer = textLabel(bg, "Timer", "--:--", UDim2.fromScale(0.56, 0.25), UDim2.fromScale(0.4, 0.26), C.amber, 220, true)
+		timer.TextXAlignment = Enum.TextXAlignment.Right
+		timer.Font = Enum.Font.Code
+		textLabel(bg, "Status", "Aguardando jogadores", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.6, 0.1), rgb(170, 168, 160), 70, false).TextXAlignment = Enum.TextXAlignment.Left
+		local newsBar = Instance.new("Frame")
+		newsBar.Name = "NewsBar"
+		newsBar.Position = UDim2.fromScale(0, 0.72)
+		newsBar.Size = UDim2.fromScale(1, 0.2)
+		newsBar.BackgroundColor3 = rgb(26, 28, 30)
+		newsBar.BorderSizePixel = 0
+		newsBar.Parent = bg
+		textLabel(newsBar, "NewsTag", "AVISO", UDim2.fromScale(0.04, 0.15), UDim2.fromScale(0.12, 0.7), C.amber, 64, true).TextXAlignment = Enum.TextXAlignment.Left
+		textLabel(newsBar, "News", "Aguardando a próxima partida.", UDim2.fromScale(0.17, 0.15), UDim2.fromScale(0.79, 0.7), C.white, 64, false).TextXAlignment = Enum.TextXAlignment.Left
+	end
+
+	-- Team banners hanging beside the board.
+	for _, side in { { "HERÓIS", -1, C.blue }, { "VARIANTES", 1, C.red } } do
+		local x = (side[2] :: number) * 32
+		local banner = box(board, "Banner", x, 20, -58.4, 8, 16, 0.3, side[3] :: Color3, { decor = true })
+		box(board, "BannerRod", x, 28.3, -58.3, 9.4, 0.5, 0.5, C.brass, { decor = true })
+		local g = surfaceGui(banner, "BannerGui", Enum.NormalId.Back, 30)
+		local l = textLabel(g, "Text", side[1] :: string, UDim2.fromScale(0.08, 0.06), UDim2.fromScale(0.84, 0.14), C.white, 60, true)
+		l.TextXAlignment = Enum.TextXAlignment.Center
+		local stripe = Instance.new("Frame")
+		stripe.Position = UDim2.fromScale(0.08, 0.23)
+		stripe.Size = UDim2.fromScale(0.84, 0.012)
+		stripe.BackgroundColor3 = C.white
+		stripe.BorderSizePixel = 0
+		stripe.Parent = g
+	end
+
+	-- Team lineup: a low stage under the board with five plinths per team (names float above).
+	local podiums = folder(lobby, "Podiums")
+	box(podiums, "Stage", 0, 1.6, -51, 62, 1.2, 10, C.stoneLight, { pattern = PATTERN.structure, top = PATTERN.floor })
+	box(podiums, "StageStep", 0, 1.25, -45.4, 62, 0.5, 1.4, C.stoneDark, { pattern = PATTERN.structure })
+	for i = 1, 5 do
+		for _, side in { { "Hero", -1, C.blue, C.blueLight }, { "Variant", 1, C.red, C.redLight } } do
+			local team, sign, color, light = side[1] :: string, side[2] :: number, side[3] :: Color3, side[4] :: Color3
+			local m = model(podiums, `{team}{i}`)
+			local x = sign * (5 + (i - 1) * 5.6)
+			box(m, "Block", x, 3.4, -51, 3.6, 2.4, 3.6, C.granite, { pattern = PATTERN.structure })
+			local top = box(m, "Top", x, 4.8, -51, 4.2, 0.4, 4.2, light, { top = PATTERN.floor })
+			box(m, "Band", x, 3.4, -49.15, 3.62, 0.5, 0.1, color, { decor = true })
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "NameTag"
+			bb.Size = UDim2.new(6, 0, 1.2, 0)
+			bb.StudsOffset = Vector3.new(0, 7.5, 0)
+			bb.MaxDistance = 150
+			bb.Adornee = top
+			bb.Parent = top
+			textLabel(bb, "Label", "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), light, 26, true).TextStrokeTransparency = 0.4
+		end
+	end
+
+	-- End walls: tall windows like the long walls, and a large clock over the shop and the training room.
+	local ends = fresh(lobby, "EndWalls")
+	for _, w in { { 1, 14 }, { 1, 47 } } do
+		local side, z = w[1], w[2]
+		local xi = side * 90
+		-- the end walls are solid (void behind): a pale frosted pane laid on the stone reads as a window
+		box(ends, "Window", side * 89.85, 26, z, 0.2, 14, 10, rgb(196, 210, 216), { decor = true, pattern = PATTERN.smooth, material = Enum.Material.SmoothPlastic })
+		box(ends, "Mullion", side * 89.6, 26, z, 0.4, 14, 0.6, C.steel, { decor = true })
+		box(ends, "Transom", side * 89.6, 29, z, 0.4, 0.6, 10, C.steel, { decor = true })
+		box(ends, "Sill", xi - side * 0.6, 18.6, z, 2.2, 0.8, 11, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+		box(ends, "Keystone", xi - side * 0.3, 33.4, z, 1, 2.4, 2, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+	end
+	for _, w in { { 1, -26 } } do
+		local side, z = w[1], w[2]
+		local face = at(side * 89.3, 26.5, z, side * 90) -- -Z of this frame points into the hall
+		part(ends, "ClockRim", Vector3.new(11, 11, 0.8), face, C.steel, { pattern = PATTERN.structure, decor = true })
+		part(ends, "ClockFace", Vector3.new(9.4, 9.4, 0.2), face * CFrame.new(0, 0, -0.5), C.white, { decor = true })
+		part(ends, "HourHand", Vector3.new(0.6, 3, 0.15), face * CFrame.new(0.75, 0.9, -0.7) * CFrame.Angles(0, 0, math.rad(-40)), C.steel, { decor = true })
+		part(ends, "MinuteHand", Vector3.new(0.45, 4.2, 0.15), face * CFrame.new(-1.2, -1.2, -0.75) * CFrame.Angles(0, 0, math.rad(-135)), C.steel, { decor = true })
+		part(ends, "Pin", Vector3.new(0.7, 0.7, 0.2), face * CFrame.new(0, 0, -0.85), C.brass, { decor = true })
+	end
+
+	-- Planters flanking the stage.
+	for _, x in { -40, 40 } do
+		local m = model(lobby, "Planter")
+		box(m, "Box", x, 2.6, -51, 7, 3.2, 7, C.stoneDark, { pattern = PATTERN.structure })
+		box(m, "Soil", x, 4.25, -51, 6, 0.2, 6, C.trunk, { decor = true })
+		box(m, "Trunk", x, 7.5, -51, 0.9, 6.5, 0.9, C.trunk, { decor = true })
+		part(m, "Leaves", Vector3.new(5.4, 3.6, 5.4), at(x, 10.6, -51, 12), C.leaf1, { decor = true })
+		part(m, "LeavesTop", Vector3.new(3.6, 2.6, 3.6), at(x, 13.2, -51, 37), C.leaf2, { decor = true })
+	end
+
+	-- Station clock on a column in the middle of the concourse; spawns around it.
+	local clock = model(lobby, "Clock")
+	local cz = 6 -- south of the spawns, so the clock never hides the board
+	box(clock, "Base", 0, 1.4, cz, 9, 0.8, 9, C.granite, { pattern = PATTERN.structure })
+	box(clock, "Base2", 0, 2.2, cz, 6.6, 0.8, 6.6, C.stoneDark, { pattern = PATTERN.structure })
+	box(clock, "Column", 0, 9.6, cz, 1.6, 14, 1.6, C.steel, { pattern = PATTERN.structure })
+	box(clock, "Collar", 0, 15.2, cz, 2.6, 0.8, 2.6, C.brass, { decor = true })
+	box(clock, "Case", 0, 18.2, cz, 4.6, 4.6, 4.6, C.steel, { pattern = PATTERN.structure })
+	for i = 0, 3 do
+		dial(clock, at(0, 18.2, cz, i * 90) * CFrame.new(0, 0, -2.4))
+	end
+	box(clock, "Cap", 0, 21, cz, 5.4, 0.8, 5.4, C.steelLight, { decor = true })
+	box(clock, "Cap2", 0, 21.8, cz, 3.4, 0.8, 3.4, C.steel, { decor = true })
+	box(clock, "Finial", 0, 23, cz, 0.7, 1.6, 0.7, C.brass, { decor = true })
+
+	local spawns = folder(lobby, "Spawns")
+	-- a loose row between the clock and the board; players appear facing the board (-Z)
+	for i, x in { -21, -13, -5, 5, 13, 21 } do
+		part(spawns, `Spawn{i}`, Vector3.new(6, 0.2, 6), at(x, 1.1, -14 + (i % 2) * 4), C.floor, {
+			decor = true,
+			collide = false,
+			transparency = 1,
+		})
+	end
+
+	-- Scoreboard: a platform indicator hanging over the gates (front faces the concourse, back the train).
+	local score = fresh(lobby, "Scoreboard")
+	local back = box(score, "Back", 0, 19, 24, 26, 12, 1, C.steel, { pattern = PATTERN.structure })
+	local panel = box(score, "Panel", 0, 19, 23.35, 24, 10.4, 0.3, C.screen, { pattern = PATTERN.smooth })
+	for _, x in { -11, 11 } do
+		box(score, "Rod", x, 40.2, 24, 0.4, 30.4, 0.4, C.steel, { decor = true })
+	end
+	do
+		local g = surfaceGui(panel, "ScoreGui", Enum.NormalId.Front, 20)
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = rgb(14, 16, 18)
+		bg.BorderSizePixel = 0
+		bg.Parent = g
+		textLabel(bg, "Title", "PLACAR", UDim2.fromScale(0.05, 0.05), UDim2.fromScale(0.9, 0.15), C.amber, 80, true).TextXAlignment = Enum.TextXAlignment.Left
+		local lines = textLabel(bg, "Lines", "", UDim2.fromScale(0.05, 0.27), UDim2.fromScale(0.9, 0.68), C.white, 36, false)
+		lines.TextXAlignment = Enum.TextXAlignment.Left
+		lines.TextYAlignment = Enum.TextYAlignment.Top
+		lines.TextScaled = false
+		lines.TextSize = 30
+		lines.TextWrapped = true
+		local g2 = surfaceGui(back, "PlatformGui", Enum.NormalId.Back, 20)
+		local t1 = textLabel(g2, "Text", "PLATAFORMA 1", UDim2.fromScale(0.05, 0.18), UDim2.fromScale(0.9, 0.3), C.white, 90, true)
+		t1.TextScaled = false
+		t1.TextSize = 72
+		local t2 = textLabel(g2, "Sub", "EXPRESSO CENTRO", UDim2.fromScale(0.05, 0.58), UDim2.fromScale(0.9, 0.18), C.amber, 40, false)
+		t2.TextScaled = false
+		t2.TextSize = 36
+	end
+	return count(lobby)
+end
+
+-- Stage: platform -------------------------------------------------------------------------------
+local function trainCar(parent: Instance, name: string, cx: number, cabSide: number)
+	local m = model(parent, name)
+	local z = 41.5
+	local face = 36.9 -- platform-side face
+	box(m, "Body", cx, 4.6, z, 64, 10.8, 9, C.train, { pattern = PATTERN.structure })
+	box(m, "Roof", cx, 10.4, z, 63, 0.8, 8.2, C.trainDark, { decor = true })
+	box(m, "RoofUnit", cx - 14, 11.3, z, 12, 1, 4.4, C.trainDark, { decor = true })
+	box(m, "Stripe", cx, 2.4, face, 64, 0.5, 0.2, C.brass, { decor = true })
+	for _, w in { { -29, 5 }, { -11, 14 }, { 11, 14 }, { 29, 5 } } do
+		box(m, "Window", cx + w[1], 6.4, face, w[2], 3.4, 0.2, C.glassDark, { decor = true, pattern = PATTERN.smooth })
+	end
+	for _, dx in { -21, 0, 21 } do
+		box(m, "Door", cx + dx, 4.6, face - 0.05, 4, 8, 0.2, C.trainDark, { decor = true })
+		box(m, "DoorWindow", cx + dx, 6.8, face - 0.1, 2.8, 2.6, 0.2, C.glassDark, { decor = true, pattern = PATTERN.smooth })
+	end
+	for _, dx in { -22, 22 } do
+		box(m, "Bogie", cx + dx, -1.8, z, 9, 2, 6.4, C.trainDark, { decor = true })
+	end
+	if cabSide ~= 0 then
+		local ex = cx + cabSide * 32.1
+		box(m, "Windshield", ex, 6.6, z, 0.2, 3.6, 7, C.glassDark, { decor = true, pattern = PATTERN.smooth })
+		for _, dz in { -2.8, 2.8 } do
+			box(m, "Headlight", ex, 1.6, z + dz, 0.2, 0.6, 1.2, rgb(240, 230, 200), { decor = true, material = Enum.Material.Neon })
+		end
+		local sign = box(m, "Destination", ex, 9.3, z, 0.2, 1.2, 5.4, C.screen, { decor = true })
+		plate(sign, if cabSide > 0 then Enum.NormalId.Right else Enum.NormalId.Left, "CENTRO", C.amber, 40)
+	end
+end
+
+local function buildPlatform(): number
+	local lobby = lobbyModel()
+	local platform = fresh(lobby, "Platform")
+	box(platform, "Coping", 0, 1.15, 35.4, 180, 0.3, 1.2, C.stoneLight, { pattern = PATTERN.structure })
+	box(platform, "TactileLine", 0, 1.05, 33, 180, 0.12, 1, C.tactile, { decor = true, collide = false, top = PATTERN.floor })
+	box(platform, "Face", 0, -1.5, 36.4, 180, 5, 0.8, C.stoneDark, { pattern = PATTERN.structure })
+	box(platform, "PitFloor", 0, -4.5, 49, 180, 1, 26, C.ballast, { top = PATTERN.floor })
+	box(platform, "Ballast", 0, -3.6, 41.5, 180, 0.8, 8, rgb(98, 94, 88), { top = PATTERN.floor })
+	for _, z in { 39.25, 43.75 } do
+		box(platform, "Rail", 0, -2.95, z, 180, 0.5, 0.4, C.rail, { decor = true })
+	end
+	for _, x in { -86, -80, -74, -68, 68, 74, 80, 86 } do
+		box(platform, "Sleeper", x, -3.3, 41.5, 1.2, 0.3, 7, C.woodDark, { decor = true })
+	end
+	-- tunnel mouths in both end walls
+	for _, side in { -1, 1 } do
+		local x = side * 89.8
+		box(platform, "Tunnel", x, 4, 48, 0.4, 16, 20, C.tunnel, { decor = true })
+		for _, z in { 37.2, 58.8 } do
+			box(platform, "Jamb", side * 89.4, 4, z, 1.2, 16, 1.6, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+		end
+		box(platform, "Lintel", side * 89.4, 13, 48, 1.2, 2, 23.2, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+		box(platform, "Keystone", side * 89.2, 13, 48, 1.6, 2.6, 2.4, C.stoneDark, { pattern = PATTERN.structure, decor = true })
+	end
+	-- parked train: two cars, cabs at both outer ends
+	local train = model(platform, "Train")
+	trainCar(train, "CarA", -34, -1)
+	trainCar(train, "CarB", 34, 1)
+	box(train, "Gangway", 0, 5, 41.5, 4.2, 8, 6, C.trainDark, { decor = true })
+	-- ticket gates in front of the platform (gaps between cabinets are the walkways)
+	for _, x in { -30, -22, -14, 14, 22, 30 } do
+		box(platform, "Gate", x, 2.9, 28.5, 1.2, 3.8, 4, C.steel, { pattern = PATTERN.structure })
+		box(platform, "GateTop", x, 4.9, 28.5, 1.3, 0.2, 4.1, C.steelLight, { decor = true })
+		box(platform, "GateLight", x, 4.3, 26.45, 0.6, 0.3, 0.1, rgb(120, 200, 140), { decor = true, material = Enum.Material.Neon })
+	end
+	return count(lobby)
+end
+
+-- Stage: rooms ----------------------------------------------------------------------------------
+local function statue(parent: Instance, x: number, z: number, body: Color3, legs: Color3, accent: Color3)
+	local m = model(parent, "Mannequin")
+	local base = at(x, 0, z, 90) -- faces -X, out of the window
+	part(m, "Plinth", Vector3.new(3, 1.2, 3), base * CFrame.new(0, 1.6, 0), C.granite, { pattern = PATTERN.structure })
+	part(m, "Torso", Vector3.new(2, 2, 1), base * CFrame.new(0, 5.2, 0), body, { decor = true })
+	part(m, "Head", Vector3.new(1.2, 1.2, 1.2), base * CFrame.new(0, 6.8, 0), legs, { decor = true })
+	part(m, "Visor", Vector3.new(1, 0.3, 0.1), base * CFrame.new(0, 6.8, -0.62), accent, { decor = true })
+	part(m, "LeftArm", Vector3.new(1, 2, 1), base * CFrame.new(-1.5, 5.2, 0), body, { decor = true })
+	part(m, "RightArm", Vector3.new(1, 2, 1), base * CFrame.new(1.5, 5.2, 0), body, { decor = true })
+	part(m, "Legs", Vector3.new(2, 2, 1), base * CFrame.new(0, 3.2, 0), legs, { decor = true })
+end
+
 local function dummy(parent: Instance, name: string, x: number, z: number, yaw: number)
 	local m = model(parent, name)
-	local base = at(x, 1.3, z, yaw) -- standing on the training mat stand
+	local base = at(x, 1.3, z, yaw)
 	local skin = rgb(186, 160, 120)
 	local root = part(m, "HumanoidRootPart", Vector3.new(2, 2, 1), base * CFrame.new(0, 4, 0), skin, { pattern = PATTERN.smooth, transparency = 1, collide = false })
 	local torso = part(m, "Torso", Vector3.new(2, 2, 1), base * CFrame.new(0, 4, 0), rgb(150, 128, 96), { pattern = PATTERN.smooth })
@@ -208,9 +620,9 @@ local function dummy(parent: Instance, name: string, x: number, z: number, yaw: 
 	for _, limb in { torso, head, la, ra, ll, rl } do
 		limb.Anchored = false
 	end
-	local function joint(name: string, p0: BasePart, p1: BasePart)
+	local function joint(jname: string, p0: BasePart, p1: BasePart)
 		local j = Instance.new("Motor6D")
-		j.Name = name
+		j.Name = jname
 		j.Part0 = p0
 		j.Part1 = p1
 		j.C0 = p0.CFrame:ToObjectSpace(p1.CFrame)
@@ -223,13 +635,12 @@ local function dummy(parent: Instance, name: string, x: number, z: number, yaw: 
 	joint("Right Shoulder", torso, ra)
 	joint("Left Hip", torso, ll)
 	joint("Right Hip", torso, rl)
-	-- target face
-	part(m, "Target", Vector3.new(1.2, 1.2, 0.1), base * CFrame.new(0, 4.2, -0.55), C.red, { pattern = PATTERN.smooth, decor = true }).Anchored = false
-	local face = m:FindFirstChild("Target") :: BasePart
+	local target = part(m, "Target", Vector3.new(1.2, 1.2, 0.1), base * CFrame.new(0, 4.2, -0.55), C.red, { pattern = PATTERN.smooth, decor = true })
+	target.Anchored = false
 	local w = Instance.new("WeldConstraint")
 	w.Part0 = torso
-	w.Part1 = face
-	w.Parent = face
+	w.Part1 = target
+	w.Parent = target
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R6
 	humanoid.MaxHealth = 1000
@@ -239,294 +650,221 @@ local function dummy(parent: Instance, name: string, x: number, z: number, yaw: 
 	m.PrimaryPart = root
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "HealthTag"
-	bb.Size = UDim2.new(5, 0, 1.4, 0) -- studs: shrinks with distance, no overlap
+	bb.Size = UDim2.new(5, 0, 1.4, 0)
 	bb.StudsOffset = Vector3.new(0, 3.2, 0)
-	bb.AlwaysOnTop = false
 	bb.MaxDistance = 80
 	bb.Adornee = head
 	bb.Parent = head
 	textLabel(bb, "Title", "Boneco de Treino", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.5), C.white, 22, true)
-	textLabel(bb, "HP", "1000 / 1000", UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), C.yellow, 20, false)
-	-- stand
-	part(m, "Stand", Vector3.new(3, 1, 3), base * CFrame.new(0, 0.5, 0), C.metal, { pattern = PATTERN.structure })
-	return m
+	textLabel(bb, "HP", "1000 / 1000", UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), C.amber, 20, false)
+	part(m, "Stand", Vector3.new(3, 1, 3), base * CFrame.new(0, 0.5, 0), C.steel, { pattern = PATTERN.structure })
 end
 
--- Build ----------------------------------------------------------------------------------------
-
-for _, name in { "Lobby" } do
-	local old = Workspace:FindFirstChild(name)
-	if old then
-		old:Destroy()
+local function bench(parent: Instance, x: number, z: number, yaw: number)
+	local m = model(parent, "Bench")
+	local b = at(x, 0, z, yaw)
+	part(m, "Seat", Vector3.new(9, 0.4, 2), b * CFrame.new(0, 2.6, 0), C.wood, { pattern = PATTERN.structure })
+	part(m, "Back", Vector3.new(9, 1.8, 0.3), b * CFrame.new(0, 3.9, 0.95), C.wood, { pattern = PATTERN.structure, decor = true })
+	for _, dx in { -4.1, 4.1 } do
+		part(m, "Frame", Vector3.new(0.4, 2.6, 2.2), b * CFrame.new(dx, 2.3, 0.1), C.steel, { decor = true })
 	end
 end
-local defaultSpawn = Workspace:FindFirstChild("SpawnLocation")
-if defaultSpawn then
-	defaultSpawn:Destroy() -- players are spawned by MatchService (CharacterAutoLoads = false)
+
+local function lamp(parent: Instance, x: number, k: number, alwaysOn: boolean?)
+	local m = model(parent, "PendantLamp")
+	local z, ceiling = archNode(k) -- hangs from purlin k
+	local bottom = 21
+	box(m, "Rod", x, (bottom + ceiling) / 2 + 1.5, z, 0.2, ceiling - bottom - 3, 0.2, C.steel, { decor = true })
+	local shade = box(m, "Shade", x, bottom, z, 3, 1, 3, C.steel, { decor = true })
+	box(m, "Bulb", x, bottom - 0.6, z, 1.8, 0.2, 1.8, rgb(250, 232, 190), { decor = true, material = Enum.Material.Neon })
+	local light = Instance.new("PointLight")
+	light.Name = "NightLight"
+	light.Range = 26
+	light.Brightness = 1.2
+	light.Color = rgb(255, 225, 170)
+	light.Enabled = alwaysOn == true -- the hall lamps wait for night mode (LightingService)
+	if alwaysOn then
+		light.Name = "RoomLight"
+		light.Range = 30
+		light.Brightness = 1.6
+	end
+	light.Parent = shade
 end
 
-local LOBBY_ORIGIN = CFrame.new(0, 60, 2000) -- beyond the city's south ridge; unreachable from the map
+local function buildRooms(): number
+	local lobby = lobbyModel()
+	clear(lobby, { "Cafe", "Furniture" })
 
-local lobby = model(Workspace, "Lobby")
-local plaza = folder(lobby, "Plaza")
+	-- Shop front set into the east wall (x 78..90, z -42..-10). Display windows show two heroes.
+	local shop = fresh(lobby, "ShopEntrance")
+	box(shop, "FloorWood", 84, 1.1, -26, 12, 0.2, 32, C.wood, { top = PATTERN.floor })
+	local ceiling = box(shop, "Ceiling", 84, 13, -26, 12, 1, 32, rgb(64, 56, 50), { pattern = PATTERN.structure })
+	for _, z in { -42.5, -9.5 } do
+		box(shop, "SideWall", 84, 7, z, 12, 12, 1, rgb(70, 60, 52), { pattern = PATTERN.structure })
+	end
+	local light = Instance.new("PointLight")
+	light.Name = "ShopLight"
+	light.Range = 18
+	light.Brightness = 1.4
+	light.Color = rgb(255, 226, 180)
+	light.Parent = ceiling
+	for _, z in { -40.5, -11.5 } do
+		box(shop, "Pier", 78, 9.5, z, 3, 17, 3, C.stoneLight, { pattern = PATTERN.structure })
+	end
+	for _, z in { -29.6, -22.4 } do
+		box(shop, "DoorPost", 78, 6, z, 1.2, 10, 1.2, C.steel, { pattern = PATTERN.structure })
+	end
+	for _, z in { -34.3, -17.7 } do
+		box(shop, "Riser", 78, 2, z, 1.6, 2, 9.4, C.granite, { pattern = PATTERN.structure })
+		box(shop, "Display", 78, 6.5, z, 0.3, 7, 9.4, C.glassFrost, { pattern = PATTERN.smooth, material = Enum.Material.SmoothPlastic, transparency = 0.7 })
+	end
+	box(shop, "DoorGlass", 78.3, 5.5, -26, 0.2, 9, 6, C.glassDark, { pattern = PATTERN.smooth, material = Enum.Material.SmoothPlastic, transparency = 0.4 })
+	box(shop, "Transom", 78, 11, -26, 1.4, 2, 26, C.steel, { pattern = PATTERN.structure })
+	box(shop, "Upper", 78.4, 15, -26, 1.6, 6, 32, C.stone, { pattern = PATTERN.structure })
+	local fascia = box(shop, "Fascia", 77.3, 15, -26, 0.4, 3.6, 22, C.steel, { pattern = PATTERN.structure })
+	do
+		local g = surfaceGui(fascia, "SignGui", Enum.NormalId.Left, 30)
+		textLabel(g, "Text", "LOJA", UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.58), C.brass, 120, true)
+		textLabel(g, "Sub", "HERÓIS  ·  SKINS", UDim2.fromScale(0.05, 0.66), UDim2.fromScale(0.9, 0.26), rgb(190, 186, 176), 50, false)
+	end
+	box(shop, "Cornice", 77.6, 18.4, -26, 3, 0.8, 34, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+	box(shop, "Canopy", 76, 12.4, -26, 4, 0.4, 34, C.steel, { decor = true })
+	statue(shop, 82, -34.3, rgb(120, 200, 190), rgb(236, 234, 226), rgb(60, 110, 160)) -- Cotovia
+	statue(shop, 82, -17.7, rgb(70, 130, 90), rgb(214, 206, 180), rgb(200, 160, 60)) -- Baluarte
 
--- Ground: curb (same footprint as a city sidewalk block) and plaza paving with a checker pattern.
--- The streets around the plaza are drawn by the city builder (ServerStorage.DevTools.CityBuilder).
-part(plaza, "Curb", Vector3.new(222, 1, 222), at(0, 0.5, 0), C.curb, { pattern = PATTERN.structure })
--- the terrace stands on a stone mesa, closed by a parapet with a glass rail
-part(plaza, "Mesa", Vector3.new(232, 60, 232), at(0, -30, 0), rgb(96, 94, 90), { pattern = Enum.SurfaceType.Universal })
-part(plaza, "MesaCap", Vector3.new(236, 1.6, 236), at(0, -0.4, 0), rgb(120, 118, 112), { pattern = PATTERN.structure })
-for _, s in { { 0, -112, 224, 2 }, { 0, 112, 224, 2 }, { -112, 0, 2, 224 }, { 112, 0, 2, 224 } } do
-	part(plaza, "Parapet", Vector3.new(s[3], 3.2, s[4]), at(s[1], 2.6, s[2]), C.stone, { pattern = PATTERN.structure })
-	part(plaza, "GlassRail", Vector3.new(s[3], 4, s[4] * 0.2), at(s[1], 6.2, s[2]), rgb(120, 140, 150), { pattern = PATTERN.smooth, transparency = 0.6, material = Enum.Material.SmoothPlastic })
-	part(plaza, "RailCap", Vector3.new(s[3], 0.4, if s[4] > 2 then s[4] else 0.8), at(s[1], 8.4, s[2]), C.metal, { pattern = PATTERN.smooth, material = Enum.Material.SmoothPlastic })
-end
-part(plaza, "Paving", Vector3.new(220, 1, 220), at(0, 0.52, 0), C.paving, { top = PATTERN.floor })
-for ix = -4, 4 do
-	for iz = -4, 4 do
-		if (ix + iz) % 2 == 0 and math.max(math.abs(ix), math.abs(iz)) >= 1 then
-			part(plaza, "Tile", Vector3.new(22, 0.1, 22), at(ix * 22, 1.07, iz * 22), C.pavingDark, { decor = true, top = PATTERN.floor, collide = false })
+	-- Café counter against the east wall, south of the shop.
+	local cafe = model(lobby, "Cafe")
+	box(cafe, "Counter", 82, 2.8, 10, 2.4, 3.6, 18, C.woodDark, { pattern = PATTERN.structure })
+	box(cafe, "CounterTop", 81.8, 4.7, 10, 3, 0.3, 18.4, C.stoneLight, { decor = true })
+	box(cafe, "BackShelf", 88.6, 7, 10, 1.6, 0.4, 16, C.wood, { decor = true })
+	box(cafe, "BackShelf", 88.6, 9.5, 10, 1.6, 0.4, 16, C.wood, { decor = true })
+	local cafeSign = box(cafe, "Sign", 88.9, 13, 10, 0.4, 2.4, 10, C.steel, { decor = true })
+	plate(cafeSign, Enum.NormalId.Left, "CAFÉ", C.brass, 80)
+	for _, z in { 4, 16 } do
+		box(cafe, "TablePost", 72, 2.9, z, 0.5, 3.8, 0.5, C.steel, { decor = true })
+		box(cafe, "TableTop", 72, 4.9, z, 2.8, 0.2, 2.8, C.stoneLight)
+	end
+
+	box(cafe, "Machine", 87.4, 6.3, 6, 2.4, 2.8, 3, C.steelLight, { decor = true })
+	box(cafe, "MachineTop", 87.4, 7.9, 6, 2.6, 0.4, 3.2, C.brass, { decor = true })
+	for _, z in { 4, 8, 12, 16 } do
+		box(cafe, "StoolLeg", 79.2, 2.4, z, 0.4, 2.8, 0.4, C.steel, { decor = true })
+		box(cafe, "StoolSeat", 79.2, 3.9, z, 1.6, 0.3, 1.6, C.wood)
+	end
+
+	-- Training room behind a glazed partition on the west side (x -90..-58, z -60..28).
+	local training = fresh(lobby, "Training")
+	box(training, "Mat", -74, 1.1, -16, 31, 0.2, 87, rgb(112, 116, 112), { top = PATTERN.floor })
+	for _, x in { -80, -68 } do
+		box(training, "Lane", x, 1.22, -16, 0.4, 0.04, 70, rgb(196, 190, 176), { decor = true, collide = false })
+	end
+	for _, seg in { { -33, 54 }, { 15, 26 } } do
+		box(training, "LowWall", -58, 2.5, seg[1], 1, 3, seg[2], C.stoneLight, { pattern = PATTERN.structure })
+		box(training, "Glass", -58, 9, seg[1], 0.3, 10, seg[2], C.glassFrost, {
+			pattern = PATTERN.smooth,
+			material = Enum.Material.SmoothPlastic,
+			transparency = 0.6,
+		})
+	end
+	for _, z in { -60, -47, -33, -19, -6, 2, 15, 28 } do
+		box(training, "Post", -58, 7.5, z, 0.8, 13, 0.8, C.steel, { pattern = PATTERN.structure })
+	end
+	box(training, "Beam", -58, 14.5, -16, 1, 1, 88, C.steel, { pattern = PATTERN.structure })
+	local tsign = box(training, "Sign", -57.3, 12.6, -2, 0.3, 1.6, 9, C.steel, { decor = true })
+	plate(tsign, Enum.NormalId.Right, "SALA DE TREINO", C.white, 60)
+	box(training, "Mirror", -89.6, 7, -16, 0.2, 7.6, 40, rgb(170, 182, 186), {
+		pattern = PATTERN.smooth,
+		material = Enum.Material.SmoothPlastic,
+		reflect = 0.25,
+		decor = true,
+	})
+	local dummies = folder(training, "Dummies")
+	for i, z in { -40, -24, -8 } do
+		dummy(dummies, `Dummy{i}`, -72, z, -90)
+	end
+	for _, k in { 2, 3, 4, 5 } do
+		lamp(training, -74, k, true) -- the room sits in the wall's shadow: keep its lamps on
+	end
+	-- punching bags on a frame near the back
+	box(training, "BagBeam", -82, 14, -50, 1, 1, 18, C.steel, { pattern = PATTERN.structure })
+	for _, z in { -58.5, -41.5 } do
+		box(training, "BagPost", -82, 7.5, z, 1, 13, 1, C.steel, { pattern = PATTERN.structure })
+	end
+	for _, z in { -54, -46 } do
+		box(training, "Chain", -82, 11.5, z, 0.2, 4, 0.2, C.steelLight, { decor = true })
+		box(training, "Bag", -82, 7.4, z, 2.2, 4.4, 2.2, rgb(110, 40, 36), { pattern = PATTERN.structure })
+	end
+
+	-- Benches facing the board, and pendant lamps from the roof.
+	local furniture = model(lobby, "Furniture")
+	for _, x in { -44, -30, -16, 16, 30, 44 } do
+		bench(furniture, x, 14, 0)
+	end
+	for _, x in { -40, -16, 16, 40 } do
+		for _, k in { 3, 4 } do
+			lamp(furniture, x, k)
 		end
 	end
+	return count(lobby)
 end
 
--- Central fountain
-local fountain = model(lobby, "Fountain")
-part(fountain, "Rim", Vector3.new(26, 2.4, 26), at(0, 2.2, 0), C.stone, { pattern = PATTERN.structure })
-part(fountain, "Water", Vector3.new(23, 0.4, 23), at(0, 3.0, 0), C.water, { decor = true, transparency = 0.15, collide = false })
-part(fountain, "Basin", Vector3.new(23, 1.6, 23), at(0, 2.0, 0), rgb(40, 56, 62), { decor = true })
-part(fountain, "Column", Vector3.new(4, 7, 4), at(0, 6.4, 0, 45), C.stone, { pattern = PATTERN.structure })
-part(fountain, "Bowl", Vector3.new(9, 1.2, 9), at(0, 10.2, 0, 45), C.stone, { pattern = PATTERN.structure })
-part(fountain, "BowlWater", Vector3.new(7.6, 0.3, 7.6), at(0, 10.9, 0, 45), C.water, { decor = true, transparency = 0.15, collide = false })
-part(fountain, "Finial", Vector3.new(1.4, 2.4, 1.4), at(0, 12, 0, 45), C.gold, { decor = true })
-
--- Spawns around the fountain
-local spawns = folder(lobby, "Spawns")
-for i = 0, 5 do
-	local a = math.rad(i * 60 + 30)
-	local x, z = math.sin(a) * 26, math.cos(a) * 26
-	part(spawns, `Spawn{i + 1}`, Vector3.new(6, 0.2, 6), CFrame.new(x, 1.13, z) * CFrame.Angles(0, a + math.pi, 0), C.mint, { decor = true, collide = false, top = PATTERN.floor })
-end
-
--- Telão (big screen) on the north side, facing the plaza (+Z)
-local board = model(lobby, "Board")
-local boardZ = -86
-for _, x in { -33, 33 } do
-	part(board, "Pillar", Vector3.new(4, 40, 4), at(x, 21, boardZ), C.frame, { pattern = PATTERN.structure })
-end
-part(board, "Frame", Vector3.new(66, 34, 3), at(0, 24, boardZ), C.frame, { pattern = PATTERN.structure })
-local screen = part(board, "Screen", Vector3.new(62, 30, 0.4), at(0, 24, boardZ + 1.6), C.screen, { pattern = PATTERN.smooth })
-part(board, "TopBand", Vector3.new(68, 2, 4), at(0, 42, boardZ), C.frame, { pattern = PATTERN.structure, decor = true })
-part(board, "BottomBand", Vector3.new(68, 2, 4), at(0, 6, boardZ), C.frame, { pattern = PATTERN.structure, decor = true })
-part(board, "Base", Vector3.new(74, 2, 10), at(0, 2, boardZ), C.stone, { pattern = PATTERN.structure })
-do
-	local g = surfaceGui(screen, "BoardGui", Enum.NormalId.Back, 20)
-	local bg = Instance.new("Frame")
-	bg.Name = "Background"
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = rgb(16, 18, 22)
-	bg.BorderSizePixel = 0
-	bg.Parent = g
-	local stripeTop = Instance.new("Frame")
-	stripeTop.Size = UDim2.fromScale(1, 0.03)
-	stripeTop.BackgroundColor3 = C.yellow
-	stripeTop.BorderSizePixel = 0
-	stripeTop.Parent = bg
-	textLabel(bg, "Title", "HERÓIS vs VARIANTES", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.16), C.white, 140, true)
-	textLabel(bg, "Phase", "INTERVALO", UDim2.fromScale(0.04, 0.25), UDim2.fromScale(0.5, 0.14), C.yellow, 100, false)
-	local timer = textLabel(bg, "Timer", "--:--", UDim2.fromScale(0.56, 0.22), UDim2.fromScale(0.4, 0.22), C.white, 180, true)
-	timer.TextXAlignment = Enum.TextXAlignment.Right
-	textLabel(bg, "Status", "Aguardando jogadores", UDim2.fromScale(0.04, 0.42), UDim2.fromScale(0.92, 0.1), rgb(170, 172, 176), 70, false).TextXAlignment = Enum.TextXAlignment.Left
-	local newsBar = Instance.new("Frame")
-	newsBar.Name = "NewsBar"
-	newsBar.Position = UDim2.fromScale(0, 0.7)
-	newsBar.Size = UDim2.fromScale(1, 0.22)
-	newsBar.BackgroundColor3 = rgb(30, 32, 36)
-	newsBar.BorderSizePixel = 0
-	newsBar.Parent = bg
-	textLabel(newsBar, "NewsTag", "AO VIVO", UDim2.fromScale(0.02, 0.1), UDim2.fromScale(0.18, 0.8), C.redLight, 70, true)
-	textLabel(newsBar, "News", "Aguardando a próxima partida.", UDim2.fromScale(0.22, 0.1), UDim2.fromScale(0.76, 0.8), C.white, 70, true).TextXAlignment = Enum.TextXAlignment.Left
-end
-
--- Podiums: blue (heroes) on the left, red (variants) on the right, centre ones tallest
-local podiums = folder(lobby, "Podiums")
-local heights = { 4, 3.2, 2.6, 2, 1.6 }
-for i = 1, 5 do
-	for _, side in { { "Hero", -1, C.blue, C.blueLight }, { "Variant", 1, C.red, C.redLight } } do
-		local team, sign, color, light = side[1] :: string, side[2] :: number, side[3] :: Color3, side[4] :: Color3
-		local m = model(podiums, `{team}{i}`)
-		local x = sign * (6 + (i - 1) * 7.5)
-		local h = heights[i]
-		local z = boardZ + 22
-		part(m, "Block", Vector3.new(6, h, 6), at(x, 1 + h / 2, z), color, { pattern = PATTERN.structure })
-		local top = part(m, "Top", Vector3.new(6.4, 0.6, 6.4), at(x, 1 + h + 0.3, z), light, { top = PATTERN.floor })
-		local numberPlate = part(m, "Number", Vector3.new(2.4, 1.4, 0.2), at(x, 1 + h / 2, z + 3.1), C.white, { decor = true })
-		local ng = surfaceGui(numberPlate, "NumberGui", Enum.NormalId.Back, 40)
-		textLabel(ng, "Text", tostring(i), UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), color, 60, true)
-		local bb = Instance.new("BillboardGui")
-		bb.Name = "NameTag"
-		bb.Size = UDim2.new(7, 0, 1.3, 0)
-		bb.StudsOffset = Vector3.new(0, 7.5, 0)
-		bb.MaxDistance = 150
-		bb.Adornee = top
-		bb.Parent = top
-		local l = textLabel(bb, "Label", "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), light, 26, true)
-		l.TextStrokeTransparency = 0
+-- Stage: lighting -------------------------------------------------------------------------------
+local function buildLighting(): number
+	pcall(function()
+		(Lighting :: any).LightingStyle = Enum.LightingStyle.Soft
+	end)
+	pcall(function()
+		(Lighting :: any).PrioritizeLightingQuality = true
+	end)
+	Lighting.GlobalShadows = true
+	Lighting.ClockTime = 15.2
+	Lighting.Ambient = rgb(92, 94, 100)
+	Lighting.OutdoorAmbient = rgb(118, 118, 122)
+	Lighting.Brightness = 2.4
+	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.EnvironmentSpecularScale = 0.4
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Density = 0.34
+	atmosphere.Offset = 0.12
+	atmosphere.Color = rgb(200, 196, 186)
+	atmosphere.Decay = rgb(120, 118, 112)
+	atmosphere.Glare = 0.2
+	atmosphere.Haze = 1.6
+	atmosphere.Parent = Lighting
+	local cc = Lighting:FindFirstChild("ColorCorrection") :: ColorCorrectionEffect? or Instance.new("ColorCorrectionEffect")
+	assert(cc)
+	cc.Name = "ColorCorrection"
+	cc.Saturation = -0.12
+	cc.Contrast = 0.08
+	cc.Brightness = 0
+	cc.TintColor = rgb(255, 250, 242)
+	cc.Parent = Lighting
+	local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
+	bloom.Intensity = 0.2
+	bloom.Size = 18
+	bloom.Threshold = 1.8
+	bloom.Parent = Lighting
+	local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
+	if dof then
+		dof.Enabled = false
 	end
-end
--- team signs above the podium rows
-for _, side in { { "HERÓIS", -1, C.blue }, { "VARIANTES", 1, C.red } } do
-	local sign = part(lobby, "TeamSign", Vector3.new(22, 4, 0.6), at((side[2] :: number) * 21, 12, boardZ + 12), side[3] :: Color3, { decor = true, pattern = PATTERN.structure })
-	local g = surfaceGui(sign, "SignGui", Enum.NormalId.Back, 20)
-	textLabel(g, "Text", side[1] :: string, UDim2.fromScale(0.03, 0.05), UDim2.fromScale(0.94, 0.9), C.white, 80, true)
-	part(lobby, "SignPost", Vector3.new(0.8, 10, 0.8), at((side[2] :: number) * 21, 5.5, boardZ + 12.4), C.frame, { decor = true, pattern = PATTERN.structure })
+	return count(lobbyModel())
 end
 
--- Scoreboard (placar) on the east side, facing west
-local score = model(lobby, "Scoreboard")
-local sx = 90
-part(score, "Back", Vector3.new(36, 24, 2), at(sx, 15, -10, 90), C.frame, { pattern = PATTERN.structure })
-local panel = part(score, "Panel", Vector3.new(33, 21, 0.4), at(sx - 1.2, 15, -10, 90), C.screen, { pattern = PATTERN.smooth })
-for _, dz in { -14, 14 } do
-	part(score, "Leg", Vector3.new(2, 5, 2), at(sx, 2.5, -10 + dz, 90), C.frame, { pattern = PATTERN.structure })
-end
-part(score, "Crest", Vector3.new(38, 2, 2.4), at(sx, 28, -10, 90), C.frame, { pattern = PATTERN.structure, decor = true })
-do
-	local g = surfaceGui(panel, "ScoreGui", Enum.NormalId.Front, 20)
-	local bg = Instance.new("Frame")
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = rgb(20, 22, 26)
-	bg.BorderSizePixel = 0
-	bg.Parent = g
-	textLabel(bg, "Title", "PLACAR", UDim2.fromScale(0.05, 0.04), UDim2.fromScale(0.9, 0.16), C.white, 90, true)
-	local lines = textLabel(bg, "Lines", "", UDim2.fromScale(0.06, 0.24), UDim2.fromScale(0.88, 0.72), C.white, 36, false)
-	lines.TextXAlignment = Enum.TextXAlignment.Left
-	lines.TextYAlignment = Enum.TextYAlignment.Top
-	lines.TextScaled = false
-	lines.TextSize = 30
-	lines.TextWrapped = true
-end
-
--- Training area (south-west): fenced, with dummies
-local training = model(lobby, "Training")
-local tx, tz = -62, 58
-part(training, "Mat", Vector3.new(44, 0.3, 30), at(tx, 1.17, tz), rgb(70, 74, 78), { top = PATTERN.floor })
-for _, dx in { -22, 22 } do
-	for k = -3, 3 do
-		part(training, "FencePost", Vector3.new(0.8, 3.6, 0.8), at(tx + dx, 2.8, tz + k * 4.6), C.metal, { pattern = PATTERN.structure, decor = true })
+local stages: { [string]: () -> number } = {
+	shell = buildShell,
+	fixtures = buildFixtures,
+	platform = buildPlatform,
+	rooms = buildRooms,
+	lighting = buildLighting,
+}
+if STAGE == "all" then
+	local n = 0
+	for _, name in { "shell", "fixtures", "platform", "rooms", "lighting" } do
+		n = stages[name]()
 	end
-	part(training, "FenceRail", Vector3.new(0.4, 0.5, 30), at(tx + dx, 3.9, tz), C.metal, { pattern = PATTERN.structure, decor = true })
+	return { lobbyParts = n }
 end
-for k = -4, 4 do
-	if k ~= 0 then
-		part(training, "FencePost", Vector3.new(0.8, 3.6, 0.8), at(tx + k * 5, 2.8, tz + 15), C.metal, { pattern = PATTERN.structure, decor = true })
-	end
-end
-part(training, "FenceRailBack", Vector3.new(44, 0.5, 0.4), at(tx, 3.9, tz + 15), C.metal, { pattern = PATTERN.structure, decor = true })
-local dummies = folder(training, "Dummies")
-for i, dx in { -12, 0, 12 } do
-	dummy(dummies, `Dummy{i}`, tx + dx, tz + 4, 180)
-end
-do
-	local sign = part(training, "Sign", Vector3.new(14, 3, 0.5), at(tx, 8.5, tz - 15.5), C.frame, { decor = true, pattern = PATTERN.structure })
-	local g = surfaceGui(sign, "SignGui", Enum.NormalId.Front, 30)
-	textLabel(g, "Text", "ÁREA DE TREINO", UDim2.fromScale(0.03, 0.08), UDim2.fromScale(0.94, 0.84), C.white, 80, false)
-	for _, dx in { -6, 6 } do
-		part(training, "SignPost", Vector3.new(0.7, 7, 0.7), at(tx + dx, 4.5, tz - 15.5), C.frame, { decor = true, pattern = PATTERN.structure })
-	end
-end
-
--- Shop entrance (south-east): storefront facing the plaza centre
-local shop = model(lobby, "ShopEntrance")
-local shx, shz = 64, 74
-local shopBase = at(shx, 0, shz, 0) -- front faces -Z (towards the plaza)
-part(shop, "Body", Vector3.new(36, 18, 14), shopBase * CFrame.new(0, 10, 4), C.lilac, { pattern = PATTERN.fill })
-part(shop, "Roof", Vector3.new(38, 1.2, 16), shopBase * CFrame.new(0, 19.6, 4), rgb(52, 54, 58), { top = PATTERN.floor })
-part(shop, "RoofStep", Vector3.new(30, 1.2, 12), shopBase * CFrame.new(0, 20.8, 5), rgb(46, 48, 52), { top = PATTERN.floor })
-part(shop, "Trim", Vector3.new(36.4, 0.8, 0.6), shopBase * CFrame.new(0, 12.6, -3.2), C.white, { pattern = PATTERN.structure, decor = true })
-part(shop, "DoorFrame", Vector3.new(9, 9.2, 0.6), shopBase * CFrame.new(0, 5.6, -3.3), C.white, { pattern = PATTERN.structure })
-part(shop, "Door", Vector3.new(7, 8, 0.3), shopBase * CFrame.new(0, 5.0, -3.5), rgb(40, 44, 50), { pattern = PATTERN.smooth, decor = true })
-for _, dx in { -11.5, 11.5 } do
-	part(shop, "WindowFrame", Vector3.new(9, 7, 0.6), shopBase * CFrame.new(dx, 6.5, -3.3), C.white, { pattern = PATTERN.structure })
-	part(shop, "Window", Vector3.new(7.8, 5.8, 0.3), shopBase * CFrame.new(dx, 6.5, -3.5), rgb(60, 72, 82), { pattern = PATTERN.smooth, decor = true, transparency = 0.2 })
-	part(shop, "Sill", Vector3.new(9.6, 0.5, 1.4), shopBase * CFrame.new(dx, 2.9, -3.7), C.white, { pattern = PATTERN.structure, decor = true })
-end
--- striped awning
-for k = -8, 8 do
-	local color = C.pink
-	part(shop, "Awning", Vector3.new(2.1, 0.5, 5), shopBase * CFrame.new(k * 2.1, 11.2, -5.4) * CFrame.Angles(math.rad(-15), 0, 0), color, { decor = true })
-end
-do
-	local sign = part(shop, "SignBoard", Vector3.new(20, 4.4, 0.6), shopBase * CFrame.new(0, 15.6, -3.4), C.frame, { pattern = PATTERN.structure })
-	local g = surfaceGui(sign, "SignGui", Enum.NormalId.Front, 30)
-	textLabel(g, "Text", "LOJA", UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.84), C.yellow, 110, true)
-end
-part(shop, "Step", Vector3.new(12, 0.6, 3), shopBase * CFrame.new(0, 1.3, -4.6), C.stone, { pattern = PATTERN.structure })
-
--- Plaza dressing: planters, benches, lamps, kiosks
-for _, p in { { -45, -40 }, { 45, -40 }, { -45, 25 }, { 45, 25 }, { -90, -60 }, { 90, 50 }, { 0, 95 }, { -95, 10 } } do
-	planter(lobby, p[1], p[2], if (p[1] + p[2]) % 3 == 0 then C.leaf2 else C.leaf1)
-end
-for _, b in { { -30, 22 }, { 30, 22 }, { -30, -24 }, { 30, -24 }, { -40, 0 }, { 40, 0 } } do
-	-- face the fountain: local -Z points at the origin
-	bench(lobby, b[1], b[2], math.deg(math.atan2(b[1], b[2])))
-end
-for _, l in { { -100, -100 }, { 100, -100 }, { -100, 100 }, { 100, 100 }, { -100, 0 }, { 100, 20 }, { 0, -100 }, { 30, 100 }, { -60, -60 }, { 60, -60 }, { -20, 70 }, { 25, 60 } } do
-	lamp(lobby, l[1], l[2])
-end
-kiosk(lobby, -78, -30, -90, C.frame, "CAFÉ")
-kiosk(lobby, 80, 34, 90, C.frame, "JORNAIS")
-kiosk(lobby, -20, 96, 0, C.frame, "INFORMAÇÕES")
-
--- Match spawns now come from the city: ServerStorage.DevTools.CityBuilder.buildMatchSpawns().
-
--- Move the finished terrace off the map
-lobby:PivotTo(LOBBY_ORIGIN)
-
--- Base daylight (LightingService applies the per-match day / sunset / night draw)
-pcall(function()
-	(Lighting :: any).LightingStyle = Enum.LightingStyle.Soft
-end)
-pcall(function()
-	(Lighting :: any).PrioritizeLightingQuality = true
-end)
-Lighting.GlobalShadows = true
-Lighting.ClockTime = 15.2
-Lighting.Ambient = rgb(92, 94, 100)
-Lighting.OutdoorAmbient = rgb(118, 118, 122)
-Lighting.Brightness = 2.4
-Lighting.EnvironmentDiffuseScale = 0.4
-Lighting.EnvironmentSpecularScale = 0.4
-local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-atmosphere.Density = 0.34
-atmosphere.Offset = 0.12
-atmosphere.Color = rgb(200, 196, 186)
-atmosphere.Decay = rgb(120, 118, 112)
-atmosphere.Glare = 0.2
-atmosphere.Haze = 1.6
-atmosphere.Parent = Lighting
-local cc = Lighting:FindFirstChild("ColorCorrection") :: ColorCorrectionEffect? or Instance.new("ColorCorrectionEffect")
-assert(cc)
-cc.Name = "ColorCorrection"
-cc.Saturation = -0.12
-cc.Contrast = 0.08
-cc.Brightness = 0
-cc.TintColor = rgb(255, 250, 242)
-cc.Parent = Lighting
-local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
-bloom.Intensity = 0.2
-bloom.Size = 18
-bloom.Threshold = 1.8
-bloom.Parent = Lighting
-local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
-if dof then
-	dof.Enabled = false -- blurs the far city; off for readability
-end
-
-local count = 0
-for _, d in lobby:GetDescendants() do
-	if d:IsA("BasePart") then
-		count += 1
-	end
-end
-return { lobbyParts = count, spawns = #spawns:GetChildren(), podiums = #podiums:GetChildren() }
+local fn = stages[STAGE]
+assert(fn, `unknown stage {STAGE}`)
+return { stage = STAGE, lobbyParts = fn() }
