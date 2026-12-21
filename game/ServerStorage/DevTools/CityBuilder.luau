@@ -656,7 +656,12 @@ function CityBuilder.buildStreets(): number
 	return Kit.partCount - before
 end
 
--- Crosswalks + traffic lights for one row of intersections (kz), so each call stays small.
+local STREET_NAMES_EW = {
+	"R. DAS FLORES", "AV. DO PORTO", "R. DO SOL", "AV. CENTRAL", "R. DA PAZ", "AV. DOS HERÓIS",
+	"R. DA ESCOLA", "AV. DO PARQUE", "R. DAS PALMEIRAS", "AV. DA LUZ", "R. DO MERCADO", "AV. DO MAR",
+}
+
+-- Crosswalks, traffic lights and street signs for one row of intersections (kz): small calls.
 function CityBuilder.buildIntersectionsRow(kz: number): number
 	local before = Kit.partCount
 	local s = sub(root(), "Intersections")
@@ -678,8 +683,10 @@ function CityBuilder.buildIntersectionsRow(kz: number): number
 				Kit.part(row, "Zebra", Vector3.new(6, 0.1, 4), CFrame.new(x + side * 17, 0.5, z + off), white, "plain", { decor = true, collide = false })
 			end
 		end
-		-- one traffic light on the north-west corner, arm reaching over the road
-		Kit.trafficLight(row, x - 16.5, z - 16.5, Vector3.new(1, 0, 0))
+		-- traffic light on the north-west curb corner (arm over the road), street name sign on the
+		-- south-east curb corner; both off the pedestrians' corner point (17, 17)
+		Kit.trafficLight(row, x - 14.6, z - 14.6, Vector3.new(1, 0, 0))
+		Kit.streetSign(row, x + 14.6, z + 14.6, STREET_NAMES_EW[(kz + N + 1) % #STREET_NAMES_EW + 1])
 	end
 	return Kit.partCount - before
 end

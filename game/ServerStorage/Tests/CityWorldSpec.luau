@@ -67,6 +67,10 @@ return function(t: any)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	local include = { regions }
+	local crossings = city:FindFirstChild("Intersections")
+	if crossings then
+		table.insert(include, crossings)
+	end
 	local lobby = Workspace:FindFirstChild("Lobby")
 	if lobby then
 		table.insert(include, lobby)

@@ -82,7 +82,7 @@ CITY (Slice 2)
   - Grid: 11 x 11 blocks of 250 studs (street 28, sidewalk 6, lot 210), city ~2780 studs + sea to the east.
     Block (0,0) is the lobby plaza. Regions: CityLayout.regionOf. Rebuild a block:
       local B = require(<clone of ServerStorage.DevTools>.CityBuilder); B.buildBlock(i, j)
-    Order for a full rebuild: buildGround, buildStreets, buildIntersectionsRow(-6..5), buildBlock(all),
+    Order for a full rebuild: buildGround, buildStreets, buildIntersectionsRow(-6..5) (zebras, lights, street signs), buildBlock(all),
     buildMatchSpawns, trimLobby. One call per run_luau (< ~400 parts each); save_place between batches.
   - Style: stud parts only (no meshes, no textures): SurfaceType Studs on floors/roofs, Universal on walls,
     Weld on trims; stepped roofs, cornices, pilasters, awnings, signs in Portuguese.

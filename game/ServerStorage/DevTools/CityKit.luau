@@ -517,8 +517,9 @@ end
 
 function Kit.streetSign(parent: Instance, x: number, z: number, text: string)
 	local m = prop(parent, "StreetSign")
-	Kit.part(m, "Post", Vector3.new(0.5, 9, 0.5), CFrame.new(x, 5.5, z), rgb(70, 75, 85), "trim", { decor = true })
-	local sp = Kit.part(m, "Plate", Vector3.new(7, 1.4, 0.3), CFrame.new(x, 9.6, z), rgb(30, 110, 70), "trim", { decor = true })
+	-- plate above bus height (it overhangs the corner of the road)
+	Kit.part(m, "Post", Vector3.new(0.5, 11, 0.5), CFrame.new(x, 6.5, z), rgb(70, 75, 85), "trim", { decor = true })
+	local sp = Kit.part(m, "Plate", Vector3.new(7, 1.4, 0.3), CFrame.new(x, 11.8, z), rgb(30, 110, 70), "trim", { decor = true })
 	Kit.sign(sp, Enum.NormalId.Front, text, Color3.new(1, 1, 1))
 	Kit.sign(sp, Enum.NormalId.Back, text, Color3.new(1, 1, 1))
 end
