@@ -1,0 +1,209 @@
+--!strict
+-- Builds StarterGui.HUD. HudController / SpectateController bind to these names.
+-- One style: firm dark panels, dark outline, heavy title font, clear team colours.
+-- Mobile: ScreenInsets = CoreUISafeInsets, every button >= 44 px.
+
+local StarterGui = game:GetService("StarterGui")
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+local C = {
+	panel = rgb(28, 32, 46),
+	outline = rgb(12, 14, 20),
+	white = rgb(255, 255, 255),
+	muted = rgb(190, 200, 220),
+	blue = rgb(45, 130, 235),
+	red = rgb(220, 40, 45),
+	yellow = rgb(255, 205, 60),
+	warning = rgb(255, 196, 61),
+}
+
+local old = StarterGui:FindFirstChild("HUD")
+if old then
+	old:Destroy()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "HUD"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function()
+	(gui :: any).ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+end)
+
+local function style(frame: GuiObject, color: Color3, stroke: number?)
+	frame.BackgroundColor3 = color
+	frame.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = frame
+	local s = Instance.new("UIStroke")
+	s.Color = C.outline
+	s.Thickness = stroke or 3
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = frame
+end
+
+local function frame(parent: Instance, name: string, anchor: Vector2, pos: UDim2, size: UDim2, color: Color3?): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.AnchorPoint = anchor
+	f.Position = pos
+	f.Size = size
+	if color then
+		style(f, color)
+	else
+		f.BackgroundTransparency = 1
+	end
+	f.Parent = parent
+	return f
+end
+
+local function label(parent: Instance, name: string, text: string, pos: UDim2, size: UDim2, color: Color3, maxSize: number, heavy: boolean): TextLabel
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.BackgroundTransparency = 1
+	l.Position = pos
+	l.Size = size
+	l.Text = text
+	l.TextColor3 = color
+	l.Font = if heavy then Enum.Font.GothamBlack else Enum.Font.GothamBold
+	l.TextScaled = true
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = maxSize
+	c.MinTextSize = 10
+	c.Parent = l
+	local s = Instance.new("UIStroke")
+	s.Color = C.outline
+	s.Thickness = if heavy then 2 else 1
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	s.Parent = l
+	l.Parent = parent
+	return l
+end
+
+local function button(parent: Instance, name: string, text: string, pos: UDim2, size: UDim2, color: Color3): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Position = pos
+	b.Size = size
+	b.Text = text
+	b.TextColor3 = C.white
+	b.Font = Enum.Font.GothamBlack
+	b.TextScaled = true
+	b.AutoButtonColor = true
+	style(b, color)
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = 28
+	c.Parent = b
+	b.Parent = parent
+	return b
+end
+
+-- Top bar: heroes | phase + timer | variants
+local top = frame(gui, "TopBar", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6), UDim2.new(0.46, 0, 0, 60), nil)
+local topLimit = Instance.new("UISizeConstraint")
+topLimit.MinSize = Vector2.new(300, 60)
+topLimit.MaxSize = Vector2.new(520, 60)
+topLimit.Parent = top
+local heroBox = frame(top, "HeroCount", Vector2.zero, UDim2.fromScale(0, 0), UDim2.fromScale(0.25, 1), C.blue)
+label(heroBox, "HeroesLabel", "HERÓIS", UDim2.fromScale(0.05, 0.04), UDim2.fromScale(0.9, 0.34), C.white, 16, true)
+label(heroBox, "HeroesValue", "0", UDim2.fromScale(0.05, 0.36), UDim2.fromScale(0.9, 0.6), C.white, 34, true)
+local center = frame(top, "Center", Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0), UDim2.new(0.5, -8, 1, 0), C.panel)
+label(center, "PhaseLabel", "INTERVALO", UDim2.fromScale(0.05, 0.04), UDim2.fromScale(0.9, 0.36), C.yellow, 18, true)
+label(center, "TimerLabel", "--:--", UDim2.fromScale(0.05, 0.38), UDim2.fromScale(0.9, 0.6), C.white, 34, true)
+local variantBox = frame(top, "VariantCount", Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.fromScale(0.25, 1), C.red)
+label(variantBox, "VariantsLabel", "VARIANTES", UDim2.fromScale(0.05, 0.04), UDim2.fromScale(0.9, 0.34), C.white, 16, true)
+label(variantBox, "VariantsValue", "0", UDim2.fromScale(0.05, 0.36), UDim2.fromScale(0.9, 0.6), C.white, 34, true)
+
+local status = label(gui, "StatusLabel", "Aguardando jogadores", UDim2.new(0.5, 0, 0, 70), UDim2.new(0.6, 0, 0, 22), C.white, 18, false)
+status.AnchorPoint = Vector2.new(0.5, 0)
+
+-- Credits (top right)
+local credits = frame(gui, "CreditsPanel", Vector2.new(1, 0), UDim2.new(1, -8, 0, 6), UDim2.fromOffset(150, 44), C.panel)
+local coin = frame(credits, "Coin", Vector2.new(0, 0.5), UDim2.new(0, 6, 0.5, 0), UDim2.fromOffset(30, 30), C.yellow)
+label(coin, "Symbol", "C", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.outline, 22, true)
+local cv = label(credits, "CreditsValue", "...", UDim2.new(0, 42, 0, 4), UDim2.new(1, -48, 0, 22), C.white, 22, true)
+cv.TextXAlignment = Enum.TextXAlignment.Left
+local cl = label(credits, "CreditsLabel", "Créditos", UDim2.new(0, 42, 0, 26), UDim2.new(1, -48, 0, 14), C.muted, 12, false)
+cl.TextXAlignment = Enum.TextXAlignment.Left
+
+-- Lives (top left, heroes only)
+local lives = frame(gui, "LivesPanel", Vector2.zero, UDim2.new(0, 8, 0, 6), UDim2.fromOffset(150, 44), C.panel)
+label(lives, "LivesLabel", "VIDAS", UDim2.new(0, 6, 0, 0), UDim2.new(0, 50, 1, 0), C.muted, 14, true)
+for i = 1, 3 do
+	label(lives, `Heart{i}`, "♥", UDim2.new(0, 54 + (i - 1) * 30, 0, 4), UDim2.fromOffset(28, 36), C.red, 30, true)
+end
+lives.Visible = false
+
+-- Role (bottom centre)
+local role = frame(gui, "RolePanel", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -10), UDim2.fromOffset(320, 36), C.panel)
+label(role, "RoleLabel", "", UDim2.fromScale(0.04, 0.1), UDim2.fromScale(0.92, 0.8), C.white, 20, true)
+role.Visible = false
+
+-- Respawn countdown
+local respawn = label(gui, "RespawnLabel", "Você volta em 15s", UDim2.fromScale(0.5, 0.36), UDim2.fromOffset(420, 44), C.white, 32, true)
+respawn.AnchorPoint = Vector2.new(0.5, 0.5)
+respawn.Visible = false
+
+-- Phase banner
+local banner = frame(gui, "Banner", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(0.7, 0, 0, 110), C.panel)
+local bannerScale = Instance.new("UIScale")
+bannerScale.Parent = banner
+local bannerLimit = Instance.new("UISizeConstraint")
+bannerLimit.MaxSize = Vector2.new(640, 110)
+bannerLimit.Parent = banner
+label(banner, "BannerText", "INTERVALO", UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.55), C.white, 52, true)
+label(banner, "BannerSub", "", UDim2.fromScale(0.04, 0.64), UDim2.fromScale(0.92, 0.3), C.muted, 22, false)
+banner.Visible = false
+
+-- Variant roulette
+local roulette = frame(gui, "Roulette", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(360, 130), C.panel)
+local rstroke = roulette:FindFirstChildOfClass("UIStroke") :: UIStroke
+rstroke.Color = C.red
+rstroke.Thickness = 4
+label(roulette, "RouletteTitle", "SUA VARIANTE", UDim2.fromScale(0.05, 0.06), UDim2.fromScale(0.9, 0.26), C.red, 22, true)
+label(roulette, "RouletteName", "???", UDim2.fromScale(0.05, 0.36), UDim2.fromScale(0.9, 0.56), C.white, 48, true)
+roulette.Visible = false
+
+-- Temporary profile / server warnings
+local warning = frame(gui, "Warning", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 98), UDim2.new(0.62, 0, 0, 52), C.warning)
+local wt = label(warning, "WarningText", "", UDim2.new(0, 10, 0, 4), UDim2.new(1, -64, 1, -8), C.outline, 18, false)
+wt.TextXAlignment = Enum.TextXAlignment.Left
+local wts = wt:FindFirstChildOfClass("UIStroke")
+if wts then
+	wts:Destroy()
+end
+button(warning, "WarningClose", "X", UDim2.new(1, -48, 0.5, -22), UDim2.fromOffset(44, 44), C.panel)
+warning.Visible = false
+
+-- Toasts (right side), pooled by HudController
+local toasts = frame(gui, "Toasts", Vector2.new(1, 0), UDim2.new(1, -8, 0, 60), UDim2.fromOffset(300, 200), nil)
+local list = Instance.new("UIListLayout")
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Padding = UDim.new(0, 6)
+list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+list.Parent = toasts
+local toast = frame(toasts, "ToastTemplate", Vector2.zero, UDim2.new(), UDim2.fromOffset(300, 36), C.panel)
+frame(toast, "Stripe", Vector2.zero, UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.yellow)
+local tt = label(toast, "Text", "", UDim2.new(0, 14, 0, 3), UDim2.new(1, -20, 1, -6), C.white, 16, false)
+tt.TextXAlignment = Enum.TextXAlignment.Left
+toast.Visible = false
+
+-- Spectate bar (eliminated players)
+local spectate = frame(gui, "Spectate", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -54), UDim2.fromOffset(440, 52), C.panel)
+button(spectate, "PrevButton", "◀", UDim2.new(0, 4, 0.5, -22), UDim2.fromOffset(48, 44), C.blue)
+local tl = label(spectate, "TargetLabel", "Assistindo", UDim2.new(0, 58, 0, 4), UDim2.new(1, -116, 1, -8), C.white, 20, true)
+tl.TextWrapped = true
+button(spectate, "NextButton", "▶", UDim2.new(1, -52, 0.5, -22), UDim2.fromOffset(48, 44), C.blue)
+spectate.Visible = false
+
+gui.Parent = StarterGui
+local n = 0
+for _ in gui:GetDescendants() do
+	n += 1
+end
+return { hudInstances = n }
