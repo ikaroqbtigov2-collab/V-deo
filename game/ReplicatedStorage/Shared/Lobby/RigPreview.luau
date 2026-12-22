@@ -15,12 +15,20 @@ local FOV = 30
 local MARGIN = 1.18 -- breathing room around the figure
 
 -- Builds the figure standing on y = 0 at `base` (default: origin, facing -z).
-function RigPreview.build(palette: Palette, base: CFrame?, look: { string }?, flies: boolean?): Model
+function RigPreview.build(palette: Palette, base: CFrame?, look: { string }?, flies: boolean?, rigName: string?): Model
 	local m = CharacterBuilder.rig("PreviewRig", base)
-	CharacterBuilder.dress(m, palette, flies, look)
+	local template = CharacterBuilder.template(rigName)
 	local humanoid = m:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid:Destroy() -- no name plate, no physics in a viewport
+	if template then
+		CharacterBuilder.wear(m, template)
+		if humanoid then
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- clothes need a Humanoid
+		end
+	else
+		CharacterBuilder.dress(m, palette, flies, look)
+		if humanoid then
+			humanoid:Destroy() -- no name plate, no physics in a viewport
+		end
 	end
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -47,7 +55,7 @@ function RigPreview.fit(center: Vector3, size: Vector3, aspect: number, fov: num
 end
 
 -- Puts a still rig in a ViewportFrame with a fitted camera; replaces the previous one.
-function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }?, flies: boolean?): Model
+function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }?, flies: boolean?, rigName: string?): Model
 	local old = view:FindFirstChild("PreviewRig")
 	if old then
 		old:Destroy()
@@ -60,7 +68,7 @@ function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }
 		cam.Parent = view
 		camera = cam
 	end
-	local rig = RigPreview.build(palette, CFrame.Angles(0, YAW, 0), look, flies)
+	local rig = RigPreview.build(palette, CFrame.Angles(0, YAW, 0), look, flies, rigName)
 	local cf, size = rig:GetBoundingBox()
 	local abs = view.AbsoluteSize
 	local aspect = if abs.Y > 0 then abs.X / abs.Y else 372 / 236

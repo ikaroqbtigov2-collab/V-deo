@@ -45,7 +45,7 @@ STRUCTURE
   ServerStorage.Tests.*                       TestRunner + *Spec (run: clone TestRunner, require, runAll)
   ServerStorage.Assets                        empty (Slice 3: character parts / VFX templates)
   StarterPlayerScripts.ClientMain             entry: Hud -> Spectate -> CityHud -> Night -> Traffic ->
-                                              Pedestrian -> Debris controllers -> ClientReady
+                                              Pedestrian -> Debris -> BuildingFx controllers -> ClientReady
   StarterGui.HUD + StarterGui.Transition      built by builders/hud.luau (1280x720 offsets, UIScale "Fit"
                                               per group); groups LobbyStatus, MatchTop,
                                               NewsBanner, CreditsPanel, Nav (LOJA/INVENTÁRIO/AJUSTES), Character
@@ -283,16 +283,7 @@ NEXT STEP
     * sideways / backwards = upright levitation facing the camera, at most Fly.hoverSpeed, leaning
       Fly.hoverLean into the drift; the attitude is smoothed (Fly.turnSmooth);
     * RigAnimator lies down only when the body points along the velocity, else it levitates.
-  Destruction (Shared.City.Carve + DestructionService):
-    * every anchored part under City.Regions that is not ground (top <= 1.6), not Breakable / StreetProp /
-      Civilian, not a vehicle and has no attachments can be cut (~10.6k parts indexed in a grid);
-    * an impact of power >= CarvePower cuts a cube (+2 smaller ones, ragged) out of each part it touches:
-      the part is replaced by up to 6 boxes around the hole (Carve.subtract, in its own axes, half-stud
-      snapped); the removed box is sent as a "Chunk" and clients burst it into blocks of its colour;
-    * hole size = Carve.radiusFor(speed) (thrown bodies, fast fliers >= Smash.flySpeed 40, thrown cars);
-    * MaxFragments caps the new parts a match makes; resetAll destroys the pieces and puts the originals
-      back (0.04 s, measured);
-    * the client lets a fast body pass through any part Carve.eligible says (ground and cars stop it).
+  Destruction: rewritten in Round 19 (see there).
   Debris pieces use SmoothPlastic only (glass = see-through plastic), no engine materials.
 
 --- Round 18: R6 clips in the game, light and city finish ------------------------------------------------
@@ -311,8 +302,32 @@ NEXT STEP
     * CityConfig.Lighting.Presets hold every light value (sun, exposure, atmosphere, bloom, clouds).
     * CityKit.glassTone varies each window; NightController lights 36% of them in three tones. Neon
       saturates: keep lit-window colours greyish.
-    * CityBuilder.buildStreetWear("NS" / "EW"): tyre tracks, repairs, manholes (336 parts). Run after
+    * CityBuilder.buildStreetWear("NS" / "EW"): tyre tracks, repairs, manholes (276 parts). Run after
       buildStreets. The world is at about 34,990 of its 35,000 parts: remove before adding.
+
+--- Round 19: buildings that burn and fall, new variants -------------------------------------------------
+  Variants: 4, each a whole rig made by the user, in ReplicatedStorage.VariantRigs (not in the repo: it
+  lives in the place file; SourceName = its old name). Ability kits did not change:
+    Tyrant = Calvo (Bald), Butcher = Prisioneiro (prisoner), Comet = Mascarado (Long mask),
+    Ember = Invasor (flaxan). VariantReserve keeps Eclipse, Warden, Howl, Mirror until they get a rig.
+    * CharacterBuilder.wear(body, template) copies colours, head mesh, face, clothes and accessories; the
+      body keeps its joints. VariantPicker repeats a variant only when a team is bigger than the list (5v5).
+    * The 16 old variant skins left SkinData (they were pieces over the old bodies). Old ids still in a
+      profile are ignored.
+  Destruction (DestructionService, Shared.City.Carve, CityConfig.Destruction / Building):
+    * every part above the ground in a block can break; glass and panels are cut too (no whole panes).
+      Path hits cut each part once (clip of the path in the part's box).
+    * a building = a child model of a Block with attribute Hollow or 9+ children. Per 12-stud floor it
+      knows the wall length still standing: < 78% critical (smoke, 70% fire), < 58% that floor gives way
+      and everything above falls; stumps + 16 rubble blocks stay. Floor 1 = the whole building.
+    * fire: 50 s, a charred hole every 2.5 s, at most 3 buildings; it can bring the building down.
+    * budget: 3 ms of cuts per frame (the rest queues), 90 parts of a fall removed per frame, one
+      "Breaks" message per 0.1 s, 2600 loose pieces. Indexed in the background (0.35 s of work in all).
+    * CityEvent kinds: Breaks, Fire, FireOut, Collapse, Panic, Reset. News kinds: + Collapse, Fire.
+    * measured in edit mode, same path: a sweep 2.1 -> 0.13 ms average; worst frame 7.8 -> 4.8 ms.
+  Client: DebrisController moves its pieces itself (no physics; 120 PC / 50 mobile). BuildingFxController
+    draws smoke / fire (nearest 12 / 6 points) and drops copies of the falling parts (220 / 80).
+    Engine particle textures smoke_main.dds and fire_main.dds draw in Rustudio.
 ]]
 
 return {}

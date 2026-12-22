@@ -128,8 +128,8 @@ function DataValidator.validate(heroData: any, variantData: any, skinData: any, 
 	if freeHeroes == 0 then
 		table.insert(errors, "Nenhum herói grátis: jogador novo não teria herói")
 	end
-	if variantCount < 5 then
-		table.insert(errors, `VariantData precisa de pelo menos 5 variantes (tem {variantCount}) para sortear sem repetir`)
+	if variantCount < 4 then
+		table.insert(errors, `VariantData precisa de pelo menos 4 variantes (tem {variantCount})`)
 	end
 
 	-- Skins
@@ -171,11 +171,6 @@ function DataValidator.validate(heroData: any, variantData: any, skinData: any, 
 		for key in heroData do
 			if (perOwner[key] or 0) ~= 2 then
 				table.insert(errors, `Herói {key} tem {perOwner[key] or 0} skins (esperado 2)`)
-			end
-		end
-		for key in variantData do
-			if (perOwner[key] or 0) ~= 2 then
-				table.insert(errors, `Variante {key} tem {perOwner[key] or 0} skins (esperado 2)`)
 			end
 		end
 	end

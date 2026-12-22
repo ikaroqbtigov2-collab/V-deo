@@ -1,0 +1,347 @@
+--!strict
+-- Client visuals for wounded buildings: smoke and fire at the wounds, and the fall itself.
+--   * "Fire" / "FireOut" (CityEvent): up to a few pooled fire points; only the nearest ones run.
+--   * "Collapse": the server takes the real parts away; this controller drops copies of the biggest
+--     ones, floor over floor, into a cloud of dust. Copies are thrown away at the end.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
+local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local Controllers = script.Parent
+local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"))
+local DebrisController = require(Controllers:WaitForChild("DebrisController")) :: any
+
+local CFG = CityConfig.Building
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+
+local BuildingFxController = {}
+
+local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local MAX_POINTS = if mobile then 6 else 12
+local SEE = if mobile then 500 else 900
+
+type Set = { at: Attachment, smoke: ParticleEmitter, flame: ParticleEmitter, light: PointLight }
+type Fire = { points: { Vector3 }, flames: boolean, untilT: number }
+type Copy = { part: BasePart, cf: CFrame, lag: number, axis: Vector3, spin: number }
+type Fall = { copies: { Copy }, t: number, seconds: number, y: number, height: number, pivot: Vector3, lean: Vector3, dust: BasePart, bursts: number, min: Vector3, max: Vector3, color: Color3 }
+
+local folder: Folder
+local sets: { Set } = {}
+local fires: { [string]: Fire } = {}
+local falls: { Fall } = {}
+local rng = Random.new()
+
+local function smokeInto(e: ParticleEmitter)
+	e.Texture = SMOKE
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-18, 18)
+	e.LightInfluence = 1
+end
+
+local function newSet(holder: BasePart): Set
+	local at = Instance.new("Attachment")
+	at.Name = "FirePoint"
+	at.Parent = holder
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "Smoke"
+	smokeInto(smoke)
+	smoke.Color = ColorSequence.new(Color3.fromRGB(46, 43, 41), Color3.fromRGB(96, 93, 90))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 28) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.15, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(3, 5)
+	smoke.Speed = NumberRange.new(9, 14)
+	smoke.SpreadAngle = Vector2.new(14, 14)
+	smoke.Acceleration = Vector3.new(2.5, 1, 0) -- a steady wind
+	smoke.Rate = if mobile then 5 else 11
+	smoke.Enabled = false
+	smoke.Parent = at
+	local flame = Instance.new("ParticleEmitter")
+	flame.Name = "Flame"
+	flame.Texture = FIRE
+	flame.Color = ColorSequence.new(Color3.fromRGB(255, 176, 92), Color3.fromRGB(150, 44, 18))
+	flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7), NumberSequenceKeypoint.new(0.3, 10), NumberSequenceKeypoint.new(1, 2) })
+	flame.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.2, 0.15), NumberSequenceKeypoint.new(1, 1) })
+	flame.LightEmission = 0.7
+	flame.LightInfluence = 0
+	flame.Lifetime = NumberRange.new(0.7, 1.2)
+	flame.Speed = NumberRange.new(6, 11)
+	flame.SpreadAngle = Vector2.new(18, 18)
+	flame.Rotation = NumberRange.new(-25, 25)
+	flame.Rate = if mobile then 9 else 18
+	flame.Enabled = false
+	flame.Parent = at
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 140, 60)
+	light.Range = 26
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = at
+	return { at = at, smoke = smoke, flame = flame, light = light }
+end
+
+local function switch(set: Set, smoke: boolean, flames: boolean)
+	set.smoke.Enabled = smoke
+	set.flame.Enabled = flames
+	set.light.Enabled = flames and not mobile
+end
+
+-- Gives the nearest fire points the pooled emitters.
+function BuildingFxController.refresh(eye: Vector3, now: number)
+	local points: { { p: Vector3, d: number, flames: boolean } } = {}
+	for id, f in fires do
+		if now > f.untilT then
+			fires[id] = nil
+			continue
+		end
+		for _, p in f.points do
+			local d = (p - eye).Magnitude
+			if d < SEE then
+				table.insert(points, { p = p, d = d, flames = f.flames })
+			end
+		end
+	end
+	table.sort(points, function(a, b)
+		return a.d < b.d
+	end)
+	for i, set in sets do
+		local q = points[i]
+		if q then
+			set.at.WorldPosition = q.p
+			switch(set, true, q.flames)
+		else
+			switch(set, false, false)
+		end
+	end
+end
+
+local function keyOf(p: any): string
+	return `{tostring(p.id)}@{if typeof(p.at) == "Vector3" then `{math.floor(p.at.X)},{math.floor(p.at.Z)}` else ""}`
+end
+
+local function onFire(p: any, now: number)
+	if type(p.points) ~= "table" then
+		return
+	end
+	local points = {}
+	for _, v in p.points do
+		if typeof(v) == "Vector3" then
+			table.insert(points, v)
+		end
+	end
+	fires[keyOf(p)] = { points = points, flames = p.flames == true, untilT = now + (tonumber(p.seconds) or 30) + 5 }
+end
+
+-- Copies the biggest parts above the break and lets them go. Returns how many.
+function BuildingFxController.fall(p: any): number
+	if typeof(p.min) ~= "Vector3" or typeof(p.max) ~= "Vector3" then
+		return 0
+	end
+	local y = p.min.Y
+	local middle = (p.min + p.max) / 2
+	local copies: { Copy } = {}
+	local model = p.model
+	if typeof(model) == "Instance" then
+		local list: { { part: BasePart, area: number } } = {}
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 1 then
+				local top = d.Position.Y + math.abs(d.CFrame.UpVector.Y) * d.Size.Y / 2
+				if top > y + 10 then
+					local s = d.Size
+					table.insert(list, { part = d, area = math.max(s.X * s.Y, s.Y * s.Z, s.X * s.Z) })
+				end
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.area > b.area
+		end)
+		for i = 1, math.min(#list, if mobile then CFG.MaxFallingMobile else CFG.MaxFalling) do
+			local c = list[i].part:Clone()
+			c:ClearAllChildren()
+			for _, tag in c:GetTags() do
+				c:RemoveTag(tag)
+			end
+			c.Anchored = true
+			c.CanCollide = false
+			c.CanQuery = false
+			c.CanTouch = false
+			c.CastShadow = false
+			c.Parent = folder
+			local height = math.max(p.max.Y - y, 1)
+			table.insert(copies, {
+				part = c,
+				cf = c.CFrame,
+				lag = math.clamp((c.Position.Y - y) / height, 0, 1) * 0.35 + rng:NextNumber(0, 0.12),
+				axis = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-1, 1)).Unit,
+				spin = rng:NextNumber(0.05, 0.3),
+			})
+		end
+	end
+	-- dust rolls out of the whole footprint
+	local dust = Instance.new("Part")
+	dust.Name = "FallDust"
+	dust.Anchored = true
+	dust.CanCollide = false
+	dust.CanQuery = false
+	dust.CanTouch = false
+	dust.Transparency = 1
+	dust.Size = Vector3.new(p.max.X - p.min.X, 4, p.max.Z - p.min.Z)
+	dust.Position = Vector3.new(middle.X, y + 3, middle.Z)
+	local e = Instance.new("ParticleEmitter")
+	smokeInto(e)
+	e.Color = ColorSequence.new(Color3.fromRGB(136, 131, 123), Color3.fromRGB(112, 108, 103))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 12), NumberSequenceKeypoint.new(1, 38) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.1, 0.2), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(2.5, 4.5)
+	e.Speed = NumberRange.new(8, 24)
+	e.SpreadAngle = Vector2.new(85, 85)
+	e.Drag = 1.2
+	e.Rate = if mobile then 22 else 48
+	e.Parent = dust
+	dust.Parent = folder
+	table.insert(falls, {
+		copies = copies,
+		t = 0,
+		seconds = tonumber(p.seconds) or CFG.FallSeconds,
+		y = y,
+		height = math.max(p.max.Y - y, 1),
+		pivot = Vector3.new(middle.X, y, middle.Z),
+		lean = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)),
+		dust = dust,
+		bursts = 0,
+		min = p.min,
+		max = Vector3.new(p.max.X, y + 8, p.max.Z),
+		color = if typeof(p.color) == "Color3" then p.color else Color3.fromRGB(140, 136, 130),
+	})
+	return #copies
+end
+
+local moveParts: { BasePart } = {}
+local moveFrames: { CFrame } = {}
+
+function BuildingFxController.step(dt: number)
+	table.clear(moveParts)
+	table.clear(moveFrames)
+	for i = #falls, 1, -1 do
+		local f = falls[i]
+		f.t += dt
+		-- the top lands exactly at the end, whatever the height
+		local g = 2 * f.height / (f.seconds * 0.82) ^ 2
+		local lean = CFrame.new(f.pivot)
+			* CFrame.Angles(f.lean.X * 0.09 * math.min(f.t / f.seconds, 1), 0, f.lean.Z * 0.09 * math.min(f.t / f.seconds, 1))
+			* CFrame.new(-f.pivot)
+		for j = #f.copies, 1, -1 do
+			local c = f.copies[j]
+			local t = math.max(f.t - c.lag, 0)
+			local drop = 0.5 * g * t * t
+			local at = lean * CFrame.new(0, -drop, 0) * c.cf * CFrame.fromAxisAngle(c.axis, c.spin * t)
+			if at.Position.Y < f.y - 1 then
+				c.part:Destroy()
+				f.copies[j] = f.copies[#f.copies]
+				f.copies[#f.copies] = nil
+			else
+				table.insert(moveParts, c.part)
+				table.insert(moveFrames, at)
+			end
+		end
+		if f.bursts < 3 and f.t > f.seconds * (0.15 + 0.3 * f.bursts) then
+			f.bursts += 1
+			DebrisController.burst(f.min, f.max, f.color, 14)
+		end
+		local e = f.dust:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
+		if f.t > f.seconds then
+			e.Enabled = false
+		end
+		if f.t > f.seconds + 5 then
+			for _, c in f.copies do
+				c.part:Destroy()
+			end
+			f.dust:Destroy()
+			table.remove(falls, i)
+		end
+	end
+	if #moveParts > 0 then
+		Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+function BuildingFxController.clear()
+	table.clear(fires)
+	for _, f in falls do
+		for _, c in f.copies do
+			c.part:Destroy()
+		end
+		f.dust:Destroy()
+	end
+	table.clear(falls)
+	for _, set in sets do
+		switch(set, false, false)
+	end
+end
+
+function BuildingFxController.build(parent: Instance)
+	folder = Instance.new("Folder")
+	folder.Name = "BuildingFx"
+	folder.Parent = parent
+	local holder = Instance.new("Part")
+	holder.Name = "FirePoints"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one
+	holder.Parent = folder
+	for _ = 1, MAX_POINTS do
+		table.insert(sets, newSet(holder))
+	end
+end
+
+function BuildingFxController.onEvent(kind: string, p: any)
+	if kind == "Reset" then
+		BuildingFxController.clear()
+	elseif type(p) ~= "table" then
+		return
+	elseif kind == "Fire" then
+		onFire(p, os.clock())
+	elseif kind == "FireOut" then
+		fires[keyOf(p)] = nil
+	elseif kind == "Collapse" then
+		local camera = Workspace.CurrentCamera
+		if camera and typeof(p.min) == "Vector3" then
+			local distance = (camera.CFrame.Position - p.min).Magnitude
+			if distance > 1200 then
+				return
+			end
+			CombatVfx.shake(math.clamp(1 - distance / 450, 0, 1) * 0.9)
+		end
+		BuildingFxController.fall(p)
+	end
+end
+
+function BuildingFxController.start()
+	BuildingFxController.build(Workspace)
+	Net.get("CityEvent").OnClientEvent:Connect(BuildingFxController.onEvent)
+	local sinceRefresh = 0
+	RunService.Heartbeat:Connect(function(dt)
+		if #falls > 0 then
+			BuildingFxController.step(math.min(dt, 0.05))
+		end
+		sinceRefresh += dt
+		if sinceRefresh > 0.4 then
+			sinceRefresh = 0
+			local camera = Workspace.CurrentCamera
+			if camera then
+				BuildingFxController.refresh(camera.CFrame.Position, os.clock())
+			end
+		end
+	end)
+end
+
+return BuildingFxController

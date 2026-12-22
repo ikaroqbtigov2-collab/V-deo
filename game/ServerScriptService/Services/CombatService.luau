@@ -1073,6 +1073,29 @@ onGrab = function(c: Combatant, aim: any)
 	end
 end
 
+-- A building falls on whoever is inside its box: the enemies of the one who brought it down are hit
+-- and knocked to the ground.
+function CombatService.crush(min: Vector3, max: Vector3, by: Player?, amount: number)
+	local a = if by then byPlayer[by] else nil
+	if a == nil then
+		return
+	end
+	for _, v in combatants do
+		local p = v.root.Position
+		if p.X >= min.X - 3 and p.X <= max.X + 3 and p.Z >= min.Z - 3 and p.Z <= max.Z + 3 and p.Y >= min.Y - 4 and p.Y <= max.Y + 4 then
+			CombatService.hit(a, v, {
+				amount = amount,
+				stun = 1,
+				knock = Vector3.new(0, -45, 0),
+				guardCost = 100,
+				heavy = true,
+				ragdoll = true,
+				source = "collapse",
+			})
+		end
+	end
+end
+
 -- Thrown cars hurt whoever they meet and break the walls on their way.
 local function stepThrown(t: number)
 	for model, th in thrown do

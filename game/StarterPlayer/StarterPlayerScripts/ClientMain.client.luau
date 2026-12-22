@@ -4,7 +4,7 @@
 -- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
 -- CombatController = input + poses), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
--- PedestrianController, DebrisController.
+-- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
 -- Then tells the server the client is ready so it can send the profile snapshot.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +27,7 @@ for _, name in {
 	"TrafficController",
 	"PedestrianController",
 	"DebrisController",
+	"BuildingFxController",
 } do
 	local controller = require(Controllers:WaitForChild(name)) :: any
 	local ok, err = pcall(controller.start)

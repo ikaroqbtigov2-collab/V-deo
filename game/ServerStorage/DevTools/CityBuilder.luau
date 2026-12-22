@@ -718,7 +718,7 @@ function CityBuilder.buildStreets(): number
 end
 
 -- Wear on the asphalt: tyre tracks, repairs and manholes for the streets of one axis ("NS" / "EW").
--- About 155 flat parts per axis, decor only (the world budget of 35k parts leaves little room).
+-- About 140 flat parts per axis, decor only (the world budget of 35k parts leaves little room).
 function CityBuilder.buildStreetWear(axis: string): number
 	local before = Kit.partCount
 	local city = root()
@@ -745,10 +745,10 @@ function CityBuilder.buildStreetWear(axis: string): number
 		end
 		for b = -CityLayout.N, CityLayout.N do
 			local m = b * CityLayout.BLOCK
-			if rng:NextNumber() < 0.3 then
+			if rng:NextNumber() < 0.2 then
 				lay("Patch", v, (rng:NextInteger(0, 1) * 2 - 1) * rng:NextNumber(5, 9), m + rng:NextNumber(-85, 85), rng:NextInteger(4, 7), rng:NextInteger(5, 16), 0.02, ASPHALT_PATCH)
 			end
-			if rng:NextNumber() < 0.2 then
+			if rng:NextNumber() < 0.12 then
 				local across, along = (rng:NextInteger(0, 1) * 2 - 1) * 7.1, m + rng:NextNumber(-80, 80)
 				local at = if ns then Vector3.new(v + across, top + 0.01, along) else Vector3.new(along, top + 0.01, v + across)
 				Kit.part(s, "Manhole", Vector3.new(0.1, 3, 3), CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2), DARK_METAL, "plain", { decor = true, collide = false, shape = Enum.PartType.Cylinder })

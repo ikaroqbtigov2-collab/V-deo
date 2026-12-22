@@ -35,13 +35,17 @@ NewsRules.Place = {
 } :: { [string]: string }
 
 -- Priority decides which queued item goes out first.
-NewsRules.Priority = { Danger = 5, Reveal = 4, Fight = 3, Destruction = 2, Rescue = 1 } :: { [string]: number }
+NewsRules.Priority = { Collapse = 6, Danger = 5, Reveal = 4, Fire = 4, Fight = 3, Destruction = 2, Rescue = 1 } :: { [string]: number }
 
 -- A service notice: "<place>: <what is happening>." Short, no shouting, no exclamation marks.
 function NewsRules.message(kind: string, region: string, detail: string?): string
 	local place = NewsRules.Place[region] or "Cidade"
 	if kind == "Destruction" then
 		return `{place}: variante destruindo {detail or "um prédio"}.`
+	elseif kind == "Collapse" then
+		return `{place}: {detail or "um prédio"} desabou.`
+	elseif kind == "Fire" then
+		return `{place}: incêndio em {detail or "um prédio"}.`
 	elseif kind == "Fight" then
 		return `{place}: heróis e variantes em luta.`
 	elseif kind == "Danger" then

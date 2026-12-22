@@ -366,6 +366,80 @@ function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?,
 	end
 end
 
+-- Whole rigs (VariantData.rig): the finished bodies made in Studio, kept in ReplicatedStorage.
+function CharacterBuilder.template(name: string?): Model?
+	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("VariantRigs")
+	local found = if folder and name then folder:FindFirstChild(name) else nil
+	return if found and found:IsA("Model") then found else nil
+end
+
+local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+
+-- Gives an R6 body the whole look of a template rig: skin colours, head shape, face, clothes and
+-- accessories. The body keeps its own joints, so animations and combat do not change. Accessory
+-- handles become plain costume parts (no Accessory: the engine would weld them a second time).
+function CharacterBuilder.wear(model: Model, template: Model)
+	for _, d in model:GetChildren() do
+		if (d:IsA("BasePart") and d:GetAttribute("Costume")) or d:IsA("Clothing") or d:IsA("BodyColors") then
+			d:Destroy()
+		end
+	end
+	for _, name in LIMBS do
+		local from = template:FindFirstChild(name) :: BasePart?
+		local to = model:FindFirstChild(name) :: BasePart?
+		if from and to then
+			to.Color = from.Color
+		end
+	end
+	local head = model:FindFirstChild("Head") :: BasePart?
+	local source = template:FindFirstChild("Head") :: BasePart?
+	if head and source then
+		for _, d in head:GetChildren() do
+			if d:IsA("DataModelMesh") or d:IsA("Decal") then
+				d:Destroy()
+			end
+		end
+		head.Size = source.Size
+		for _, d in source:GetChildren() do
+			if d:IsA("DataModelMesh") or d:IsA("Decal") then
+				d:Clone().Parent = head
+			end
+		end
+		-- the neck sits at the bottom of this head, not of the block head
+		local torso, sourceTorso = model:FindFirstChild("Torso"), template:FindFirstChild("Torso")
+		local neck = torso and torso:FindFirstChild("Neck")
+		local sourceNeck = sourceTorso and sourceTorso:FindFirstChild("Neck")
+		if neck and sourceNeck and neck:IsA("Motor6D") and sourceNeck:IsA("Motor6D") then
+			neck.C1 = sourceNeck.C1
+			head.CFrame = (torso :: BasePart).CFrame * neck.C0 * neck.C1:Inverse() -- also right when anchored
+		end
+	end
+	for _, d in template:GetChildren() do
+		if d:IsA("Clothing") then
+			d:Clone().Parent = model
+		elseif d:IsA("Accessory") then
+			local handle = d:FindFirstChild("Handle")
+			local weld = handle and handle:FindFirstChildWhichIsA("Weld")
+			local onto = if weld and weld.Part1 then model:FindFirstChild(weld.Part1.Name) else nil
+			if handle and handle:IsA("BasePart") and weld and onto and onto:IsA("BasePart") then
+				local piece = handle:Clone()
+				piece.Name = d.Name
+				local w = piece:FindFirstChildWhichIsA("Weld") :: Weld
+				w.Part0 = piece
+				w.Part1 = onto
+				piece.CFrame = onto.CFrame * weld.C1 * weld.C0:Inverse()
+				piece.Anchored = false
+				piece.CanCollide = false
+				piece.CanQuery = false
+				piece.CanTouch = false
+				piece.Massless = true
+				piece:SetAttribute("Costume", true)
+				piece.Parent = model
+			end
+		end
+	end
+end
+
 -- A plain person (no costume): shirt, trousers and two eyes. The lobby puts the player's own avatar
 -- on top of this (CharacterService); the eyes go when the avatar's face arrives.
 CharacterBuilder.STARTER_VERSION = 3

@@ -72,8 +72,8 @@ return function(t: any)
 				local used = {}
 				for _, id in picks do
 					t.ok(VariantData[id] ~= nil, `variante inexistente {id}`)
-					t.ok(not used[id], `variante repetida {id}`)
-					used[id] = true
+					used[id] = (used[id] or 0) + 1
+					t.ok(used[id] <= math.ceil(per / #variantIds), `variante repetida {id} antes de todas saírem`)
 				end
 			end
 		end)

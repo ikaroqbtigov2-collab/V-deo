@@ -1,5 +1,5 @@
 --!strict
--- Skins: 2 per hero and 2 per variant (32 total), plus each character's default look ("Default").
+-- Skins: 2 per hero (16), plus each character's default look ("Default").
 -- Skins only change looks and effect colour, never strength. Price comes from the rarity table.
 local Types = require(script.Parent.Parent.Types)
 
@@ -86,46 +86,8 @@ skin("TitanConstruction", "Titan", "Hero", "Canteiro", "Capacete, colete refleti
 skin("TitanBronzeGiant", "Titan", "Hero", "Gigante de Bronze", "Corpo de estátua de bronze polido", "Legendary",
 	rgb(170, 110, 50), rgb(110, 70, 35), rgb(240, 200, 120), rgb(255, 190, 110))
 
--- Variants -------------------------------------------------------------------------------------
-skin("TyrantCrimsonCrown", "Tyrant", "Variant", "Coroa Rubra", "Manto vermelho com coroa de pontas", "Rare",
-	rgb(170, 10, 25), rgb(240, 200, 70), rgb(30, 25, 30), rgb(255, 60, 60))
-skin("TyrantObsidian", "Tyrant", "Variant", "Obsidiana", "Armadura negra com rachaduras vermelhas", "Legendary",
-	rgb(25, 20, 25), rgb(70, 60, 70), rgb(230, 40, 40), rgb(255, 40, 40))
-
-skin("ButcherScrapyard", "Butcher", "Variant", "Ferro-Velho", "Placas de lata e pneus amarrados", "Common",
-	rgb(120, 90, 60), rgb(90, 90, 95), rgb(200, 60, 40), rgb(255, 140, 70))
-skin("ButcherWreckingBall", "Butcher", "Variant", "Bola de Demolição", "Corrente pesada e capacete amassado", "Rare",
-	rgb(60, 60, 65), rgb(250, 200, 30), rgb(200, 40, 30), rgb(255, 210, 60))
-
-skin("CometRedline", "Comet", "Variant", "Linha Vermelha", "Traje de corrida com listras de velocidade", "Common",
-	rgb(220, 20, 40), rgb(30, 30, 35), rgb(255, 255, 255), rgb(255, 60, 80))
-skin("CometSolarFlare", "Comet", "Variant", "Erupção Solar", "Laranja e dourado de cauda de cometa", "Legendary",
-	rgb(255, 120, 20), rgb(255, 220, 90), rgb(180, 30, 30), rgb(255, 180, 40))
-
-skin("EclipseNewMoon", "Eclipse", "Variant", "Lua Nova", "Roxo profundo com prata", "Rare",
-	rgb(50, 30, 90), rgb(190, 190, 210), rgb(120, 60, 200), rgb(180, 140, 255))
-skin("EclipseBloodMoon", "Eclipse", "Variant", "Lua de Sangue", "Preto com aro vermelho de eclipse", "Legendary",
-	rgb(25, 15, 20), rgb(150, 20, 30), rgb(255, 110, 60), rgb(230, 40, 40))
-
-skin("EmberCharcoal", "Ember", "Variant", "Carvão", "Brasa escondida sob o carvão", "Common",
-	rgb(45, 40, 40), rgb(110, 30, 20), rgb(255, 120, 30), rgb(255, 100, 30))
-skin("EmberBlueFlame", "Ember", "Variant", "Chama Azul", "Fogo de maçarico, azul e branco", "Legendary",
-	rgb(30, 60, 160), rgb(220, 240, 255), rgb(255, 150, 40), rgb(90, 170, 255))
-
-skin("WardenRustIron", "Warden", "Variant", "Ferro Enferrujado", "Correntes velhas e cadeados", "Common",
-	rgb(140, 80, 50), rgb(70, 65, 60), rgb(190, 50, 40), rgb(255, 110, 70))
-skin("WardenHighSecurity", "Warden", "Variant", "Segurança Máxima", "Armadura blindada branca e vermelha", "Rare",
-	rgb(225, 225, 230), rgb(170, 25, 30), rgb(50, 55, 65), rgb(255, 80, 80))
-
-skin("HowlStaticNoise", "Howl", "Variant", "Chiado", "Listras de TV fora do ar", "Common",
-	rgb(110, 110, 120), rgb(30, 30, 35), rgb(230, 60, 120), rgb(240, 240, 255))
-skin("HowlSubwoofer", "Howl", "Variant", "Grave Máximo", "Caixas de som no peito e luz pulsante", "Rare",
-	rgb(30, 25, 45), rgb(220, 40, 120), rgb(80, 220, 255), rgb(255, 60, 180))
-
-skin("MirrorGlassHouse", "Mirror", "Variant", "Casa de Vidro", "Placas espelhadas de prédio comercial", "Rare",
-	rgb(150, 190, 220), rgb(60, 70, 90), rgb(200, 30, 40), rgb(170, 220, 255))
-skin("MirrorInverted", "Mirror", "Variant", "Invertido", "Cores trocadas, como num negativo", "Legendary",
-	rgb(40, 210, 200), rgb(50, 45, 40), rgb(240, 240, 240), rgb(60, 255, 230))
+-- Variants: none for now. Their bodies are whole rigs (VariantData.rig), so a variant skin has to be a
+-- rig too; the old ones were pieces over the old bodies and left with them.
 
 -- Each skin is its own figure: these pieces go on top of the body (CharacterBuilder.PIECES).
 local LOOKS: { [string]: { string } } = {
@@ -145,22 +107,6 @@ local LOOKS: { [string]: { string } } = {
 	MedicFieldUnit = { "Vest", "Bandolier" },
 	TitanConstruction = { "Helmet", "Vest" },
 	TitanBronzeGiant = { "Plates", "Pads" },
-	TyrantCrimsonCrown = { "Crown", "Mantle" },
-	TyrantObsidian = { "Plates", "Horns" },
-	ButcherScrapyard = { "Plates", "Tires" },
-	ButcherWreckingBall = { "Helmet", "Chain" },
-	CometRedline = { "Visor", "Stripes" },
-	CometSolarFlare = { "Scarf", "Goggles" },
-	EclipseNewMoon = { "Hood", "Halo" },
-	EclipseBloodMoon = { "Halo", "Coat" },
-	EmberCharcoal = { "Plates", "Hood" },
-	EmberBlueFlame = { "Visor", "Gauntlets" },
-	WardenRustIron = { "Chain", "Pads" },
-	WardenHighSecurity = { "Helmet", "Plates" },
-	HowlStaticNoise = { "Stripes", "Headphones" },
-	HowlSubwoofer = { "Speakers", "Headphones" },
-	MirrorGlassHouse = { "Plates", "Visor" },
-	MirrorInverted = { "Visor", "Mantle" },
 }
 for _, def in list do
 	def.look = LOOKS[def.id]

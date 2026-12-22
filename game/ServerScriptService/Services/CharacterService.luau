@@ -167,7 +167,10 @@ function CharacterService.prepare(player: Player, character: Model): Model
 		if skin and skin.owner ~= info.id then
 			skin = nil
 		end
-		if def then
+		local template = CharacterBuilder.template(if def then (def :: any).rig else nil)
+		if template then
+			CharacterBuilder.wear(character, template) -- variants: a whole rig
+		elseif def then
 			CharacterBuilder.dress(character, if skin then skin.palette else def.palette, flies, if skin then skin.look else nil)
 		end
 		character:SetAttribute("Skin", if skin then skin.id else "Default")
@@ -195,6 +198,7 @@ function CharacterService.prepare(player: Player, character: Model): Model
 		kind = info.kind,
 		id = info.id,
 		abilities = if lobby or def == nil then {} else def.abilities, -- the lobby has punches only
+		color = if not lobby and def and def.rig then def.palette.effect else nil, -- a rig's torso is skin
 	})
 	return character
 end

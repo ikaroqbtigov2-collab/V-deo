@@ -159,11 +159,11 @@ local function hoverColors(b: GuiButton): { idle: Color3, hover: Color3 }
 	return { idle = T.well, hover = T.enamelHi }
 end
 
-local function paintFigure(view: Instance?, palette: any, look: { string }?, flies: boolean?)
+local function paintFigure(view: Instance?, palette: any, look: { string }?, flies: boolean?, rigName: string?)
 	if view == nil or palette == nil or not view:IsA("ViewportFrame") then
 		return
 	end
-	RigPreview.show(view, palette, look, flies)
+	RigPreview.show(view, palette, look, flies, rigName)
 end
 
 local function setButton(button: TextButton, enabled: boolean)
@@ -242,7 +242,7 @@ local function renderCards()
 			render()
 		end)
 		card.Parent = cards
-		paintFigure(card:FindFirstChild("CardView"), if skin then skin.palette else def.palette, if skin then skin.look else nil, not isHero(def.id) or def.flies == true)
+		paintFigure(card:FindFirstChild("CardView"), if skin then skin.palette else def.palette, if skin then skin.look else nil, not isHero(def.id) or def.flies == true, def.rig)
 	end
 end
 
@@ -293,7 +293,7 @@ local function renderSkins(def: any)
 	(el("SkinsTitle") :: TextLabel).Text = `Skins de {def.name}`
 	local list = skinsFor(def.id)
 	local total = #SkinData.forOwner(def.id)
-	;(el("SkinCount") :: TextLabel).Text = if mode == "Shop" then `{total} disponíveis` else `{#list} de {total}`
+	;(el("SkinCount") :: TextLabel).Text = if total == 0 then "Só o visual padrão" elseif mode == "Shop" then `{total} disponíveis` else `{#list} de {total}`
 	local grid = el("SkinGrid") :: ScrollingFrame
 	local template = el("SkinCardTemplate") :: TextButton
 	for _, c in grid:GetChildren() do
@@ -302,7 +302,7 @@ local function renderSkins(def: any)
 		end
 	end
 	local entries: { any } = {}
-	if mode == "Inventory" then
+	if mode == "Inventory" or total == 0 then
 		table.insert(entries, { id = "Default", name = "Padrão", theme = "O visual original.", rarity = nil, palette = def.palette })
 	end
 	for _, skin in list do
@@ -337,10 +337,10 @@ local function renderSkins(def: any)
 			render()
 		end)
 		card.Parent = grid
-		paintFigure(card:FindFirstChild("CardView"), skin.palette, skin.look, not isHero(def.id) or def.flies == true)
+		paintFigure(card:FindFirstChild("CardView"), skin.palette, skin.look, not isHero(def.id) or def.flies == true, def.rig)
 	end
 	local empty = el("EmptyNote") :: Frame
-	empty.Visible = mode == "Inventory" and #list == 0
+	empty.Visible = mode == "Inventory" and #list == 0 and total > 0
 	grid.Position = UDim2.fromOffset(0, if empty.Visible then 140 else 56)
 	grid.Size = UDim2.new(1, 0, 1, if empty.Visible then -140 else -56)
 end
@@ -446,7 +446,7 @@ local function renderAside(def: any)
 		else skin
 	local palette = if shown then shown.palette else def.palette
 	local flies = not isHero(def.id) or def.flies == true
-	RigPreview.show(el("RigView") :: ViewportFrame, palette, if shown then shown.look else nil, flies)
+	RigPreview.show(el("RigView") :: ViewportFrame, palette, if shown then shown.look else nil, flies, def.rig)
 	setButton(el("DetailsButton"), view ~= "details")
 	setButton(el("SkinsButton"), view ~= "skins")
 	renderAction(def)

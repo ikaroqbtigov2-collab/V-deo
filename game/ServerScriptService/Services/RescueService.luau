@@ -171,6 +171,20 @@ function RescueService.spawnOne(): Model?
 	return nil
 end
 
+-- A building comes down: whoever waited there is gone from it (nobody is left standing on air).
+function RescueService.evacuate(min: Vector3, max: Vector3)
+	local list = {}
+	for _, civ in active do
+		local at = civ.model:GetPivot().Position
+		if at.X >= min.X and at.X <= max.X and at.Z >= min.Z and at.Z <= max.Z and at.Y >= min.Y - 2 then
+			table.insert(list, civ)
+		end
+	end
+	for _, civ in list do
+		remove(civ)
+	end
+end
+
 function RescueService.clear()
 	local list = {}
 	for _, civ in active do

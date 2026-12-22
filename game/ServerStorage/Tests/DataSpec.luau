@@ -31,10 +31,10 @@ return function(t: any)
 			v += 1
 		end
 		t.eq(h, 8, "heróis")
-		t.eq(v, 8, "variantes")
+		t.eq(v, 4, "variantes")
 		t.eq(flying, 4, "heróis voadores")
 		t.eq(ground, 4, "heróis terrestres")
-		t.eq(#skins.List, 32, "skins")
+		t.eq(#skins.List, 16, "skins")
 	end)
 
 	t.test("preços e vidas batem com a tabela", function()
@@ -46,7 +46,7 @@ return function(t: any)
 			t.eq(heroes[id].price, pair[1], `preço {id}`)
 			t.eq(heroes[id].health, pair[2], `vida {id}`)
 		end
-		local variantHealth = { Tyrant = 1000, Butcher = 1150, Comet = 800, Eclipse = 900, Ember = 900, Warden = 1100, Howl = 850, Mirror = 850 }
+		local variantHealth = { Tyrant = 1000, Butcher = 1150, Comet = 800, Ember = 900 }
 		for id, hp in variantHealth do
 			t.eq(variants[id].health, hp, `vida {id}`)
 		end

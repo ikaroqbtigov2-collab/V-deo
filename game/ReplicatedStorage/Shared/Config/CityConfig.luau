@@ -23,19 +23,42 @@ local CityConfig = {
 		ScreamLines = { "Socorro!", "Corre!", "Aaaah!", "Uma variante!", "Fujam!" },
 	},
 	Destruction = {
-		CellSize = 64, -- spatial hash cell
+		Cell = 32, -- spatial hash cell (studs, 3D)
 		GlassPower = 10, -- minimum impact power per kind
 		PanelPower = 35,
 		PropPower = 15,
-		MaxDebris = 220,
+		CarvePower = 35, -- walls, floors, roofs, columns
+		CarveMaxHalf = 14, -- the biggest hole (half size, studs), however big the blast
+		SmallShare = 0.55, -- a hole that takes this share of a part takes the whole part
+		MaxFragments = 2600, -- past this many loose pieces, each cut keeps only its two biggest ones
+		CutBudget = 0.003, -- seconds of cutting per server frame; the rest waits for the next one
+		RemovePerFrame = 90, -- parts of a fallen building taken out per frame (and put back at the end)
+		SendInterval = 0.1, -- all the breaks of this long travel in one message
+		MaxPayload = 20, -- debris boxes per message
+		MaxDebris = 120, -- pieces flying on a computer / on a phone
+		MaxDebrisMobile = 50,
 		DebrisLife = 6, -- seconds before a debris piece starts fading
 		DebrisFade = 1.5,
-		PanicInterval = 0.5, -- at most one panic broadcast per this many seconds
-		PointsPerBreak = { Glass = 1, Panel = 2, Prop = 1, StreetProp = 1, Chunk = 1 },
-		CarvePower = 35, -- impacts this strong cut holes in any building part (Shared.City.Carve)
-		CarveMaxHalf = 12, -- the biggest hole (half size, studs), however big the blast
-		MaxFragments = 6000, -- new pieces a match may create by carving; past it, only glass and panels break
-		MaxPayload = 60, -- debris boxes sent to clients per impact
+		PanicInterval = 0.8, -- at most one panic broadcast per this many seconds
+		PointsPerBreak = { Glass = 1, Panel = 2, Prop = 1, StreetProp = 1, Solid = 1, Collapse = 25 },
+	},
+	-- A building is watched floor by floor: how much of what stood there (walls, columns, glass) is
+	-- still standing decides whether it smokes, burns or comes down from that floor up.
+	Building = {
+		Floor = 12, -- studs
+		CriticalFloor = 0.78, -- a floor this worn, or
+		CriticalTotal = 0.85, -- the whole building this worn: critical (smoke, maybe fire)
+		CollapseFloor = 0.58, -- a floor under this gives way: everything above it falls
+		FireChance = 0.7,
+		MaxFires = 3, -- burning buildings at a time
+		FireSeconds = 50,
+		BurnEvery = 2.5, -- the fire eats another bit this often
+		BurnRadius = 5,
+		FallSeconds = 2.6,
+		Rubble = 16, -- blocks left where it fell
+		CrushDamage = 120, -- to the attacker's enemies under it
+		MaxFalling = 220, -- pieces a computer / a phone animates in a collapse
+		MaxFallingMobile = 80,
 	},
 	News = {
 		MinInterval = 12, -- seconds between two news items

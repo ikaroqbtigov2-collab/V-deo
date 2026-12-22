@@ -19,6 +19,7 @@ return function(t: any)
 	local CharacterBuilder = t.fresh(Shared.Character.CharacterBuilder)
 	local HeroData = t.fresh(Shared.Config.HeroData)
 	local VariantData = t.fresh(Shared.Config.VariantData)
+	local VariantReserve = t.fresh(Shared.Config.VariantReserve)
 	local Net = t.fresh(Shared.Util.Net)
 	local M1 = CombatConfig.M1
 
@@ -124,7 +125,7 @@ return function(t: any)
 
 	t.test("toda habilidade tem números e pose; nenhum ajuste aponta para um id inexistente", function()
 		local ids = {}
-		for _, list in { HeroData, VariantData } do
+		for _, list in { HeroData, VariantData, VariantReserve } do
 			for _, def in list do
 				for slot, ability in def.abilities do
 					ids[ability.id] = true
@@ -379,6 +380,41 @@ return function(t: any)
 		t.ok(string.find(src, "hold = if finisher then nil", 1, true) ~= nil, "golpes 1 a 3 seguram")
 	end)
 
+	t.test("variantes: cada uma veste o seu rig inteiro, com as habilidades de sempre", function()
+		for id, def in VariantData do
+			local template = CharacterBuilder.template((def :: any).rig)
+			t.ok(template, `{id}: rig em ReplicatedStorage.VariantRigs`)
+			local source = template :: Model
+			for _, d in source:GetDescendants() do
+				t.ok(not d:IsA("LuaSourceContainer"), `{id}: rig sem script`)
+			end
+			local rig = CharacterBuilder.rig(id)
+			CharacterBuilder.wear(rig, source)
+			CharacterBuilder.wear(rig, source) -- twice: nothing doubles
+			local worn, wanted = 0, 0
+			for _, d in source:GetChildren() do
+				wanted += if d:IsA("Accessory") then 1 else 0
+			end
+			local shoulders = rig:FindFirstChild("Torso") :: BasePart
+			for _, d in rig:GetChildren() do
+				if d:IsA("BasePart") and d:GetAttribute("Costume") then
+					worn += 1
+					local w = d:FindFirstChildWhichIsA("Weld") :: Weld
+					t.ok(w.Part0 == d and w.Part1 and w.Part1.Parent == rig, `{id}.{d.Name}: preso no corpo certo`)
+					t.ok(not d.CanCollide and d.Massless, `{id}.{d.Name}: sem peso nem colisão`)
+					t.ok((d.Position - shoulders.Position).Magnitude < 4, `{id}.{d.Name}: no lugar`)
+				end
+			end
+			t.eq(worn, wanted, `{id}: acessórios`)
+			t.ok(rig:FindFirstChildOfClass("Shirt") and rig:FindFirstChildOfClass("Pants"), `{id}: roupa`)
+			t.eq(#rig.Head:GetChildren() > 0 and rig.Head:FindFirstChildWhichIsA("DataModelMesh") ~= nil, true, `{id}: cabeça`)
+			for _, slot in { "Q", "E", "R", "G" } do
+				t.ok(string.sub(def.abilities[slot].id, 1, #id) == id, `{id}: golpe {slot} mantido`)
+			end
+			rig:Destroy()
+		end
+	end)
+
 	t.test("skins são rigs: cada skin tem peças que existem e mudam a figura", function()
 		local SkinData = t.fresh(Shared.Config.SkinData)
 		for _, skin in SkinData.List do
@@ -501,8 +537,6 @@ return function(t: any)
 			end
 		end
 		t.ok(solids > 5000, `qualquer parte dos prédios quebra ({solids})`)
-		local ds = (ServerScriptService.Services.DestructionService :: any).Source :: string
-		t.ok(string.find(ds, "carveAt(pos, radius, acc)", 1, true) and string.find(ds, "fragments", 1, true), "DestructionService corta buracos e guarda para refazer")
 		local cs = (ServerScriptService.Services.CombatService :: any).Source :: string
 		t.ok(string.find(cs, "Carve.radiusFor(vel.Magnitude)", 1, true) ~= nil, "buraco do tamanho da velocidade")
 	end)

@@ -40,6 +40,7 @@ export type VariantDef = {
 	description: string,
 	abilities: { [Slot]: AbilityDef },
 	palette: Palette,
+	rig: string?, -- model in ReplicatedStorage.VariantRigs
 }
 
 export type SkinDef = {

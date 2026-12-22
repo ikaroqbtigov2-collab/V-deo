@@ -32,15 +32,15 @@ return function(t: any)
 		t.eq((ShopService.check(p, false, "Buy", "Hero", "NaoExiste")), false, "id inválido")
 	end)
 
-	t.test("skin de herói só depois do herói; skin de variante sempre", function()
+	t.test("skin de herói só depois do herói; variante antiga não vende mais", function()
 		local p = profile(100000)
 		local locked = firstSkin("Hero", "Skylark")
 		t.ok(locked, "existe skin da Cotovia")
 		t.eq((ShopService.check(p, false, "Buy", "Skin", locked.id)), false, "sem o herói, não compra a skin")
 		p.ownedHeroes.Skylark = true
 		t.ok((ShopService.check(p, false, "Buy", "Skin", locked.id)), "com o herói, compra")
-		local variantSkin = firstSkin("Variant")
-		t.ok(variantSkin and (ShopService.check(p, false, "Buy", "Skin", variantSkin.id)), "skin de variante compra sem dono")
+		t.eq(firstSkin("Variant"), nil, "sem skins das variantes antigas")
+		t.eq((ShopService.check(p, false, "Buy", "Skin", "TyrantObsidian")), false, "skin antiga recusada")
 		p.ownedSkins[locked.id] = true
 		t.eq((ShopService.check(p, false, "Buy", "Skin", locked.id)), false, "não compra duas vezes")
 	end)
@@ -101,4 +101,25 @@ return function(t: any)
 		t.ok(not string.find(src.Source, ":PivotTo(", 1, true), "sem PivotTo na prévia")
 	end)
 
+	t.test("prévia 3D da variante: o rig inteiro, vestido e ancorado", function()
+		local RigPreview = t.fresh(ReplicatedStorage.Shared.Lobby.RigPreview)
+		local VariantData = t.fresh(ReplicatedStorage.Shared.Config.VariantData)
+		for id, def in VariantData do
+			local rig = RigPreview.build(def.palette, CFrame.identity, nil, true, (def :: any).rig)
+			local _, size = rig:GetBoundingBox()
+			t.ok(size.Y > 5 and size.Y < 7 and size.X < 6, `{id}: tamanho {tostring(size)}`)
+			t.ok(rig:FindFirstChildOfClass("Humanoid") and rig:FindFirstChildOfClass("Shirt"), `{id}: a roupa precisa do Humanoid`)
+			local head = rig:FindFirstChild("Head") :: BasePart
+			for _, d in rig:GetChildren() do
+				if d:IsA("BasePart") then
+					t.ok(d.Anchored, `{id}.{d.Name}: parado`)
+					local w = if d:GetAttribute("Costume") then d:FindFirstChildWhichIsA("Weld") else nil
+					if w and w.Part1 == head then
+						t.ok((d.Position - head.Position).Magnitude < 1.6, `{id}.{d.Name}: na cabeça`)
+					end
+				end
+			end
+			rig:Destroy()
+		end
+	end)
 end
