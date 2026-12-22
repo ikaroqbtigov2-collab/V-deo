@@ -114,7 +114,8 @@ REMOTES
 DECISIONS
   - Players.CharacterAutoLoads = false; MatchService spawns everyone (lobby / podium / match spawn).
   - MinPlayers = 2 (1 v 1). Full match 5 v 5.
-  - Odd player counts: a random subset of the largest even number plays; the rest watch.
+  - Odd player counts: everyone plays and the extra player is a hero, since a variant is stronger
+    (3 = 1 v 2, 5 = 2 v 3, 7 = 3 v 4, 9 = 4 v 5; MatchRules.teamSizes).
   - Repeat-variant weight 0.35 (MatchConfig.RepeatVariantWeight); persisted as profile.stats.lastWasVariant.
   - Session lock: ProfileStore over DataStore UpdateAsync, LOCK_TTL 300 s, autosave 60 s refreshes it,
     BindToClose saves+releases (25 s cap). Lock owner = JobId or a GUID when JobId is empty.

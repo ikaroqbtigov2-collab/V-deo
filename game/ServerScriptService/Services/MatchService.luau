@@ -501,18 +501,18 @@ local function enterMatch()
 	publishCounts()
 end
 
-local function enterDraft(perTeam: number): boolean
+local function enterDraft(variantCount: number, heroCount: number): boolean
 	local eligible = eligiblePlayers()
-	if #eligible < perTeam * 2 then
+	if #eligible < variantCount + heroCount then
 		return false
 	end
-	local chosen = TeamDraft.selectParticipants(eligible, perTeam * 2, rng)
+	local chosen = TeamDraft.selectParticipants(eligible, variantCount + heroCount, rng)
 	local candidates = {}
 	for _, player in chosen do
 		local profile = ProfileService.get(player)
 		table.insert(candidates, { id = player, wasVariant = profile ~= nil and profile.stats.lastWasVariant == true })
 	end
-	local variantPlayers, heroPlayers = TeamDraft.draft(candidates, perTeam, MatchConfig.RepeatVariantWeight, rng)
+	local variantPlayers, heroPlayers = TeamDraft.draft(candidates, variantCount, MatchConfig.RepeatVariantWeight, rng)
 	local variantIds = VariantPicker.pick(sortedVariantIds, #variantPlayers, rng)
 
 	setPhase("Draft", MatchConfig.DraftSeconds, "Sorteio dos times")
@@ -581,8 +581,8 @@ function MatchService.tick()
 			end
 			return
 		end
-		local start, perTeam = MatchRules.canStart(eligible, t - waitingSince, MatchConfig)
-		if start and enterDraft(perTeam) then
+		local start, variantCount, heroCount = MatchRules.canStart(eligible, t - waitingSince, MatchConfig)
+		if start and enterDraft(variantCount, heroCount) then
 			return
 		end
 		-- Not enough yet: keep waiting, re-check soon (full servers wait up to PartialWaitSeconds).

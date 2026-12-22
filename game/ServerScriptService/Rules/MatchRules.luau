@@ -18,16 +18,21 @@ export type Winner = "Hero" | "Variant"
 
 local MatchRules = {}
 
--- Returns (shouldStart, playersPerTeam).
-function MatchRules.canStart(count: number, waited: number, cfg: StartConfig): (boolean, number)
-	if count >= cfg.TeamSize * 2 and waited >= cfg.FullWaitSeconds then
-		return true, cfg.TeamSize
+-- Returns (variants, heroes) for `count` players. A variant is stronger than a hero, so with an odd count the
+-- extra player is a hero: 3 -> 1 v 2, 5 -> 2 v 3, 7 -> 3 v 4, 9 -> 4 v 5.
+function MatchRules.teamSizes(count: number, teamSize: number): (number, number)
+	local playing = math.min(count, teamSize * 2)
+	local variants = playing // 2
+	return variants, playing - variants
+end
+
+-- Returns (shouldStart, variants, heroes).
+function MatchRules.canStart(count: number, waited: number, cfg: StartConfig): (boolean, number, number)
+	local full = count >= cfg.TeamSize * 2 and waited >= cfg.FullWaitSeconds
+	if full or (count >= cfg.MinPlayers and waited >= cfg.PartialWaitSeconds) then
+		return true, MatchRules.teamSizes(count, cfg.TeamSize)
 	end
-	if waited >= cfg.PartialWaitSeconds and count >= cfg.MinPlayers then
-		local perTeam = math.min(cfg.TeamSize, count // 2)
-		return true, perTeam
-	end
-	return false, 0
+	return false, 0, 0
 end
 
 -- A hero died with `livesBefore` lives. Returns (livesLeft, eliminated).

@@ -7,7 +7,7 @@ local MatchConfig = {
 	MinPlayers = 2, -- smallest match (1 v 1)
 
 	-- Intermission: a full server starts after FullWaitSeconds; otherwise, once
-	-- PartialWaitSeconds have passed, any even count >= MinPlayers starts.
+	-- PartialWaitSeconds have passed, any count >= MinPlayers starts; with an odd one the heroes are one more (MatchRules.teamSizes).
 	FullWaitSeconds = 30,
 	PartialWaitSeconds = 60,
 	WaitingRecheckSeconds = 5,

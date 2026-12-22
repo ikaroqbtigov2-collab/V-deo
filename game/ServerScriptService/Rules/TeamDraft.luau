@@ -6,7 +6,7 @@ export type Candidate = { id: any, wasVariant: boolean }
 
 local TeamDraft = {}
 
--- Random subset of `total` ids (used when an odd count or too many players are waiting).
+-- Random subset of `total` ids (used when more players are waiting than fit in a match).
 function TeamDraft.selectParticipants(ids: { any }, total: number, rng: Random): { any }
 	local pool = table.clone(ids)
 	for i = #pool, 2, -1 do
@@ -21,8 +21,8 @@ function TeamDraft.selectParticipants(ids: { any }, total: number, rng: Random):
 end
 
 -- Weighted sampling without replacement (Efraimidis-Spirakis): key = u^(1/w), take the largest.
-function TeamDraft.draft(candidates: { Candidate }, perTeam: number, repeatWeight: number, rng: Random): ({ any }, { any })
-	assert(#candidates == perTeam * 2, `draft needs exactly {perTeam * 2} candidates, got {#candidates}`)
+function TeamDraft.draft(candidates: { Candidate }, variantCount: number, repeatWeight: number, rng: Random): ({ any }, { any })
+	assert(variantCount >= 1 and variantCount < #candidates, `cannot draft {variantCount} variants out of {#candidates}`)
 	assert(repeatWeight > 0 and repeatWeight <= 1, "repeatWeight must be in (0, 1]")
 	local keyed = {}
 	for index, candidate in candidates do
@@ -38,7 +38,7 @@ function TeamDraft.draft(candidates: { Candidate }, perTeam: number, repeatWeigh
 	end)
 	local variants, heroes = {}, {}
 	for i, entry in keyed do
-		if i <= perTeam then
+		if i <= variantCount then
 			table.insert(variants, entry.id)
 		else
 			table.insert(heroes, entry.id)
