@@ -16,6 +16,9 @@
 -- API: impact(pos, radius, power, attacker?) -> number of parts hit
 --      sweep(from, to, radius, power, attacker?) -> the same, along a path
 --      panic(pos, radius)   pedestrians flee
+--      pickBuildings(pos, range, count)  the nearest standing buildings that can be torn off
+--      uproot(model, target, seconds, by?)  takes a whole building away (clients fly it to `target`);
+--                                           returns its colours, for heap(pos, radius, colors)
 --      resetAll(spread?), index(root), brokenCount(), fragmentCount(), entryCount()
 --      step(t)   one server frame (tests call it with their own clock)
 --      connect(hooks)  who it talks to (start() does it; tests pass their own)
@@ -625,7 +628,7 @@ end
 
 -- Buildings --------------------------------------------------------------------------------------
 
-type Rubble = { at: number, b: Building, y: number, colors: { Color3 } }
+type Rubble = { at: number, parent: Instance, middle: Vector3, size: Vector3, colors: { Color3 } } -- middle: on the ground
 local falling: { Rec } = {} -- parts of a fallen building waiting to be taken out
 local rubble: { Rubble } = {}
 local burning = 0
@@ -664,11 +667,11 @@ local function critical(b: Building)
 	sendFire(b, flames)
 end
 
--- Everything from floor `floor` up comes down: walls crossing that height keep a stump.
-local function collapse(b: Building, floor: number)
+-- Takes everything from floor `floor` up out of the building; walls crossing that height keep a stump.
+-- Returns a few of its colours.
+local function strip(b: Building, floor: number): { Color3 }
 	local cutY = b.min.Y + (floor - 1) * FLOOR
 	local colors: { Color3 } = {}
-	local fell = 0
 	for _, d in b.model:GetDescendants() do
 		local rec = recOf[d]
 		if rec == nil or rec.dead then
@@ -690,12 +693,18 @@ local function collapse(b: Building, floor: number)
 		rec.dead = true
 		load(b, rec, b.left, -1)
 		table.insert(falling, rec)
-		fell += 1
 	end
 	for i = floor, #b.total do
 		b.total[i], b.left[i] = 0, 0
 	end
+	return colors
+end
+
+-- Everything from floor `floor` up comes down.
+local function collapse(b: Building, floor: number)
+	local cutY = b.min.Y + (floor - 1) * FLOOR
 	local lo, hi = Vector3.new(b.min.X, cutY, b.min.Z), b.max
+	local colors = strip(b, floor)
 	if hooks.send then
 		hooks.send("Collapse", { model = b.model, y = cutY, min = lo, max = hi, color = colors[1], seconds = BLD.FallSeconds })
 	end
@@ -711,8 +720,11 @@ local function collapse(b: Building, floor: number)
 	if b.by and hooks.reward and b.by:GetAttribute("Team") == "Variant" then
 		hooks.reward(b.by, CFG.PointsPerBreak.Collapse)
 	end
-	if #colors > 0 and fell > 0 then
-		table.insert(rubble, { at = clock + BLD.FallSeconds * 0.5, b = b, y = cutY, colors = colors })
+	if #colors > 0 then
+		table.insert(rubble, {
+			at = clock + BLD.FallSeconds * 0.5, parent = b.model, colors = colors,
+			middle = Vector3.new((lo.X + hi.X) / 2, cutY, (lo.Z + hi.Z) / 2), size = hi - lo,
+		})
 	end
 	b.max = Vector3.new(b.max.X, cutY, b.max.Z)
 	table.clear(b.hits)
@@ -730,9 +742,7 @@ local function collapse(b: Building, floor: number)
 end
 
 local function dropRubble(r: Rubble)
-	local b = r.b
-	local size = b.max - b.min
-	local middle = (b.min + b.max) / 2
+	local size, middle = r.size, r.middle
 	for _ = 1, BLD.Rubble do
 		local x, z = rng:NextNumber(-0.42, 0.42), rng:NextNumber(-0.42, 0.42)
 		local s = Vector3.new(rng:NextNumber(5, 14), rng:NextNumber(2, 5), rng:NextNumber(4, 10))
@@ -746,14 +756,14 @@ local function dropRubble(r: Rubble)
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.Color = r.colors[rng:NextInteger(1, #r.colors)]:Lerp(Color3.fromRGB(110, 106, 100), 0.45)
 		p.Size = s
-		local cf = CFrame.new(middle.X + x * size.X, r.y + 0.8 + heap * rng:NextNumber(1, 5), middle.Z + z * size.Z)
+		local cf = CFrame.new(middle.X + x * size.X, middle.Y + 0.8 + heap * rng:NextNumber(1, 5), middle.Z + z * size.Z)
 			* CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 6.2), rng:NextNumber(-0.35, 0.35))
 		p.CFrame = cf
 		local rec = newRec(p, cf, s, "Solid", nil, true)
 		fragments[rec] = true
 		fragmentCount += 1
 		addToGrid(rec)
-		p.Parent = b.model
+		p.Parent = r.parent
 	end
 end
 
@@ -907,6 +917,66 @@ function DestructionService.sweep(from: Vector3, to: Vector3, radius: number, po
 		hooks.knock(to, radius, power)
 	end
 	return n
+end
+
+-- The nearest standing buildings within `range` of `pos` that are not around it: { model, min, max }.
+function DestructionService.pickBuildings(pos: Vector3, range: number, count: number): { { model: Model, min: Vector3, max: Vector3 } }
+	local found: { { b: Building, d: number } } = {}
+	if bad(pos) or resetting then
+		return {}
+	end
+	ensure(pos - Vector3.new(range, 50, range), pos + Vector3.new(range, 50, range))
+	for _, b in buildings do
+		local dx = math.max(b.min.X - pos.X, 0, pos.X - b.max.X)
+		local dz = math.max(b.min.Z - pos.Z, 0, pos.Z - b.max.Z)
+		local d = math.sqrt(dx * dx + dz * dz)
+		if b.state ~= "Fallen" and d > 2 and d < range and b.max.Y - b.min.Y > FLOOR then
+			table.insert(found, { b = b, d = d })
+		end
+	end
+	table.sort(found, function(x, y)
+		return x.d < y.d
+	end)
+	local list = {}
+	for i = 1, math.min(count, #found) do
+		local b = found[i].b
+		table.insert(list, { model = b.model, min = b.min, max = b.max })
+	end
+	return list
+end
+
+-- Tears a whole building off the ground. The clients carry it to `target` in `seconds`.
+function DestructionService.uproot(model: Model, target: Vector3, seconds: number, by: Player?): { Color3 }
+	local b = buildings[model]
+	if b == nil or b.state == "Fallen" or resetting then
+		return {}
+	end
+	b.by = by
+	local lo, hi = b.min, b.max
+	if hooks.send then
+		hooks.send("Uproot", { model = model, min = lo, max = hi, target = target, seconds = seconds })
+	end
+	local colors = strip(b, 1)
+	stopFire(b)
+	b.max = Vector3.new(hi.X, lo.Y, hi.Z)
+	b.state = "Fallen"
+	table.clear(b.hits)
+	if hooks.evacuate then
+		hooks.evacuate(lo, hi)
+	end
+	if hooks.news then
+		hooks.news("Collapse", (lo + hi) / 2, b.label)
+	end
+	DestructionService.panic(target, 140)
+	return colors
+end
+
+-- Leaves a heap of rubble on the ground; it goes with the next reset.
+function DestructionService.heap(pos: Vector3, radius: number, colors: { Color3 })
+	local parent = Workspace:FindFirstChild("City")
+	if parent and #colors > 0 and not bad(pos) then
+		dropRubble({ at = clock, parent = parent, middle = pos, size = Vector3.new(radius * 1.5, 0, radius * 1.5), colors = colors })
+	end
 end
 
 function DestructionService.brokenCount(): number

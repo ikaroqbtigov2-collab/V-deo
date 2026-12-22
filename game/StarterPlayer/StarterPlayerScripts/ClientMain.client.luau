@@ -2,6 +2,7 @@
 -- Client entry point. Start order: HudController (owns the HUD), ShopController + SettingsController
 -- (menus), TrainController (lobby train + boarding shot), SpectateController, the fight
 -- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
+-- HeroFxController = hero ability effects, ChannelController = the own held abilities,
 -- CombatController = input + poses), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
@@ -21,6 +22,8 @@ for _, name in {
 	"TouchController",
 	"MovementController",
 	"FlightController",
+	"HeroFxController",
+	"ChannelController",
 	"CombatController",
 	"CityHudController",
 	"NightController",

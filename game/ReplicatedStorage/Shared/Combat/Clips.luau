@@ -277,5 +277,72 @@ Clips.pancada_chao = { len = 79.697, loop = false, hit = 37.597, hold = 53.597, 
 	{ f = 53.597, p = {T={lean=44,forward=0.45,up=-1.25}, H={nod=-22}, RA={raise=40,swing=22,forward=0.55,up=-0.7,right=-0.1}, LA={raise=40,swing=22,forward=0.55,up=-0.7,right=0.1}, RL={raise=-64,spread=7,root=1,ground=1}, LL={raise=46,spread=5,root=1,ground=1}} },
 	{ f = 79.697, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
 } }
+Clips.laser_rajada = { len = 72.769, loop = false, hit = 22.469, hold = 52.469, leads = {H=1,RA=-2,LA=-2}, keys = {
+	{ f = 0, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+	{ f = 11.322, p = {T={lean=-10,twist=10,forward=-0.25,up=-0.3}, H={nod=24,turn=-8}, RA={raise=58,spread=16,swing=30,forward=0.1,up=0.1}, LA={raise=52,spread=16,swing=28,forward=0.1,up=0.1}, RL={raise=-20,spread=6,root=1,ground=1}, LL={raise=14,spread=5,root=1,ground=1}} },
+	{ f = 22.469, p = {T={lean=20,forward=0.4,up=-0.5}, H={nod=-20,forward=0.12}, RA={raise=-28,spread=24,forward=-0.35,up=0.15}, LA={raise=-28,spread=24,forward=-0.35,up=0.15}, RL={raise=-36,spread=7,root=1,ground=1}, LL={raise=28,spread=5,root=1,ground=1}} },
+	{ f = 52.469, p = {T={lean=16,forward=0.25,up=-0.5}, H={nod=-20,forward=0.12}, RA={raise=-28,spread=24,forward=-0.35,up=0.15}, LA={raise=-28,spread=24,forward=-0.35,up=0.15}, RL={raise=-36,spread=7,root=1,ground=1}, LL={raise=28,spread=5,root=1,ground=1}} },
+	{ f = 72.769, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+} }
+Clips.laser_raio = { len = 18, loop = true, hit = nil, hold = nil, leads = {}, keys = {
+	{ f = 0, p = {T={lean=18,forward=0.2,up=-0.7}, H={nod=-18,forward=0.1}, RA={raise=-14,spread=30,forward=-0.25,up=0.2}, LA={raise=-14,spread=30,forward=-0.25,up=0.2}, RL={raise=-38,spread=9,root=1,ground=1}, LL={raise=30,spread=8,root=1,ground=1}} },
+	{ f = 4, p = {T={lean=20,forward=0.14,up=-0.74}, H={nod=-18,forward=0.1}, RA={raise=-14,spread=33,forward=-0.25,up=0.2}, LA={raise=-14,spread=32,forward=-0.25,up=0.2}, RL={raise=-38,spread=9,root=1,ground=1}, LL={raise=30,spread=8,root=1,ground=1}} },
+	{ f = 9, p = {T={lean=17,forward=0.2,up=-0.7}, H={nod=-18,forward=0.1}, RA={raise=-14,spread=30,forward=-0.25,up=0.2}, LA={raise=-14,spread=30,forward=-0.25,up=0.2}, RL={raise=-38,spread=9,root=1,ground=1}, LL={raise=30,spread=8,root=1,ground=1}} },
+	{ f = 13, p = {T={lean=20,forward=0.14,up=-0.74}, H={nod=-18,forward=0.1}, RA={raise=-14,spread=33,forward=-0.25,up=0.2}, LA={raise=-14,spread=32,forward=-0.25,up=0.2}, RL={raise=-38,spread=9,root=1,ground=1}, LL={raise=30,spread=8,root=1,ground=1}} },
+	{ f = 18, p = {T={lean=18,forward=0.2,up=-0.7}, H={nod=-18,forward=0.1}, RA={raise=-14,spread=30,forward=-0.25,up=0.2}, LA={raise=-14,spread=30,forward=-0.25,up=0.2}, RL={raise=-38,spread=9,root=1,ground=1}, LL={raise=30,spread=8,root=1,ground=1}} },
+} }
+Clips.laser_propulsao = { len = 34, loop = true, hit = nil, hold = nil, leads = {RA=-2,LA=-3,RL=-4,LL=-5}, keys = {
+	{ f = 0, p = {T={lean=26,up=0.05}, H={nod=44}, RA={raise=-20,spread=46,forward=-0.2,up=0.15}, LA={raise=-20,spread=46,forward=-0.2,up=0.15}, RL={raise=22,spread=5,forward=0.1,up=0.6}, LL={raise=-26,spread=5,forward=-0.1,up=0.25}} },
+	{ f = 16, p = {T={lean=30,up=0.22}, H={nod=44}, RA={raise=-26,spread=54,forward=-0.2,up=0.15}, LA={raise=-24,spread=52,forward=-0.2,up=0.15}, RL={raise=14,spread=5,forward=0.1,up=0.5}, LL={raise=-34,spread=5,forward=-0.1,up=0.25}} },
+	{ f = 34, p = {T={lean=26,up=0.05}, H={nod=44}, RA={raise=-20,spread=46,forward=-0.2,up=0.15}, LA={raise=-20,spread=46,forward=-0.2,up=0.15}, RL={raise=22,spread=5,forward=0.1,up=0.6}, LL={raise=-26,spread=5,forward=-0.1,up=0.25}} },
+} }
+Clips.laser_cego = { len = 70, loop = true, hit = nil, hold = nil, leads = {H=-3}, keys = {
+	{ f = 0, p = {T={lean=26,twist=6,forward=0.1,up=-0.45}, H={nod=22,turn=-6}, RA={raise=142,swing=40,forward=0.35,up=0.1,right=-0.15}, LA={raise=146,swing=38,forward=0.35,up=0.1,right=0.15}, RL={raise=-18,spread=5,root=1,ground=1}, LL={raise=16,spread=4,root=1,ground=1}} },
+	{ f = 24, p = {T={lean=31,twist=-7,tilt=5,forward=0.1,up=-0.45}, H={nod=28,turn=8}, RA={raise=142,swing=40,forward=0.35,up=0.1,right=-0.15}, LA={raise=146,swing=38,forward=0.35,up=0.1,right=0.15}, RL={raise=-18,spread=5,root=1,ground=1}, LL={raise=16,spread=4,root=1,ground=1}} },
+	{ f = 46, p = {T={lean=24,twist=2,tilt=-4,forward=0.1,up=-0.45}, H={nod=22,turn=-6}, RA={raise=142,swing=40,forward=0.35,up=0.1,right=-0.15}, LA={raise=146,swing=38,forward=0.35,up=0.1,right=0.15}, RL={raise=-18,spread=5,root=1,ground=1}, LL={raise=16,spread=4,root=1,ground=1}} },
+	{ f = 70, p = {T={lean=26,twist=6,forward=0.1,up=-0.45}, H={nod=22,turn=-6}, RA={raise=142,swing=40,forward=0.35,up=0.1,right=-0.15}, LA={raise=146,swing=38,forward=0.35,up=0.1,right=0.15}, RL={raise=-18,spread=5,root=1,ground=1}, LL={raise=16,spread=4,root=1,ground=1}} },
+} }
+Clips.ima_segurar = { len = 58, loop = true, hit = nil, hold = nil, leads = {RA=-3,LA=-4}, keys = {
+	{ f = 0, p = {T={lean=4,twist=26,up=-0.45}, H={nod=-8,turn=-22}, RA={raise=122,spread=8,forward=0.5,up=0.3}, LA={raise=26,spread=44,forward=-0.15,up=0.1}, RL={twist=20,raise=-28,spread=7,root=1,ground=1}, LL={raise=22,spread=5,root=1,ground=1}} },
+	{ f = 28, p = {T={lean=1,twist=29,up=-0.52}, H={nod=-8,turn=-22}, RA={raise=127,spread=8,forward=0.5,up=0.36}, LA={raise=26,spread=50,forward=-0.15,up=0.1}, RL={twist=20,raise=-28,spread=7,root=1,ground=1}, LL={raise=22,spread=5,root=1,ground=1}} },
+	{ f = 58, p = {T={lean=4,twist=26,up=-0.45}, H={nod=-8,turn=-22}, RA={raise=122,spread=8,forward=0.5,up=0.3}, LA={raise=26,spread=44,forward=-0.15,up=0.1}, RL={twist=20,raise=-28,spread=7,root=1,ground=1}, LL={raise=22,spread=5,root=1,ground=1}} },
+} }
+Clips.ima_lancar = { len = 67.377, loop = false, hit = 30.177, hold = 44.177, leads = {T=1,H=-2,LA=-2}, keys = {
+	{ f = 0, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+	{ f = 13.645, p = {T={lean=-10,twist=-44,forward=-0.35,up=-0.45}, H={nod=-2,turn=36}, RA={raise=118,spread=36,swing=-30,forward=-0.45,up=0.2}, LA={raise=84,swing=6,forward=0.4}, RL={twist=24,raise=-20,spread=8,root=1,ground=1}, LL={raise=20,spread=5,root=1,ground=1}} },
+	{ f = 30.177, p = {T={lean=24,twist=42,forward=0.65,up=-0.6}, H={nod=-14,turn=-34}, RA={raise=96,swing=-6,forward=0.9}, LA={raise=-10,spread=34,forward=-0.35,up=0.15}, RL={twist=26,raise=-44,spread=8,root=1,ground=1}, LL={raise=36,spread=5,root=1,ground=1}} },
+	{ f = 44.177, p = {T={lean=21,twist=42,forward=0.65,up=-0.6}, H={nod=-14,turn=-34}, RA={raise=96,swing=-6,forward=0.9}, LA={raise=-10,spread=34,forward=-0.35,up=0.15}, RL={twist=26,raise=-44,spread=8,root=1,ground=1}, LL={raise=36,spread=5,root=1,ground=1}} },
+	{ f = 67.377, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+} }
+Clips.ima_bola = { len = 40, loop = true, hit = nil, hold = nil, leads = {}, keys = {
+	{ f = 0, p = {T={lean=-12,up=-0.55}, H={nod=-30}, RA={raise=158,spread=34,up=0.5}, LA={raise=158,spread=34,up=0.5}, RL={raise=-26,spread=10,root=1,ground=1}, LL={raise=24,spread=9,root=1,ground=1}} },
+	{ f = 10, p = {T={lean=-15,up=-0.72}, H={nod=-30}, RA={raise=158,spread=29,up=0.4}, LA={raise=158,spread=29,up=0.4}, RL={raise=-26,spread=10,root=1,ground=1}, LL={raise=24,spread=9,root=1,ground=1}} },
+	{ f = 19, p = {T={lean=-12,tilt=3,up=-0.55}, H={nod=-30}, RA={raise=158,spread=34,up=0.5}, LA={raise=158,spread=34,up=0.5}, RL={raise=-26,spread=10,root=1,ground=1}, LL={raise=24,spread=9,root=1,ground=1}} },
+	{ f = 30, p = {T={lean=-15,up=-0.72}, H={nod=-30}, RA={raise=158,spread=29,up=0.4}, LA={raise=158,spread=29,up=0.4}, RL={raise=-26,spread=10,root=1,ground=1}, LL={raise=24,spread=9,root=1,ground=1}} },
+	{ f = 40, p = {T={lean=-12,up=-0.55}, H={nod=-30}, RA={raise=158,spread=34,up=0.5}, LA={raise=158,spread=34,up=0.5}, RL={raise=-26,spread=10,root=1,ground=1}, LL={raise=24,spread=9,root=1,ground=1}} },
+} }
+Clips.ima_arremesso = { len = 69.196, loop = false, hit = 27.096, hold = 43.096, leads = {T=2,H=-2}, keys = {
+	{ f = 0, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+	{ f = 11.25, p = {T={lean=-26,forward=-0.45,up=-0.25}, H={nod=-20}, RA={raise=186,spread=22,forward=-0.3,up=0.55}, LA={raise=186,spread=22,forward=-0.3,up=0.55}, RL={raise=-14,spread=8,root=1,ground=1}, LL={raise=18,spread=7,root=1,ground=1}} },
+	{ f = 27.096, p = {T={lean=40,forward=0.7,up=-0.85}, H={nod=-30}, RA={raise=92,spread=8,forward=0.85}, LA={raise=92,spread=8,forward=0.85}, RL={raise=-52,spread=8,root=1,ground=1}, LL={raise=42,spread=6,root=1,ground=1}} },
+	{ f = 43.096, p = {T={lean=37,forward=0.7,up=-0.85}, H={nod=-30}, RA={raise=92,spread=8,forward=0.85}, LA={raise=92,spread=8,forward=0.85}, RL={raise=-52,spread=8,root=1,ground=1}, LL={raise=42,spread=6,root=1,ground=1}} },
+	{ f = 69.196, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+} }
+Clips.ima_surf = { len = 78, loop = true, hit = nil, hold = nil, leads = {RA=-4,LA=-5,H=-2}, keys = {
+	{ f = 0, p = {T={lean=14,twist=-52,up=-0.55}, H={nod=-4,turn=48}, RA={raise=34,spread=52,up=0.1}, LA={raise=58,spread=40,forward=0.15,up=0.1}, RL={twist=40,raise=-24,spread=16,root=1,ground=1}, LL={twist=30,raise=26,spread=14,root=1,ground=1}} },
+	{ f = 26, p = {T={lean=18,twist=-52,tilt=5,up=-0.68}, H={nod=-4,turn=48}, RA={raise=28,spread=62,up=0.1}, LA={raise=64,spread=34,forward=0.15,up=0.1}, RL={twist=40,raise=-24,spread=16,root=1,ground=1}, LL={twist=30,raise=26,spread=14,root=1,ground=1}} },
+	{ f = 50, p = {T={lean=14,twist=-52,tilt=-4,up=-0.55}, H={nod=-4,turn=48}, RA={raise=34,spread=52,up=0.1}, LA={raise=58,spread=40,forward=0.15,up=0.1}, RL={twist=40,raise=-24,spread=16,root=1,ground=1}, LL={twist=30,raise=26,spread=14,root=1,ground=1}} },
+	{ f = 78, p = {T={lean=14,twist=-52,up=-0.55}, H={nod=-4,turn=48}, RA={raise=34,spread=52,up=0.1}, LA={raise=58,spread=40,forward=0.15,up=0.1}, RL={twist=40,raise=-24,spread=16,root=1,ground=1}, LL={twist=30,raise=26,spread=14,root=1,ground=1}} },
+} }
+Clips.ima_predios = { len = 178.476, loop = false, hit = 123.476, hold = 149.476, leads = {H=-2}, keys = {
+	{ f = 0, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+	{ f = 18.188, p = {T={lean=48,forward=0.3,up=-1.15}, H={nod=-34}, RA={raise=20,spread=30,up=-0.4}, LA={raise=20,spread=30,up=-0.4}, RL={raise=-48,spread=11,root=1,ground=1}, LL={raise=46,spread=10,root=1,ground=1}} },
+	{ f = 38.188, p = {T={lean=40,forward=0.3,up=-1}, H={nod=-34}, RA={raise=36,spread=42,up=-0.4}, LA={raise=36,spread=42,up=-0.4}, RL={raise=-48,spread=11,root=1,ground=1}, LL={raise=46,spread=10,root=1,ground=1}} },
+	{ f = 78.188, p = {T={lean=-20,forward=-0.2,up=-0.25}, H={nod=-30}, RA={raise=160,spread=44,up=0.55}, LA={raise=160,spread=44,up=0.55}, RL={raise=-22,spread=11,root=1,ground=1}, LL={raise=18,spread=10,root=1,ground=1}} },
+	{ f = 105.688, p = {T={lean=-24,forward=-0.2,up=-0.35}, H={nod=-30}, RA={raise=160,spread=50,up=0.55}, LA={raise=160,spread=50,up=0.55}, RL={raise=-22,spread=11,root=1,ground=1}, LL={raise=18,spread=10,root=1,ground=1}} },
+	{ f = 123.476, p = {T={lean=44,forward=0.5,up=-1.1}, H={nod=-30}, RA={raise=58,spread=6,swing=14,forward=0.6,up=-0.4}, LA={raise=58,spread=6,swing=14,forward=0.6,up=-0.4}, RL={raise=-58,spread=9,root=1,ground=1}, LL={raise=46,spread=8,root=1,ground=1}} },
+	{ f = 149.476, p = {T={lean=41,forward=0.5,up=-1.1}, H={nod=-30}, RA={raise=58,spread=6,swing=14,forward=0.6,up=-0.4}, LA={raise=58,spread=6,swing=14,forward=0.6,up=-0.4}, RL={raise=-58,spread=9,root=1,ground=1}, LL={raise=46,spread=8,root=1,ground=1}} },
+	{ f = 178.476, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
+} }
 
 return Clips

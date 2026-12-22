@@ -31,11 +31,13 @@ local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
 local ClipPlayer = require(Combat:WaitForChild("ClipPlayer"))
 local Poses = require(Combat:WaitForChild("Poses"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
+local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 
+local ChannelController = require(script.Parent:WaitForChild("ChannelController"))
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
@@ -82,7 +84,7 @@ local function myDef(): any
 	elseif player:GetAttribute("InMatch") and team == "Hero" then
 		return HeroData[id]
 	end
-	return HeroData[player:GetAttribute("EquippedHero") or "Rookie"]
+	return HeroData[player:GetAttribute("EquippedHero") or EconomyConfig.DefaultHero]
 end
 
 local function flat(v: Vector3): Vector3
@@ -426,6 +428,10 @@ local function doAbility(slot: string)
 		end
 	end
 	local spec = AbilityKit.get(ability, slot)
+	if ChannelController.handles(spec.kind) then
+		ChannelController.press(slot, spec) -- the hero kits: held keys, live aim, own movement
+		return
+	end
 	local camera = Workspace.CurrentCamera
 	local aim = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
 	-- air aim help: abilities go for the picked target
@@ -464,7 +470,14 @@ local function onFx(kind: string, p: any)
 		if p.who ~= character and typeof(p.who) == "Instance" then
 			RigAnimator.play(p.who, Poses.m1(p.step or 1, p.mode), M1.contact, 0)
 		end
+	elseif kind == "Pose" then
+		if typeof(p.who) == "Instance" and type(p.pose) == "string" then
+			RigAnimator.play(p.who, Poses.ability(p.pose), tonumber(p.contact) or 0.1, 0.12)
+		end
 	elseif kind == "Hit" then
+		if p.tick then
+			return -- one of many: the beam itself shows it
+		end
 		local pos = if typeof(p.pos) == "Vector3" then p.pos else nil
 		local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
 		if pos then
@@ -504,8 +517,9 @@ local function onFx(kind: string, p: any)
 		end
 		local root = who:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
-		if who ~= character and not p.echo then
-			RigAnimator.play(who, Poses.ability(p.pose or "Point"), math.max(p.windup or 0.1, 0.08), math.clamp(p.duration or 0.2, 0.1, 0.9))
+		local pose = p.pose or (if ChannelController.handles(p.kind) then nil else "Point")
+		if who ~= character and not p.echo and pose then
+			RigAnimator.play(who, Poses.ability(pose), math.max(p.windup or 0.1, 0.08), math.clamp(p.duration or 0.2, 0.1, 0.9))
 		end
 		if root and (p.kind == "area" or p.kind == "status" or p.kind == "shield") then
 			task.delay(if p.echo then 0 else (p.windup or 0.1), function()
@@ -772,6 +786,8 @@ local function onInputEnded(input: InputObject)
 	local key = input.KeyCode
 	if key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonL2 then
 		setBlock(false)
+	elseif KEY_ABILITY[key] then
+		ChannelController.release(KEY_ABILITY[key])
 	end
 end
 
@@ -784,8 +800,12 @@ local function onTouchAction(name: string, down: boolean)
 		doDash()
 	elseif name == "Grab" and down then
 		doGrab()
-	elseif (name == "Q" or name == "E" or name == "R" or name == "G") and down then
-		doAbility(name)
+	elseif name == "Q" or name == "E" or name == "R" or name == "G" then
+		if down then
+			doAbility(name)
+		else
+			ChannelController.release(name)
+		end
 	end
 end
 

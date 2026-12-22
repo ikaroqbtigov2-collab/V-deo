@@ -79,6 +79,34 @@ local CombatConfig = {
 		tumbleSeconds = 0.6, -- a flier thrown by a finisher tumbles this long, then flies again
 	},
 
+	Heat = { -- the eyes of the laser hero: every use heats them, 1 = overheated
+		coolDelay = 0.7, -- seconds after the last use before they cool
+		coolPerSecond = 0.17,
+		overheatSeconds = 7, -- no laser at all
+		blindSeconds = 3.2, -- of them, blind
+		after = 0, -- heat left when it ends
+		warnAt = 0.7, -- the gauge turns red and the eyes smoke
+	},
+
+	Thrust = { -- eye laser against the ground
+		blastUp = 74, -- the jump when it starts (a tap is just this)
+		blastForward = 34, -- along the stick
+		holdAfter = 0.24, -- still held after this long: hover
+		height = 30, -- studs over the ground it climbs to
+		climb = 30, sink = 12, -- studs/s limits up / down
+		speed = 40, -- sideways
+		accel = 5,
+		beamDown = -0.62, -- the continuous beam aimed below this (look Y) also lifts, a little lower
+		beamHeight = 18,
+	},
+
+	Metal = { -- cars moved by magnetism
+		pull = 8, -- how hard a held car chases its place (per second)
+		maxPull = 170, -- studs/s
+		holdSide = 7, holdUp = 9, holdAhead = 5, -- where it floats, from the root
+		aimAssist = 0.965, -- cos of the cone around the aim that corrects a throw
+	},
+
 	Dummy = { -- training dummies move like a body when hit, then walk back to their stand
 		gravity = 120,
 		drag = 3,
@@ -147,6 +175,7 @@ local CombatConfig = {
 	Rates = { -- remote limits per player (burst, per second)
 		combat = { 14, 9 },
 		fly = { 6, 2 },
+		aim = { 24, 22 },
 	},
 
 	HitStop = 0.06, -- local freeze of the poses on a confirmed hit

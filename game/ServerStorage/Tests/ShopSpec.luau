@@ -10,66 +10,51 @@ return function(t: any)
 	local SkinData = t.fresh(ReplicatedStorage.Shared.Config.SkinData)
 
 	local function profile(credits: number): { [string]: any }
-		return { credits = credits, ownedHeroes = { Rookie = true, Dash = true }, ownedSkins = {}, equippedHero = "Rookie", equippedSkins = {} }
+		return { credits = credits, ownedHeroes = { Flare = true }, ownedSkins = {}, equippedHero = "Flare", equippedSkins = {} }
 	end
-	local function firstSkin(kind: string, owner: string?): any
-		for _, s in SkinData.List do
-			if s.ownerKind == kind and (owner == nil or s.owner == owner) then
-				return s
-			end
-		end
-		return nil
-	end
-
-	t.test("comprar herói: preço, saldo e repetição", function()
+	t.test("comprar herói: os dois são de graça, então nada é cobrado nem vendido", function()
 		local p = profile(100000)
-		local ok, _, price = ShopService.check(p, false, "Buy", "Hero", "Skylark")
-		t.ok(ok, "compra válida")
-		t.eq(price, HeroData.Skylark.price, "cobra o preço do herói")
-		t.eq((ShopService.check(p, false, "Buy", "Hero", "Rookie")), false, "herói grátis / já tem")
-		t.eq((ShopService.check(profile(10), false, "Buy", "Hero", "Skylark")), false, "sem saldo")
-		t.eq((ShopService.check(p, true, "Buy", "Hero", "Skylark")), false, "na partida não compra")
+		for id, def in HeroData do
+			t.eq(def.price, 0, `{id}: grátis`)
+			t.eq((ShopService.check(p, false, "Buy", "Hero", id)), false, `{id}: não se compra o que já é de todos`)
+		end
+		t.eq((ShopService.check(p, false, "Buy", "Hero", "Skylark")), false, "herói que saiu do jogo")
 		t.eq((ShopService.check(p, false, "Buy", "Hero", "NaoExiste")), false, "id inválido")
 	end)
 
-	t.test("skin de herói só depois do herói; variante antiga não vende mais", function()
+	t.test("skins antigas (peças sobre o corpo velho) não vendem mais", function()
 		local p = profile(100000)
-		local locked = firstSkin("Hero", "Skylark")
-		t.ok(locked, "existe skin da Cotovia")
-		t.eq((ShopService.check(p, false, "Buy", "Skin", locked.id)), false, "sem o herói, não compra a skin")
-		p.ownedHeroes.Skylark = true
-		t.ok((ShopService.check(p, false, "Buy", "Skin", locked.id)), "com o herói, compra")
-		t.eq(firstSkin("Variant"), nil, "sem skins das variantes antigas")
-		t.eq((ShopService.check(p, false, "Buy", "Skin", "TyrantObsidian")), false, "skin antiga recusada")
-		p.ownedSkins[locked.id] = true
-		t.eq((ShopService.check(p, false, "Buy", "Skin", locked.id)), false, "não compra duas vezes")
+		t.eq(#SkinData.List, 0, "nenhuma à venda")
+		for _, id in { "TyrantObsidian", "RookieNightShift" } do
+			t.eq((ShopService.check(p, false, "Buy", "Skin", id)), false, `{id}: compra recusada`)
+			t.eq((ShopService.check(p, false, "Equip", "Skin", id)), false, `{id}: não equipa`)
+		end
 	end)
 
 	t.test("equipar só o que tem", function()
 		local p = profile(0)
-		t.ok((ShopService.check(p, true, "Equip", "Hero", "Dash")), "equipa herói próprio (até na partida)")
-		t.eq((ShopService.check(p, false, "Equip", "Hero", "Skylark")), false, "não equipa herói que não tem")
-		local s = firstSkin("Hero", "Rookie")
-		t.eq((ShopService.check(p, false, "Equip", "Skin", s.id)), false, "não equipa skin que não tem")
-		p.ownedSkins[s.id] = true
-		t.ok((ShopService.check(p, false, "Equip", "Skin", s.id)), "equipa skin própria")
-		t.ok((ShopService.check(p, false, "Equip", "SkinDefault", "Rookie")), "volta ao padrão")
+		t.eq((ShopService.check(p, false, "Equip", "Hero", "Magnet")), false, "não equipa herói que não tem")
+		p.ownedHeroes.Magnet = true
+		t.ok((ShopService.check(p, true, "Equip", "Hero", "Magnet")), "equipa herói próprio (até na partida)")
+		t.eq((ShopService.check(p, false, "Equip", "Hero", "Skylark")), false, "herói que saiu do jogo")
+		t.ok((ShopService.check(p, false, "Equip", "SkinDefault", "Flare")), "volta ao padrão")
 		t.eq((ShopService.check(p, false, "Equip", "SkinDefault", "x")), false, "padrão de personagem inválido")
-		t.eq((ShopService.check(p, false, "Hack", "Hero", "Dash")), false, "ação inválida")
+		t.eq((ShopService.check(p, false, "Hack", "Hero", "Magnet")), false, "ação inválida")
 	end)
 
 	t.test("snapshot só leva listas e strings", function()
 		local p = profile(500)
-		p.equippedSkins.Rookie = "RookieNightShift"
+		p.ownedHeroes.Magnet = true
+		p.equippedSkins.Flare = "Default"
 		local snap = ShopService.snapshot(p)
 		t.eq(snap.credits, 500, "créditos")
 		t.eq(#snap.ownedHeroes, 2, "heróis em lista")
-		t.eq(snap.equippedSkins.Rookie, "RookieNightShift", "skin equipada")
+		t.eq(snap.equippedSkins.Flare, "Default", "skin equipada")
 	end)
 
 	t.test("prévia 3D: boneco inteiro no quadro e parado", function()
 		local RigPreview = t.fresh(ReplicatedStorage.Shared.Lobby.RigPreview)
-		local palette = HeroData.Rookie.palette
+		local palette = HeroData.Flare.palette
 		local rig = RigPreview.build(palette, CFrame.Angles(0, RigPreview.YAW, 0))
 		local cf, size = rig:GetBoundingBox()
 		t.ok(size.Y > 5, "altura do boneco")

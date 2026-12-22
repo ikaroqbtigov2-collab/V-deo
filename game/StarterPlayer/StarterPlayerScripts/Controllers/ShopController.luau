@@ -47,6 +47,13 @@ local KINDS: { [string]: { label: string, text: string } } = {
 	projectile = { label = "Disparo", text = "Ataque à distância na direção da mira." },
 	pull = { label = "Puxão", text = "Puxa o alvo para perto e abre a defesa dele." },
 	shield = { label = "Defesa", text = "Segura o dano por um instante." },
+	bolts = { label = "Rajada", text = "Vários lasers seguidos, na direção da mira. Esquenta os olhos." },
+	beam = { label = "Raio", text = "Segure para manter. Corta prédios e, mirando no chão, faz planar. Esquenta muito os olhos." },
+	thrust = { label = "Impulso", text = "Toque: explode o chão e salta. Segure: plana em cima do laser. Esquenta os olhos." },
+	metalThrow = { label = "Arremesso", text = "Segure para puxar um carro e mirar, solte para jogar. Sem carro por perto, joga sucata." },
+	metalBall = { label = "Esfera", text = "Segure para juntar carros e sucata. Quanto mais tempo, maior a esfera e o dano." },
+	metalRide = { label = "Voo", text = "Sobe em um carro e voa. Aperte de novo para jogar o carro." },
+	skyfall = { label = "Destruição", text = "Arranca até dois prédios próximos e derruba no lugar marcado." },
 	status = { label = "Efeito", text = "Muda o ritmo da luta por alguns segundos." },
 }
 local SLOT_KEYS = { "Q", "E", "R", "G" }
@@ -226,7 +233,7 @@ local function renderCards()
 		card.Visible = true;
 		(card:FindFirstChild("CardName") :: TextLabel).Text = def.name;
 		(card:FindFirstChild("CardTag") :: TextLabel).Text = if isHero(def.id)
-			then `{if def.flies then "Voa" else "Anda no chão"}, {def.health} de vida`
+			then `{def.travel or (if def.flies then "Voa" else "Anda no chão")}, {def.health} de vida`
 			else def.style
 		local text, color, isPrice = statusFor(def)
 		local status = card:FindFirstChild("CardStatus") :: TextLabel
@@ -272,7 +279,7 @@ local function renderDetails(def: any)
 		(row:FindFirstChild("KindLabel", true) :: TextLabel).Text = info.label
 		local kind = row:FindFirstChild("MoveKind") :: Frame
 		kind.Position = UDim2.fromOffset(82 + math.min(name.TextBounds.X, 300) + 12, 18)
-		local text = info.text
+		local text = ability.text or info.text
 		if key == "G" then
 			text ..= " Golpe especial: precisa da carga cheia."
 		end
@@ -430,7 +437,7 @@ end
 local function renderAside(def: any)
 	local team = el("TeamLine") :: TextLabel
 	if isHero(def.id) then
-		team.Text = if def.flies then "Herói que voa" else "Herói de chão"
+		team.Text = `Herói, {string.lower(def.travel or (if def.flies then "voa" else "anda no chão"))}`
 		team.BackgroundColor3 = T.hero
 	else
 		team.Text = `Variante, {string.lower(def.style)}`

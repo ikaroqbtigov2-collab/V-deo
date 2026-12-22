@@ -3,6 +3,7 @@
 --   * "Fire" / "FireOut" (CityEvent): up to a few pooled fire points; only the nearest ones run.
 --   * "Collapse": the server takes the real parts away; this controller drops copies of the biggest
 --     ones, floor over floor, into a cloud of dust. Copies are thrown away at the end.
+--   * "Uproot": the same copies leave the ground as one body, fly to the target and break up there.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -31,10 +32,13 @@ type Fire = { points: { Vector3 }, flames: boolean, untilT: number }
 type Copy = { part: BasePart, cf: CFrame, lag: number, axis: Vector3, spin: number }
 type Fall = { copies: { Copy }, t: number, seconds: number, y: number, height: number, pivot: Vector3, lean: Vector3, dust: BasePart, bursts: number, min: Vector3, max: Vector3, color: Color3 }
 
+type Lift = { copies: { Copy }, t: number, seconds: number, pivot: Vector3, target: Vector3, height: number, axis: Vector3, min: Vector3, max: Vector3, color: Color3 }
+
 local folder: Folder
 local sets: { Set } = {}
 local fires: { [string]: Fire } = {}
 local falls: { Fall } = {}
+local lifts: { Lift } = {}
 local rng = Random.new()
 
 local function smokeInto(e: ParticleEmitter)
@@ -138,51 +142,53 @@ local function onFire(p: any, now: number)
 	fires[keyOf(p)] = { points = points, flames = p.flames == true, untilT = now + (tonumber(p.seconds) or 30) + 5 }
 end
 
--- Copies the biggest parts above the break and lets them go. Returns how many.
-function BuildingFxController.fall(p: any): number
-	if typeof(p.min) ~= "Vector3" or typeof(p.max) ~= "Vector3" then
-		return 0
-	end
-	local y = p.min.Y
-	local middle = (p.min + p.max) / 2
+-- Local copies of the biggest parts of a building that reach above `y`.
+local function copyParts(model: any, y: number, top: number): { Copy }
 	local copies: { Copy } = {}
-	local model = p.model
-	if typeof(model) == "Instance" then
-		local list: { { part: BasePart, area: number } } = {}
-		for _, d in model:GetDescendants() do
-			if d:IsA("BasePart") and d.Transparency < 1 then
-				local top = d.Position.Y + math.abs(d.CFrame.UpVector.Y) * d.Size.Y / 2
-				if top > y + 10 then
-					local s = d.Size
-					table.insert(list, { part = d, area = math.max(s.X * s.Y, s.Y * s.Z, s.X * s.Z) })
-				end
+	if typeof(model) ~= "Instance" then
+		return copies
+	end
+	local list: { { part: BasePart, area: number } } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local reach = d.Position.Y + math.abs(d.CFrame.UpVector.Y) * d.Size.Y / 2
+			if reach > y + 10 then
+				local s = d.Size
+				table.insert(list, { part = d, area = math.max(s.X * s.Y, s.Y * s.Z, s.X * s.Z) })
 			end
-		end
-		table.sort(list, function(a, b)
-			return a.area > b.area
-		end)
-		for i = 1, math.min(#list, if mobile then CFG.MaxFallingMobile else CFG.MaxFalling) do
-			local c = list[i].part:Clone()
-			c:ClearAllChildren()
-			for _, tag in c:GetTags() do
-				c:RemoveTag(tag)
-			end
-			c.Anchored = true
-			c.CanCollide = false
-			c.CanQuery = false
-			c.CanTouch = false
-			c.CastShadow = false
-			c.Parent = folder
-			local height = math.max(p.max.Y - y, 1)
-			table.insert(copies, {
-				part = c,
-				cf = c.CFrame,
-				lag = math.clamp((c.Position.Y - y) / height, 0, 1) * 0.35 + rng:NextNumber(0, 0.12),
-				axis = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-1, 1)).Unit,
-				spin = rng:NextNumber(0.05, 0.3),
-			})
 		end
 	end
+	table.sort(list, function(a, b)
+		return a.area > b.area
+	end)
+	local height = math.max(top - y, 1)
+	for i = 1, math.min(#list, if mobile then CFG.MaxFallingMobile else CFG.MaxFalling) do
+		local c = list[i].part:Clone()
+		c:ClearAllChildren()
+		for _, tag in c:GetTags() do
+			c:RemoveTag(tag)
+		end
+		c.Anchored = true
+		c.CanCollide = false
+		c.CanQuery = false
+		c.CanTouch = false
+		c.CastShadow = false
+		c.Parent = folder
+		table.insert(copies, {
+			part = c,
+			cf = c.CFrame,
+			lag = math.clamp((c.Position.Y - y) / height, 0, 1) * 0.35 + rng:NextNumber(0, 0.12),
+			axis = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-1, 1)).Unit,
+			spin = rng:NextNumber(0.05, 0.3),
+		})
+	end
+	return copies
+end
+
+-- Lets `copies` fall to `min.Y` within the box, in a cloud of dust.
+local function letFall(copies: { Copy }, min: Vector3, max: Vector3, seconds: number, color: Color3?)
+	local y = min.Y
+	local middle = (min + max) / 2
 	-- dust rolls out of the whole footprint
 	local dust = Instance.new("Part")
 	dust.Name = "FallDust"
@@ -191,7 +197,7 @@ function BuildingFxController.fall(p: any): number
 	dust.CanQuery = false
 	dust.CanTouch = false
 	dust.Transparency = 1
-	dust.Size = Vector3.new(p.max.X - p.min.X, 4, p.max.Z - p.min.Z)
+	dust.Size = Vector3.new(max.X - min.X, 4, max.Z - min.Z)
 	dust.Position = Vector3.new(middle.X, y + 3, middle.Z)
 	local e = Instance.new("ParticleEmitter")
 	smokeInto(e)
@@ -208,18 +214,78 @@ function BuildingFxController.fall(p: any): number
 	table.insert(falls, {
 		copies = copies,
 		t = 0,
-		seconds = tonumber(p.seconds) or CFG.FallSeconds,
+		seconds = seconds,
 		y = y,
-		height = math.max(p.max.Y - y, 1),
+		height = math.max(max.Y - y, 1),
 		pivot = Vector3.new(middle.X, y, middle.Z),
 		lean = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)),
 		dust = dust,
 		bursts = 0,
-		min = p.min,
-		max = Vector3.new(p.max.X, y + 8, p.max.Z),
-		color = if typeof(p.color) == "Color3" then p.color else Color3.fromRGB(140, 136, 130),
+		min = min,
+		max = Vector3.new(max.X, y + 8, max.Z),
+		color = color or Color3.fromRGB(140, 136, 130),
 	})
+end
+
+-- "Collapse": what stood above the break comes straight down. Returns how many copies.
+function BuildingFxController.fall(p: any): number
+	if typeof(p.min) ~= "Vector3" or typeof(p.max) ~= "Vector3" then
+		return 0
+	end
+	local copies = copyParts(p.model, p.min.Y, p.max.Y)
+	letFall(copies, p.min, p.max, tonumber(p.seconds) or CFG.FallSeconds, if typeof(p.color) == "Color3" then p.color else nil)
 	return #copies
+end
+
+local LIFT_SHARE = 0.46 -- of the flight spent tearing free and rising
+local LIFT_HEIGHT = 34
+local ARC_HEIGHT = 46 -- more, on the way over
+local BREAK_SECONDS = 0.9
+
+-- "Uproot": the whole building goes up, over, and head first into the target.
+function BuildingFxController.uproot(p: any): number
+	if typeof(p.min) ~= "Vector3" or typeof(p.max) ~= "Vector3" or typeof(p.target) ~= "Vector3" then
+		return 0
+	end
+	local copies = copyParts(p.model, p.min.Y, p.max.Y)
+	local middle = (p.min + p.max) / 2
+	local over = Vector3.new(p.target.X - middle.X, 0, p.target.Z - middle.Z)
+	over = if over.Magnitude > 1 then over.Unit else Vector3.xAxis
+	table.insert(lifts, {
+		copies = copies,
+		t = 0,
+		seconds = math.max(tonumber(p.seconds) or 2, 0.5),
+		pivot = middle,
+		target = p.target,
+		height = p.max.Y - p.min.Y,
+		axis = Vector3.yAxis:Cross(over), -- turning about it tips the roof towards the target
+		min = p.min,
+		max = p.max,
+		color = if copies[1] then copies[1].part.Color else Color3.fromRGB(140, 136, 130),
+	})
+	-- the ground it was torn from
+	letFall({}, p.min, Vector3.new(p.max.X, p.min.Y + 4, p.max.Z), 1.2, nil)
+	return #copies
+end
+
+-- Where the body of a lifted building is, `u` = 0..1 of its flight.
+local function liftFrame(l: Lift, u: number): CFrame
+	local up = math.min(u / LIFT_SHARE, 1)
+	local go = math.clamp((u - LIFT_SHARE) / (1 - LIFT_SHARE), 0, 1)
+	local rise = 1 - (1 - up) ^ 3
+	local shake = (1 - up) * 0.02
+	local landing = l.target + Vector3.new(0, l.height * 0.2, 0)
+	local from = l.pivot + Vector3.new(0, LIFT_HEIGHT * rise, 0)
+	local across = go * go * (3 - 2 * go)
+	local pos = Vector3.new(from.X + (landing.X - from.X) * across, 0, from.Z + (landing.Z - from.Z) * across)
+	-- over the top, then faster and faster down
+	local y = if go < 0.45
+		then from.Y + ARC_HEIGHT * math.sin(go / 0.45 * math.pi / 2)
+		else from.Y + ARC_HEIGHT + (landing.Y - from.Y - ARC_HEIGHT) * ((go - 0.45) / 0.55) ^ 2
+	local tip = math.rad(7) * rise + math.rad(120) * go * go
+	return CFrame.new(pos.X, y, pos.Z)
+		* CFrame.fromAxisAngle(l.axis, tip)
+		* CFrame.Angles(rng:NextNumber(-shake, shake), 0, rng:NextNumber(-shake, shake))
 end
 
 local moveParts: { BasePart } = {}
@@ -228,6 +294,27 @@ local moveFrames: { CFrame } = {}
 function BuildingFxController.step(dt: number)
 	table.clear(moveParts)
 	table.clear(moveFrames)
+	for i = #lifts, 1, -1 do
+		local l = lifts[i]
+		l.t += dt
+		local u = math.min(l.t / l.seconds, 1)
+		local move = liftFrame(l, u) * CFrame.new(-l.pivot)
+		for _, c in l.copies do
+			local at = move * c.cf
+			table.insert(moveParts, c.part)
+			table.insert(moveFrames, at)
+			if u >= 1 then
+				c.cf = at
+				c.lag = rng:NextNumber(0, 0.12)
+				c.spin = rng:NextNumber(0.6, 2.4)
+			end
+		end
+		if u >= 1 then
+			table.remove(lifts, i)
+			local half = Vector3.new(l.max.X - l.min.X, 0, l.max.Z - l.min.Z) / 2
+			letFall(l.copies, l.target - half, l.target + half + Vector3.new(0, l.height * 0.6, 0), BREAK_SECONDS, l.color)
+		end
+	end
 	for i = #falls, 1, -1 do
 		local f = falls[i]
 		f.t += dt
@@ -280,6 +367,12 @@ function BuildingFxController.clear()
 		f.dust:Destroy()
 	end
 	table.clear(falls)
+	for _, l in lifts do
+		for _, c in l.copies do
+			c.part:Destroy()
+		end
+	end
+	table.clear(lifts)
 	for _, set in sets do
 		switch(set, false, false)
 	end
@@ -312,6 +405,8 @@ function BuildingFxController.onEvent(kind: string, p: any)
 		onFire(p, os.clock())
 	elseif kind == "FireOut" then
 		fires[keyOf(p)] = nil
+	elseif kind == "Uproot" then
+		BuildingFxController.uproot(p)
 	elseif kind == "Collapse" then
 		local camera = Workspace.CurrentCamera
 		if camera and typeof(p.min) == "Vector3" then
@@ -330,7 +425,7 @@ function BuildingFxController.start()
 	Net.get("CityEvent").OnClientEvent:Connect(BuildingFxController.onEvent)
 	local sinceRefresh = 0
 	RunService.Heartbeat:Connect(function(dt)
-		if #falls > 0 then
+		if #falls > 0 or #lifts > 0 then
 			BuildingFxController.step(math.min(dt, 0.05))
 		end
 		sinceRefresh += dt

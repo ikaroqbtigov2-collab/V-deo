@@ -265,12 +265,12 @@ end)
 
 local SLOT_W, SLOT_H, SLOT_GAP = 110, 90, 8
 local CHAR_W = 4 * SLOT_W + 3 * SLOT_GAP
-local char = group("Character", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(CHAR_W, 178))
+local char = group("Character", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(CHAR_W, 200))
 list(char, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Bottom)
 
 local nameRow = box(char, "NameRow", UDim2.new(), UDim2.fromOffset(CHAR_W, 30))
 nameRow.LayoutOrder = 1
-local charName = text(nameRow, "CharName", "Disparo", UDim2.fromOffset(0, 0), UDim2.fromOffset(300, 30), t(SZ.number - 2, C.cream, LEFT, W.number))
+local charName = text(nameRow, "CharName", "Fulgor", UDim2.fromOffset(0, 0), UDim2.fromOffset(300, 30), t(SZ.number - 2, C.cream, LEFT, W.number))
 charName.TextStrokeColor3 = C.lip
 charName.TextStrokeTransparency = 0.55
 charName.AutomaticSize = Enum.AutomaticSize.X
@@ -330,8 +330,23 @@ chargeText.TextStrokeColor3 = C.lip
 chargeText.TextStrokeTransparency = 0.55
 charge.Visible = false
 
+-- laser heroes only: how hot the eyes are (HudController; the tick marks where they start to smoke)
+local heat = box(char, "HeatRow", UDim2.new(), UDim2.fromOffset(CHAR_W, 16))
+heat.LayoutOrder = 5
+local heatLabel = text(heat, "HeatLabel", "Calor dos olhos", UDim2.fromOffset(0, 0), UDim2.fromOffset(130, 16), t(SZ.caption, C.cream, LEFT, W.label))
+heatLabel.TextStrokeColor3 = C.lip
+heatLabel.TextStrokeTransparency = 0.55
+local heatTrack = box(heat, "HeatTrack", UDim2.fromOffset(136, 5), UDim2.new(1, -186, 0, 6), C.well)
+corner(heatTrack, 1)
+box(heatTrack, "HeatFill", UDim2.fromScale(0, 0), UDim2.fromScale(0, 1), C.variant)
+box(heatTrack, "HeatMark", UDim2.new(0.7, -1, 0, -2), UDim2.new(0, 2, 1, 4), C.cream, 0.35)
+local heatText = text(heat, "HeatText", "0%", UDim2.new(1, -44, 0, 0), UDim2.fromOffset(44, 16), t(SZ.caption, C.variantText, RIGHT, W.number))
+heatText.TextStrokeColor3 = C.lip
+heatText.TextStrokeTransparency = 0.55
+heat.Visible = false
+
 local slots = box(char, "Slots", UDim2.new(), UDim2.fromOffset(CHAR_W, SLOT_H))
-slots.LayoutOrder = 5
+slots.LayoutOrder = 6
 list(slots, Enum.FillDirection.Horizontal, SLOT_GAP, Enum.HorizontalAlignment.Center)
 for i, key in { "Q", "E", "R", "G" } do
 	local ult = i == 4

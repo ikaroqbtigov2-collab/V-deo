@@ -6,7 +6,11 @@
 export type Report = { ok: boolean, errors: { string }, warnings: { string } }
 
 local SLOTS = { "Q", "E", "R", "G" }
-local VALID_KINDS = { dash = true, projectile = true, area = true, pull = true, shield = true, status = true }
+local VALID_KINDS = {
+	dash = true, projectile = true, area = true, pull = true, shield = true, status = true,
+	bolts = true, beam = true, thrust = true, -- LaserKit
+	metalThrow = true, metalBall = true, metalRide = true, skyfall = true, -- MagnetKit
+}
 
 local DataValidator = {}
 
@@ -169,8 +173,9 @@ function DataValidator.validate(heroData: any, variantData: any, skinData: any, 
 			end
 		end
 		for key in heroData do
-			if (perOwner[key] or 0) ~= 2 then
-				table.insert(errors, `Herói {key} tem {perOwner[key] or 0} skins (esperado 2)`)
+			local n = perOwner[key] or 0
+			if n ~= 0 and n < 2 then
+				table.insert(errors, `Herói {key} tem {n} skin (nenhuma, ou pelo menos 2)`)
 			end
 		end
 	end

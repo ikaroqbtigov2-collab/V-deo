@@ -14,6 +14,8 @@
 --     into the drift), slower, facing where the camera looks
 --   * speed lines and a wider field of view when fast
 --   * you fly where the camera looks; Space / held Pular goes up, C goes down
+--   * standing on a car (the Channel attribute is "Ride"): takeOff(true) starts it without a double jump,
+--     the body stays upright and turns with the flight, and it never touches the ground
 --   * a hit never ends the flight: a combo hit holds you in the air in front of the attacker, a
 --     finisher throws you (you tumble) and then you fly on
 --
@@ -60,6 +62,8 @@ local spin = { untilT = 0, length = 1, sign = 1 } -- barrel roll
 local override: { vel: Vector3, untilT: number }? = nil -- lunges and homing from the fight
 local tumble: { untilT: number }? = nil -- thrown by a finisher
 local held: { point: Vector3, face: Vector3, untilT: number }? = nil -- held by a combo
+local riding = false -- standing on a car moved by magnetism
+local RIDE_CLEAR = 9 -- studs from the root to the ground, car included
 
 local function parts(): (Model?, Humanoid?, BasePart?)
 	local character = player.Character
@@ -86,6 +90,7 @@ function FlightController.stop(tellServer: boolean?)
 		return
 	end
 	flying = false
+	riding = false
 	override, tumble, held = nil, nil, nil
 	local character, humanoid, root = parts()
 	if humanoid then
@@ -110,7 +115,8 @@ function FlightController.stop(tellServer: boolean?)
 	end
 end
 
-function FlightController.takeOff()
+-- `onCar`: the server put a car under the feet (it already allowed the flight).
+function FlightController.takeOff(onCar: boolean?)
 	local character, humanoid, root = parts()
 	if flying or character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 		return
@@ -123,10 +129,11 @@ function FlightController.takeOff()
 		end
 		return
 	end
-	if character:GetAttribute("CanFly") ~= true or stunned(character) then
+	if (character:GetAttribute("CanFly") ~= true and not onCar) or stunned(character) then
 		return
 	end
 	flying = true
+	riding = onCar == true
 	local t = os.clock()
 	startedAt = t
 	boostAt = t
@@ -231,7 +238,16 @@ end
 local function orient(root: BasePart, face: Vector3, dt: number, t: number)
 	local goal: CFrame
 	local speed = velocity.Magnitude
-	if cruising and speed > 8 then
+	if riding then
+		-- upright on the roof: turn with the flight, lean into climbs and curves
+		local dir = if speed > 8 then velocity.Unit else face
+		local yaw = if Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.2 then math.atan2(-dir.X, -dir.Z) else math.atan2(-face.X, -face.Z)
+		local turn = if lastYaw and dt > 0 then ((yaw - lastYaw + math.pi) % (2 * math.pi) - math.pi) / dt else 0
+		lastYaw = yaw
+		roll += (CombatRules.bank(turn) * 0.6 - roll) * (1 - math.exp(-dt * 5))
+		local pitch = math.atan2(velocity.Y, Vector3.new(velocity.X, 0, velocity.Z).Magnitude + 40) * 0.5 -- straight up stays level
+		goal = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, roll)
+	elseif cruising and speed > 8 then
 		local dir = velocity.Unit
 		local flat = Vector3.new(dir.X, 0, dir.Z)
 		local yaw = if flat.Magnitude > 0.05 then math.atan2(-flat.X, -flat.Z) else (lastYaw or math.atan2(-face.X, -face.Z))
@@ -348,6 +364,17 @@ local function step(dt: number)
 		velocity = velocity:Lerp(goal, 1 - math.exp(-dt * rate))
 	end
 
+	if riding then
+		-- the car under the feet keeps off the ground
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		local ground = Workspace:Raycast(root.Position, Vector3.new(0, -RIDE_CLEAR, 0), params)
+		if ground then
+			velocity = Vector3.new(velocity.X, math.max(velocity.Y, (RIDE_CLEAR - ground.Distance) * 6), velocity.Z)
+		end
+	end
+
 	-- cancel this frame's gravity so hovering holds height
 	root.AssemblyLinearVelocity = velocity + Vector3.new(0, Workspace.Gravity * dt, 0)
 	root.AssemblyAngularVelocity = Vector3.zero
@@ -368,7 +395,7 @@ local function step(dt: number)
 	CombatVfx.speedLines(dt, velocity, math.clamp((speed - FLY.speedLines) / 90, 0, 1))
 
 	-- a slow descent onto the ground lands you
-	if t - startedAt > 0.5 and velocity.Y <= 1 and vertical <= 0 and speed < FLY.cruise * 0.8 and not held then
+	if not riding and t - startedAt > 0.5 and velocity.Y <= 1 and vertical <= 0 and speed < FLY.cruise * 0.8 and not held then
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.FilterDescendantsInstances = { character }
@@ -400,6 +427,7 @@ function FlightController.start()
 	end)
 	player.CharacterAdded:Connect(function()
 		flying = false
+		riding = false
 		override, tumble, held = nil, nil, nil
 		TouchController.setFlightMode(false)
 	end)

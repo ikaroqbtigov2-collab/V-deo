@@ -9,7 +9,8 @@ export type Rarity = "Common" | "Rare" | "Legendary"
 export type AbilityDef = {
 	id: string,
 	name: string, -- player-facing (pt-BR)
-	kind: string, -- building block used in Slice 3 (dash, projectile, area, pull, shield, status, ...)
+	kind: string, -- building block that runs it (AbilityKit.KINDS)
+	text: string?, -- shop line, when the one of its kind does not fit
 }
 
 export type Palette = {
@@ -22,13 +23,15 @@ export type Palette = {
 export type HeroDef = {
 	id: string,
 	name: string,
-	flies: boolean,
+	flies: boolean, -- double jump starts a free flight
+	travel: string?, -- player-facing (pt-BR): how it moves when `flies` is not the whole story
 	price: number,
 	health: number,
 	order: number,
 	description: string,
 	abilities: { [Slot]: AbilityDef },
 	palette: Palette,
+	rig: string?, -- model in ReplicatedStorage.HeroRigs
 }
 
 export type VariantDef = {

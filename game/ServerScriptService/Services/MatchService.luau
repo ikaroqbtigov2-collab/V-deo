@@ -469,8 +469,8 @@ local function enterDraft(perTeam: number): boolean
 
 	for heroSlot, player in heroPlayers do
 		local profile = ProfileService.get(player)
-		local heroId = profile and profile.equippedHero or "Rookie"
-		local def = HeroData[heroId] or HeroData.Rookie
+		local heroId = profile and profile.equippedHero or EconomyConfig.DefaultHero
+		local def = HeroData[heroId] or HeroData[EconomyConfig.DefaultHero]
 		local p: Participant = {
 			player = player,
 			name = player.DisplayName,

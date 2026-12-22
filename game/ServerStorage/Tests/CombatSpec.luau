@@ -162,9 +162,9 @@ return function(t: any)
 		local leg = rig:FindFirstChild("Left Leg") :: BasePart
 		t.ok(math.abs((leg.Position.Y - leg.Size.Y / 2)) < 0.05, "pés no chão")
 		t.ok(math.abs(hrp.Position.Y - 3) < 0.05, "raiz a 3 studs")
-		CharacterBuilder.dress(rig, HeroData.Skylark.palette, true)
+		CharacterBuilder.dress(rig, HeroData.Flare.palette, true)
 		t.ok(rig:FindFirstChild("Cape") and rig:FindFirstChild("Mask"), "roupa de quem voa")
-		CharacterBuilder.dress(rig, HeroData.Dash.palette, false)
+		CharacterBuilder.dress(rig, HeroData.Magnet.palette, false)
 		t.ok(rig:FindFirstChild("Cape") == nil, "vestir de novo troca a roupa")
 		for _, p in rig:GetDescendants() do
 			if p:IsA("BasePart") then
@@ -380,10 +380,14 @@ return function(t: any)
 		t.ok(string.find(src, "hold = if finisher then nil", 1, true) ~= nil, "golpes 1 a 3 seguram")
 	end)
 
-	t.test("variantes: cada uma veste o seu rig inteiro, com as habilidades de sempre", function()
-		for id, def in VariantData do
+	t.test("heróis e variantes: cada um veste o seu rig inteiro e tem as suas habilidades", function()
+		local all = table.clone(VariantData) :: any
+		for id, def in HeroData do
+			all[id] = def
+		end
+		for id, def in all do
 			local template = CharacterBuilder.template((def :: any).rig)
-			t.ok(template, `{id}: rig em ReplicatedStorage.VariantRigs`)
+			t.ok(template, `{id}: rig em ReplicatedStorage (HeroRigs / VariantRigs)`)
 			local source = template :: Model
 			for _, d in source:GetDescendants() do
 				t.ok(not d:IsA("LuaSourceContainer"), `{id}: rig sem script`)
@@ -424,7 +428,7 @@ return function(t: any)
 			end
 		end
 		local plain = CharacterBuilder.rig("Plain")
-		CharacterBuilder.dress(plain, HeroData.Rookie.palette, false)
+		CharacterBuilder.dress(plain, HeroData.Flare.palette, false)
 		local base = #plain:GetChildren()
 		plain:Destroy()
 		for _, skin in SkinData.List do

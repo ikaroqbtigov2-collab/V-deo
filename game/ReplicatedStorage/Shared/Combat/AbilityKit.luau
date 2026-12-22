@@ -15,6 +15,16 @@
 --   shield     duration, reduction, counter (stun seconds on whoever hits you), allies (radius)
 --   status     duration, speedMult, damageMult, heal, healAllies (radius), blind (radius),
 --              fade (self transparency), liftEnemies (radius)
+--   bolts      count, interval, speed, range, size, spread (degrees), heat
+--   hold = true: runs while the button is held (at least minTime, at most maxTime)
+--   beam       tick, range, width, damage (per tick), slow, launch (thrown after launchAfter seconds in
+--              it), carveRadius + carvePower (what it cuts in buildings), heat, heatPerSecond, heatAfter,
+--              pierce, speedMult (walk speed meanwhile), solar (the special's look)
+--   thrust     blastRadius, blastDamage (at the feet when it starts), heat, heatPerSecond
+--   metalThrow grab (reach for a car), speed; no car near: scraps, scrapDamage, scrapSpeed
+--   metalBall  radiusMin..radiusMax and damage..damageMax by charge, blast (extra radius of the burst)
+--   metalRide  grab, launchSpeed (the car when you jump off with the key)
+--   skyfall    buildings, grab (reach), rise (seconds until they tear off), impactAt, gap, radius
 
 local AbilityKit = {}
 
@@ -27,6 +37,32 @@ local BASE: { [string]: Spec } = {
 	pull = { range = 34, width = 5, pullSpeed = 85, damage = 8, stun = 1.1, windup = 0.16, pose = "Yank" },
 	shield = { duration = 3, reduction = 0.65, windup = 0.05, pose = "Guard" },
 	status = { duration = 6, windup = 0.2, pose = "PowerUp" },
+	bolts = {
+		count = 6, interval = 0.08, speed = 300, range = 190, size = 1.1, damage = 5.5, stun = 0.3, knock = 14, lift = 2,
+		carvePower = 14, spread = 1.4, heat = 0.16, windup = 0.12, pose = "EyeSnap",
+	},
+	beam = {
+		hold = true, minTime = 0.35, maxTime = 5, tick = 0.1, range = 180, width = 1.4, damage = 3.6, slow = 0.55,
+		launchAfter = 1, launch = 46, launchStun = 0.7, carveRadius = 3, carvePower = 45,
+		heat = 0.04, heatPerSecond = 0.27, speedMult = 0.45, windup = 0.14,
+	},
+	thrust = {
+		hold = true, maxTime = 5, blastRadius = 9, blastDamage = 9, knock = 40, lift = 26, stun = 0.5, carvePower = 20,
+		heat = 0.12, heatPerSecond = 0.22, windup = 0,
+	},
+	metalThrow = {
+		hold = true, grab = 65, minTime = 0.4, maxTime = 4, speed = 175, scraps = 4, scrapDamage = 8, scrapSpeed = 190,
+		stun = 0.6, knock = 30, lift = 8, speedMult = 0.7, windup = 0.1,
+	},
+	metalBall = {
+		hold = true, grab = 65, minTime = 0.9, maxTime = 2.6, radiusMin = 3.5, radiusMax = 7.5, speed = 115, gravity = 38, range = 320,
+		damage = 26, damageMax = 48, blast = 11, stun = 1, knock = 78, lift = 34, carvePower = 60, speedMult = 0.4, windup = 0.1,
+	},
+	metalRide = { grab = 65, maxTime = 14, launchSpeed = 175, windup = 0.1, pose = "Yank" },
+	skyfall = {
+		buildings = 2, grab = 170, rise = 0.55, impactAt = 2.7, gap = 0.4, damage = 60, radius = 26, range = 170, stun = 1.2, knock = 50,
+		lift = 30, carvePower = 80, speedMult = 0.15, windup = 0, contact = 2.7, pose = "TearDown",
+	},
 }
 
 local SLOT: { [string]: Spec } = {
@@ -40,46 +76,19 @@ local SLOT: { [string]: Spec } = {
 local ULT_SCALE = { damage = 2.2, radius = 1.6, range = 1.4, knock = 1.3, duration = 1.5, stun = 1.3 }
 
 local OVERRIDES: { [string]: Spec } = {
-	-- Novato
-	RookieForwardPunch = { speed = 84, duration = 0.28, damage = 15, knock = 52, lift = 12 },
-	RookieQuickRise = { dir = "up", speed = 74, duration = 0.34, damage = 9, lift = 70, knock = 12 },
-	RookieGuard = { reduction = 0.6, duration = 3 },
-	RookieLastStand = { duration = 8, damageMult = 1.4, speedMult = 1.15, heal = 140 },
-	-- Disparo
-	DashSprint = { speed = 96, duration = 0.5, damage = 9, knock = 26 },
-	DashSlide = { speed = 70, duration = 0.4, damage = 10, stun = 1.2, lift = 42, knock = 8, pose = "Slide" },
-	DashSpinKick = { radius = 8, damage = 14, knock = 58, lift = 16, windup = 0.18, pose = "Slam" },
-	DashThousandSteps = { speed = 110, duration = 0.9, hits = 6, damage = 7, stun = 0.5, knock = 20 },
-	-- Cotovia
-	SkylarkDive = { dir = "look", speed = 110, duration = 0.36, damage = 16, slamRadius = 9 },
-	SkylarkWindGust = { size = 4, speed = 95, damage = 9, knock = 82, lift = 14 },
-	SkylarkAirDodge = { speed = 90, duration = 0.24, damage = 0, iframes = 0.35, cooldown = 4 },
-	SkylarkHurricaneEye = { range = 40, width = 40, pullSpeed = 70, damage = 12, stun = 2 },
-	-- Gancho
-	HookGrapple = { speed = 170, range = 110, size = 1.2, damage = 9, pullOnHit = 80 },
-	HookYank = { range = 44, throw = 0 },
-	HookSwingKick = { speed = 86, duration = 0.38, damage = 15, knock = 58 },
-	HookCableWeb = { radius = 16, offset = 6, damage = 18, stun = 2.6, knock = 0, lift = 0, pose = "Point" },
-	-- Baluarte
-	BastionShield = { reduction = 0.8, duration = 4 },
-	BastionShove = { radius = 9, offset = 3, damage = 10, knock = 84, lift = 12 },
-	BastionTaunt = { kind = "area", radius = 18, damage = 0, stun = 0.6, knock = 0, lift = 0, slow = 0.6, slowSeconds = 3, pose = "PowerUp" },
-	BastionFortress = { reduction = 0.9, duration = 6, allies = 22 },
-	-- Volt
-	VoltBolt = { speed = 210, size = 1, damage = 13, stun = 0.5 },
-	VoltBlink = { blink = 26, damage = 0, iframes = 0.2, cooldown = 5 },
-	VoltField = { radius = 12, hits = 4, interval = 0.35, damage = 6, stun = 0.4, knock = 6, lift = 0 },
-	VoltStorm = { radius = 24, hits = 6, interval = 0.4, damage = 9, stun = 0.5, knock = 10, lift = 4 },
-	-- Socorro
-	MedicHeal = { duration = 0.1, heal = 90, healAllies = 26 },
-	MedicBarrier = { reduction = 0.7, duration = 4, allies = 18 },
-	MedicBoost = { duration = 5, speedMult = 1.3, healAllies = 18, heal = 20 },
-	MedicRescue = { duration = 0.1, heal = 260, healAllies = 220 },
-	-- Titã
-	TitanLeap = { dir = "up", speed = 70, duration = 0.5, damage = 0, slamRadius = 13, knock = 50, lift = 20 },
-	TitanLift = { size = 5, speed = 90, damage = 22, knock = 60, explode = 8, destroy = 2 },
-	TitanQuake = { radius = 16, damage = 18, lift = 34, destroy = 1 },
-	TitanColossalFist = { radius = 18, offset = 8, damage = 26, destroy = 4 },
+	-- Fulgor (eye laser; every use heats the eyes, CombatConfig.Heat)
+	FlareBolts = { cooldown = 3 },
+	FlareBeam = { cooldown = 3 },
+	FlareThrust = { cooldown = 3 },
+	FlareSolar = {
+		solar = true, hold = false, maxTime = 3.2, windup = 0.7, range = 260, width = 5, damage = 8, heat = 0, heatPerSecond = 0,
+		heatAfter = 0.6, pierce = true, carveRadius = 7, carvePower = 60, launch = 80, speedMult = 0.25,
+	},
+	-- Ímã
+	MagnetThrow = { cooldown = 4 },
+	MagnetBall = { cooldown = 10 },
+	MagnetRide = { cooldown = 12 },
+	MagnetSkyfall = { damage = 70, radius = 30, range = 190, stun = 1.4, knock = 60 },
 	-- Tirano
 	TyrantFlyingCharge = { dir = "look", speed = 100, duration = 0.42, damage = 18, knock = 64 },
 	TyrantGrabThrow = { range = 18, throw = 95, damage = 14 },

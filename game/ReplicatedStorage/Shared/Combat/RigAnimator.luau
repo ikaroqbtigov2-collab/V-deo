@@ -3,7 +3,7 @@
 -- animation asset is needed and every client animates every character itself from replicated state
 -- (attributes) and CombatFx events.
 --
--- Layers: base (idle, walk <-> run, jump, fall, levitate, fly) < state (carry, block, hit, thrown) <
+-- Layers: base (idle, walk <-> run, jump, fall, levitate, fly) < state (a running ability, carry, block, hit, thrown) <
 -- one-shot action (M1, dashes, abilities). An upper layer takes the torso, head and arms; the legs
 -- keep walking under it while the body moves, unless the move is full body (Poses.FULL_BODY).
 -- Every change of layer cross-fades from the pose on screen, so nothing snaps.
@@ -58,6 +58,8 @@ type Rig = {
 	freezeUntil: number,
 	pending: number, -- time a far rig has not been stepped yet
 	localFlying: boolean?, -- own character: set before the server confirms
+	localAim: Vector3?, -- own character: where the player looks while an ability runs
+	head: CFrame, -- extra turn of the head towards the aim, smoothed
 	trail: Trail?,
 }
 
@@ -67,7 +69,7 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, base = 0.3 }
+local FADE = { stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
 local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
@@ -140,6 +142,8 @@ function RigAnimator.track(model: Model): boolean
 		freezeUntil = 0,
 		pending = 0,
 		localFlying = nil,
+		localAim = nil,
+		head = CFrame.identity,
 		trail = nil,
 	}
 	return true
@@ -226,6 +230,31 @@ function RigAnimator.setLocalFlying(model: Model, on: boolean?)
 	if rig then
 		rig.localFlying = on
 	end
+end
+
+function RigAnimator.setAim(model: Model, dir: Vector3?)
+	local rig = rigs[model]
+	if rig then
+		rig.localAim = dir
+	end
+end
+
+-- Turns the head to where an ability aims (Poses.HEAD_AIMS), as far as a neck goes.
+local HEAD_YAW, HEAD_PITCH = math.rad(75), math.rad(80)
+local function aimHead(rig: Rig, p: Pose, on: boolean, dt: number): Pose
+	local goal = CFrame.identity
+	if on then
+		local dir: any = rig.localAim or rig.model:GetAttribute("AimDir")
+		if typeof(dir) == "Vector3" and dir.Magnitude > 0.1 then
+			local v = rig.root.CFrame:VectorToObjectSpace(dir.Unit)
+			local yaw = math.clamp(math.atan2(-v.X, -v.Z), -HEAD_YAW, HEAD_YAW)
+			local pitch = math.clamp(math.asin(math.clamp(v.Y, -1, 1)), -HEAD_PITCH, HEAD_PITCH)
+			local look = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+			goal = p.T.Rotation:Inverse() * look * p.H.Rotation:Inverse()
+		end
+	end
+	rig.head = rig.head:Lerp(goal, 1 - math.exp(-dt * 20))
+	return { T = p.T, H = CFrame.new(p.H.Position) * rig.head * p.H.Rotation, RA = p.RA, LA = p.LA, RL = p.RL, LL = p.LL }
 end
 
 local function ensureTrail(rig: Rig): Trail?
@@ -415,6 +444,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	end
 
 	-- upper layer
+	local channel = model:GetAttribute("Channel") :: string?
 	local top, fade, upper = "", FADE.base, nil :: Pose?
 	local full = false
 	if action and (not stunned or action.id == "guarda_quebrada") then
@@ -429,6 +459,10 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		local rate = math.clamp(ClipPlayer.info(id).len / FPS / math.max(rig.stunSeconds, 0.1), 0.45, 1)
 		local p = ClipPlayer.sample(id, (t - rig.stunAt) * FPS * rate)
 		upper = if rig.stunCount % 2 == 0 then ClipPlayer.mirror(p) else p
+	elseif channel and Poses.CHANNEL[channel] then
+		local id = Poses.CHANNEL[channel]
+		top, fade, full = `channel{channel}`, FADE.channel, Poses.FULL_BODY[id] == true
+		upper = ClipPlayer.sample(id, (t + rig.seed) * FPS)
 	elseif model:GetAttribute("Carrying") == true then
 		top, fade = "carry", FADE.carry
 		upper = ClipPlayer.sample("carregar", (t + rig.seed) * FPS)
@@ -465,6 +499,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		pose = faded
 	end
 	rig.out = pose
+	pose = aimHead(rig, pose, channel ~= nil and Poses.HEAD_AIMS[channel] == true and not stunned and not knocked, dt)
 	write(rig, pose)
 
 	if flying and vel.Magnitude > 34 then

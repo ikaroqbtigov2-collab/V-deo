@@ -35,6 +35,7 @@ export type State = {
 	speedMultUntil: number,
 	slowMult: number,
 	slowUntil: number,
+	channelMult: number, -- walk speed while an ability is held (1 = none)
 }
 
 function CombatRules.newState(): State
@@ -62,6 +63,7 @@ function CombatRules.newState(): State
 		speedMultUntil = 0,
 		slowMult = 1,
 		slowUntil = 0,
+		channelMult = 1,
 	}
 end
 
@@ -215,7 +217,7 @@ function CombatRules.speed(base: number, s: State, now: number): number
 	if now < s.slowUntil then
 		mult *= s.slowMult
 	end
-	return base * mult
+	return base * mult * s.channelMult
 end
 
 function CombatRules.cooldownReady(s: State, slot: string, now: number): boolean
@@ -365,6 +367,26 @@ function CombatRules.carThrow(dir: Vector3): Vector3
 	local C = CombatConfig.Car
 	local d = if dir.Magnitude > 1e-3 then dir.Unit else Vector3.new(0, 0, -1)
 	return d * C.throwSpeed + Vector3.new(0, C.throwLift, 0)
+end
+
+-- Vertical speed that brings a body hovering on the eye beams to `goal` studs over the ground.
+-- `height` nil = no ground in reach: sink.
+function CombatRules.hoverClimb(height: number?, goal: number): number
+	local T = CombatConfig.Thrust
+	if height == nil then
+		return -T.sink
+	end
+	return math.clamp((goal - height) * 3, -T.sink, T.climb)
+end
+
+-- How dark a blinded player's screen is (0..1): black, a little light near the end, then it clears.
+function CombatRules.blindness(left: number, clearSeconds: number): number
+	if left >= clearSeconds then
+		return 1
+	elseif left >= 0 then
+		return 0.86 + 0.14 * left / clearSeconds
+	end
+	return math.max(0.86 * (1 + left / clearSeconds), 0)
 end
 
 return CombatRules

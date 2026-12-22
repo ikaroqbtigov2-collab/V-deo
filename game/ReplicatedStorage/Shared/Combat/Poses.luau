@@ -33,10 +33,27 @@ Poses.ABILITY = {
 	Guard = "bloquear",
 	PowerUp = "poder",
 	Slide = "deslizar",
+	EyeSnap = "laser_rajada",
+	Hurl = "ima_lancar",
+	HurlBig = "ima_arremesso",
+	TearDown = "ima_predios",
 }
 function Poses.ability(name: string): string
 	return Poses.ABILITY[name] or "apontar"
 end
+
+-- Abilities that last while the character attribute "Channel" is set: the clip that loops meanwhile.
+Poses.CHANNEL = {
+	Beam = "laser_raio",
+	Solar = "laser_raio",
+	Thrust = "laser_propulsao",
+	Hold = "ima_segurar",
+	Ball = "ima_bola",
+	Ride = "ima_surf",
+	Blind = "laser_cego",
+}
+-- In these the head follows the character attribute "AimDir".
+Poses.HEAD_AIMS = { Volley = true, Beam = true, Solar = true, Hold = true }
 
 -- These clips own the legs too, even when the body is moving (the move itself carries the body).
 Poses.FULL_BODY = {
@@ -49,6 +66,10 @@ Poses.FULL_BODY = {
 	dash_esq = true,
 	dash_dir = true,
 	guarda_quebrada = true,
+	laser_propulsao = true,
+	ima_surf = true,
+	ima_arremesso = true,
+	ima_predios = true,
 }
 
 return Poses

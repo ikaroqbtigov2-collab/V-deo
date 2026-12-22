@@ -526,6 +526,170 @@ export function build(loco) {
 		c.hit = 18;
 		add(done(c));
 	}
+	// ---------------------------------------------------------------- heróis: laser nos olhos e magnetismo
+	{
+		const c = clip('laser_rajada', 'Heróis', 'Rajada dos olhos', 'Novo. O queixo recolhe e a cabeça estala para a frente: quem atira é o rosto, então os braços vão para trás e o peito avança.');
+		c.key(0, G);
+		const wind = {
+			Torso: { lean: -10, twist: 10, pos: { up: -0.3, forward: -0.25 } }, Head: { nod: 24, turn: -8 },
+			RightArm: { raise: 58, spread: 16, swing: 30, pos: { forward: 0.1, up: 0.1 } }, LeftArm: { raise: 52, spread: 16, swing: 28, pos: { forward: 0.1, up: 0.1 } },
+			LeftLeg: leg({ raise: 14, spread: 5 }), RightLeg: leg({ raise: -20, spread: 6 }),
+		};
+		c.key(5, wind, 'heavyIn');
+		const fire = {
+			Torso: { lean: 20, pos: { up: -0.5, forward: 0.4 } }, Head: { nod: -20, pos: { forward: 0.12 } },
+			RightArm: { raise: -28, spread: 24, pos: { up: 0.15, forward: -0.35 } }, LeftArm: { raise: -28, spread: 24, pos: { up: 0.15, forward: -0.35 } },
+			LeftLeg: leg({ raise: 28, spread: 5 }), RightLeg: leg({ raise: -36, spread: 7 }),
+		};
+		c.key(8, fire, { settle: 0.08 });
+		c.key(38, merge(fire, { Torso: { lean: 16, pos: { forward: 0.25 } } }), { recover: 0.1 });
+		c.key(52, G);
+		c.lead('Head', 1).lead('RightArm', -2).lead('LeftArm', -2);
+		c.hit = 8;
+		add(done(c));
+	}
+	{
+		const c = clip('laser_raio', 'Heróis', 'Raio contínuo', 'Novo. Base larga e baixa, punhos fechados atrás do corpo; o corpo treme segurando a força do raio. A cabeça segue a mira no jogo.', { loop: true });
+		const a = {
+			Torso: { lean: 18, pos: { up: -0.7, forward: 0.2 } }, Head: { nod: -18, pos: { forward: 0.1 } },
+			RightArm: { raise: -14, spread: 30, pos: { up: 0.2, forward: -0.25 } }, LeftArm: { raise: -14, spread: 30, pos: { up: 0.2, forward: -0.25 } },
+			LeftLeg: leg({ raise: 30, spread: 8 }), RightLeg: leg({ raise: -38, spread: 9 }),
+		};
+		const b = merge(a, { Torso: { lean: 20, pos: { up: -0.74, forward: 0.14 } }, RightArm: { spread: 33 }, LeftArm: { spread: 32 } });
+		c.key(0, a).key(4, b).key(9, merge(a, { Torso: { lean: 17 } })).key(13, b).key(18, a);
+		add(done(c));
+	}
+	{
+		const c = clip('laser_propulsao', 'Heróis', 'Propulsão', 'Novo. Olhando para o chão, pendurado nos próprios raios: tronco curvado, braços abertos para trás, canelas recolhidas em alturas diferentes.', { loop: true, air: 2.4 });
+		const a = {
+			Torso: { lean: 26, pos: { up: 0.05 } }, Head: { nod: 44 },
+			RightArm: { raise: -20, spread: 46, pos: { up: 0.15, forward: -0.2 } }, LeftArm: { raise: -20, spread: 46, pos: { up: 0.15, forward: -0.2 } },
+			RightLeg: { raise: 22, spread: 5, pos: { up: 0.6, forward: 0.1 } }, LeftLeg: { raise: -26, spread: 5, pos: { up: 0.25, forward: -0.1 } },
+		};
+		const b = merge(a, {
+			Torso: { lean: 30, pos: { up: 0.22 } }, RightArm: { spread: 54, raise: -26 }, LeftArm: { spread: 52, raise: -24 },
+			RightLeg: { raise: 14, pos: { up: 0.5 } }, LeftLeg: { raise: -34 },
+		});
+		c.key(0, a).key(16, b).key(34, a);
+		c.lead('RightArm', -2).lead('LeftArm', -3).lead('RightLeg', -4).lead('LeftLeg', -5);
+		add(done(c));
+	}
+	{
+		const c = clip('laser_cego', 'Heróis', 'Olhos queimados', 'Novo. As duas mãos sobem até o rosto (antebraços na frente dos olhos), corpo encolhido e balançando.', { loop: true });
+		const a = {
+			Torso: { lean: 26, twist: 6, pos: { up: -0.45, forward: 0.1 } }, Head: { nod: 22, turn: -6 },
+			RightArm: { raise: 142, swing: 40, pos: { forward: 0.35, up: 0.1, right: -0.15 } }, LeftArm: { raise: 146, swing: 38, pos: { forward: 0.35, up: 0.1, right: 0.15 } },
+			LeftLeg: leg({ raise: 16, spread: 4 }), RightLeg: leg({ raise: -18, spread: 5 }),
+		};
+		c.key(0, a).key(24, merge(a, { Torso: { lean: 31, twist: -7, tilt: 5 }, Head: { nod: 28, turn: 8 } })).key(46, merge(a, { Torso: { lean: 24, twist: 2, tilt: -4 } })).key(70, a);
+		c.lead('Head', -3);
+		add(done(c));
+	}
+	{
+		const c = clip('ima_segurar', 'Heróis', 'Segurar metal no ar', 'Novo. A mão direita aponta o peso no ar, o ombro desliza para a frente; a esquerda abre atrás para equilibrar.', { loop: true });
+		const a = {
+			Torso: { twist: 26, lean: 4, pos: { up: -0.45 } }, Head: { turn: -22, nod: -8 },
+			RightArm: { raise: 122, spread: 8, pos: { forward: 0.5, up: 0.3 } }, LeftArm: { raise: 26, spread: 44, pos: { up: 0.1, forward: -0.15 } },
+			LeftLeg: leg({ raise: 22, spread: 5 }), RightLeg: leg({ raise: -28, spread: 7, twist: 20 }),
+		};
+		c.key(0, a).key(28, merge(a, { Torso: { lean: 1, twist: 29, pos: { up: -0.52 } }, RightArm: { raise: 127, pos: { up: 0.36 } }, LeftArm: { spread: 50 } })).key(58, a);
+		c.lead('RightArm', -3).lead('LeftArm', -4);
+		add(done(c));
+	}
+	{
+		const c = clip('ima_lancar', 'Heróis', 'Lançar metal', 'Novo. A mão puxa o peso para trás do ombro e empurra o ar para a frente com o corpo inteiro.');
+		c.key(0, G);
+		const wind = {
+			Torso: { twist: -44, lean: -10, pos: { up: -0.45, forward: -0.35 } }, Head: { turn: 36, nod: -2 },
+			RightArm: { raise: 118, spread: 36, swing: -30, pos: { forward: -0.45, up: 0.2 } }, LeftArm: { raise: 84, swing: 6, pos: { forward: 0.4 } },
+			LeftLeg: leg({ raise: 20, spread: 5 }), RightLeg: leg({ raise: -20, spread: 8, twist: 24 }),
+		};
+		c.key(8, wind, 'heavyIn');
+		const push = {
+			Torso: { twist: 42, lean: 24, pos: { up: -0.6, forward: 0.65 } }, Head: { turn: -34, nod: -14 },
+			RightArm: { raise: 96, swing: -6, pos: { forward: 0.9 } }, LeftArm: { raise: -10, spread: 34, pos: { forward: -0.35, up: 0.15 } },
+			LeftLeg: leg({ raise: 36, spread: 5 }), RightLeg: leg({ raise: -44, spread: 8, twist: 26 }),
+		};
+		c.key(12, push, { settle: 0.12 });
+		c.key(26, merge(push, { Torso: { lean: 21 } }), { recover: 0.1 });
+		c.key(42, G);
+		c.lead('Torso', 1).lead('Head', -2).lead('LeftArm', -2);
+		c.hit = 12;
+		add(done(c));
+	}
+	{
+		const c = clip('ima_bola', 'Heróis', 'Juntar a esfera', 'Novo. Os dois braços abertos em V seguram uma massa enorme sobre a cabeça; joelhos cedendo ao peso.', { loop: true });
+		const a = {
+			Torso: { lean: -12, pos: { up: -0.55 } }, Head: { nod: -30 },
+			RightArm: { raise: 158, spread: 34, pos: { up: 0.5 } }, LeftArm: { raise: 158, spread: 34, pos: { up: 0.5 } },
+			LeftLeg: leg({ raise: 24, spread: 9 }), RightLeg: leg({ raise: -26, spread: 10 }),
+		};
+		const b = merge(a, { Torso: { lean: -15, pos: { up: -0.72 } }, RightArm: { spread: 29, pos: { up: 0.4 } }, LeftArm: { spread: 29, pos: { up: 0.4 } } });
+		c.key(0, a).key(10, b).key(19, merge(a, { Torso: { tilt: 3 } })).key(30, b).key(40, a);
+		add(done(c));
+	}
+	{
+		const c = clip('ima_arremesso', 'Heróis', 'Arremessar a esfera', 'Novo. Do alto da cabeça para a frente: o quadril puxa, o tronco dobra e os braços chegam por último.');
+		c.key(0, G);
+		const up = {
+			Torso: { lean: -26, pos: { up: -0.25, forward: -0.45 } }, Head: { nod: -20 },
+			RightArm: { raise: 186, spread: 22, pos: { up: 0.55, forward: -0.3 } }, LeftArm: { raise: 186, spread: 22, pos: { up: 0.55, forward: -0.3 } },
+			LeftLeg: leg({ raise: 18, spread: 7 }), RightLeg: leg({ raise: -14, spread: 8 }),
+		};
+		c.key(9, up, 'heavyIn');
+		const down = {
+			Torso: { lean: 40, pos: { up: -0.85, forward: 0.7 } }, Head: { nod: -30 },
+			RightArm: { raise: 92, spread: 8, pos: { forward: 0.85 } }, LeftArm: { raise: 92, spread: 8, pos: { forward: 0.85 } },
+			LeftLeg: leg({ raise: 42, spread: 6 }), RightLeg: leg({ raise: -52, spread: 8 }),
+		};
+		c.key(14, down, { settle: 0.12 });
+		c.key(30, merge(down, { Torso: { lean: 37 } }), { recover: 0.1 });
+		c.key(48, G);
+		c.lead('Torso', 2).lead('Head', -2);
+		c.hit = 14;
+		add(done(c));
+	}
+	{
+		const c = clip('ima_surf', 'Heróis', 'Em pé no carro', 'Novo. De lado como num skate: joelhos dobrados (canelas dentro do quadril), braços abertos corrigindo o equilíbrio, rosto para onde vai.', { loop: true, air: 1.6 });
+		const a = {
+			Torso: { twist: -52, lean: 14, pos: { up: -0.55 } }, Head: { turn: 48, nod: -4 },
+			RightArm: { raise: 34, spread: 52, pos: { up: 0.1 } }, LeftArm: { raise: 58, spread: 40, pos: { up: 0.1, forward: 0.15 } },
+			LeftLeg: leg({ raise: 26, spread: 14, twist: 30 }), RightLeg: leg({ raise: -24, spread: 16, twist: 40 }),
+		};
+		const b = merge(a, { Torso: { lean: 18, tilt: 5, pos: { up: -0.68 } }, RightArm: { spread: 62, raise: 28 }, LeftArm: { spread: 34, raise: 64 } });
+		c.key(0, a).key(26, b).key(50, merge(a, { Torso: { tilt: -4 } })).key(78, a);
+		c.lead('RightArm', -4).lead('LeftArm', -5).lead('Head', -2);
+		add(done(c));
+	}
+	{
+		const c = clip('ima_predios', 'Heróis', 'Arrancar e derrubar prédios', 'Novo. Agacha com as mãos no chão, arranca o peso para cima tremendo, segura no alto e derruba com os dois braços.');
+		c.key(0, G);
+		const low = {
+			Torso: { lean: 48, pos: { up: -1.15, forward: 0.3 } }, Head: { nod: -34 },
+			RightArm: { raise: 20, spread: 30, pos: { up: -0.4 } }, LeftArm: { raise: 20, spread: 30, pos: { up: -0.4 } },
+			LeftLeg: leg({ raise: 46, spread: 10 }), RightLeg: leg({ raise: -48, spread: 11 }),
+		};
+		c.key(14, low, { settle: 0.1 });
+		c.key(30, merge(low, { Torso: { lean: 40, pos: { up: -1.0 } }, RightArm: { spread: 42, raise: 36 }, LeftArm: { spread: 42, raise: 36 } }), 'heavyIn');
+		const high = {
+			Torso: { lean: -20, pos: { up: -0.25, forward: -0.2 } }, Head: { nod: -30 },
+			RightArm: { raise: 160, spread: 44, pos: { up: 0.55 } }, LeftArm: { raise: 160, spread: 44, pos: { up: 0.55 } },
+			LeftLeg: leg({ raise: 18, spread: 10 }), RightLeg: leg({ raise: -22, spread: 11 }),
+		};
+		c.key(62, high, { settle: 0.1 });
+		c.key(84, merge(high, { Torso: { lean: -24, pos: { up: -0.35 } }, RightArm: { spread: 50 }, LeftArm: { spread: 50 } }), 'quadIn');
+		const down = {
+			Torso: { lean: 44, pos: { up: -1.1, forward: 0.5 } }, Head: { nod: -30 },
+			RightArm: { raise: 58, spread: 6, swing: 14, pos: { forward: 0.6, up: -0.4 } }, LeftArm: { raise: 58, spread: 6, swing: 14, pos: { forward: 0.6, up: -0.4 } },
+			LeftLeg: leg({ raise: 46, spread: 8 }), RightLeg: leg({ raise: -58, spread: 9 }),
+		};
+		c.key(90, down, { settle: 0.12 });
+		c.key(116, merge(down, { Torso: { lean: 41 } }), { recover: 0.1 });
+		c.key(136, G);
+		c.lead('Head', -2);
+		c.hit = 90;
+		add(done(c));
+	}
 	return L;
 }
 

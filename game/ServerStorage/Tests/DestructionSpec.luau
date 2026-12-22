@@ -124,6 +124,32 @@ return function(t: any)
 		end)
 	end)
 
+	t.test("prédio arrancado: some do lugar, vai para o alvo e volta no fim da partida", function()
+		lab(function(D, model, sent, run)
+			local before = parts(model)
+			local list = D.pickBuildings(AT + Vector3.new(SIDE, 5, 0), 120, 2)
+			t.eq(#list, 1, "acha o prédio perto")
+			t.eq(list[1].model, model, "é ele")
+			t.eq(#D.pickBuildings(AT + Vector3.new(400, 5, 0), 120, 2), 0, "longe não")
+			t.eq(#D.pickBuildings(AT + Vector3.new(0, 5, 0), 120, 2), 0, "nem o prédio onde se está")
+			local target = AT + Vector3.new(200, 0, 0)
+			t.ok(#D.uproot(model, target, 2) > 0, "cores do entulho")
+			run(2)
+			t.eq(count(sent, "Uproot"), 1, "uma mensagem")
+			local left = 0
+			for _, d in model:GetDescendants() do
+				left += if d:IsA("BasePart") and d.Position.Y > AT.Y + 14 then 1 else 0
+			end
+			t.eq(left, 0, "nada fica no ar")
+			t.eq(#D.uproot(model, target, 2), 0, "não arranca duas vezes")
+			D.resetAll()
+			run(0.5)
+			for p, cf in before do
+				t.ok(p.Parent and p.CFrame == cf, `{p.Name} de volta`)
+			end
+		end)
+	end)
+
 	t.test("prédio: tudo quebra, até a caixa-d'água redonda", function()
 		lab(function(D, model, _, run)
 			local tank = model:FindFirstChild("Tank") :: BasePart

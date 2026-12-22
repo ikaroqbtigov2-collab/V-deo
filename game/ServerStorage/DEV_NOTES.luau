@@ -328,6 +328,30 @@ NEXT STEP
   Client: DebrisController moves its pieces itself (no physics; 120 PC / 50 mobile). BuildingFxController
     draws smoke / fire (nearest 12 / 6 points) and drops copies of the falling parts (220 / 80).
     Engine particle textures smoke_main.dds and fire_main.dds draw in Rustudio.
+
+--- Round 20: the two new heroes ------------------------------------------------------------------------
+  The 8 old heroes and their 16 skins are gone (git has them). A profile that still names one falls back to
+  EconomyConfig.DefaultHero (Flare). Now 2 heroes, both free, each a whole rig made by the user in
+  ReplicatedStorage.HeroRigs (not in the repo: it lives in the place file; SourceName = its old name):
+    Flare "Fulgor": Q bolts, E beam (hold), R thrust (tap = blast jump, hold = hover), G solar beam (invented
+      here: the reference had three powers). Every use heats the eyes; at 1 they overheat: 7 s without laser,
+      the first 3.2 s blind. The beam aimed at the ground hovers too.
+    Magnet "Ímã": Q pulls a car and throws it, E ball of cars and scrap that grows, R rides a car (again =
+      throw it, double jump = step off), G tears up to 2 buildings and drops them. No car near = scrap.
+  Server: CombatService runs "channels" (one lasting ability per combatant: openChannel / closeChannel /
+    stepAbilities) and gives Services/Abilities/LaserKit + MagnetKit the `kit` table; Projectiles owns the
+    shots. Pure rules: Shared.Combat.HeatRules, CombatRules.hoverClimb / blindness. Numbers: AbilityKit
+    BASE / OVERRIDES, CombatConfig Heat / Thrust / Metal.
+    DestructionService.pickBuildings / uproot / heap. CityEvent kind + Uproot.
+    Combat actions + "Release" (slot, aim) and "Aim" (aim; own limiter). CombatFx kinds + Shot, ShotEnd, Blast,
+    Overheat, Pose, Metal, Mount, Skyfall, SkyfallHit; Hit has `tick` (one of many: no burst, no shake).
+    Character attributes + Channel (Volley, Beam, Solar, Thrust, Hold, Ball, Ride, Skyfall, Blind), AimDir, Heat,
+    OverheatUntil, BlindUntil.
+  Client: ChannelController (own keys, aim, hover, blindness), HeroFxController (draws everyone's abilities),
+    Shared.Vfx.VfxKit (pool, beams, arcs, scorch) / LaserVfx / MagnetVfx, BuildingFxController.uproot,
+    FlightController "riding", RigAnimator channel layer + head aim, HUD HeatRow.
+  Tests: HeroKitSpec runs every ability on the server with a fake clock and fake remotes
+    (CombatService.prepare(events, time)). Client logic was only simulated in edit mode with a stand-in player.
 ]]
 
 return {}

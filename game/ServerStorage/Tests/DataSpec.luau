@@ -30,17 +30,19 @@ return function(t: any)
 		for _ in variants do
 			v += 1
 		end
-		t.eq(h, 8, "heróis")
+		t.eq(h, 2, "heróis")
 		t.eq(v, 4, "variantes")
-		t.eq(flying, 4, "heróis voadores")
-		t.eq(ground, 4, "heróis terrestres")
-		t.eq(#skins.List, 16, "skins")
+		t.eq(flying, 0, "nenhum herói voa sozinho: um usa o laser, o outro um carro")
+		t.eq(ground, 2, "heróis com deslocamento próprio")
+		for id, def in heroes do
+			t.ok(type(def.travel) == "string" and type(def.rig) == "string", `{id}: deslocamento e rig`)
+		end
+		t.eq(#skins.List, 0, "skins")
 	end)
 
 	t.test("preços e vidas batem com a tabela", function()
 		local expected = {
-			Rookie = { 0, 650 }, Dash = { 0, 600 }, Skylark = { 1500, 580 }, Hook = { 2000, 620 },
-			Bastion = { 3500, 850 }, Volt = { 4500, 600 }, Medic = { 5000, 600 }, Titan = { 7500, 900 },
+			Flare = { 0, 640 }, Magnet = { 0, 700 },
 		}
 		for id, pair in expected do
 			t.eq(heroes[id].price, pair[1], `preço {id}`)
@@ -54,17 +56,19 @@ return function(t: any)
 
 	t.test("validador acha id repetido, skin sem dono, preço errado e golpe faltando", function()
 		local badHeroes = table.clone(heroes)
-		local copy = table.clone(heroes.Rookie)
+		local copy = table.clone(heroes.Flare)
 		copy.abilities = table.clone(copy.abilities)
 		copy.abilities.G = nil
-		badHeroes.Rookie = copy
+		badHeroes.Flare = copy
 		badHeroes.Tyrant = table.clone(variants.Tyrant) -- same id as a variant
 		local badList = table.clone(skins.List)
-		local orphan = table.clone(badList[1])
-		orphan.id = "OrphanSkin"
-		orphan.owner = "Nobody"
+		local orphan: any = {
+			id = "OrphanSkin", name = "Teste", theme = "Teste", owner = "Nobody", ownerKind = "Hero",
+			rarity = "Common", price = skins.RarityPrice.Common, palette = heroes.Magnet.palette,
+		}
 		table.insert(badList, orphan)
-		local wrongPrice = table.clone(badList[2])
+		local wrongPrice = table.clone(orphan)
+		wrongPrice.owner = "Magnet"
 		wrongPrice.id = "WrongPrice"
 		wrongPrice.price = 1
 		table.insert(badList, wrongPrice)

@@ -52,7 +52,11 @@ do
 end
 
 local function migrate(raw: any): any
-	return ProfileSchema.migrate(raw, freeHeroIds, EconomyConfig.StartingCredits)
+	local profile = ProfileSchema.migrate(raw, freeHeroIds, EconomyConfig.StartingCredits)
+	if HeroData[profile.equippedHero] == nil then
+		profile.equippedHero = EconomyConfig.DefaultHero -- a hero that left the game
+	end
+	return profile
 end
 
 local function keyFor(player: Player): string

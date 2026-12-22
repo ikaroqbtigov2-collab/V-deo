@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local CharacterBuilder = require(Shared:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
+local EconomyConfig = require(Config:WaitForChild("EconomyConfig"))
 local HeroData = require(Config:WaitForChild("HeroData"))
 local SkinData = require(Config:WaitForChild("SkinData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
@@ -35,7 +36,7 @@ export type Info = { team: string, kind: string, id: string }
 local function infoFor(player: Player, character: Model): Info
 	if character:GetAttribute("Team") == "Lobby" then
 		local equipped = player:GetAttribute("EquippedHero")
-		return { team = "Lobby", kind = "Hero", id = if type(equipped) == "string" and HeroData[equipped] then equipped else "Rookie" }
+		return { team = "Lobby", kind = "Hero", id = if type(equipped) == "string" and HeroData[equipped] then equipped else EconomyConfig.DefaultHero }
 	end
 	local team = character:GetAttribute("Team") or player:GetAttribute("Team")
 	local id = character:GetAttribute("CharacterId") or player:GetAttribute("CharacterId")
@@ -43,14 +44,14 @@ local function infoFor(player: Player, character: Model): Info
 		return { team = team, kind = team, id = id }
 	end
 	local equipped = player:GetAttribute("EquippedHero")
-	return { team = "Lobby", kind = "Hero", id = if type(equipped) == "string" and HeroData[equipped] then equipped else "Rookie" }
+	return { team = "Lobby", kind = "Hero", id = if type(equipped) == "string" and HeroData[equipped] then equipped else EconomyConfig.DefaultHero }
 end
 
 local function defOf(info: Info): any
 	if info.kind == "Variant" then
 		return VariantData[info.id]
 	end
-	return HeroData[info.id] or HeroData.Rookie
+	return HeroData[info.id] or HeroData[EconomyConfig.DefaultHero]
 end
 
 function CharacterService.ensureStarterCharacter(): Model

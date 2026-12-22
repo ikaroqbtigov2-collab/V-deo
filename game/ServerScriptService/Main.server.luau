@@ -86,6 +86,9 @@ require(Services:WaitForChild("CombatService")).setHooks({
 	reportHit = MatchService.reportHit,
 	impact = DestructionService.impact,
 	sweep = DestructionService.sweep,
+	pickBuildings = DestructionService.pickBuildings,
+	uproot = DestructionService.uproot,
+	heap = DestructionService.heap,
 	grabCar = TrafficService.grab,
 	keepCar = TrafficService.keep,
 	news = function(pos: Vector3)

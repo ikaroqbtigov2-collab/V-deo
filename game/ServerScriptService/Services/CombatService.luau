@@ -8,6 +8,8 @@
 --   "Block", on: boolean
 --   "Dash", dir: "F" | "B" | "L" | "R"
 --   "Ability", slot: "Q" | "E" | "R" | "G", aim: Vector3
+--   "Release", slot, aim: Vector3   (the key of an ability that runs while held came up)
+--   "Aim", aim: Vector3   (where the player looks while such an ability runs; its own rate limit)
 --   "Fly", on: boolean
 --   "Grab", aim: Vector3?  (pick up the nearest street car; with one in the hands, throw it along aim)
 -- CombatFx(kind, payload) to every client: Swing, Hit, Ability, Dash, Impulse, Fly, Knock (victim
@@ -23,7 +25,11 @@
 -- Walls: a thrown body (KnockUntil) or a fast flier breaks the glass and panels it passes through
 -- (DestructionService.sweep); a thrown victim that breaks a wall takes Smash.slamDamage once.
 --
--- Character attributes it keeps: Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
+-- Abilities that last (a held laser, a car in the air) are channels: one at a time per combatant, opened
+-- by the hero kits in Services/Abilities (LaserKit, MagnetKit) through the `kit` table below. A stun,
+-- death or the end of the match closes them.
+--
+-- Character attributes it keeps: Channel (kind of the open channel), AimDir, Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
 -- BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
 
 local Players = game:GetService("Players")
@@ -36,9 +42,15 @@ local Combat = Shared:WaitForChild("Combat")
 local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
+local HeatRules = require(Combat:WaitForChild("HeatRules"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
+
+local Abilities = script.Parent:WaitForChild("Abilities")
+local LaserKit = require(Abilities:WaitForChild("LaserKit"))
+local MagnetKit = require(Abilities:WaitForChild("MagnetKit"))
+local Projectiles = require(Abilities:WaitForChild("Projectiles"))
 
 local M1 = CombatConfig.M1
 local FLY = CombatConfig.Fly
@@ -46,6 +58,22 @@ local CAR = CombatConfig.Car
 local SMASH = CombatConfig.Smash
 
 local CombatService = {}
+
+-- An ability that lasts. step(dt, t) runs every frame, t = seconds since it opened; it ends at maxTime, or
+-- when the key comes up after minTime. stop(reason): "done" | "overheat" | "stunned" | "lost" | "reset" | "gone".
+export type Channel = {
+	kind: string, -- what clients see in the attribute Channel
+	slot: string,
+	spec: any,
+	minTime: number?,
+	maxTime: number,
+	free: boolean?, -- dashes and flight stay allowed meanwhile
+	step: ((dt: number, t: number) -> ())?,
+	recast: (() -> ())?, -- the key pressed again
+	stop: ((reason: string) -> ())?,
+	openedAt: number?,
+	released: boolean?,
+}
 
 export type Combatant = {
 	character: Model,
@@ -66,6 +94,9 @@ export type Combatant = {
 	lastHitBy: Combatant?, -- who threw this body (wall breaks are theirs)
 	smashFrom: Vector3?, -- position at the last wall check
 	slammed: boolean, -- the wall damage of this throw was already dealt
+	aim: Vector3, -- last aim the player sent
+	channel: Channel?,
+	heat: HeatRules.Heat?, -- laser eyes only
 	connections: { RBXScriptConnection },
 }
 
@@ -74,15 +105,19 @@ local byPlayer: { [Player]: Combatant } = {}
 local fx: RemoteEvent
 local combatLimiter = RateLimiter.new(CombatConfig.Rates.combat[1], CombatConfig.Rates.combat[2])
 local flyLimiter = RateLimiter.new(CombatConfig.Rates.fly[1], CombatConfig.Rates.fly[2])
+local aimLimiter = RateLimiter.new(CombatConfig.Rates.aim[1], CombatConfig.Rates.aim[2])
 -- phase(), reportHit(a, v), impact(pos, r, power, player), sweep(from, to, r, power, player),
--- grabCar(pos, range) -> Model?, keepCar(model), news(pos)
+-- grabCar(pos, range) -> Model?, keepCar(model), news(pos), pickBuildings(pos, range, count) -> { any },
+-- uproot(model, target, seconds, player) -> { Color3 }, heap(pos, radius, colors)
 local hooks: { [string]: any } = {}
 local releaseCar: (c: any, vel: Vector3?) -> () -- defined with the car code below
 local onGrab: (c: any, aim: any) -> () -- same
+local closeChannel: (c: any, reason: string) -> () -- defined with the channels below
 local effectsFolder: Folder
 
+local clock: (() -> number)? = nil -- tests bring their own
 local function now(): number
-	return Workspace:GetServerTimeNow()
+	return if clock then clock() else Workspace:GetServerTimeNow()
 end
 
 -- Registration ---------------------------------------------------------------------------------
@@ -95,6 +130,7 @@ local function unregister(character: Model)
 	for _, conn in c.connections do
 		conn:Disconnect()
 	end
+	closeChannel(c, "gone")
 	if c.carrying then
 		releaseCar(c, nil)
 	end
@@ -114,8 +150,10 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		return nil
 	end
 	local specs = {}
+	local laser = false
 	for slot, ability in info.abilities do
 		specs[slot] = AbilityKit.get(ability, slot)
+		laser = laser or LaserKit.run[ability.kind] ~= nil
 	end
 	local torso = character:FindFirstChild("Torso") :: BasePart?
 	local c: Combatant = {
@@ -137,11 +175,16 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		lastHitBy = nil,
 		smashFrom = nil,
 		slammed = false,
+		aim = root.CFrame.LookVector,
+		channel = nil,
+		heat = if laser then HeatRules.new() else nil,
 		connections = {},
 	}
 	combatants[character] = c
 	character:SetAttribute("WalkBase", c.baseSpeed)
 	character:SetAttribute("Carrying", nil)
+	character:SetAttribute("Channel", nil)
+	character:SetAttribute("Heat", if laser then 0 else nil)
 	if info.player then
 		byPlayer[info.player] = c
 		for _, slot in { "Q", "E", "R" } do
@@ -273,6 +316,7 @@ export type HitOpts = {
 	guardCost: number,
 	heavy: boolean?,
 	ragdoll: boolean?,
+	tick: boolean?, -- one of many small hits: clients show no impact, shake or pause
 	source: string, -- "m1" | ability id
 }
 
@@ -352,6 +396,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		pos = pos,
 		blocked = r.blocked,
 		broke = r.guardBroken,
+		tick = o.tick == true and not r.guardBroken,
 		heavy = o.heavy == true or r.guardBroken,
 		color = a.color,
 	})
@@ -366,6 +411,9 @@ end
 local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
 	if c.carrying then
 		releaseCar(c, CombatRules.carThrow(c.root.CFrame.LookVector))
+		return
+	end
+	if c.channel then
 		return
 	end
 	local t = now()
@@ -735,6 +783,117 @@ local function doStatus(c: Combatant, spec: AbilityKit.Spec)
 	end
 end
 
+-- Channels -------------------------------------------------------------------------------------
+
+local function openChannel(c: Combatant, channel: Channel)
+	closeChannel(c, "lost")
+	channel.openedAt = now()
+	c.channel = channel
+	c.state.channelMult = channel.spec.speedMult or 1
+	c.character:SetAttribute("AimDir", c.aim)
+	c.character:SetAttribute("Channel", channel.kind)
+	refreshSpeed(c)
+end
+
+closeChannel = function(c: Combatant, reason: string)
+	local channel = c.channel
+	if channel == nil then
+		return
+	end
+	c.channel = nil
+	c.state.channelMult = 1
+	c.character:SetAttribute("Channel", nil)
+	refreshSpeed(c)
+	if channel.stop then
+		channel.stop(reason)
+	end
+end
+
+local function setCooldown(c: Combatant, slot: string, seconds: number?)
+	if slot == "G" then
+		return -- paid with charge
+	end
+	c.state.cooldowns[slot] = math.max(c.state.cooldowns[slot] or 0, now() + (seconds or 6))
+	if c.player then
+		c.player:SetAttribute(`Cooldown_{slot}`, c.state.cooldowns[slot])
+	end
+end
+
+local function stepChannels(dt: number)
+	local t = now()
+	for _, c in combatants do
+		local channel = c.channel
+		if channel == nil then
+			continue
+		end
+		if CombatRules.stunned(c.state, t) then
+			closeChannel(c, "stunned")
+			continue
+		end
+		local elapsed = t - (channel.openedAt or t)
+		if channel.step then
+			channel.step(dt, elapsed)
+		end
+		if c.channel == channel and (elapsed >= channel.maxTime or (channel.released and elapsed >= (channel.minTime or 0))) then
+			closeChannel(c, "done")
+		end
+	end
+end
+
+local function onRelease(c: Combatant, slot: any, aim: any)
+	local channel = c.channel
+	if channel and channel.slot == slot and channel.spec.hold then
+		c.aim = validUnit(aim) or c.aim
+		channel.released = true
+	end
+end
+
+local function onAim(c: Combatant, aim: any)
+	local dir = validUnit(aim)
+	if dir and c.channel then
+		c.aim = dir
+		c.character:SetAttribute("AimDir", dir)
+	end
+end
+
+local function slow(v: Combatant, mult: number, seconds: number)
+	v.state.slowMult = mult
+	v.state.slowUntil = now() + seconds
+	refreshSpeed(v)
+	task.delay(seconds + 0.02, refreshSpeed, v)
+end
+
+-- What the hero kits (Services/Abilities) may use of this service. The car functions join it below.
+local kit = {
+	now = now,
+	inMatch = inMatch,
+	hooks = hooks,
+	hit = CombatService.hit,
+	canDamage = CombatService.canDamage,
+	area = areaHit,
+	slow = slow,
+	open = openChannel,
+	close = closeChannel,
+	cooldown = setCooldown,
+	setFlying = setFlying,
+	all = function(): { [Model]: Combatant }
+		return combatants
+	end,
+	effects = function(): Folder
+		return effectsFolder
+	end,
+	fx = function(kind: string, payload: any)
+		fx:FireAllClients(kind, payload)
+	end,
+	find = function(part: Instance): Combatant?
+		local model = part:FindFirstAncestorOfClass("Model")
+		while model and combatants[model] == nil do
+			model = model:FindFirstAncestorOfClass("Model")
+		end
+		return if model then combatants[model] else nil
+	end,
+} :: any
+
 local RUN = { dash = doDash, area = doArea, projectile = doProjectile, pull = doPull, shield = doShield, status = doStatus }
 
 local function onAbility(c: Combatant, slot: any, aimArg: any)
@@ -747,9 +906,17 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	end
 	local t = now()
 	local s = c.state
-	if not CombatRules.canAct(s, t) or s.blocking or c.carrying then
+	if c.channel then
+		if c.channel.slot == slot and c.channel.recast and not CombatRules.stunned(s, t) then
+			c.aim = validUnit(aimArg) or c.aim
+			c.channel.recast()
+		end
 		return
 	end
+	if not CombatRules.canAct(s, t) or s.blocking or c.carrying or (c.heat and HeatRules.overheated(c.heat, t)) then
+		return
+	end
+	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind]
 	if slot == "G" then
 		if not inMatch() or s.charge < 1 then
 			return
@@ -760,17 +927,19 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 		if not CombatRules.cooldownReady(s, slot, t) then
 			return
 		end
-		s.cooldowns[slot] = t + (spec.cooldown or 6)
-		if c.player then
-			c.player:SetAttribute(`Cooldown_{slot}`, s.cooldowns[slot])
+		if not (kitRun and spec.kind ~= "bolts") then -- those start counting when they end
+			setCooldown(c, slot, spec.cooldown)
 		end
 	end
 	local aim = validUnit(aimArg) or c.root.CFrame.LookVector
+	c.aim = aim
 	if spec.kind == "dash" and spec.dir == "forward" then
 		aim = flat(aim)
 	end
 	local windup = spec.windup or 0.1
-	s.busyUntil = t + windup + math.min(spec.duration or 0.35, 0.9)
+	if kitRun == nil then
+		s.busyUntil = t + windup + math.min(spec.duration or 0.35, 0.9)
+	end
 	fx:FireAllClients("Ability", {
 		who = c.character,
 		slot = slot,
@@ -778,11 +947,15 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 		kind = spec.kind,
 		pose = spec.pose,
 		aim = aim,
-		windup = windup,
+		windup = spec.contact or windup,
 		radius = spec.radius,
 		duration = spec.duration,
 		color = c.color,
 	})
+	if kitRun then
+		kitRun(kit, c, spec, aim)
+		return
+	end
 	task.delay(windup, function()
 		if not alive(c) or CombatRules.stunned(c.state, now()) then
 			return -- interrupted
@@ -800,7 +973,7 @@ local function onBlock(c: Combatant, on: any)
 	if type(on) ~= "boolean" then
 		return
 	end
-	if on and (c.carrying or not CombatRules.setBlocking(c.state, true, now())) then
+	if on and (c.carrying or c.channel or not CombatRules.setBlocking(c.state, true, now())) then
 		return
 	end
 	if not on then
@@ -813,6 +986,9 @@ end
 local DASH_DIRS = { F = true, B = true, L = true, R = true }
 local function onDash(c: Combatant, dir: any)
 	if type(dir) ~= "string" or not DASH_DIRS[dir] then
+		return
+	end
+	if c.channel and not c.channel.free then
 		return
 	end
 	local t = now()
@@ -850,6 +1026,10 @@ local function onFly(c: Combatant, on: any)
 		return
 	end
 	c.fastSince = 0
+	if not on and c.channel and c.channel.kind == "Ride" then
+		closeChannel(c, "lost") -- stepped off the car
+		return
+	end
 	setFlying(c, on)
 end
 
@@ -857,7 +1037,7 @@ local function onCombat(player: Player, action: any, a: any, b: any, d: any)
 	if type(action) ~= "string" then
 		return
 	end
-	local limiter = if action == "Fly" then flyLimiter else combatLimiter
+	local limiter = if action == "Fly" then flyLimiter elseif action == "Aim" then aimLimiter else combatLimiter
 	if not limiter:allow(player) then
 		return
 	end
@@ -883,6 +1063,10 @@ function CombatService.act(character: Model, action: string, a: any, b: any, d: 
 		onDash(c, a)
 	elseif action == "Ability" then
 		onAbility(c, a, b)
+	elseif action == "Release" then
+		onRelease(c, a, b)
+	elseif action == "Aim" then
+		onAim(c, a)
 	elseif action == "Fly" then
 		onFly(c, a)
 	elseif action == "Grab" then
@@ -995,7 +1179,52 @@ local function setCarBody(model: Model, held: boolean)
 	end
 end
 
--- Lets the car go: thrown with `vel`, or just dropped (vel nil) in front of the body.
+-- Gives a car back to the street physics with `vel`. `armed`: for Car.flySeconds it hurts whoever it
+-- meets and breaks the walls on its way.
+local function letCar(c: Combatant, model: Model, vel: Vector3?, armed: boolean)
+	local chassis = model.PrimaryPart
+	if model.Parent == nil or chassis == nil then
+		return
+	end
+	model:SetAttribute("Carried", nil)
+	setCarBody(model, false)
+	pcall(function()
+		chassis:SetNetworkOwner(nil)
+	end)
+	chassis.AssemblyLinearVelocity = vel or Vector3.zero
+	chassis.AssemblyAngularVelocity = if armed then Vector3.new(math.random() * 4 - 2, math.random() * 6 - 3, math.random() * 4 - 2) else Vector3.zero
+	if hooks.keepCar then
+		hooks.keepCar(model)
+	end
+	if armed then
+		local t = now()
+		thrown[model] = { by = c, startT = t, untilT = t + CAR.flySeconds, last = chassis.Position, hit = {} }
+		fx:FireAllClients("CarThrow", { who = c.character, car = model })
+	end
+end
+
+-- Takes the nearest free car within `range` out of the street: weightless, no collisions, the server's.
+local function takeCar(c: Combatant, range: number): Model?
+	if not inMatch() or hooks.grabCar == nil then
+		return nil
+	end
+	local model = hooks.grabCar(c.root.Position, range) :: Model?
+	local chassis = model and model.PrimaryPart
+	if model == nil or chassis == nil then
+		return nil
+	end
+	thrown[model] = nil
+	model:SetAttribute("Carried", true)
+	setCarBody(model, true)
+	chassis.AssemblyLinearVelocity = Vector3.zero
+	chassis.AssemblyAngularVelocity = Vector3.zero
+	return model
+end
+
+kit.takeCar = takeCar
+kit.letCar = letCar
+
+-- Lets go of the car in the hands: thrown with `vel`, or just dropped (vel nil) in front of the body.
 releaseCar = function(c: Combatant, vel: Vector3?)
 	local carry = c.carrying
 	if carry == nil then
@@ -1006,52 +1235,32 @@ releaseCar = function(c: Combatant, vel: Vector3?)
 		c.character:SetAttribute("Carrying", nil)
 	end
 	carry.weld:Destroy()
-	local model = carry.model
-	local chassis = model.PrimaryPart
-	if model.Parent == nil or chassis == nil then
+	local chassis = carry.model.PrimaryPart
+	if chassis == nil then
 		return
 	end
-	model:SetAttribute("Carried", nil)
 	local look = flat(c.root.CFrame.LookVector)
 	local at = c.root.Position + Vector3.new(0, CAR.carryHeight, 0) + look * (if vel then 4 else 6)
 	chassis.CFrame = CFrame.lookAt(at, at + Vector3.new(look.Z, 0, -look.X)) -- crosswise, as it was held
-	setCarBody(model, false)
-	pcall(function()
-		chassis:SetNetworkOwner(nil)
-	end)
-	chassis.AssemblyLinearVelocity = vel or (look * 8)
-	chassis.AssemblyAngularVelocity = if vel then Vector3.new(math.random() * 4 - 2, math.random() * 6 - 3, math.random() * 4 - 2) else Vector3.zero
-	if hooks.keepCar then
-		hooks.keepCar(model)
-	end
-	if vel then
-		local t = now()
-		thrown[model] = { by = c, startT = t, untilT = t + CAR.flySeconds, last = chassis.Position, hit = {} }
-		fx:FireAllClients("CarThrow", { who = c.character, car = model })
-	end
+	letCar(c, carry.model, vel or look * 8, vel ~= nil)
 end
 
 local function grabCar(c: Combatant)
 	local t = now()
-	if not inMatch() or (c.team ~= "Hero" and c.team ~= "Variant") or hooks.grabCar == nil then
+	if c.team ~= "Hero" and c.team ~= "Variant" then
 		return
 	end
-	if not CombatRules.canAct(c.state, t) or c.state.blocking then
+	if c.channel or not CombatRules.canAct(c.state, t) or c.state.blocking then
 		return
 	end
-	local model = hooks.grabCar(c.root.Position, CAR.grabRange) :: Model?
+	local model = takeCar(c, CAR.grabRange)
 	local chassis = model and model.PrimaryPart
 	if model == nil or chassis == nil then
 		return
 	end
-	thrown[model] = nil
-	model:SetAttribute("Carried", true)
-	setCarBody(model, true)
 	pcall(function()
 		chassis:SetNetworkOwnershipAuto()
 	end)
-	chassis.AssemblyLinearVelocity = Vector3.zero
-	chassis.AssemblyAngularVelocity = Vector3.zero
 	local weld = Instance.new("Weld")
 	weld.Name = "CarryWeld"
 	weld.Part0 = c.root
@@ -1202,8 +1411,15 @@ end
 -- Ends a match cleanly: everyone stops flying, blocking and loses the charge.
 function CombatService.resetAll()
 	for _, c in combatants do
+		closeChannel(c, "reset")
 		if c.carrying then
 			releaseCar(c, nil)
+		end
+		if c.heat then
+			c.heat = HeatRules.new()
+			c.character:SetAttribute("BlindUntil", nil)
+			c.character:SetAttribute("OverheatUntil", nil)
+			c.character:SetAttribute("Channel", nil)
 		end
 		c.state = CombatRules.newState()
 		publishCharge(c)
@@ -1214,24 +1430,41 @@ function CombatService.resetAll()
 	end
 end
 
-function CombatService.start()
-	fx = Net.get("CombatFx")
+-- One server frame of everything that lasts: channels, shots in flight, heat.
+function CombatService.stepAbilities(dt: number)
+	stepChannels(dt)
+	Projectiles.step(kit, dt)
+	LaserKit.step(kit, dt)
+	MagnetKit.step(kit, dt)
+end
+
+-- What the service needs before anyone is registered. Tests pass their own `events` (with FireAllClients
+-- and FireClient) and `time`.
+function CombatService.prepare(events: any, time: (() -> number)?)
+	fx = events
+	clock = time
 	effectsFolder = Workspace:FindFirstChild("CombatEffects") :: Folder
 	if effectsFolder == nil then
 		effectsFolder = Instance.new("Folder")
 		effectsFolder.Name = "CombatEffects"
 		effectsFolder.Parent = Workspace
 	end
+end
+
+function CombatService.start()
+	CombatService.prepare(Net.get("CombatFx"))
 	Net.get("Combat").OnServerEvent:Connect(onCombat)
 	Players.PlayerRemoving:Connect(function(player)
 		combatLimiter:forget(player)
 		flyLimiter:forget(player)
+		aimLimiter:forget(player)
 		local c = byPlayer[player]
 		if c then
 			unregister(c.character)
 		end
 	end)
 	RunService.Heartbeat:Connect(upkeep)
+	RunService.Heartbeat:Connect(CombatService.stepAbilities)
 	RunService.Heartbeat:Connect(stepDummies)
 	RunService.Heartbeat:Connect(stepWorld)
 	local lobby = Workspace:FindFirstChild("Lobby")

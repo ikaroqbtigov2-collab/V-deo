@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
@@ -201,7 +202,7 @@ local function refreshLabels()
 	elseif player:GetAttribute("InMatch") and team == "Hero" then
 		def = HeroData[id]
 	else
-		def = HeroData[player:GetAttribute("EquippedHero") or "Rookie"]
+		def = HeroData[player:GetAttribute("EquippedHero") or EconomyConfig.DefaultHero]
 	end
 	for _, slot in { "Q", "E", "R", "G" } do
 		local button = find(`Touch{slot}`) :: TextButton?

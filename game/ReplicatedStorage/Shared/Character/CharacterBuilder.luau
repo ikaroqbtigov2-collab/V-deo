@@ -366,11 +366,21 @@ function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?,
 	end
 end
 
+local RIG_FOLDERS = { "HeroRigs", "VariantRigs" }
+
 -- Whole rigs (VariantData.rig): the finished bodies made in Studio, kept in ReplicatedStorage.
 function CharacterBuilder.template(name: string?): Model?
-	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("VariantRigs")
-	local found = if folder and name then folder:FindFirstChild(name) else nil
-	return if found and found:IsA("Model") then found else nil
+	if name == nil then
+		return nil
+	end
+	for _, folderName in RIG_FOLDERS do
+		local folder = game:GetService("ReplicatedStorage"):FindFirstChild(folderName)
+		local found = if folder then folder:FindFirstChild(name) else nil
+		if found and found:IsA("Model") then
+			return found
+		end
+	end
+	return nil
 end
 
 local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }

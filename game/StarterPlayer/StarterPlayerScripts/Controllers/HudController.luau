@@ -17,11 +17,13 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local MatchConfig = require(Config:WaitForChild("MatchConfig"))
+local EconomyConfig = require(Config:WaitForChild("EconomyConfig"))
 local HeroData = require(Config:WaitForChild("HeroData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Maid = require(Shared:WaitForChild("Util"):WaitForChild("Maid"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 
@@ -268,7 +270,7 @@ local function currentDef(): (any, string?)
 		end
 	end
 	local equipped = player:GetAttribute("EquippedHero")
-	return (HeroData :: any)[if type(equipped) == "string" then equipped else "Rookie"] or HeroData.Rookie, nil
+	return HeroData[if type(equipped) == "string" then equipped else ""] or HeroData[EconomyConfig.DefaultHero], nil
 end
 
 local function placeRole()
@@ -421,6 +423,24 @@ local function refreshSlots()
 	fill.Size = UDim2.fromScale(frac, 1)
 	local chargeText = find("ChargeText") :: TextLabel
 	chargeText.Text = `{math.floor(frac * 100)}%`
+
+	-- how hot the eyes are: laser heroes only
+	local heatRow = find("HeatRow") :: Frame
+	local body = player.Character
+	local heat = body and body:GetAttribute("Heat")
+	heatRow.Visible = type(heat) == "number" and player:GetAttribute("InMatch") == true
+	if heatRow.Visible then
+		local over = ((body :: Model):GetAttribute("OverheatUntil") or 0) > t
+		local hot = over or heat >= CombatConfig.Heat.warnAt
+		local heatFill = find("HeatFill") :: Frame
+		heatFill.Size = UDim2.fromScale(math.clamp(heat, 0, 1), 1)
+		heatFill.BackgroundColor3 = if hot then T.variantText else T.variant
+		local heatLabel = find("HeatLabel") :: TextLabel
+		heatLabel.Text = if over then "Superaquecido" else "Calor dos olhos"
+		heatLabel.TextColor3 = if hot then C.redText else C.text
+		local heatText = find("HeatText") :: TextLabel
+		heatText.Text = `{math.floor(heat * 100 + 0.5)}%`
+	end
 
 	local revealRow = find("RevealRow") :: Frame
 	local revealAt = player:GetAttribute("RevealAt")

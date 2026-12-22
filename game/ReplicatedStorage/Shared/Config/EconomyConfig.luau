@@ -4,6 +4,7 @@
 local EconomyConfig = {
 	CurrencyName = "Créditos",
 	StartingCredits = 0,
+	DefaultHero = "Flare", -- who a player is when nothing (valid) is equipped
 
 	Rewards = {
 		Participation = 50,
