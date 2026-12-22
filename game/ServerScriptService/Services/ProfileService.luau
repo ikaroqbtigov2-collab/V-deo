@@ -72,6 +72,18 @@ local function publishAttributes(player: Player)
 	end
 	player:SetAttribute("Credits", profile.credits)
 	player:SetAttribute("EquippedHero", profile.equippedHero)
+	-- equipped skin per character: Skin_<character id> = skin id (CharacterService dresses with it)
+	local skins = if type(profile.equippedSkins) == "table" then profile.equippedSkins else {}
+	for name in player:GetAttributes() do
+		if string.sub(name, 1, 5) == "Skin_" and skins[string.sub(name, 6)] == nil then
+			player:SetAttribute(name, nil)
+		end
+	end
+	for owner, skin in skins do
+		if type(owner) == "string" and type(skin) == "string" then
+			player:SetAttribute(`Skin_{owner}`, skin)
+		end
+	end
 	player:SetAttribute("ProfileTemporary", temporary[player] == true)
 	player:SetAttribute("ProfileLoaded", true)
 end

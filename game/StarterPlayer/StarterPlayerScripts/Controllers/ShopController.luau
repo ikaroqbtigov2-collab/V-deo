@@ -159,11 +159,11 @@ local function hoverColors(b: GuiButton): { idle: Color3, hover: Color3 }
 	return { idle = T.well, hover = T.enamelHi }
 end
 
-local function paintFigure(view: Instance?, palette: any)
+local function paintFigure(view: Instance?, palette: any, look: { string }?, flies: boolean?)
 	if view == nil or palette == nil or not view:IsA("ViewportFrame") then
 		return
 	end
-	RigPreview.show(view, palette)
+	RigPreview.show(view, palette, look, flies)
 end
 
 local function setButton(button: TextButton, enabled: boolean)
@@ -242,7 +242,7 @@ local function renderCards()
 			render()
 		end)
 		card.Parent = cards
-		paintFigure(card:FindFirstChild("CardView"), if skin then skin.palette else def.palette)
+		paintFigure(card:FindFirstChild("CardView"), if skin then skin.palette else def.palette, if skin then skin.look else nil, not isHero(def.id) or def.flies == true)
 	end
 end
 
@@ -337,7 +337,7 @@ local function renderSkins(def: any)
 			render()
 		end)
 		card.Parent = grid
-		paintFigure(card:FindFirstChild("CardView"), skin.palette)
+		paintFigure(card:FindFirstChild("CardView"), skin.palette, skin.look, not isHero(def.id) or def.flies == true)
 	end
 	local empty = el("EmptyNote") :: Frame
 	empty.Visible = mode == "Inventory" and #list == 0
@@ -441,11 +441,12 @@ local function renderAside(def: any)
 	local skin = equippedSkinOf(def.id)
 	;(el("SkinLine") :: TextLabel).Text = if skin then `Usando a skin {skin.name}` else ""
 	local previewSkin = if view == "skins" and selectedSkin and selectedSkin ~= "Default" then SkinData.ById[selectedSkin :: string] else nil
-	local palette = if previewSkin then previewSkin.palette
-		elseif view == "skins" and selectedSkin == "Default" then def.palette
-		elseif skin then skin.palette
-		else def.palette
-	RigPreview.show(el("RigView") :: ViewportFrame, palette)
+	local shown = if previewSkin then previewSkin
+		elseif view == "skins" and selectedSkin == "Default" then nil
+		else skin
+	local palette = if shown then shown.palette else def.palette
+	local flies = not isHero(def.id) or def.flies == true
+	RigPreview.show(el("RigView") :: ViewportFrame, palette, if shown then shown.look else nil, flies)
 	setButton(el("DetailsButton"), view ~= "details")
 	setButton(el("SkinsButton"), view ~= "skins")
 	renderAction(def)

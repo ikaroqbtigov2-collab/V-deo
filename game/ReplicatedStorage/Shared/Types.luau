@@ -51,6 +51,7 @@ export type SkinDef = {
 	rarity: Rarity,
 	price: number,
 	palette: Palette,
+	look: { string }?, -- extra costume pieces (CharacterBuilder.PIECES)
 }
 
 export type Settings = {

@@ -127,6 +127,45 @@ skin("MirrorGlassHouse", "Mirror", "Variant", "Casa de Vidro", "Placas espelhada
 skin("MirrorInverted", "Mirror", "Variant", "Invertido", "Cores trocadas, como num negativo", "Legendary",
 	rgb(40, 210, 200), rgb(50, 45, 40), rgb(240, 240, 240), rgb(60, 255, 230))
 
+-- Each skin is its own figure: these pieces go on top of the body (CharacterBuilder.PIECES).
+local LOOKS: { [string]: { string } } = {
+	RookieNightShift = { "Cap", "Vest" },
+	RookieComicStar = { "Mantle", "BigMark" },
+	DashTrackStar = { "Stripes", "Headband" },
+	DashNeonCourier = { "Backpack", "Cap" },
+	SkylarkSunrise = { "Goggles", "Scarf" },
+	SkylarkStormFront = { "Mantle", "Hood" },
+	HookDockWorker = { "Helmet", "Bandolier" },
+	HookCableCar = { "Pads", "Bandolier" },
+	BastionFirefighter = { "Helmet", "Shield" },
+	BastionMonument = { "Mantle", "Pads" },
+	VoltSubstation = { "Helmet", "Stripes" },
+	VoltBlueArc = { "Visor", "Pads" },
+	MedicNightRound = { "Coat", "Cap" },
+	MedicFieldUnit = { "Vest", "Bandolier" },
+	TitanConstruction = { "Helmet", "Vest" },
+	TitanBronzeGiant = { "Plates", "Pads" },
+	TyrantCrimsonCrown = { "Crown", "Mantle" },
+	TyrantObsidian = { "Plates", "Horns" },
+	ButcherScrapyard = { "Plates", "Tires" },
+	ButcherWreckingBall = { "Helmet", "Chain" },
+	CometRedline = { "Visor", "Stripes" },
+	CometSolarFlare = { "Scarf", "Goggles" },
+	EclipseNewMoon = { "Hood", "Halo" },
+	EclipseBloodMoon = { "Halo", "Coat" },
+	EmberCharcoal = { "Plates", "Hood" },
+	EmberBlueFlame = { "Visor", "Gauntlets" },
+	WardenRustIron = { "Chain", "Pads" },
+	WardenHighSecurity = { "Helmet", "Plates" },
+	HowlStaticNoise = { "Stripes", "Headphones" },
+	HowlSubwoofer = { "Speakers", "Headphones" },
+	MirrorGlassHouse = { "Plates", "Visor" },
+	MirrorInverted = { "Visor", "Mantle" },
+}
+for _, def in list do
+	def.look = LOOKS[def.id]
+end
+
 local byId: { [string]: Types.SkinDef } = {}
 for _, def in list do
 	byId[def.id] = def

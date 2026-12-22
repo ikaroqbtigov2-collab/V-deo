@@ -113,6 +113,67 @@ function CombatVfx.streak(from: Vector3, to: Vector3, color: Color3)
 	fadeAway(p, 0.25, { Size = Vector3.new(0.05, 0.05, d.Magnitude) })
 end
 
+-- Impulso: a ring standing across the flight line that opens and fades (the "sonic" ring), plus a
+-- second, smaller one a moment later.
+function CombatVfx.sonicRing(pos: Vector3, dir: Vector3, color: Color3)
+	if dir.Magnitude < 1e-3 then
+		return
+	end
+	for i, size in { 9, 5 } do
+		task.delay((i - 1) * 0.06, function()
+			-- a cylinder's axis is its X: point X along the flight line
+			local cf = CFrame.lookAt(pos - dir.Unit * (i - 1) * 3, pos + dir.Unit) * CFrame.Angles(0, math.rad(90), 0)
+			local p = piece(Vector3.new(0.15, 1.5, 1.5), cf, color:Lerp(Color3.new(1, 1, 1), 0.5), true)
+			p.Shape = Enum.PartType.Cylinder
+			p.Transparency = 0.3
+			fadeAway(p, 0.4, { Size = Vector3.new(0.15, size * 2, size * 2) })
+		end)
+	end
+end
+
+-- Speed lines while flying fast: thin streaks around the camera that rush past. `amount` 0..1.
+-- A small pool, moved every frame; nothing is created once it exists.
+local lines: { { part: Part, offset: Vector3 } } = {}
+local LINE_COUNT = 16
+function CombatVfx.speedLines(dt: number, velocity: Vector3, amount: number)
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	if amount <= 0.01 or reduceFlashes then
+		for _, l in lines do
+			l.part.Transparency = 1
+		end
+		return
+	end
+	if #lines == 0 then
+		for _ = 1, LINE_COUNT do
+			local p = piece(Vector3.new(0.04, 0.04, 5), CFrame.identity, Color3.fromRGB(236, 232, 222), false)
+			p.Transparency = 1
+			table.insert(lines, { part = p, offset = Vector3.zero })
+		end
+	end
+	local dir = if velocity.Magnitude > 1 then velocity.Unit else camera.CFrame.LookVector
+	local basis = CFrame.lookAt(Vector3.zero, dir)
+	local speed = velocity.Magnitude
+	for _, l in lines do
+		local o = l.offset
+		-- respawn ahead of the camera on a ring around the flight line
+		if o.Magnitude < 0.1 or o.Z > 6 then
+			local angle = rng:NextNumber(0, math.pi * 2)
+			local radius = rng:NextNumber(3.5, 8)
+			o = Vector3.new(math.cos(angle) * radius, math.sin(angle) * radius, -rng:NextNumber(14, 40))
+		end
+		o += Vector3.new(0, 0, speed * 1.4 * dt)
+		l.offset = o
+		if l.part.Parent == nil then
+			l.part.Parent = holder()
+		end
+		l.part.CFrame = CFrame.new(camera.CFrame.Position) * basis * CFrame.new(o)
+		l.part.Transparency = 1 - 0.55 * amount
+	end
+end
+
 function CombatVfx.shake(amount: number)
 	shakeAmount = math.max(shakeAmount, amount * shakeScale)
 end

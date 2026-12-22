@@ -125,9 +125,157 @@ local function weldPiece(model: Model, onto: BasePart, name: string, size: Vecto
 	return p
 end
 
+-- Extra costume pieces a skin can ask for (SkinData look = { "Helmet", "Vest", ... }), so a skin
+-- changes the figure, not only its colours. Each adds welded parts: add(limb, name, size, offset,
+-- colour key), colour keys p / s / a = palette primary / secondary / accent, d = dark, m = metal.
+type Add = (limb: string, name: string, size: Vector3, offset: CFrame, color: string) -> Part
+local function rot(x: number, y: number, z: number): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+local PIECES: { [string]: (add: Add) -> () } = {
+	Cap = function(add)
+		add("Head", "CapTop", Vector3.new(1.36, 0.34, 1.36), CFrame.new(0, 0.66, 0), "p")
+		add("Head", "CapBrim", Vector3.new(1.1, 0.08, 0.55), CFrame.new(0, 0.5, -0.86), "d")
+	end,
+	Hood = function(add)
+		add("Head", "HoodBack", Vector3.new(1.47, 1.42, 0.3), CFrame.new(0, 0.05, 0.56), "s")
+		add("Head", "HoodTop", Vector3.new(1.47, 0.3, 1.42), CFrame.new(0, 0.74, 0.04), "s")
+		add("Head", "HoodL", Vector3.new(0.12, 1.3, 1.2), CFrame.new(-0.73, 0.05, 0.06), "s")
+		add("Head", "HoodR", Vector3.new(0.12, 1.3, 1.2), CFrame.new(0.73, 0.05, 0.06), "s")
+	end,
+	Helmet = function(add)
+		add("Head", "HelmetDome", Vector3.new(1.5, 0.52, 1.5), CFrame.new(0, 0.76, 0), "a")
+		add("Head", "HelmetBrim", Vector3.new(1.72, 0.1, 1.82), CFrame.new(0, 0.5, 0), "a")
+		add("Head", "HelmetRidge", Vector3.new(0.24, 0.16, 1.52), CFrame.new(0, 1.06, 0), "d")
+	end,
+	Crown = function(add)
+		add("Head", "CrownBand", Vector3.new(1.38, 0.22, 1.38), CFrame.new(0, 0.74, 0), "a")
+		for i, x in { -0.52, 0, 0.52 } do
+			add("Head", `CrownSpikeF{i}`, Vector3.new(0.2, 0.42, 0.2), CFrame.new(x, 1.04, -0.58), "a")
+			add("Head", `CrownSpikeB{i}`, Vector3.new(0.2, 0.42, 0.2), CFrame.new(x, 1.04, 0.58), "a")
+		end
+	end,
+	Horns = function(add)
+		add("Head", "HornL", Vector3.new(0.24, 0.72, 0.24), CFrame.new(-0.52, 0.86, 0) * rot(0, 0, 28), "d")
+		add("Head", "HornR", Vector3.new(0.24, 0.72, 0.24), CFrame.new(0.52, 0.86, 0) * rot(0, 0, -28), "d")
+		add("Head", "HornTipL", Vector3.new(0.14, 0.32, 0.14), CFrame.new(-0.76, 1.3, 0) * rot(0, 0, 40), "a")
+		add("Head", "HornTipR", Vector3.new(0.14, 0.32, 0.14), CFrame.new(0.76, 1.3, 0) * rot(0, 0, -40), "a")
+	end,
+	Visor = function(add)
+		add("Head", "Visor", Vector3.new(1.33, 0.36, 0.1), CFrame.new(0, 0.12, -0.66), "d")
+		add("Head", "VisorLine", Vector3.new(1.1, 0.06, 0.04), CFrame.new(0, 0.12, -0.72), "a")
+	end,
+	Goggles = function(add)
+		add("Head", "GoggleBand", Vector3.new(1.32, 0.22, 1.32), CFrame.new(0, 0.34, 0), "d")
+		add("Head", "LensL", Vector3.new(0.38, 0.32, 0.08), CFrame.new(-0.28, 0.34, -0.68), "a")
+		add("Head", "LensR", Vector3.new(0.38, 0.32, 0.08), CFrame.new(0.28, 0.34, -0.68), "a")
+	end,
+	Headband = function(add)
+		add("Head", "Headband", Vector3.new(1.32, 0.2, 1.32), CFrame.new(0, 0.42, 0), "a")
+		add("Head", "HeadbandTail", Vector3.new(0.12, 0.5, 0.16), CFrame.new(0.3, 0.2, 0.72) * rot(20, 0, 0), "a")
+	end,
+	Headphones = function(add)
+		add("Head", "PhonesBand", Vector3.new(1.5, 0.16, 0.24), CFrame.new(0, 0.72, 0), "d")
+		add("Head", "PhonesL", Vector3.new(0.22, 0.56, 0.56), CFrame.new(-0.73, 0.1, 0), "a")
+		add("Head", "PhonesR", Vector3.new(0.22, 0.56, 0.56), CFrame.new(0.73, 0.1, 0), "a")
+	end,
+	Halo = function(add)
+		for i = 0, 7 do
+			local angle = i * math.pi / 4
+			add("Head", `Halo{i}`, Vector3.new(0.62, 0.12, 0.08), CFrame.new(math.cos(angle) * 1.05, 0.25 + math.sin(angle) * 1.05, 0.78) * rot(0, 0, math.deg(angle) + 90), "a")
+		end
+	end,
+	Scarf = function(add)
+		add("Torso", "ScarfWrap", Vector3.new(1.42, 0.38, 1.22), CFrame.new(0, 1.05, 0), "a")
+		add("Torso", "ScarfTail", Vector3.new(0.42, 1.2, 0.1), CFrame.new(0.45, 0.35, 0.62) * rot(-12, 0, 8), "a")
+	end,
+	Vest = function(add)
+		add("Torso", "Vest", Vector3.new(2.12, 1.4, 1.14), CFrame.new(0, 0.18, 0), "s")
+		add("Torso", "VestBadge", Vector3.new(0.36, 0.36, 0.06), CFrame.new(0.5, 0.5, -0.6), "a")
+		add("Torso", "VestStripe", Vector3.new(2.14, 0.14, 1.16), CFrame.new(0, -0.2, 0), "a")
+	end,
+	BigMark = function(add)
+		add("Torso", "BigMark", Vector3.new(1.24, 1.04, 0.06), CFrame.new(0, 0.25, -0.54), "a")
+		add("Torso", "BigMarkInner", Vector3.new(0.6, 0.5, 0.07), CFrame.new(0, 0.25, -0.56), "p")
+	end,
+	Mantle = function(add)
+		add("Torso", "MantleShoulders", Vector3.new(2.36, 0.3, 1.3), CFrame.new(0, 1.0, 0), "a")
+		add("Torso", "MantleBack", Vector3.new(2.1, 3.5, 0.12), CFrame.new(0, -0.75, 0.6), "a")
+	end,
+	Coat = function(add)
+		add("Torso", "CoatCollar", Vector3.new(2.12, 0.5, 1.14), CFrame.new(0, 0.95, 0), "p")
+		add("Torso", "CoatBack", Vector3.new(2.12, 2.5, 0.12), CFrame.new(0, -1.15, 0.56), "p")
+		add("Torso", "CoatL", Vector3.new(0.12, 2.4, 1.1), CFrame.new(-1.07, -1.1, 0), "p")
+		add("Torso", "CoatR", Vector3.new(0.12, 2.4, 1.1), CFrame.new(1.07, -1.1, 0), "p")
+	end,
+	Backpack = function(add)
+		add("Torso", "Pack", Vector3.new(1.6, 1.6, 0.8), CFrame.new(0, 0.1, 0.92), "s")
+		add("Torso", "PackFlap", Vector3.new(1.62, 0.42, 0.82), CFrame.new(0, 0.74, 0.92), "a")
+		add("Torso", "StrapL", Vector3.new(0.2, 1.8, 0.06), CFrame.new(-0.6, 0.1, -0.53), "d")
+		add("Torso", "StrapR", Vector3.new(0.2, 1.8, 0.06), CFrame.new(0.6, 0.1, -0.53), "d")
+	end,
+	Bandolier = function(add)
+		add("Torso", "Bandolier", Vector3.new(0.3, 2.7, 0.08), CFrame.new(0, 0, -0.55) * rot(0, 0, 40), "d")
+		for i, k in { -0.6, 0, 0.6 } do
+			add("Torso", `Pouch{i}`, Vector3.new(0.32, 0.32, 0.18), CFrame.new(-k * 0.64, k * 0.77, -0.62) * rot(0, 0, 40), "a")
+		end
+	end,
+	Chain = function(add)
+		for i = 0, 5 do
+			local f = i / 5
+			add("Torso", `Link{i}`, Vector3.new(0.34, 0.2, 0.12), CFrame.new(-0.85 + f * 1.7, 0.85 - f * 1.7, -0.57) * rot(0, 0, if i % 2 == 0 then -45 else 45), "m")
+		end
+	end,
+	Speakers = function(add)
+		for i, x in { -0.47, 0.47 } do
+			local cone = add("Torso", `Speaker{i}`, Vector3.new(0.1, 0.72, 0.72), CFrame.new(x, 0.3, -0.54) * rot(0, 90, 0), "d")
+			cone.Shape = Enum.PartType.Cylinder
+			local center = add("Torso", `SpeakerCone{i}`, Vector3.new(0.11, 0.34, 0.34), CFrame.new(x, 0.3, -0.56) * rot(0, 90, 0), "a")
+			center.Shape = Enum.PartType.Cylinder
+		end
+	end,
+	Tires = function(add)
+		add("Torso", "TireF", Vector3.new(2.5, 0.5, 0.26), CFrame.new(0, -0.9, -0.66), "d")
+		add("Torso", "TireB", Vector3.new(2.5, 0.5, 0.26), CFrame.new(0, -0.9, 0.66), "d")
+		add("Torso", "TireL", Vector3.new(0.26, 0.5, 1.58), CFrame.new(-1.12, -0.9, 0), "d")
+		add("Torso", "TireR", Vector3.new(0.26, 0.5, 1.58), CFrame.new(1.12, -0.9, 0), "d")
+	end,
+	Pads = function(add)
+		add("Left Arm", "PadL", Vector3.new(1.24, 0.42, 1.24), CFrame.new(0, 0.95, 0), "a")
+		add("Right Arm", "PadR", Vector3.new(1.24, 0.42, 1.24), CFrame.new(0, 0.95, 0), "a")
+	end,
+	Gauntlets = function(add)
+		add("Left Arm", "GauntletL", Vector3.new(1.26, 0.92, 1.26), CFrame.new(0, -0.58, 0), "a")
+		add("Right Arm", "GauntletR", Vector3.new(1.26, 0.92, 1.26), CFrame.new(0, -0.58, 0), "a")
+	end,
+	Shield = function(add)
+		add("Left Arm", "ShieldPlate", Vector3.new(0.16, 1.9, 1.7), CFrame.new(-0.6, -0.2, 0), "a")
+		add("Left Arm", "ShieldRim", Vector3.new(0.18, 0.28, 1.72), CFrame.new(-0.6, 0.6, 0), "d")
+	end,
+	Stripes = function(add)
+		add("Left Arm", "StripeLA", Vector3.new(0.06, 1.9, 0.3), CFrame.new(-0.51, 0, 0), "a")
+		add("Right Arm", "StripeRA", Vector3.new(0.06, 1.9, 0.3), CFrame.new(0.51, 0, 0), "a")
+		add("Left Leg", "StripeLL", Vector3.new(0.06, 1.9, 0.3), CFrame.new(-0.51, 0, 0), "a")
+		add("Right Leg", "StripeRL", Vector3.new(0.06, 1.9, 0.3), CFrame.new(0.51, 0, 0), "a")
+	end,
+	Plates = function(add)
+		add("Torso", "ChestPlate", Vector3.new(2.1, 1.0, 0.2), CFrame.new(0, 0.35, -0.52), "s")
+		for _, limb in { "Left Arm", "Right Arm" } do
+			add(limb, `{limb}Plate`, Vector3.new(1.08, 0.8, 1.08), CFrame.new(0, 0.15, 0), "a")
+		end
+		for _, limb in { "Left Leg", "Right Leg" } do
+			add(limb, `{limb}Plate`, Vector3.new(1.08, 0.8, 1.08), CFrame.new(0, -0.15, 0), "a")
+		end
+	end,
+}
+CharacterBuilder.PIECES = PIECES
+
+local METAL = Color3.fromRGB(112, 114, 118)
+
 -- Paints a rig and gives it the costume of a palette. Safe to call again (replaces the costume).
--- `flies` adds a short cape. Keeps the R6 body intact: only colours change on the limbs.
-function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?)
+-- `flies` adds a short cape (unless the look has a mantle). `look` = extra pieces of a skin.
+-- Keeps the R6 body intact: only colours change on the limbs.
+function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?, look: { string }?)
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d:GetAttribute("Costume") then
 			d:Destroy()
@@ -165,7 +313,22 @@ function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?)
 	weldPiece(model, head, "EyeL", Vector3.new(0.26, 0.12, 0.04), CFrame.new(-0.27, 0.1, -0.67), Color3.fromRGB(236, 232, 222))
 	weldPiece(model, head, "EyeR", Vector3.new(0.26, 0.12, 0.04), CFrame.new(0.27, 0.1, -0.67), Color3.fromRGB(236, 232, 222))
 	weldPiece(model, head, "Hair", Vector3.new(1.33, 0.3, 1.33), CFrame.new(0, 0.55, 0.02), s)
-	if flies then
+	local hasMantle = false
+	if look then
+		local colors = { p = p, s = s, a = a, d = dark, m = METAL }
+		local function add(limb: string, name: string, size: Vector3, offset: CFrame, key: string): Part
+			local onto = model:FindFirstChild(limb) :: BasePart
+			return weldPiece(model, onto, name, size, offset, colors[key] or a)
+		end
+		for _, name in look do
+			local build = PIECES[name]
+			if build then
+				build(add)
+				hasMantle = hasMantle or name == "Mantle"
+			end
+		end
+	end
+	if flies and not hasMantle then
 		weldPiece(model, torso, "Cape", Vector3.new(1.8, 2.6, 0.12), CFrame.new(0, -0.35, 0.58), a)
 	end
 end

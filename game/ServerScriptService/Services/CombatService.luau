@@ -9,7 +9,13 @@
 --   "Dash", dir: "F" | "B" | "L" | "R"
 --   "Ability", slot: "Q" | "E" | "R" | "G", aim: Vector3
 --   "Fly", on: boolean
--- CombatFx(kind, payload) to every client: Swing, Hit, Ability, Dash, Fly, Knock (victim only).
+-- CombatFx(kind, payload) to every client: Swing, Hit, Ability, Dash, Impulse, Fly, Knock (victim
+-- only: { vel, ragdoll, hold = point in front of the attacker, face = attacker position, seconds,
+-- air = hang without gravity }).
+--
+-- Combo hits (M1 steps 1..3) hold the victim in front of the attacker (JJS style), in the air too.
+-- Being hit never ends a flight: a flier who is thrown tumbles and then flies on. Training dummies
+-- are moved by the server (held, thrown, fall) and walk back to their stand after a while.
 --
 -- Character attributes it keeps: StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
 -- BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
@@ -45,6 +51,8 @@ export type Combatant = {
 	color: Color3,
 	baseSpeed: number,
 	fastSince: number, -- flight speed check
+	impulseReadyAt: number,
+	home: CFrame?, -- dummies: where they stand
 	connections: { RBXScriptConnection },
 }
 
@@ -103,9 +111,12 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		color = info.color or (if torso then torso.Color else Color3.new(1, 1, 1)),
 		baseSpeed = (CombatConfig.Speed :: any)[info.team] or CombatConfig.Speed.Lobby,
 		fastSince = 0,
+		impulseReadyAt = 0,
+		home = if info.team == "Dummy" then root.CFrame else nil,
 		connections = {},
 	}
 	combatants[character] = c
+	character:SetAttribute("WalkBase", c.baseSpeed)
 	if info.player then
 		byPlayer[info.player] = c
 		for _, slot in { "Q", "E", "R" } do
@@ -177,7 +188,10 @@ local function refreshSpeed(c: Combatant)
 		return
 	end
 	local t = now()
-	c.humanoid.WalkSpeed = CombatRules.speed(c.baseSpeed, c.state, t)
+	local speed = CombatRules.speed(c.baseSpeed, c.state, t)
+	c.humanoid.WalkSpeed = speed
+	-- the owner's client runs (x runMult) when pushing forward; it reads the walk speed from here
+	c.character:SetAttribute("WalkBase", speed)
 	c.humanoid.JumpPower = if CombatRules.stunned(c.state, t) then 0 else CombatConfig.JumpPower
 end
 
@@ -229,6 +243,8 @@ export type HitOpts = {
 	amount: number,
 	stun: number,
 	knock: Vector3?,
+	hold: Vector3?, -- combo hit: keep the victim at this point (in front of the attacker)
+	air: boolean?, -- the hold hangs in the air (no gravity) for the stun
 	guardCost: number,
 	heavy: boolean?,
 	ragdoll: boolean?,
@@ -270,25 +286,33 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 	v.character:SetAttribute("Blocking", v.state.blocking)
 	if r.stun > 0 then
 		v.character:SetAttribute("StunUntil", v.state.stunUntil)
-		if r.stun >= 0.8 then
-			setFlying(v, false) -- a heavy hit knocks you out of the air
-		end
 		task.delay(r.stun + 0.02, refreshSpeed, v)
 	end
 	refreshSpeed(v)
-	local knock = if r.blocked then nil else o.knock
-	if r.guardBroken then
-		knock = nil
-	end
-	if knock and knock.Magnitude > 0 then
-		local ragdoll = o.ragdoll == true
-		if ragdoll then
-			v.character:SetAttribute("KnockUntil", t + CombatConfig.Knock.ragdollSeconds)
+	local landedClean = not r.blocked and not r.guardBroken
+	local knock = if landedClean then o.knock else nil
+	local hold = if landedClean then o.hold else nil
+	if (knock and knock.Magnitude > 0) or hold then
+		local flying = v.character:GetAttribute("Flying") == true
+		-- a flier is never laid down: it tumbles in the air and flies on
+		local ragdoll = o.ragdoll == true and not flying
+		if knock and knock.Magnitude > 40 then
+			v.character:SetAttribute("KnockUntil", t + (if flying then CombatConfig.Knock.tumbleSeconds else CombatConfig.Knock.ragdollSeconds))
 		end
+		local payload = {
+			vel = knock or Vector3.zero,
+			ragdoll = ragdoll,
+			hold = hold,
+			face = a.root.Position,
+			seconds = math.max(r.stun, 0.2),
+			air = o.air == true,
+		}
 		if v.player then
-			fx:FireClient(v.player, "Knock", { vel = knock, ragdoll = ragdoll })
+			fx:FireClient(v.player, "Knock", payload)
+		elseif v.home then
+			CombatService.moveDummy(v, payload)
 		elseif not v.root.Anchored then
-			v.root.AssemblyLinearVelocity = knock
+			v.root.AssemblyLinearVelocity = payload.vel
 		end
 	end
 	fx:FireAllClients("Hit", {
@@ -314,7 +338,8 @@ local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
 	if step == nil then
 		return
 	end
-	local mode = CombatRules.finisherMode(airborne == true, jumpHeld == true)
+	local attackerFlying = c.character:GetAttribute("Flying") == true
+	local mode = CombatRules.finisherMode(airborne == true, jumpHeld == true, attackerFlying)
 	refreshSpeed(c)
 	task.delay(M1.interval, refreshSpeed, c)
 	fx:FireAllClients("Swing", { who = c.character, step = step, mode = mode })
@@ -348,10 +373,19 @@ local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
 			if count > 3 then
 				break
 			end
+			-- in the air (either side flying, a jump, or the victim above / below) the hold and the
+			-- throw follow the real 3D line between the two
+			local offset = v.root.Position - cf.Position
+			local victimFlying = v.character:GetAttribute("Flying") == true
+			local air = attackerFlying or victimFlying or airborne == true or math.abs(offset.Y) > 2.5
+			local dir = if air and offset.Magnitude > 0.5 then offset.Unit else look
+			local finisher = step == M1.steps
 			CombatService.hit(c, v, {
 				amount = M1.damage[step],
 				stun = M1.stun[step],
-				knock = CombatRules.m1Knock(step, mode, look),
+				knock = if finisher then CombatRules.m1Knock(step, mode, if mode == "air" then dir else look) else nil,
+				hold = if finisher then nil else CombatRules.holdPoint(cf.Position, dir),
+				air = air and not finisher,
 				guardCost = 1,
 				heavy = step == M1.steps,
 				ragdoll = step == M1.steps and mode == "knock",
@@ -748,6 +782,16 @@ local function onDash(c: Combatant, dir: any)
 	end
 	local t = now()
 	local s = c.state
+	if c.character:GetAttribute("Flying") and (dir == "F" or dir == "B") then
+		-- Impulso: its own cooldown; the client flies the burst, the upkeep speed check allows it
+		if not CombatRules.canAct(s, t) or t < c.impulseReadyAt - 0.1 then
+			return
+		end
+		c.impulseReadyAt = t + FLY.impulseCooldown
+		c.fastSince = 0
+		fx:FireAllClients("Impulse", { who = c.character, pos = c.root.Position, color = c.color })
+		return
+	end
 	if not CombatRules.canAct(s, t) or t < s.dashReadyAt then
 		return
 	end
@@ -840,6 +884,65 @@ local function upkeep(dt: number)
 end
 
 -- Dummies of the training room ------------------------------------------------------------------
+-- They are anchored; the server moves the root (the body follows its joints) like a light body:
+-- held in front of the attacker during a combo, thrown by finishers with gravity and drag, and back
+-- on the stand a few seconds after the last hit.
+
+type DummyMotion = { vel: Vector3, hold: Vector3?, face: Vector3?, holdUntil: number, lastHit: number }
+local dummyMotion: { [Combatant]: DummyMotion } = {}
+
+function CombatService.moveDummy(v: Combatant, p: { vel: Vector3, hold: Vector3?, face: Vector3?, seconds: number, air: boolean })
+	local t = now()
+	local m = dummyMotion[v] or { vel = Vector3.zero, holdUntil = 0, lastHit = t }
+	m.lastHit = t
+	m.face = p.face
+	if p.hold then
+		m.hold = p.hold
+		m.holdUntil = t + p.seconds
+		m.vel = Vector3.zero
+	else
+		m.hold = nil
+		m.holdUntil = 0
+		m.vel = p.vel
+	end
+	dummyMotion[v] = m
+end
+
+local function stepDummies(dt: number)
+	local D = CombatConfig.Dummy
+	local t = now()
+	for c, m in dummyMotion do
+		local home = c.home
+		if home == nil or c.character.Parent == nil then
+			dummyMotion[c] = nil
+			continue
+		end
+		local pos = c.root.Position
+		local floorY = home.Position.Y
+		local goal: Vector3
+		if m.hold and t < m.holdUntil then
+			goal = pos:Lerp(Vector3.new(m.hold.X, math.max(m.hold.Y, floorY), m.hold.Z), 1 - math.exp(-dt * 18))
+		elseif t - m.lastHit > D.returnAfter then
+			goal = pos:Lerp(home.Position, 1 - math.exp(-dt * 4))
+			if (goal - home.Position).Magnitude < 0.05 then
+				c.root.CFrame = home
+				dummyMotion[c] = nil
+				continue
+			end
+		else
+			m.vel = Vector3.new(m.vel.X, m.vel.Y - D.gravity * dt, m.vel.Z) * math.exp(-dt * D.drag * (if pos.Y <= floorY + 0.05 then 1.5 else 1))
+			goal = pos + m.vel * dt
+			if goal.Y < floorY then
+				goal = Vector3.new(goal.X, floorY, goal.Z)
+				m.vel = Vector3.new(m.vel.X, 0, m.vel.Z)
+			end
+		end
+		local faceAt = if t - m.lastHit > D.returnAfter then goal + home.LookVector else (m.face or goal + home.LookVector)
+		local flatFace = Vector3.new(faceAt.X, goal.Y, faceAt.Z)
+		c.root.CFrame = if (flatFace - goal).Magnitude > 0.1 then CFrame.lookAt(goal, flatFace) else CFrame.new(goal) * home.Rotation
+	end
+end
+
 
 local function registerDummy(model: Instance)
 	if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
@@ -884,6 +987,7 @@ function CombatService.start()
 		end
 	end)
 	RunService.Heartbeat:Connect(upkeep)
+	RunService.Heartbeat:Connect(stepDummies)
 	local lobby = Workspace:FindFirstChild("Lobby")
 	local dummies = lobby and lobby:FindFirstChild("Dummies", true)
 	if dummies then

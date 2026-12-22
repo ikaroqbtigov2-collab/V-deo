@@ -228,4 +228,93 @@ return function(t: any)
 		local pad = touch and touch:FindFirstChild("Pad") :: Frame?
 		t.ok(pad and pad.Size.Y.Offset * 0.62 < 390 * 0.6, "botões cabem num celular pequeno")
 	end)
+
+	t.test("correr só para a frente; Impulso rápido de verdade; mergulho e inclinação", function()
+		local fwd = Vector3.new(0, 0, -1)
+		t.ok(CombatRules.isRunning(Vector3.new(0, 0, -1), fwd), "para a frente corre")
+		t.ok(CombatRules.isRunning(Vector3.new(0.4, 0, -1).Unit, fwd), "frente na diagonal corre")
+		t.ok(not CombatRules.isRunning(Vector3.new(1, 0, 0), fwd), "de lado anda")
+		t.ok(not CombatRules.isRunning(Vector3.new(0, 0, 1), fwd), "para trás anda")
+		t.ok(not CombatRules.isRunning(Vector3.new(0, 0, -0.2), fwd), "stick quase parado anda")
+		t.ok(CombatConfig.Speed.Hero * CombatConfig.Speed.runMult >= 26, "correr é bem mais rápido")
+		local F = CombatConfig.Fly
+		t.eq(CombatRules.impulseSpeed(0.1, 60), F.impulse, "Impulso no pico")
+		t.ok(CombatRules.impulseSpeed(F.impulseHold + F.impulseDecay * 5, 60) < 62, "Impulso volta ao cruzeiro")
+		t.ok(F.impulse >= 2 * F.cruiseMax, "Impulso pelo menos o dobro da velocidade máxima normal")
+		t.ok(F.maxServerSpeed > F.impulse, "o servidor deixa o Impulso passar")
+		local dive = CombatRules.flightGoalSpeed(10, 0, math.huge, -1)
+		local climb = CombatRules.flightGoalSpeed(10, 0, math.huge, 1)
+		t.ok(dive > climb + 30, "mergulhar é mais rápido que subir")
+		t.ok(CombatRules.flightGoalSpeed(10, 0, 0.1, 0) >= F.impulse, "Impulso manda na velocidade")
+		t.ok(math.abs(CombatRules.bank(100)) <= F.bankMax + 1e-6, "inclinação tem limite")
+		t.ok(CombatRules.bank(2) > 0 and CombatRules.bank(-2) < 0, "inclina para o lado da curva")
+	end)
+
+	t.test("mira no ar: o mais perto e mais no centro; nada atrás ou longe", function()
+		local o, look = Vector3.zero, Vector3.new(0, 0, -1)
+		local targets = { Vector3.new(0, 0, 30), Vector3.new(0, 0, -60), Vector3.new(6, 4, -14), Vector3.new(0, 2, -12) }
+		t.eq(CombatRules.airAssistPick(o, look, targets), 4, "pega o da frente, perto e no centro")
+		t.eq(CombatRules.airAssistPick(o, look, { Vector3.new(0, 0, 30) }), nil, "atrás não")
+		t.eq(CombatRules.airAssistPick(o, look, { Vector3.new(0, 0, -60) }), nil, "longe não")
+		t.ok(CombatRules.airAssistPick(o, look, { Vector3.new(0, -12, -14) }) ~= nil, "pega alvo abaixo")
+		t.ok(CombatRules.validMeleeTarget(o, look, Vector3.new(0, 9, -3), M1.range), "o servidor aceita soco em alvo acima")
+	end)
+
+	t.test("socos prendem o alvo na frente; no voo o último arremessa", function()
+		local look = Vector3.new(0, 0, -1)
+		local hold = CombatRules.holdPoint(Vector3.new(10, 5, 0), look)
+		t.ok((hold - Vector3.new(10, 5, -M1.holdDistance)).Magnitude < 1e-6, "ponto de segurar na frente")
+		t.eq(CombatRules.finisherMode(false, false, true), "air", "voando = arremesso no ar")
+		local dir = Vector3.new(0, 0.6, -0.8)
+		local k = CombatRules.m1Knock(4, "air", dir)
+		t.ok(k.Magnitude > M1.airFinisher * 0.95 and k:Dot(dir) > 0, "arremessa na direção do soco")
+		local src = (ServerScriptService.Services.CombatService :: any).Source :: string
+		t.ok(not string.find(src, "setFlying(v, false)", 1, true), "apanhar não derruba do voo")
+		t.ok(string.find(src, "hold = if finisher then nil", 1, true) ~= nil, "golpes 1 a 3 seguram")
+	end)
+
+	t.test("skins são rigs: cada skin tem peças que existem e mudam a figura", function()
+		local SkinData = t.fresh(Shared.Config.SkinData)
+		for _, skin in SkinData.List do
+			t.ok(skin.look and #skin.look >= 2, `{skin.id}: peças próprias`)
+			for _, piece in skin.look or {} do
+				t.ok(CharacterBuilder.PIECES[piece] ~= nil, `{skin.id}: peça {piece} existe`)
+			end
+		end
+		local plain = CharacterBuilder.rig("Plain")
+		CharacterBuilder.dress(plain, HeroData.Rookie.palette, false)
+		local base = #plain:GetChildren()
+		plain:Destroy()
+		for _, skin in SkinData.List do
+			local rig = CharacterBuilder.rig(skin.id)
+			CharacterBuilder.dress(rig, skin.palette, skin.ownerKind == "Variant", skin.look)
+			t.ok(#rig:GetChildren() > base + 1, `{skin.id}: figura diferente`)
+			for _, part in rig:GetDescendants() do
+				if part:IsA("BasePart") then
+					t.ok(part.Material == Enum.Material.SmoothPlastic or part.Material == Enum.Material.Plastic, `{skin.id}.{part.Name}: material`)
+				end
+			end
+			if table.find(skin.look or {}, "Mantle") then
+				t.ok(rig:FindFirstChild("Cape") == nil, `{skin.id}: manto no lugar da capa`)
+			end
+			rig:Destroy()
+		end
+		local cs = (ServerScriptService.Services.CharacterService :: any).Source :: string
+		t.ok(string.find(cs, "Skin_", 1, true) and string.find(cs, "skin.look", 1, true), "o personagem veste a skin equipada")
+	end)
+
+	t.test("shift lock e marca de mira prontos", function()
+		local lock = StarterGui:FindFirstChild("ShiftLock")
+		t.ok(lock and lock:FindFirstChild("Toggle", true) and lock:FindFirstChild("LockFit", true), "StarterGui.ShiftLock")
+		local icon = lock and lock:FindFirstChild("Icon", true) :: ImageLabel?
+		t.ok(icon and icon.Image == "rbxasset://textures/ui/mouseLock_off.png", "ícone do shift lock")
+		local toggle = lock and lock:FindFirstChild("Toggle", true) :: GuiButton?
+		t.ok(toggle and toggle.Size.X.Scale > 0, "botão ocupa o quadro")
+		local marker = StarterGui:FindFirstChild("AimMarker")
+		t.ok(marker and marker:IsA("BillboardGui") and marker.AlwaysOnTop, "AimMarker")
+		local client = (StarterPlayer.StarterPlayerScripts:FindFirstChild("ClientMain") :: any).Source :: string
+		t.ok(string.find(client, "MovementController", 1, true), "ClientMain inicia MovementController")
+		local mc = (StarterPlayer.StarterPlayerScripts.Controllers:FindFirstChild("MovementController") :: any).Source :: string
+		t.ok(string.find(mc, "LeftShift", 1, true) and string.find(mc, "runMult", 1, true), "Shift trava; correr usa runMult")
+	end)
 end

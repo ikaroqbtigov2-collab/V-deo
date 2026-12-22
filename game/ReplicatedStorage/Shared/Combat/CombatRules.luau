@@ -88,9 +88,12 @@ function CombatRules.m1(s: State, now: number, slack: number?): number?
 	return step
 end
 
--- What a finisher (step 4) does: "knock" on the ground, "uppercut" with jump held, "slam" in the air.
-function CombatRules.finisherMode(airborne: boolean, jumpHeld: boolean): string
-	if airborne then
+-- What a finisher (step 4) does: "knock" on the ground, "uppercut" with jump held, "slam" in a
+-- jump, "air" while flying (thrown along the punch; a flier keeps flying).
+function CombatRules.finisherMode(airborne: boolean, jumpHeld: boolean, flying: boolean?): string
+	if flying then
+		return "air"
+	elseif airborne then
 		return "slam"
 	elseif jumpHeld then
 		return "uppercut"
@@ -98,10 +101,13 @@ function CombatRules.finisherMode(airborne: boolean, jumpHeld: boolean): string
 	return "knock"
 end
 
--- Velocity given to the victim of an M1 step. `look` = attacker's flat look direction.
+-- Velocity given to the victim of an M1 step. `look` = attacker's flat look direction (for "air",
+-- the full 3D direction from the attacker to the victim).
 function CombatRules.m1Knock(step: number, mode: string, look: Vector3): Vector3
 	if step < M1.steps then
 		return look * M1.push
+	elseif mode == "air" then
+		return look * M1.airFinisher + Vector3.new(0, 8, 0)
 	elseif mode == "uppercut" then
 		return look * 8 + Vector3.new(0, M1.uppercutLift, 0)
 	elseif mode == "slam" then
@@ -248,6 +254,68 @@ function CombatRules.flightSpeed(sinceBoost: number, forwardFor: number): number
 	return cruise + FLY.boost * math.exp(-math.max(sinceBoost, 0) / FLY.boostDecay)
 end
 
+-- Speed during an Impulso: the peak for impulseHold seconds, then a fall towards `cruise`.
+-- `since` = seconds since the Impulso started (negative or huge = none).
+function CombatRules.impulseSpeed(since: number, cruise: number): number
+	if since < 0 then
+		return cruise
+	elseif since <= FLY.impulseHold then
+		return FLY.impulse
+	end
+	return cruise + (FLY.impulse - cruise) * math.exp(-(since - FLY.impulseHold) / FLY.impulseDecay)
+end
+
+-- The speed flight aims for: cruise + build-up + start boost, faster diving and slower climbing
+-- (`lookY` = vertical part of the flight direction), never below an Impulso still running.
+function CombatRules.flightGoalSpeed(sinceBoost: number, forwardFor: number, sinceImpulse: number, lookY: number): number
+	local base = CombatRules.flightSpeed(sinceBoost, forwardFor)
+	base += math.max(-lookY, 0) * FLY.dive - math.max(lookY, 0) * FLY.climbCost
+	if sinceImpulse >= 0 and sinceImpulse < FLY.impulseHold + FLY.impulseDecay * 4 then
+		return math.max(base, CombatRules.impulseSpeed(sinceImpulse, base))
+	end
+	return base
+end
+
+-- Banking: roll (radians, + = left wing down) for a turn of `yawRate` radians per second.
+function CombatRules.bank(yawRate: number): number
+	return math.clamp(yawRate * 0.32, -FLY.bankMax, FLY.bankMax)
+end
+
+-- Running: moving (stick or keys) close enough to the camera's forward.
+function CombatRules.isRunning(move: Vector3, flatLook: Vector3): boolean
+	local m = Vector3.new(move.X, 0, move.Z)
+	if m.Magnitude < 0.35 then
+		return false
+	end
+	return m.Unit:Dot(flatLook) >= CombatConfig.Speed.runCone
+end
+
+-- Where the victim of a combo hit is held: `distance` studs from the attacker along `dir`.
+function CombatRules.holdPoint(attackerPos: Vector3, dir: Vector3, distance: number?): Vector3
+	return attackerPos + dir * (distance or M1.holdDistance)
+end
+
+-- Aim help in the air: picks the best of `targets` (positions) for someone at `origin` looking along
+-- `look` (unit, 3D). Closer and more centred wins. Returns the index or nil.
+function CombatRules.airAssistPick(origin: Vector3, look: Vector3, targets: { Vector3 }): number?
+	local A = CombatConfig.AirAssist
+	local best, bestScore = nil, math.huge
+	for i, pos in targets do
+		local d = pos - origin
+		local dist = d.Magnitude
+		if dist > 0.5 and dist <= A.range then
+			local dot = d.Unit:Dot(look)
+			if dot >= A.cone then
+				local score = dist * (1.6 - dot)
+				if score < bestScore then
+					best, bestScore = i, score
+				end
+			end
+		end
+	end
+	return best
+end
+
 -- Two presses close enough count as a double tap.
 function CombatRules.isDoubleTap(lastPress: number, now: number): boolean
 	local gap = now - lastPress
@@ -273,6 +341,9 @@ function CombatRules.validMeleeTarget(attackerPos: Vector3, look: Vector3, targe
 	local dist = (targetPos - attackerPos).Magnitude
 	if dist > reach + M1.tolerance then
 		return false
+	end
+	if math.abs((targetPos - attackerPos).Y) > 4 then
+		return true -- above / below (air combos): distance is the check
 	end
 	return CombatRules.inFront(attackerPos, look, targetPos, -0.35)
 end

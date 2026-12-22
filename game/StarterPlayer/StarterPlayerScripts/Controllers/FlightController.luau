@@ -1,15 +1,21 @@
 --!strict
 -- Flight. Two quick presses of jump (Space, gamepad A or the Pular button) start flying when the
 -- character can fly (CanFly attribute, set by CharacterService); two more stop it, and so does a
--- slow landing, a heavy hit or the server.
+-- slow landing or the server.
 --
--- Feel: starting gives a strong kick (CombatConfig.Fly.boost, plus a lift from the ground) that
--- fades to cruise speed; flying forward without stopping builds up to cruiseMax. You fly where the
--- camera looks; Space / held Pular goes up, Shift goes down. The body follows the velocity, the
--- camera opens its field of view with the speed. Dash (Ctrl / Esquivar) in the air = a new boost.
+-- Feel:
+--   * take-off kick that fades to cruise; flying forward without stopping builds up to cruiseMax;
+--     diving is faster, climbing a little slower
+--   * Impulso (dash key Ctrl / B, or the Esquivar button, which reads "Impulso" in the air): a burst
+--     to CombatConfig.Fly.impulse that holds, then falls back; ring, speed lines, wider view
+--   * dash with the stick to a side = a barrel roll with a short invulnerability
+--   * the body banks into turns; speed lines and a wider field of view when fast
+--   * you fly where the camera looks; Space / held Pular goes up, C goes down
+--   * a hit never ends the flight: a combo hit holds you in the air in front of the attacker, a
+--     finisher throws you (you tumble) and then you fly on
 --
 -- The client moves its own character (Roblox gives it the physics); the server only allows the
--- flight and stops one that goes much faster than CombatConfig.Fly.maxServerSpeed.
+-- flight, rate-limits the Impulso and stops a flight that goes much faster than maxServerSpeed.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,10 +27,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
+local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
+local MovementController = require(script.Parent:WaitForChild("MovementController"))
 
 local FLY = CombatConfig.Fly
 local player = Players.LocalPlayer
@@ -34,17 +42,30 @@ local FlightController = {}
 local flying = false
 local startedAt = 0
 local boostAt = 0
+local impulseAt = -math.huge
+local impulseReadyAt = 0
 local forwardSince = 0
 local velocity = Vector3.zero
 local lastJumpPress = -math.huge
 local baseFov = 70
 local remote: RemoteEvent
+local lastYaw: number? = nil
+local roll = 0 -- banking, radians
+local spin = { untilT = 0, length = 1, sign = 1 } -- barrel roll
+local override: { vel: Vector3, untilT: number }? = nil -- lunges and homing from the fight
+local tumble: { untilT: number }? = nil -- thrown by a finisher
+local held: { point: Vector3, face: Vector3, untilT: number }? = nil -- held by a combo
 
 local function parts(): (Model?, Humanoid?, BasePart?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	return character, humanoid, root
+end
+
+local function flatUnit(v: Vector3, fallback: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 1e-3 then f.Unit else fallback
 end
 
 function FlightController.isFlying(): boolean
@@ -55,20 +76,20 @@ local function stunned(character: Model): boolean
 	return (character:GetAttribute("StunUntil") or 0) > Workspace:GetServerTimeNow()
 end
 
-function FlightController.boost()
-	if flying then
-		boostAt = os.clock()
-	end
-end
-
 function FlightController.stop(tellServer: boolean?)
 	if not flying then
 		return
 	end
 	flying = false
-	local character, humanoid = parts()
+	override, tumble, held = nil, nil, nil
+	local character, humanoid, root = parts()
 	if humanoid then
-		humanoid.AutoRotate = true
+		humanoid.AutoRotate = not MovementController.isLocked()
+	end
+	if root then
+		-- level out (banking / rolls)
+		local look = flatUnit(root.CFrame.LookVector, Vector3.new(0, 0, -1))
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
 	end
 	if character then
 		RigAnimator.setLocalFlying(character, nil)
@@ -77,6 +98,8 @@ function FlightController.stop(tellServer: boolean?)
 	if camera then
 		camera.FieldOfView = baseFov
 	end
+	CombatVfx.speedLines(0, Vector3.zero, 0)
+	TouchController.setFlightMode(false)
 	if tellServer ~= false then
 		remote:FireServer("Fly", false)
 	end
@@ -95,6 +118,8 @@ function FlightController.takeOff()
 	startedAt = t
 	boostAt = t
 	forwardSince = t
+	lastYaw = nil
+	roll = 0
 	local camera = Workspace.CurrentCamera
 	if camera then
 		baseFov = camera.FieldOfView
@@ -107,7 +132,61 @@ function FlightController.takeOff()
 	humanoid.AutoRotate = false
 	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	RigAnimator.setLocalFlying(character, true)
+	TouchController.setFlightMode(true)
 	remote:FireServer("Fly", true)
+end
+
+-- Impulso. Returns true when it fired (the caller then tells nobody else: this sends the remote).
+function FlightController.impulse(): boolean
+	local character, _, root = parts()
+	local t = os.clock()
+	if not flying or character == nil or root == nil or t < impulseReadyAt or stunned(character) then
+		return false
+	end
+	impulseReadyAt = t + FLY.impulseCooldown
+	impulseAt = t
+	forwardSince = t - FLY.buildUpSeconds * 0.5 -- comes out of it already fast
+	local camera = Workspace.CurrentCamera
+	local dir = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
+	velocity = dir * FLY.impulse
+	tumble, held = nil, nil
+	local belt = character:FindFirstChild("Belt") :: BasePart?
+	CombatVfx.sonicRing(root.Position, dir, if belt then belt.Color else Color3.new(1, 1, 1))
+	CombatVfx.shake(CombatConfig.Shake.light)
+	remote:FireServer("Dash", "F")
+	return true
+end
+
+-- Sideways dash in the air: a barrel roll. `side` = 1 right, -1 left.
+function FlightController.roll(side: number)
+	local _, _, root = parts()
+	if not flying or root == nil then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local right = if camera then camera.CFrame.RightVector else root.CFrame.RightVector
+	velocity += flatUnit(right, Vector3.new(1, 0, 0)) * side * FLY.rollSpeed
+	spin = { untilT = os.clock() + FLY.rollSeconds, length = FLY.rollSeconds, sign = -side }
+	remote:FireServer("Dash", if side > 0 then "R" else "L")
+end
+
+-- The fight drives the body for a moment (lunges, homing on a target, dash abilities).
+function FlightController.override(vel: Vector3, seconds: number)
+	override = { vel = vel, untilT = os.clock() + seconds }
+end
+
+-- Thrown by a finisher: tumble, then fly on.
+function FlightController.knock(vel: Vector3, seconds: number)
+	velocity = vel
+	tumble = { untilT = os.clock() + seconds }
+	held, override = nil, nil
+	spin = { untilT = os.clock() + seconds, length = seconds, sign = 1 }
+end
+
+-- Held by a combo hit: hang at `point`, facing the attacker.
+function FlightController.hold(point: Vector3, face: Vector3, seconds: number)
+	held = { point = point, face = face, untilT = os.clock() + seconds }
+	tumble, override = nil, nil
 end
 
 -- Every jump press goes through here: two quick ones toggle flight.
@@ -127,8 +206,26 @@ end
 
 local function verticalInput(): number
 	local up = UserInputService:IsKeyDown(Enum.KeyCode.Space) or TouchController.isHeld("Jump")
-	local down = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+	local down = UserInputService:IsKeyDown(Enum.KeyCode.C)
 	return (if up then 1 else 0) - (if down then 1 else 0)
+end
+
+-- Where the body faces and how it leans; writes the root CFrame.
+local function orient(root: BasePart, face: Vector3, dt: number, t: number)
+	local yaw = math.atan2(-face.X, -face.Z)
+	local yawRate = 0
+	if lastYaw and dt > 0 then
+		local d = yaw - lastYaw
+		d = (d + math.pi) % (2 * math.pi) - math.pi
+		yawRate = d / dt
+	end
+	lastYaw = yaw
+	roll += (CombatRules.bank(yawRate) - roll) * (1 - math.exp(-dt * 6))
+	local extra = 0
+	if t < spin.untilT then
+		extra = spin.sign * (1 - (spin.untilT - t) / spin.length) * math.pi * 2
+	end
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + face) * CFrame.Angles(0, 0, roll + extra)
 end
 
 local function step(dt: number)
@@ -141,58 +238,89 @@ local function step(dt: number)
 		FlightController.stop()
 		return
 	end
-	if stunned(character) and (character:GetAttribute("StunUntil") or 0) - Workspace:GetServerTimeNow() > 0.7 then
-		FlightController.stop()
-		return
-	end
 	local t = os.clock()
-	local move = if TouchController.isActive() then TouchController.moveVector() else humanoid.MoveDirection
 	local camLook = camera.CFrame.LookVector
-	local camRight = camera.CFrame.RightVector
-	local flatLook = Vector3.new(camLook.X, 0, camLook.Z)
-	local flatRight = Vector3.new(camRight.X, 0, camRight.Z)
-	flatLook = if flatLook.Magnitude > 1e-3 then flatLook.Unit else Vector3.new(0, 0, -1)
-	flatRight = if flatRight.Magnitude > 1e-3 then flatRight.Unit else Vector3.new(1, 0, 0)
-	local f = move:Dot(flatLook)
-	local r = move:Dot(flatRight)
+	local flatLook = flatUnit(camLook, Vector3.new(0, 0, -1))
+	local flatRight = flatUnit(camera.CFrame.RightVector, Vector3.new(1, 0, 0))
 	local vertical = verticalInput()
-	-- forward follows the camera's pitch: look up and push forward to climb
-	local wish = camLook * f + flatRight * r + Vector3.new(0, vertical, 0)
-	local goal: Vector3
-	local rate: number
-	if wish.Magnitude > 0.1 then
-		if f < 0.4 then
-			forwardSince = t -- the build-up is only for flying forward
+	local face: Vector3? = nil
+
+	if held and t < held.untilT then
+		-- a combo holds us in the air in front of the attacker
+		local toPoint = held.point - root.Position
+		velocity = toPoint * 14
+		if velocity.Magnitude > 70 then
+			velocity = velocity.Unit * 70
 		end
-		local speed = CombatRules.flightSpeed(t - boostAt, t - forwardSince)
-		if math.abs(f) < 0.1 and math.abs(r) < 0.1 then
-			speed = FLY.verticalSpeed
-		end
-		goal = wish.Unit * speed
-		rate = FLY.accel
-	else
+		face = flatUnit(held.face - root.Position, flatLook)
 		forwardSince = t
-		goal = Vector3.zero
-		rate = FLY.hoverAccel
-		-- a fresh start still carries its kick even without input
-		local kick = FLY.boost * math.exp(-(t - boostAt) / FLY.boostDecay)
-		if kick > 4 then
-			goal = camLook * kick * 0.6
+	elseif tumble and t < tumble.untilT then
+		velocity *= math.exp(-dt * FLY.tumbleDrag)
+		forwardSince = t
+	elseif override and t < override.untilT then
+		velocity = override.vel
+	elseif stunned(character) then
+		-- hit but not held: hang where we are
+		velocity *= math.exp(-dt * 6)
+		forwardSince = t
+	else
+		held, tumble, override = nil, nil, nil
+		local move = if TouchController.isActive() then TouchController.moveVector() else humanoid.MoveDirection
+		local f = move:Dot(flatLook)
+		local r = move:Dot(flatRight)
+		-- forward follows the camera's pitch: look down and push forward to dive
+		local wish = camLook * f + flatRight * r + Vector3.new(0, vertical, 0)
+		local goal: Vector3
+		local rate: number
+		local sinceImpulse = t - impulseAt
+		if wish.Magnitude > 0.1 then
+			if f < 0.4 then
+				forwardSince = t -- the build-up is only for flying forward
+			end
+			local dir = wish.Unit
+			local speed = CombatRules.flightGoalSpeed(t - boostAt, t - forwardSince, sinceImpulse, dir.Y)
+			if math.abs(f) < 0.1 and math.abs(r) < 0.1 then
+				speed = FLY.verticalSpeed
+			end
+			goal = dir * speed
+			rate = if sinceImpulse < FLY.impulseHold then 3 else FLY.accel
+		else
+			forwardSince = t
+			goal = Vector3.zero
+			rate = FLY.hoverAccel
+			-- a fresh start or an Impulso still carries its push without input
+			local kick = FLY.boost * math.exp(-(t - boostAt) / FLY.boostDecay)
+			local burst = if sinceImpulse < FLY.impulseHold + FLY.impulseDecay * 2 then CombatRules.impulseSpeed(sinceImpulse, 0) else 0
+			if math.max(kick * 0.6, burst) > 4 then
+				goal = camLook * math.max(kick * 0.6, burst)
+				rate = 3
+			end
 		end
+		velocity = velocity:Lerp(goal, 1 - math.exp(-dt * rate))
 	end
-	velocity = velocity:Lerp(goal, 1 - math.exp(-dt * rate))
+
 	-- cancel this frame's gravity so hovering holds height
 	root.AssemblyLinearVelocity = velocity + Vector3.new(0, Workspace.Gravity * dt, 0)
 	root.AssemblyAngularVelocity = Vector3.zero
-	-- face the way we fly (or the camera when hovering)
-	local flatVel = Vector3.new(velocity.X, 0, velocity.Z)
-	local face = if flatVel.Magnitude > 4 then flatVel.Unit else flatLook
-	root.CFrame = CFrame.lookAt(root.Position, root.Position + face)
-	-- field of view opens with speed
-	local extra = math.clamp((velocity.Magnitude - FLY.cruise) / (FLY.boost), 0, 1) * FLY.fovBoost
-	camera.FieldOfView = camera.FieldOfView + (baseFov + extra - camera.FieldOfView) * (1 - math.exp(-dt * 6))
+	if face == nil then
+		local flatVel = Vector3.new(velocity.X, 0, velocity.Z)
+		-- shift lock: face where the camera looks, to aim; otherwise face the way we fly
+		face = if MovementController.isLocked() or flatVel.Magnitude <= 4 then flatLook else flatVel.Unit
+	end
+	orient(root, face :: Vector3, dt, t)
+
+	-- view: wider with speed, a kick on Impulso, speed lines when fast
+	local speed = velocity.Magnitude
+	local extra = math.clamp((speed - FLY.cruise) / (FLY.cruiseMax - FLY.cruise + FLY.boost), 0, 1) * FLY.fovBoost
+	local sinceImpulse = t - impulseAt
+	if sinceImpulse < FLY.impulseHold + FLY.impulseDecay then
+		extra += FLY.impulseFov * math.clamp(1 - math.max(sinceImpulse - FLY.impulseHold, 0) / FLY.impulseDecay, 0, 1)
+	end
+	camera.FieldOfView = camera.FieldOfView + (baseFov + extra - camera.FieldOfView) * (1 - math.exp(-dt * 7))
+	CombatVfx.speedLines(dt, velocity, math.clamp((speed - FLY.speedLines) / 90, 0, 1))
+
 	-- a slow descent onto the ground lands you
-	if t - startedAt > 0.5 and velocity.Y <= 1 and vertical <= 0 and velocity.Magnitude < FLY.cruise * 0.8 then
+	if t - startedAt > 0.5 and velocity.Y <= 1 and vertical <= 0 and speed < FLY.cruise * 0.8 and not held then
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.FilterDescendantsInstances = { character }
@@ -224,6 +352,8 @@ function FlightController.start()
 	end)
 	player.CharacterAdded:Connect(function()
 		flying = false
+		override, tumble, held = nil, nil, nil
+		TouchController.setFlightMode(false)
 	end)
 	RunService.Heartbeat:Connect(step)
 end

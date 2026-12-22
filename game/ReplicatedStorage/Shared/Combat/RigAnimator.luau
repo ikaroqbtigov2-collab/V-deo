@@ -175,7 +175,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	-- layer 1: locomotion
 	if flying then
 		local speed = vel.Magnitude
-		apply(target, Poses.Library[if speed > 70 then "FlyBoost" elseif speed > 16 then "FlyFast" else "FlyHover"])
+		apply(target, Poses.Library[if speed > 120 then "FlyBoost" elseif speed > 16 then "FlyFast" else "FlyHover"])
 		if speed <= 16 then
 			local bob = math.sin(t * 2.4) * 4
 			target.rh = (target.rh or ZERO) + Vector3.new(bob, 0, 0)
@@ -185,6 +185,16 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		local airborne = math.abs(vel.Y) > 7
 		if airborne then
 			apply(target, Poses.Library[if vel.Y > 0 then "Jump" else "Fall"])
+		elseif flatSpeed > 21 then
+			-- run: long strides, arms pumping, body leaning in
+			rig.phase += dt * (6 + flatSpeed * 0.3)
+			local s = math.sin(rig.phase)
+			target.rs = Vector3.new(-62 * s + 8, 0, 6)
+			target.ls = Vector3.new(62 * s + 8, 0, -6)
+			target.rh = Vector3.new(58 * s, 0, 0)
+			target.lh = Vector3.new(-58 * s, 0, 0)
+			target.root = Vector3.new(-16, math.cos(rig.phase) * 6, 0)
+			target.neck = Vector3.new(10, 0, 0)
 		elseif flatSpeed > 0.8 then
 			rig.phase += dt * (4 + flatSpeed * 0.42)
 			local amp = math.min(flatSpeed / 18, 1.3) * 38
@@ -211,7 +221,9 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	end
 
 	-- layer 2: states from the server
-	if knocked then
+	if knocked and flying then
+		apply(target, Poses.Library.Hurt) -- thrown in the air: the body spins (FlightController), limbs loose
+	elseif knocked then
 		apply(target, Poses.Library.Knocked)
 	elseif stunned then
 		apply(target, Poses.Library.Hurt)

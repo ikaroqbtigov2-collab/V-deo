@@ -5,9 +5,15 @@
 -- (RigAnimator) for every character nearby.
 --
 -- Keys: M1 = left mouse (or gamepad R2 / Golpe), F = block (L2 / Bloquear), Ctrl = dash
--- (B / Esquivar), Q E R G = abilities (X, Y, R1, L1). Hold jump on the 4th M1 for an uppercut;
--- the 4th M1 in the air slams down. On touch devices the screen tap is not an attack: only the
--- Golpe button is.
+-- (B / Esquivar; in the air: Impulso forward, a barrel roll to the sides), Q E R G = abilities
+-- (X, Y, R1, L1). Hold jump on the 4th M1 for an uppercut; the 4th M1 in a jump slams down, while
+-- flying it throws the target along the punch. On touch devices the screen tap is not an attack:
+-- only the Golpe button is.
+--
+-- Air aim help: in the air (flying or jumping) punches fly to the closest enemy ahead of the camera
+-- (CombatConfig.AirAssist) and abilities aim at it; brackets (StarterGui.AimMarker) show who it is.
+-- Combo hits hold the victim in front of the attacker (the server sends the point; this client
+-- keeps its own body there for the stun, hanging in the air when it was hit in the air).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,6 +46,8 @@ local CombatController = {}
 local remote: RemoteEvent
 local predicted = CombatRules.newState() -- local mirror for timing only
 local drive: { vel: Vector3, untilT: number, keepY: boolean }? = nil
+local held: { point: Vector3, face: Vector3, untilT: number, air: boolean }? = nil
+local marker: BillboardGui? = nil
 local ragdollUntil = 0
 local blindFx: ColorCorrectionEffect? = nil
 local bubbles: { [Model]: Part } = {}
@@ -82,9 +90,46 @@ local function moveVector(humanoid: Humanoid): Vector3
 	return if TouchController.isActive() then TouchController.moveVector() else humanoid.MoveDirection
 end
 
--- Moves the own character for a short time (lunges, dashes). The humanoid keeps running.
+-- Moves the own character for a short time (lunges, dashes). The humanoid keeps running. While
+-- flying, the flight takes the velocity instead.
 local function push(vel: Vector3, seconds: number, keepY: boolean)
+	if FlightController.isFlying() then
+		FlightController.override(vel, seconds)
+		return
+	end
 	drive = { vel = vel, untilT = os.clock() + seconds, keepY = keepY }
+end
+
+local function inAir(humanoid: Humanoid): boolean
+	return FlightController.isFlying() or humanoid.FloorMaterial == Enum.Material.Air
+end
+
+-- Enemies worth aiming at: every tracked character except us and our own team in a match.
+local function airCandidates(character: Model): ({ Model }, { Vector3 })
+	local models, positions = {}, {}
+	local myTeam = character:GetAttribute("Team")
+	for model in RigAnimator.tracked() do
+		if model ~= character and model.Parent then
+			local h = model:FindFirstChildOfClass("Humanoid")
+			local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local team = model:GetAttribute("Team")
+			local ally = myTeam ~= nil and myTeam ~= "Lobby" and team == myTeam
+			if h and r and h.Health > 0 and not ally then
+				table.insert(models, model)
+				table.insert(positions, r.Position)
+			end
+		end
+	end
+	return models, positions
+end
+
+-- The target the air aim help would pick now, or nil.
+local function pickAirTarget(character: Model, root: BasePart): Model?
+	local camera = Workspace.CurrentCamera
+	local look = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
+	local models, positions = airCandidates(character)
+	local i = CombatRules.airAssistPick(root.Position, look, positions)
+	return if i then models[i] else nil
 end
 
 local function characterOf(part: Instance): Model?
@@ -163,11 +208,40 @@ local function doM1()
 	if step == nil then
 		return
 	end
-	local airborne = humanoid.FloorMaterial == Enum.Material.Air and not FlightController.isFlying()
+	local flying = FlightController.isFlying()
+	local airborne = humanoid.FloorMaterial == Enum.Material.Air and not flying
 	local jumpHeld = UserInputService:IsKeyDown(Enum.KeyCode.Space) or TouchController.isHeld("Jump")
-	local mode = CombatRules.finisherMode(airborne, jumpHeld)
-	aimAssist(character, root)
+	local mode = CombatRules.finisherMode(airborne, jumpHeld, flying)
 	local wind, pose = Poses.m1(step, mode)
+	local target = if inAir(humanoid) then pickAirTarget(character, root) else nil
+	local targetRoot = target and target:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if targetRoot then
+		-- air aim help: fly to the target in 3D, then punch
+		local A = CombatConfig.AirAssist
+		local offset = targetRoot.Position - root.Position
+		local travel = math.max(offset.Magnitude - A.stopAt, 0)
+		local p = root.Position
+		root.CFrame = CFrame.lookAt(p, Vector3.new(targetRoot.Position.X, p.Y, targetRoot.Position.Z))
+		local seconds = 0
+		if travel > 0.5 then
+			local speed = math.clamp(travel / A.homingMax, A.homingSpeed, 140)
+			seconds = travel / speed
+			push(offset.Unit * speed, seconds, false)
+		end
+		RigAnimator.play(character, wind, pose, 0.07 + seconds, M1.interval * 0.85)
+		task.delay(seconds, function()
+			local _, _, r = me()
+			if r == nil then
+				return
+			end
+			if FlightController.isFlying() then
+				FlightController.override(Vector3.zero, 0.08) -- stop in front of it for the punch
+			end
+			remote:FireServer("M1", { target }, jumpHeld, airborne)
+		end)
+		return
+	end
+	aimAssist(character, root)
 	RigAnimator.play(character, wind, pose, 0.07, M1.interval * 0.85)
 	push(flat(root.CFrame.LookVector) * M1.lunge, 0.12, true)
 	remote:FireServer("M1", targetsInFront(character, root, M1.range), jumpHeld, airborne)
@@ -194,14 +268,19 @@ local function doDash()
 	if t < predicted.dashReadyAt then
 		return
 	end
-	predicted.dashReadyAt = t + DASH.cooldown
-	if FlightController.isFlying() then
-		FlightController.boost()
-		remote:FireServer("Dash", "F")
-		return
-	end
 	local localMove = root.CFrame:VectorToObjectSpace(moveVector(humanoid))
 	local dir = CombatRules.dashDirection(localMove)
+	if FlightController.isFlying() then
+		-- in the air: sideways = barrel roll (dash cooldown), otherwise Impulso (its own cooldown)
+		if dir == "L" or dir == "R" then
+			predicted.dashReadyAt = t + DASH.cooldown
+			FlightController.roll(if dir == "R" then 1 else -1)
+		else
+			FlightController.impulse()
+		end
+		return
+	end
+	predicted.dashReadyAt = t + DASH.cooldown
 	local vec = CombatRules.dashVector(root.CFrame, dir)
 	local speed = if dir == "L" or dir == "R" then DASH.sideSpeed else DASH.speed
 	push(flat(vec) * speed, DASH.duration, true)
@@ -233,7 +312,13 @@ local function doAbility(slot: string)
 	local spec = AbilityKit.get(ability, slot)
 	local camera = Workspace.CurrentCamera
 	local aim = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
-	if spec.kind ~= "projectile" and not (spec.kind == "dash" and spec.dir == "look") then
+	-- air aim help: abilities go for the picked target
+	local target = if inAir(humanoid) then pickAirTarget(character, root) else nil
+	local targetRoot = target and target:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if targetRoot and (targetRoot.Position - root.Position).Magnitude > 0.5 then
+		aim = (targetRoot.Position - root.Position).Unit
+	end
+	if spec.kind ~= "projectile" and not (spec.kind == "dash" and (spec.dir == "look" or targetRoot ~= nil)) then
 		aim = flat(aim)
 	end
 	if spec.kind == "dash" or spec.kind == "pull" or spec.kind == "projectile" or spec.kind == "area" then
@@ -327,18 +412,39 @@ local function onFx(kind: string, p: any)
 		if p.who ~= character and typeof(p.who) == "Instance" and type(p.dir) == "string" then
 			RigAnimator.play(p.who, nil, `Dash{p.dir}`, 0, DASH.duration + 0.05)
 		end
+	elseif kind == "Impulse" then
+		if p.who ~= character and typeof(p.pos) == "Vector3" and typeof(p.who) == "Instance" then
+			local r = p.who:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local dir = if r then r.AssemblyLinearVelocity else Vector3.zero
+			CombatVfx.sonicRing(p.pos, if dir.Magnitude > 1 then dir else Vector3.new(0, 0, -1), if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1))
+		end
 	elseif kind == "Knock" then
 		local _, humanoid, root = me()
-		if humanoid and root and typeof(p.vel) == "Vector3" then
-			if FlightController.isFlying() and p.vel.Magnitude > 40 then
-				FlightController.stop()
+		if humanoid == nil or root == nil or typeof(p.vel) ~= "Vector3" then
+			return
+		end
+		local seconds = if type(p.seconds) == "number" then math.clamp(p.seconds, 0.1, 2) else 0.5
+		local hold = if typeof(p.hold) == "Vector3" then p.hold else nil
+		local face = if typeof(p.face) == "Vector3" then p.face else root.Position + root.CFrame.LookVector
+		drive = nil
+		if FlightController.isFlying() then
+			-- a hit never ends a flight: held in the air, or thrown and tumbling
+			if hold then
+				FlightController.hold(hold, face, seconds)
+			elseif p.vel.Magnitude > 1 then
+				FlightController.knock(p.vel, CombatConfig.Knock.tumbleSeconds)
 			end
-			drive = nil
-			root.AssemblyLinearVelocity = p.vel
-			if p.ragdoll then
-				ragdollUntil = os.clock() + CombatConfig.Knock.ragdollSeconds
-				humanoid.PlatformStand = true
-			end
+			return
+		end
+		if hold then
+			held = { point = hold, face = face, untilT = os.clock() + seconds, air = p.air == true }
+			return
+		end
+		held = nil
+		root.AssemblyLinearVelocity = p.vel
+		if p.ragdoll then
+			ragdollUntil = os.clock() + CombatConfig.Knock.ragdollSeconds
+			humanoid.PlatformStand = true
 		end
 	end
 end
@@ -432,10 +538,55 @@ local function onRender(dt: number)
 	CombatVfx.applyShake(dt)
 end
 
+-- Brackets on the target the air aim help would take.
+local function updateMarker(character: Model?, humanoid: Humanoid?, root: BasePart?)
+	if marker == nil then
+		local playerGui = player:FindFirstChild("PlayerGui")
+		marker = playerGui and playerGui:FindFirstChild("AimMarker") :: BillboardGui?
+		if marker == nil then
+			return
+		end
+	end
+	local m = marker :: BillboardGui
+	local target = if character and humanoid and root and inAir(humanoid) then pickAirTarget(character, root) else nil
+	local targetRoot = target and target:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if targetRoot then
+		m.Adornee = targetRoot
+		m.Enabled = true
+	else
+		m.Enabled = false
+		m.Adornee = nil
+	end
+end
+
 local lastTrack = 0
-local function onHeartbeat()
+local lastMarker = 0
+local function onHeartbeat(dt: number)
 	local t = os.clock()
-	local _, humanoid, root = me()
+	local character, humanoid, root = me()
+	if held and root then
+		if t < held.untilT then
+			-- held in front of the attacker by a combo; in the air we hang there (gravity cancelled)
+			local toPoint = held.point - root.Position
+			local v = toPoint * 14
+			if v.Magnitude > 60 then
+				v = v.Unit * 60
+			end
+			if held.air then
+				root.AssemblyLinearVelocity = v + Vector3.new(0, Workspace.Gravity * dt, 0)
+			else
+				root.AssemblyLinearVelocity = Vector3.new(v.X, root.AssemblyLinearVelocity.Y, v.Z)
+			end
+			local f = flat(held.face - root.Position)
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + f)
+		else
+			held = nil
+		end
+	end
+	if t - lastMarker > 0.08 then
+		lastMarker = t
+		updateMarker(character, humanoid, root)
+	end
 	if drive and root then
 		if t < drive.untilT then
 			local v = drive.vel
@@ -531,6 +682,7 @@ function CombatController.start()
 	player.CharacterAdded:Connect(function()
 		predicted = CombatRules.newState()
 		drive = nil
+		held = nil
 		ragdollUntil = 0
 	end)
 	trackAll()

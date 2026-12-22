@@ -17,6 +17,7 @@ local Config = Shared:WaitForChild("Config")
 local CharacterBuilder = require(Shared:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
 local HeroData = require(Config:WaitForChild("HeroData"))
+local SkinData = require(Config:WaitForChild("SkinData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 
@@ -95,9 +96,16 @@ function CharacterService.prepare(player: Player, character: Model): Model
 		end
 	end
 	local flies = info.kind == "Variant" or (def and def.flies == true)
-	if def then
-		CharacterBuilder.dress(character, def.palette, flies)
+	-- the player's equipped skin for this character (lobby and match alike): its colours and pieces
+	local skinId = player:GetAttribute(`Skin_{info.id}`)
+	local skin = if type(skinId) == "string" then SkinData.ById[skinId] else nil
+	if skin and skin.owner ~= info.id then
+		skin = nil
 	end
+	if def then
+		CharacterBuilder.dress(character, if skin then skin.palette else def.palette, flies, if skin then skin.look else nil)
+	end
+	character:SetAttribute("Skin", if skin then skin.id else "Default")
 	character:SetAttribute("Team", info.team)
 	character:SetAttribute("Kind", info.kind)
 	character:SetAttribute("CharacterId", info.id)
@@ -125,21 +133,42 @@ function CharacterService.prepare(player: Player, character: Model): Model
 	return character
 end
 
+-- In the lobby, a new equipped hero or skin is put on at once (no respawn).
+local function onEquipChanged(player: Player, name: string)
+	if name ~= "EquippedHero" and string.sub(name, 1, 5) ~= "Skin_" then
+		return
+	end
+	if player:GetAttribute("InMatch") then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character and humanoid and humanoid.Health > 0 and character:GetAttribute("Team") == "Lobby" then
+		task.defer(function()
+			if player.Character == character then
+				CharacterService.prepare(player, character)
+			end
+		end)
+	end
+end
+
 function CharacterService.start()
 	CharacterService.ensureStarterCharacter()
 	pcall(function()
 		StarterPlayer.DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
 	end)
-	for _, player in Players:GetPlayers() do
+	local function watch(player: Player)
 		pcall(function()
 			(player :: any).DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
+		end)
+		player.AttributeChanged:Connect(function(name)
+			onEquipChanged(player, name)
 		end)
 	end
-	Players.PlayerAdded:Connect(function(player)
-		pcall(function()
-			(player :: any).DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
-		end)
-	end)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Players.PlayerAdded:Connect(watch)
 end
 
 return CharacterService

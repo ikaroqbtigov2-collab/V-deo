@@ -94,7 +94,7 @@ return function(t: any)
 			end
 		end
 		t.ok(inside, "todas as peças dentro do quadro")
-		local legs = rig:FindFirstChild("LegL") :: BasePart
+		local legs = rig:FindFirstChild("Left Leg") :: BasePart
 		t.ok(legs.Position.Y > 0 and legs.Position.Y < 2, "pernas no chão (o modelo não gira em volta do tronco)")
 		rig:Destroy()
 		local src = ReplicatedStorage.Shared.Lobby.RigPreview :: ModuleScript

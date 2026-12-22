@@ -1,64 +1,36 @@
 --!strict
--- Placeholder rig for the shop's 3D preview (a ViewportFrame): a blocky figure in a palette's
--- colours. Slice 3's CharacterBuilder and the skin rigs of Slice 4 replace it; until then every
--- hero, variant and skin shows as this figure with its own colours. Plastic / SmoothPlastic only.
--- The figure stands still, three-quarter on, and the camera is fitted to its bounding box so the
--- whole body shows. Parts are placed with their final CFrame: Model:PivotTo is not used, because
--- Rustudio pivots a model about its PrimaryPart (the torso), which dropped the legs out of frame.
+-- The shop's 3D figure (a ViewportFrame): the same R6 body and costume as in the game
+-- (CharacterBuilder.rig + dress, with the skin's extra pieces), anchored and standing still,
+-- three-quarter on; the camera is fitted to its bounding box so the whole body shows. Parts are
+-- built at their final CFrame: Model:PivotTo is not used (Rustudio pivots about the PrimaryPart).
+
+local CharacterBuilder = require(script.Parent.Parent:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 
 local RigPreview = {}
 
 export type Palette = { primary: Color3, secondary: Color3, accent: Color3, effect: Color3? }
 
-local FACE = Color3.fromRGB(196, 172, 146)
-local DARK = Color3.fromRGB(34, 36, 42)
-
 local YAW = math.rad(-24) -- three-quarter view, fixed
 local FOV = 30
 local MARGIN = 1.18 -- breathing room around the figure
 
-local function part(model: Model, base: CFrame, name: string, size: Vector3, cf: CFrame, color: Color3, smooth: boolean?)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Size = size
-	p.CFrame = base * cf
-	p.Color = color
-	p.Material = if smooth then Enum.Material.SmoothPlastic else Enum.Material.Plastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = model
-end
-
 -- Builds the figure standing on y = 0 at `base` (default: origin, facing -z).
-function RigPreview.build(palette: Palette, base: CFrame?): Model
-	local b = base or CFrame.identity
-	local m = Instance.new("Model")
-	m.Name = "PreviewRig"
-	local p, s, a = palette.primary, palette.secondary, palette.accent
-	-- legs and boots
-	part(m, b, "LegL", Vector3.new(0.95, 2, 1), CFrame.new(-0.5, 1.2, 0), s)
-	part(m, b, "LegR", Vector3.new(0.95, 2, 1), CFrame.new(0.5, 1.2, 0), s)
-	part(m, b, "BootL", Vector3.new(1, 0.45, 1.15), CFrame.new(-0.5, 0.225, -0.05), DARK, true)
-	part(m, b, "BootR", Vector3.new(1, 0.45, 1.15), CFrame.new(0.5, 0.225, -0.05), DARK, true)
-	-- torso, belt, chest mark
-	part(m, b, "Torso", Vector3.new(2, 2, 1), CFrame.new(0, 3.2, 0), p)
-	part(m, b, "Belt", Vector3.new(2.05, 0.3, 1.05), CFrame.new(0, 2.35, 0), a, true)
-	part(m, b, "Mark", Vector3.new(0.6, 0.6, 0.1), CFrame.new(0, 3.5, -0.52), a, true)
-	-- arms, gloves
-	part(m, b, "ArmL", Vector3.new(0.9, 2, 0.9), CFrame.new(-1.48, 3.2, 0), p)
-	part(m, b, "ArmR", Vector3.new(0.9, 2, 0.9), CFrame.new(1.48, 3.2, 0), p)
-	part(m, b, "GloveL", Vector3.new(0.95, 0.5, 0.95), CFrame.new(-1.48, 2.3, 0), s, true)
-	part(m, b, "GloveR", Vector3.new(0.95, 0.5, 0.95), CFrame.new(1.48, 2.3, 0), s, true)
-	-- head with a mask band in the accent colour
-	part(m, b, "Head", Vector3.new(1.2, 1.2, 1.2), CFrame.new(0, 4.85, 0), FACE)
-	part(m, b, "Mask", Vector3.new(1.26, 0.34, 1.26), CFrame.new(0, 4.95, 0), a, true)
-	part(m, b, "Hair", Vector3.new(1.26, 0.3, 1.26), CFrame.new(0, 5.4, 0), s, true)
-	m.PrimaryPart = m:FindFirstChild("Torso") :: BasePart
-	m.WorldPivot = b
+function RigPreview.build(palette: Palette, base: CFrame?, look: { string }?, flies: boolean?): Model
+	local m = CharacterBuilder.rig("PreviewRig", base)
+	CharacterBuilder.dress(m, palette, flies, look)
+	local humanoid = m:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Destroy() -- no name plate, no physics in a viewport
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	m.WorldPivot = base or CFrame.identity
 	return m
 end
 
@@ -75,7 +47,7 @@ function RigPreview.fit(center: Vector3, size: Vector3, aspect: number, fov: num
 end
 
 -- Puts a still rig in a ViewportFrame with a fitted camera; replaces the previous one.
-function RigPreview.show(view: ViewportFrame, palette: Palette): Model
+function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }?, flies: boolean?): Model
 	local old = view:FindFirstChild("PreviewRig")
 	if old then
 		old:Destroy()
@@ -88,7 +60,7 @@ function RigPreview.show(view: ViewportFrame, palette: Palette): Model
 		cam.Parent = view
 		camera = cam
 	end
-	local rig = RigPreview.build(palette, CFrame.Angles(0, YAW, 0))
+	local rig = RigPreview.build(palette, CFrame.Angles(0, YAW, 0), look, flies)
 	local cf, size = rig:GetBoundingBox()
 	local abs = view.AbsoluteSize
 	local aspect = if abs.Y > 0 then abs.X / abs.Y else 372 / 236

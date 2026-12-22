@@ -16,6 +16,9 @@ STATUS
   Slice 3 part 1 (fight): R6 forced, JJS-style M1 combo / block / dash / abilities, double-tap flight,
   phone controls. Server code smoke-run in edit mode (CombatService.act); 80/80 tests. Feel, flight and
   phone controls still need the user's manual test (Play forbidden here).
+  Slice 3 part 2: shift lock (engine icon), run forward / walk sideways, faster flight with Impulso,
+  barrel roll, banking, speed lines, air aim help + marker, JJS combo hold (in the air too, flight
+  survives hits), moving training dummies, skins as rigs (pieces) in lobby, match and shop. 85/85 tests.
 
 HARD RULES
   - Never start Play/Run (no play tool, no ui_action test/play/run, no run_luau server/client, no send_input).
@@ -198,6 +201,26 @@ FIGHT (Slice 3)
                       speed builds up while flying straight, Space/Pular up, Shift down, lands near the ground.
     CombatController  input map (M1 click / R2, block F / L2, dash Ctrl / B, Q E R G / X Y R1 L1), local
                       prediction with the same rules, aim assist, poses, hit-stop, effects.
+                      Air aim help (CombatConfig.AirAssist): in the air M1 homes on the target picked by
+                      CombatRules.airAssistPick (camera cone) and fires the remote on arrival; abilities aim
+                      at it; StarterGui.AimMarker (BillboardGui brackets) shows it. Knock payload with
+                      `hold` keeps the own body at the point for the stun (air = gravity cancelled).
+    MovementController running (WalkSpeed = WalkBase attribute from the server x Speed.runMult when the move
+                      points within runCone of the camera's forward) and shift lock (Shift / StarterGui.ShiftLock
+                      button with rbxasset://textures/ui/mouseLock_off|on.png; CameraOffset 1.75 right, body
+                      follows the camera, mouse LockCenter). EnableMouseLockOption is turned off.
+    FlightController  Impulso = dash in the air forward (Fly.impulse 220 peak, own cooldown, server "Impulse"
+                      fx = ring); sideways dash = barrel roll; banking from yaw rate; dive faster / climb slower;
+                      C goes down (Shift is shift lock); hold / knock (tumble) / override from the fight.
+  Combo hold (server): M1 steps 1..3 send hold = attacker + dir * holdDistance (dir 3D in the air); step 4
+    while flying = mode "air", thrown along the punch; a flier keeps flying (KnockUntil = tumble time).
+  Training dummies: anchored root moved by CombatService (moveDummy / stepDummies): held, thrown with
+    gravity and drag, back home after Dummy.returnAfter. Their Stand is a sibling part, not jointed.
+  Skins as rigs: SkinData LOOKS gives each skin 2+ CharacterBuilder.PIECES (Cap, Hood, Helmet, Crown,
+    Horns, Visor, Goggles, Headband, Headphones, Halo, Scarf, Vest, BigMark, Mantle, Coat, Backpack,
+    Bandolier, Chain, Speakers, Tires, Pads, Gauntlets, Shield, Stripes, Plates). ProfileService publishes
+    player attributes Skin_<character id>; CharacterService dresses lobby and match bodies with them and
+    redresses a lobby body when EquippedHero / Skin_* change. RigPreview (shop) builds the same rig.
 
 RUSTUDIO NOTES
   - Web build on Android through the relay; the tab must stay in the foreground. A reload resets the window
@@ -216,7 +239,10 @@ RUSTUDIO NOTES
     to rest (dx 0, doors 0) before saving.
   - The user's phone reports TouchEnabled, no keyboard/mouse, PreferredInput Touch, viewport 432x283; touches
     arrive as MouseButton1 too (TouchController takes both). No PlayerModule: movement on touch is ours.
-  - Motor6D.Transform does not move parts in edit mode; C0 does. Edit-mode require caches: clone first.
+  - Motor6D.Transform does not move parts in edit mode; C0 does. Edit-mode require caches modules by
+    instance, also the ones a fresh test clone requires: after pushing, run the scratch freshen script
+    (replace every leaf ModuleScript with a :Clone()) before the tests.
+  - rbxasset://textures/ui/mouseLock_off.png / mouseLock_on.png / MouseLockedCursor.png render here.
   - Probed OK: Spherecast, GetPartBoundsInBox, LinearVelocity, Highlight, Trail, ChangeState, Humanoid:Move,
     ColorCorrectionEffect, LocalTransparencyModifier.
   - Probed OK: GetServerTimeNow, Random, HttpService GUID/JSON, DataStoreService:GetDataStore (edit),

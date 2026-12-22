@@ -35,6 +35,7 @@ return function(t: any)
 			local ownGui = script.Name == "ShopController" or script.Name == "SettingsController" or script.Name == "TrainController"
 				or script.Name == "TouchController" -- TouchControls, checked in the next test
 				or script.Name == "CombatController" or script.Name == "FlightController" -- world lookups only
+				or script.Name == "MovementController" -- StarterGui.ShiftLock, checked in CombatSpec
 			if script:IsA("ModuleScript") and not ownGui then
 				for _, name in lookedUpNames(script.Source) do
 					if name ~= "HUD" and name ~= "Humanoid" then

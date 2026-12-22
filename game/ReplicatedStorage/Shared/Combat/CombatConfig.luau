@@ -3,10 +3,12 @@
 -- decides, the client only uses these to feel responsive before the server answers.
 
 local CombatConfig = {
-	Speed = {
-		Hero = 20,
-		Variant = 18,
-		Lobby = 18,
+	Speed = { -- walking; pushing forward (towards where the camera looks) runs at runMult
+		Hero = 16,
+		Variant = 15,
+		Lobby = 16,
+		runMult = 1.75, -- 28 studs/s for a hero
+		runCone = 0.6, -- cos of the angle between the move and the camera's forward that still runs
 		blockMult = 0.45, -- while blocking
 		attackMult = 0.65, -- during an M1 swing
 		stunMult = 0.2, -- while stunned
@@ -33,6 +35,18 @@ local CombatConfig = {
 		timingSlack = 0.08, -- the server accepts a swing this much earlier than the rhythm (jitter)
 		aimAssistRange = 8,
 		aimAssistCone = 0.5, -- cos of the half angle
+		-- JJS-style hold: steps 1..3 pull the victim to this distance in front of the attacker and keep
+		-- it there for the stun; in the air the victim also hangs (no gravity) so combos keep going
+		holdDistance = 3.4,
+		airFinisher = 96, -- step 4 while flying: thrown this fast along the punch (keeps flying)
+	},
+
+	AirAssist = { -- aiming help in the air: punches and abilities go for the closest enemy ahead
+		range = 34,
+		cone = 0.45, -- cos of the half angle around the camera's view
+		homingSpeed = 95, -- studs/s while closing in for a punch
+		homingMax = 0.26, -- seconds at most
+		stopAt = 3.2, -- distance in front of the target where the homing ends
 	},
 
 	Power = { Hero = 1, Variant = 1.3 }, -- damage multiplier by team
@@ -61,22 +75,44 @@ local CombatConfig = {
 
 	Knock = {
 		ragdollSeconds = 0.7, -- the victim falls over after a finisher
+		tumbleSeconds = 0.6, -- a flier thrown by a finisher tumbles this long, then flies again
+	},
+
+	Dummy = { -- training dummies move like a body when hit, then walk back to their stand
+		gravity = 120,
+		drag = 3,
+		returnAfter = 2.5,
 	},
 
 	Fly = {
 		doubleTapWindow = 0.32,
-		cruise = 46, -- studs/s, flying in a straight line
-		cruiseMax = 74, -- keeps building up while you keep flying forward
-		buildUpSeconds = 2.6, -- time to go from cruise to cruiseMax
-		boost = 64, -- extra speed when flight starts (and on a dash in the air)
+		cruise = 52, -- studs/s, flying in a straight line
+		cruiseMax = 96, -- keeps building up while you keep flying forward
+		buildUpSeconds = 3, -- time to go from cruise to cruiseMax
+		boost = 54, -- extra speed when flight starts
 		boostDecay = 0.38, -- seconds for the boost to fall to a third
+		dive = 40, -- extra speed when flying straight down (less when climbing)
+		climbCost = 14,
 		startLift = 34, -- upward kick when leaving the ground
 		accel = 7, -- how quickly velocity follows the stick (per second)
 		hoverAccel = 4,
-		verticalSpeed = 34, -- Space / Shift while flying
-		maxServerSpeed = 150, -- the server stops a flight that goes faster for long
+		verticalSpeed = 36, -- Space / held Pular up, C down
+		bankMax = 0.85, -- radians of roll in a hard turn
+		-- Impulso (dash key / button while flying): a real burst
+		impulse = 220, -- peak speed
+		impulseHold = 0.35, -- seconds at the peak
+		impulseDecay = 0.9, -- then falls towards cruise
+		impulseCooldown = 2.2,
+		impulseFov = 26,
+		-- sideways dash in the air: a barrel roll with a short invulnerability
+		rollSpeed = 70,
+		rollSeconds = 0.32,
+		-- a hit in the air throws you, you tumble, then you fly again
+		tumbleDrag = 2.2,
+		maxServerSpeed = 280, -- the server stops a flight that goes faster for long
 		landProbe = 3.2, -- distance to the ground that ends a slow descent
-		fovBoost = 12,
+		fovBoost = 14,
+		speedLines = 80, -- speed lines from this speed
 	},
 
 	Rates = { -- remote limits per player (burst, per second)

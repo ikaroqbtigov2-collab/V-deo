@@ -74,6 +74,24 @@ function TouchController.moveVector(): Vector3
 	return if v.Magnitude > 1 then v.Unit else v
 end
 
+-- While flying, Esquivar becomes Impulso (brass, like the primary button).
+function TouchController.setFlightMode(on: boolean)
+	if gui == nil then
+		return
+	end
+	local dash = find("TouchDash") :: GuiButton?
+	if dash == nil then
+		return
+	end
+	local title = dash:FindFirstChild("Title") :: TextLabel?
+	if title then
+		title.Text = if on then "Impulso" else "Esquivar"
+		title.TextColor3 = if on then Theme.color.ink else Theme.color.cream
+	end
+	dash.BackgroundColor3 = if on then Theme.color.amber else Theme.color.enamel
+	dash.BackgroundTransparency = if on then 0.08 else 0.2
+end
+
 local function wantActive(): boolean
 	if mode == "On" then
 		return true

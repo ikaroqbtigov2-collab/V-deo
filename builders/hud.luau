@@ -358,14 +358,21 @@ end
 
 -- Match: PC control hints (bottom right) ---------------------------------------------------------
 
-local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(150, 92))
-local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 92)
-for i, pair in { { "M1", "Golpe" }, { "F", "Bloquear" }, { "Ctrl", "Esquivar" } } do
-	local row = box(cpan, `Hint{i}`, UDim2.fromOffset(10, 10 + (i - 1) * 25), UDim2.fromOffset(130, 21))
-	local chip = box(row, "Chip", UDim2.fromOffset(0, 0), UDim2.fromOffset(42, 21), C.well)
+local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(204, 160))
+local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 160)
+for i, pair in {
+	{ "M1", "Golpe" },
+	{ "F", "Bloquear" },
+	{ "Ctrl", "Esquivar · no ar, Impulso" },
+	{ "Shift", "Travar câmera" },
+	{ "2× Espaço", "Voar" },
+	{ "C", "Descer voando" },
+} do
+	local row = box(cpan, `Hint{i}`, UDim2.fromOffset(10, 10 + (i - 1) * 24), UDim2.fromOffset(184, 21))
+	local chip = box(row, "Chip", UDim2.fromOffset(0, 0), UDim2.fromOffset(62, 21), C.well)
 	corner(chip, 2)
 	text(chip, "Key", pair[1], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.caption, C.cream, CENTER, W.label))
-	text(row, "Action", pair[2], UDim2.fromOffset(52, 0), UDim2.fromOffset(78, 21), t(SZ.caption, C.cream, LEFT))
+	text(row, "Action", pair[2], UDim2.fromOffset(70, 0), UDim2.fromOffset(114, 21), t(SZ.caption, C.cream, LEFT))
 end
 controls.Visible = false
 
@@ -623,8 +630,68 @@ hint.TextStrokeColor3 = C.lip
 hint.TextStrokeTransparency = 0.5
 touch.Parent = StarterGui
 
+-- ShiftLock: one square button with the engine's shift lock icon (MovementController places and
+-- scales it: under the credits on a phone, above the bottom-right hints on a computer).
+
+local oldLock = StarterGui:FindFirstChild("ShiftLock")
+if oldLock then
+	oldLock:Destroy()
+end
+local lockGui = Instance.new("ScreenGui")
+lockGui.Name = "ShiftLock"
+lockGui.ResetOnSpawn = false
+lockGui.IgnoreGuiInset = true
+lockGui.DisplayOrder = 6
+lockGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function()
+	(lockGui :: any).ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+end)
+local holder = box(lockGui, "Holder", UDim2.new(1, -18, 1, -124), UDim2.fromOffset(52, 52))
+holder.AnchorPoint = Vector2.new(1, 1)
+local lockFit = Instance.new("UIScale")
+lockFit.Name = "LockFit"
+lockFit.Parent = holder
+local toggle = button(holder, "Toggle", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 52)
+toggle.BackgroundTransparency = 0.2
+local lockIcon = Instance.new("ImageLabel")
+lockIcon.Name = "Icon"
+lockIcon.BackgroundTransparency = 1
+lockIcon.Image = "rbxasset://textures/ui/mouseLock_off.png"
+lockIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+lockIcon.Position = UDim2.fromScale(0.5, 0.5)
+lockIcon.Size = UDim2.fromScale(0.78, 0.78)
+lockIcon.ScaleType = Enum.ScaleType.Fit
+lockIcon.Parent = toggle
+lockGui.Parent = StarterGui
+
+-- AimMarker: brackets on the target the air aim help picked (CombatController moves it).
+
+local oldMarker = StarterGui:FindFirstChild("AimMarker")
+if oldMarker then
+	oldMarker:Destroy()
+end
+local marker = Instance.new("BillboardGui")
+marker.Name = "AimMarker"
+marker.AlwaysOnTop = true
+marker.LightInfluence = 0
+marker.Size = UDim2.fromOffset(54, 54)
+marker.ResetOnSpawn = false
+marker.Enabled = false
+for i, c in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+	local bracket = box(marker, `Bracket{i}`, UDim2.fromScale(c[1], c[2]), UDim2.fromOffset(14, 14))
+	bracket.AnchorPoint = Vector2.new(c[1], c[2])
+	local h = box(bracket, "H", UDim2.fromScale(0, c[2]), UDim2.new(1, 0, 0, 3), C.amber)
+	h.AnchorPoint = Vector2.new(0, c[2])
+	local v = box(bracket, "V", UDim2.fromScale(c[1], 0), UDim2.new(0, 3, 1, 0), C.amber)
+	v.AnchorPoint = Vector2.new(c[1], 0)
+end
+local dot = box(marker, "Dot", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(6, 6), C.cream)
+dot.AnchorPoint = Vector2.new(0.5, 0.5)
+dot.Rotation = 45
+marker.Parent = StarterGui
+
 local n = 0
 for _ in gui:GetDescendants() do
 	n += 1
 end
-return { hudInstances = n, transition = #tr:GetDescendants(), touch = #touch:GetDescendants() }
+return { hudInstances = n, transition = #tr:GetDescendants(), touch = #touch:GetDescendants(), shiftLock = #lockGui:GetDescendants(), marker = #marker:GetDescendants() }
