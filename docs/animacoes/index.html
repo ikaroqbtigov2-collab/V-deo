@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animações R6 — Heróis vs Variantes</title>
+<meta name="claude:search" content="Visualizador 3D das animações R6 do jogo Heróis vs Variantes, num boneco R6 de teste. Escolha uma animação (andar, socos, bloqueio, dashes, voo, habilidades), toque, pause, veja em câmera lenta e compare com as poses atuais do jogo. Mostra os encaixes dos membros para ver o braço trabalhando como antebraço e a perna como canela.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#1f2327);--ink:light-dark(#111315,#eef1f3);--mute:light-dark(#4b5258,#a5adb4);--line:light-dark(#b9c1c8,#30363c);--red:#e8251a;--chip:light-dark(#e9edf0,#2a2f34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.08}
+header{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between;padding:18px clamp(16px,3vw,32px) 12px;max-width:1440px;margin:auto}
+header h1{font-size:clamp(26px,3.4vw,40px);font-weight:700}
+header p{margin:0;color:var(--mute);max-width:62ch;font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:0 clamp(16px,3vw,32px) 24px;max-width:1440px;margin:auto}
+.stage{display:grid;gap:12px;align-content:start}
+#view{position:relative;height:min(64vh,640px);min-height:340px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none}
+#view canvas{display:block}
+#status{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.label{position:absolute;left:0;top:0;padding:3px 8px;border-radius:4px;font:600 13px Inter,sans-serif;pointer-events:none;white-space:nowrap}
+#labelNew{background:var(--red);color:#fff}
+#labelOld{background:#596067;color:#fff}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:5px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#play{min-width:92px;background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.track{position:relative;flex:1 1 220px;display:flex;align-items:center}
+#scrub{width:100%;accent-color:var(--red);height:44px}
+#hitMark{position:absolute;top:6px;width:2px;height:10px;background:var(--red);pointer-events:none;margin-left:-1px}
+#hitMark::after{content:"acerto";position:absolute;top:-2px;left:6px;font-size:12px;color:var(--red);font-weight:600}
+#frame{font-variant-numeric:tabular-nums;color:var(--mute);min-width:62px;text-align:end;font-size:14px}
+.group{display:flex;gap:4px}
+.group button{padding:0 10px}
+label.tog{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:15px}
+label.tog input{width:20px;height:20px;accent-color:var(--red)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 28px}
+.card h2{font-size:clamp(22px,2.4vw,30px)}
+#group{color:var(--red);font-weight:600;font-size:14px;margin-bottom:6px}
+#info{margin:8px 0 0;max-width:66ch}
+#tip{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.meter{display:grid;gap:10px;align-content:start}
+.meter h3{font-size:15px;color:var(--mute);font-weight:600}
+.row{display:grid;grid-template-columns:7em minmax(0,1fr) 3.5em;align-items:center;gap:8px;font-size:14px}
+.row b{text-align:end;font-variant-numeric:tabular-nums}
+.rail{height:10px;background:var(--chip);border-radius:3px;position:relative;overflow:hidden}
+.rail i{position:absolute;inset:0 auto 0 0;background:var(--red)}
+.rail s{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.meter small{color:var(--mute);font-size:13px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;align-self:start;max-height:calc(64vh + 180px);overflow:auto}
+aside h3{font-size:14px;color:var(--mute);font-weight:600;margin:12px 4px 6px}
+aside section:first-child h3{margin-top:2px}
+#list button{display:block;width:100%;text-align:start;background:none;border:0;border-radius:4px;min-height:40px;padding:0 10px;font-size:15px}
+#list button:hover{background:var(--chip)}
+#list button[aria-current=true]{background:var(--red);color:#fff;font-weight:600}
+.rule{max-width:1440px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.rule div{border-top:3px solid var(--ink);padding-top:10px}
+.rule h3{font-size:18px;margin-bottom:6px}
+.rule p{margin:0;color:var(--mute);font-size:15px}
+.note{color:var(--mute);font-size:13px;margin:0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{max-height:none}.card{grid-template-columns:minmax(0,1fr)}#view{height:56vh}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+	<h1>Animações R6</h1>
+	<p>R6 não tem cotovelo nem joelho: o bloco do braço trabalha como antebraço e o da perna como canela. Cada membro gira e também escorrega um pouco para fora do encaixe.</p>
+</header>
+<main>
+	<div class="stage">
+		<div id="view">
+			<div id="status">Carregando o boneco…</div>
+			<div class="label" id="labelOld" hidden>Jogo agora</div>
+			<div class="label" id="labelNew" hidden>Novo</div>
+		</div>
+		<div class="bar">
+			<button id="play" aria-pressed="false">Pausar</button>
+			<div class="track"><input id="scrub" type="range" min="0" max="60" step="0.01" value="0" aria-label="Quadro"><span id="hitMark" hidden></span></div>
+			<span id="frame">0/0</span>
+			<div class="group" id="speeds" role="group" aria-label="Velocidade">
+				<button data-speed="0.25" aria-pressed="false">¼×</button>
+				<button data-speed="0.5" aria-pressed="false">½×</button>
+				<button data-speed="1" aria-pressed="true">1×</button>
+			</div>
+		</div>
+		<div class="bar">
+			<div class="group" id="cams" role="group" aria-label="Câmera">
+				<button data-cam="tres" aria-pressed="true">¾</button>
+				<button data-cam="frente" aria-pressed="false">Frente</button>
+				<button data-cam="lado" aria-pressed="false">Lado</button>
+				<button data-cam="costas" aria-pressed="false">Câmera do jogo</button>
+			</div>
+			<label class="tog"><input type="checkbox" id="compare"> Comparar com o jogo atual</label>
+			<label class="tog"><input type="checkbox" id="sockets" checked> Mostrar encaixes</label>
+		</div>
+		<div class="card">
+			<div>
+				<div id="group"></div>
+				<h2 id="name"></h2>
+				<p id="info"></p>
+				<p id="tip" hidden></p>
+			</div>
+			<div class="meter">
+				<h3>Quanto o membro sai do encaixe</h3>
+				<div class="row"><span>Braços</span><div class="rail"><i id="slideArmBar"></i><s style="left:83.3%"></s></div><b id="slideArm">0</b></div>
+				<div class="row"><span>Pernas</span><div class="rail"><i id="slideLegBar"></i><s style="left:83.3%"></s></div><b id="slideLeg">0</b></div>
+				<small>Studs, o máximo no clipe. O traço é o limite: 1 stud nos braços, 1,5 nas pernas.</small>
+				<small id="len"></small>
+				<small id="hitInfo"></small>
+			</div>
+		</div>
+		<p class="note">Ponto vermelho: onde o encaixe ficaria. Ponto branco: onde a ponta de cima do membro está de verdade. A linha entre os dois é o deslize. Arraste para girar a câmera; espaço toca e pausa; as setas andam um quadro.</p>
+	</div>
+	<aside aria-label="Animações"><div id="list"></div></aside>
+</main>
+<div class="rule">
+	<div><h3>Braço = antebraço</h3><p>O braço gira no ombro e desce ou avança até 1 stud. O ombro fica no meio do tronco e o bloco parece dobrado no cotovelo, com o punho na frente do peito.</p></div>
+	<div><h3>Perna = canela</h3><p>A perna sobe para dentro do quadril (até 1,5 stud) em vez de girar inteira. A coxa fica implícita e o bloco aparece como canela dobrada no joelho.</p></div>
+	<div><h3>O corpo manda no golpe</h3><p>Soco reto gira o tronco 40–60°, avança o corpo e joga o ombro no golpe. Preparação devagar, golpe rápido, volta pesada.</p></div>
+	<div><h3>Pés no chão, pernas sem cruzar</h3><p>As pernas penduram de um quadril que gira só 35% do peito, então nunca formam um X. Com os pés no chão, a sola fica rente.</p></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
