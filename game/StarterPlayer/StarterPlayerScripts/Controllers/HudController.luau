@@ -112,7 +112,7 @@ end
 local TOUCH_LAYOUT: { [string]: { anchor: Vector2, pos: UDim2, size: UDim2? } } = {
 	MatchTop = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 8) },
 	Character = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 40) },
-	NewsBanner = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -8, 0, 40), size = UDim2.fromOffset(400, 36) },
+	NewsBanner = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -8, 0, 40), size = UDim2.fromOffset(400, 36) }, -- CityHudController places it when it shows
 	Toasts = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 80) }, -- the right side holds the shift lock
 	Nav = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 52) },
 	LastMatch = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -8, 0, 44) },

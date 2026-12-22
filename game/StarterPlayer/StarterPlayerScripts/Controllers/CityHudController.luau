@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local City = Shared:WaitForChild("City")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local CityLayout = require(City:WaitForChild("CityLayout"))
+local TouchController = require(script.Parent:WaitForChild("TouchController"))
 
 local player = Players.LocalPlayer
 
@@ -59,8 +60,13 @@ local function showNews()
 	local edge = find("NewsKickerBox") :: Frame
 	edge.BackgroundColor3 = if kind == "Rescue" then Color3.fromRGB(52, 104, 170) else Color3.fromRGB(172, 44, 48)
 	banner.Visible = true
-	banner.Position = UDim2.new(0.5, 0, 0, 62)
-	TweenService:Create(banner, FAST, { Position = UDim2.new(0.5, 0, 0, 76) }):Play()
+	local home = UDim2.new(0.5, 0, 0, 76)
+	local camera = Workspace.CurrentCamera
+	if TouchController.isActive() and camera then
+		home = UDim2.new(1, -8, 0, TouchController.underCarRow(camera.ViewportSize)) -- the car buttons are above it
+	end
+	banner.Position = home - UDim2.fromOffset(0, 14)
+	TweenService:Create(banner, FAST, { Position = home }):Play()
 	task.delay(CityConfig.News.BannerSeconds, function()
 		if token == newsToken then
 			banner.Visible = false

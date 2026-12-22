@@ -368,36 +368,30 @@ return function(t: any)
 		end)
 	end)
 
-	t.test("celular: entrar longe do direcional, sair longe dos ataques", function()
-		local spots = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.TouchController).CAR_SPOTS
-		local touch = (game:GetService("StarterGui") :: any).TouchControls
-		local W, H = 600, 390 -- the narrowest phone, design px
-		local function rect(g: GuiObject, ax: number, ay: number): { number }
-			return { ax, ay, ax + g.Size.X.Offset, ay + g.Size.Y.Offset }
-		end
-		local function gap(a: { number }, b: { number }): number
-			local dx = math.max(a[1] - b[3], b[1] - a[3], 0)
-			local dy = math.max(a[2] - b[4], b[2] - a[4], 0)
-			return math.sqrt(dx * dx + dy * dy)
-		end
-		local function spot(name: string, group: GuiObject): { number }
-			local s = spots[name]
-			local w, h = group.Size.X.Offset, group.Size.Y.Offset
-			return rect(group, if s.side == 1 then W - s.x - w else s.x, H - s.y - h)
-		end
-		local enter, exit, lift = spot("enter", touch.DriveGroup), spot("exit", touch.DriveGroup), spot("lift", touch.GrabGroup)
-		local zone = { 0, H - 200, 200, H }
-		t.ok(gap(enter, zone) > 100, `entrar a {math.floor(gap(enter, zone))} do direcional`)
-		t.ok(gap(exit, zone) > 10, "sair fora da área do direcional")
-		t.ok(gap(enter, lift) >= 6, "entrar e erguer separados")
-		local pad = touch.Pad
-		for _, b in pad:GetChildren() do
-			if b:IsA("TextButton") then
-				local r = rect(b, W + b.Position.X.Offset, H + b.Position.Y.Offset)
-				t.ok(gap(exit, r) > 180, `sair a {math.floor(gap(exit, r))} de {b.Name}`)
-				t.ok(gap(enter, r) >= 6 and gap(lift, r) >= 6, `{b.Name} não encosta nos botões do carro`)
+	t.test("celular: os botões do carro ficam no topo, fora dos polegares e da câmera", function()
+		local Touch = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.TouchController)
+		local gui = game:GetService("StarterGui") :: any
+		local touch, bar = gui.TouchControls, gui.HUD:FindFirstChild("MatchTop", true)
+		for _, size in { Vector2.new(432, 283), Vector2.new(568, 320), Vector2.new(667, 375), Vector2.new(844, 390), Vector2.new(1024, 768) } do
+			local s = Touch.scaleFor(size)
+			local at = Touch.carSpots(size)
+			local w, h = touch.DriveGroup.Size.X.Offset * s, touch.DriveGroup.Size.Y.Offset * s
+			local name = `{size.X}x{size.Y}`
+			local bottom = at.top + h
+			t.ok(bottom < size.Y * 0.18, `{name}: só na beira de cima ({math.floor(bottom)})`)
+			t.ok(at.seat >= 8 + bar.Size.X.Offset * math.max(math.min(size.X / 1280, size.Y / 720), 0.46), `{name}: ao lado do placar`)
+			t.ok(at.lift >= at.seat + w + 4 and at.lift + w <= size.X - 8, `{name}: um ao lado do outro, dentro da tela`)
+			t.ok(size.Y - 200 * s - bottom > 60, `{name}: longe do direcional`)
+			t.ok(Touch.underCarRow(size) >= bottom + 4, `{name}: a notícia fica embaixo`)
+			for _, b in touch.Pad:GetChildren() do
+				if b:IsA("TextButton") then
+					t.ok(size.Y + b.Position.Y.Offset * s - bottom > 60, `{name}: longe de {b.Name}`)
+				end
 			end
 		end
+		t.ok(Touch.isTap(3, 0.1), "toque")
+		t.ok(not Touch.isTap(30, 0.1), "arrastar é virar a câmera, não apertar")
+		t.ok(not Touch.isTap(2, 1.5), "dedo descansando também não")
 	end)
 
 	t.test("dirigindo: soco, bloqueio e raio contínuo não; tiros sim; R salta pelo teto", function()

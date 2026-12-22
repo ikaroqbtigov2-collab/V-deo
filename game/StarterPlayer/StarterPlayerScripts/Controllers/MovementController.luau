@@ -87,8 +87,9 @@ local function place()
 	local size = camera.ViewportSize
 	if TouchController.isActive() then
 		frame.AnchorPoint = Vector2.new(1, 0)
-		frame.Position = UDim2.new(1, -8, 0, 64)
-		scale.Scale = math.clamp(math.min(size.Y / 390, size.X / 600), 0.6, 1.5)
+		-- under the car buttons' row and the news banner (at most 24 px tall there)
+		frame.Position = UDim2.new(1, -8, 0, TouchController.underCarRow(size) + 26)
+		scale.Scale = TouchController.scaleFor(size)
 	else
 		-- same scale as the HUD; sits just above the key hints (208 px tall, 20 px from the bottom)
 		local s = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.7, 1.35)

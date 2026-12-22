@@ -41,7 +41,6 @@ local stickByMouse = false
 local stickCenter = Vector2.zero
 local fingers: { [InputObject]: boolean } = {} -- touches that began on a button
 local atWheel = false
-local fitScale = 1
 local refreshLabels: () -> ()
 local placeCar: () -> ()
 local STICK_RADIUS = 52 -- design px (scaled by TouchFit)
@@ -131,22 +130,38 @@ function TouchController.setFlightMode(on: boolean)
 	dash.BackgroundTransparency = if on then 0.08 else 0.2
 end
 
--- Where the car buttons go, design px from the bottom corner of `side`. Getting in and lifting are for the right
--- thumb, in the hollow over the ability arc, away from the stick. Getting out is on the other side, far from the
--- attacks and high enough over the stick's zone (200 px) that a steering thumb does not reach it.
-TouchController.CAR_SPOTS = {
-	enter = { side = 1, x = 154, y = 190 },
-	lift = { side = 1, x = 154, y = 254 },
-	exit = { side = 0, x = 16, y = 214 },
-}
+-- The touch controls are laid out for a 390 px tall screen; the stick, hint and pad together are about 600 px wide.
+function TouchController.scaleFor(size: Vector2): number
+	return math.clamp(math.min(size.Y / 390, size.X / 600), 0.6, 1.5)
+end
+
+-- Where the car buttons go: a row at the very top of the screen, right of the match bar. Neither thumb is there: the
+-- left one steers, the right one fights and drags the camera over the rest of the right side. Getting in and out
+-- share one spot; lifting is beside it. `size` = the screen; returns px: left edge of each, and their top.
+local CAR_W, CAR_H, CAR_GAP, CAR_TOP = 120, 56, 8, 6 -- design px, as in builders/hud.luau
+function TouchController.carSpots(size: Vector2): { seat: number, lift: number, top: number }
+	local s = TouchController.scaleFor(size)
+	local bar = 8 + 392 * math.max(math.min(size.X / 1280, size.Y / 720), 0.46) + 8 -- HUD.MatchTop on a phone
+	local left = math.max(size.X / 2 - (CAR_W + CAR_GAP / 2) * s, bar)
+	return { seat = math.floor(left), lift = math.floor(left + (CAR_W + CAR_GAP) * s), top = CAR_TOP }
+end
+
+-- The first free px under that row (the news banner and the shift lock go below it).
+function TouchController.underCarRow(size: Vector2): number
+	return math.ceil(CAR_TOP + CAR_H * TouchController.scaleFor(size) + 6)
+end
 
 function placeCar()
-	for name, spot in { DriveGroup = if atWheel then "exit" else "enter", GrabGroup = "lift" } do
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local spots = TouchController.carSpots(camera.ViewportSize)
+	for name, x in { DriveGroup = spots.seat, GrabGroup = spots.lift } do
 		local group = find(name) :: Frame?
 		if group then
-			local s = (TouchController.CAR_SPOTS :: any)[spot]
-			group.AnchorPoint = Vector2.new(s.side, 1)
-			group.Position = UDim2.new(s.side, math.floor((if s.side == 1 then -s.x else s.x) * fitScale), 1, -math.floor(s.y * fitScale))
+			group.AnchorPoint = Vector2.zero
+			group.Position = UDim2.fromOffset(x, spots.top)
 		end
 	end
 end
@@ -193,9 +208,7 @@ local function fit()
 		return
 	end
 	local size = camera.ViewportSize
-	-- laid out for a 390 px tall screen; the stick, hint and pad together are about 600 px wide
-	local scale = math.clamp(math.min(size.Y / 390, size.X / 600), 0.6, 1.5)
-	fitScale = scale
+	local scale = TouchController.scaleFor(size)
 	for _, d in gui:GetDescendants() do
 		if d:IsA("UIScale") and d.Name == "TouchFit" then
 			d.Scale = scale
@@ -352,6 +365,74 @@ local function bindButton(button: GuiButton, name: string)
 	end)
 end
 
+-- A button that only answers a real tap: the finger comes up where it went down. One that slides away was meant for
+-- the camera, so it presses nothing.
+TouchController.TAP_SLIDE = 14 -- px
+TouchController.TAP_SECONDS = 0.7
+function TouchController.isTap(slide: number, seconds: number): boolean
+	return slide <= TouchController.TAP_SLIDE and seconds <= TouchController.TAP_SECONDS
+end
+
+local function bindTap(button: GuiButton, name: string)
+	local face = button:FindFirstChild("Face") :: Frame?
+	local press: { input: InputObject, from: Vector3, at: number }? = nil
+	local lastTouch, lastFire = -math.huge, -math.huge
+	local function light(on: boolean)
+		if face then
+			face.BackgroundTransparency = if on then 0.55 else 1
+		end
+	end
+	local function drop()
+		if press then
+			fingers[press.input] = nil
+			lastTouch = os.clock()
+		end
+		press = nil
+		light(false)
+	end
+	local function fire()
+		if not active or os.clock() - lastFire < 0.35 then
+			return -- some builds report one tap twice, as a touch and as a mouse button
+		end
+		lastFire = os.clock()
+		actionEvent:Fire(name, true)
+		actionEvent:Fire(name, false)
+	end
+	button.InputBegan:Connect(function(input)
+		if active and isPress(input) then
+			drop()
+			press = { input = input, from = input.Position, at = os.clock() }
+			fingers[input] = true
+			light(true)
+		end
+	end)
+	local function moved(input: InputObject)
+		local p = press
+		if p and (input == p.input or (p.input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			if (input.Position - p.from).Magnitude > TouchController.TAP_SLIDE then
+				drop()
+			end
+		end
+	end
+	UserInputService.InputChanged:Connect(moved)
+	UserInputService.TouchMoved:Connect(moved)
+	UserInputService.InputEnded:Connect(function(input)
+		local p = press
+		if p and (input == p.input or (input.UserInputType == Enum.UserInputType.MouseButton1 and p.input.UserInputType == input.UserInputType)) then
+			local ok = TouchController.isTap((input.Position - p.from).Magnitude, os.clock() - p.at)
+			drop()
+			if ok then
+				fire()
+			end
+		end
+	end)
+	button.Activated:Connect(function()
+		if press == nil and os.clock() - lastTouch > 0.35 then
+			fire() -- the engine gave a tap without InputBegan
+		end
+	end)
+end
+
 local function updateStick(pos: Vector2)
 	local zoneScale = (find("TouchFit") :: UIScale?)
 	local radius = STICK_RADIUS * (if zoneScale then zoneScale.Scale else 1)
@@ -405,10 +486,16 @@ end
 function TouchController.start()
 	gui = player:WaitForChild("PlayerGui"):WaitForChild("TouchControls") :: ScreenGui
 	gui.Enabled = false
-	for _, name in { "M1", "Block", "Dash", "Jump", "Q", "E", "R", "G", "Grab", "Drive" } do
+	for _, name in { "M1", "Block", "Dash", "Jump", "Q", "E", "R", "G" } do
 		local button = find(`Touch{name}`) :: GuiButton?
 		if button then
 			bindButton(button, name)
+		end
+	end
+	for _, name in { "Grab", "Drive" } do
+		local button = find(`Touch{name}`) :: GuiButton?
+		if button then
+			bindTap(button, name)
 		end
 	end
 	bindStick()

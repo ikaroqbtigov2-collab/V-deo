@@ -402,7 +402,7 @@ CARS AND DRIVING
     stop at DriveConfig.Car.wornTo, only an enemy finishes a car),
     Broken. CombatService calls it through hooks: enterCar, leaveCar, carAbsorb, carKick, stealCar, carDriver.
     At the wheel only Q (bolts) and R (thrust = out through the roof) work (Flare's).
-  Phone: get in / lift sit on the right over the ability arc, get out on the left (TouchController.CAR_SPOTS); one long press
+  Phone: the car buttons sit in a row at the top edge (TouchController.carSpots) and answer only to a tap that does not slide (bindTap); one long press
     counts once (Enter.settle on the server, lastDown on the client).
   Poses: DrivePose + DriveFrames (tools/drive_pose_export.js, from the HTML animation); RigAnimator's "drive" layer
     reads the character attributes Driving, DriveAt, DriveSide.

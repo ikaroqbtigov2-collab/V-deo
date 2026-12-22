@@ -670,8 +670,8 @@ hint.TextWrapped = true
 hint.TextYAlignment = Enum.TextYAlignment.Bottom
 hint.TextStrokeColor3 = C.lip
 hint.TextStrokeTransparency = 0.5
--- context buttons near a car: get in / get out (DriveGroup), lift / throw (GrabGroup). TouchController.CAR_SPOTS
--- says where they go at every scale.
+-- context buttons near a car: get in / get out (DriveGroup), lift / throw (GrabGroup). TouchController.carSpots says
+-- where they go on every screen (its CAR_W and CAR_H are this size).
 for _, spec in { { "DriveGroup", "TouchDrive", "Entrar no carro" }, { "GrabGroup", "TouchGrab", "Pegar carro" } } do
 	local group = touchGroup(spec[1], Vector2.new(1, 1), UDim2.new(1, -154, 1, -190), UDim2.fromOffset(120, 56))
 	group.Visible = false
@@ -685,7 +685,7 @@ end
 touch.Parent = StarterGui
 
 -- ShiftLock: two square buttons, the emote wheel (EmoteController) and the engine's shift lock icon
--- (MovementController places and scales them: under the credits on a phone, above the bottom-right hints on a computer).
+-- (MovementController places and scales them: under the car buttons' row on a phone, above the bottom-right hints on a computer).
 
 local oldLock = StarterGui:FindFirstChild("ShiftLock")
 if oldLock then

@@ -104,7 +104,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Carro | **Sensação boa de pilotar** (prioridade). Detalhado de perto, com ajuste nas configurações. Raspar não pode arremessar |
 | VFX e código | "Preze qualidade" nos dois |
 | Quem dirige | **Todos.** Antes era só quem não erguia carro; depois pediu que quem ergue também dirija |
-| Botões do carro (celular) | **Entrar longe do direcional, sair longe dos ataques** |
+| Botões do carro (celular) | Longe do direcional, longe dos ataques e **fora de onde o polegar arrasta a câmera** (metade direita da tela). Só na beira de cima |
 | Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
 | Fotos | Ao trocar os heróis, disse que não precisava "printar" eles |
 
@@ -417,7 +417,7 @@ Animações em `Ui/Motion` (respeita redução de movimento). O único brilho em
 | AdminMenu (ReplicatedStorage) | `builders/adminmenu.luau` | DebugController |
 
 HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes, última partida. HUD da partida: times e tempo, minimapa, vida, vidas, carga, 4 golpes, calor (Fulgor), velocidade e lataria (dirigindo), respawn, avisos.
-No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; perto de um carro surgem "Entrar no carro" e "Pegar carro" à direita, acima dos golpes; dirigindo, "Sair do carro" fica à esquerda, no alto, longe dos golpes e fora da área do direcional (`TouchController.CAR_SPOTS`).
+No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; os botões do carro ficam na beira de cima, ao lado do placar: "Entrar no carro" / "Sair do carro" no mesmo lugar e "Pegar carro" / "Arremessar" ao lado (`TouchController.carSpots`). Eles só valem com um toque de verdade: dedo que arrasta mais de 14 px ou demora mais de 0,7 s não aperta (`bindTap`). Notícia e shift lock ficam abaixo dessa fileira.
 **Roleta de emotes:** relógio de estação: mostrador redondo no meio, ponteiro de latão, 8 placas em volta (raio 176). Abre por cima do jogo, no lobby e na partida; solta o mouse mesmo com shift lock (`MovementController.freeMouse`).
 Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 
@@ -673,6 +673,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 15. Emotes no jogo: aba na loja, roleta e a dança "Mão no queixo", com a música cortada antes do final do TikTok (falta o ID do som).
 16. Menu de teste aberto a todos (beta), com créditos, loja de graça, entrar e sair da partida dos outros e quebrar prédios.
 17. Todos dirigem (T), botões do carro em lugares novos no celular, personagens da loja vivos em vez de foto.
+18. Botões do carro na beira de cima do celular e só com toque parado, porque ele os apertava virando a câmera.
 
 `git log` tem um commit por etapa.
 
