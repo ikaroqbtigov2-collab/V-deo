@@ -40,6 +40,16 @@ Herói novo sem voo e sem força: basta pôr `car = "drive"`. O servidor confere
 
 ## Dirigir
 
+**Pedido do usuário (prioridade desta parte): o carro precisa ter uma sensação boa de pilotar.** A etapa 2 só fecha quando ele dirigir e aprovar.
+
+Ideias para chegar lá (sugestões, ainda não aprovadas):
+- Resposta na hora ao apertar o controle, com peso ao ganhar velocidade, frear e virar.
+- Curva fechada devagar e mais aberta rápido, sem capotar à toa.
+- Derrapagem no freio de mão fácil de segurar e de sair.
+- Carroceria inclina na curva, abaixa a frente ao frear e balança ao parar, sem parecer mola.
+- Câmera suave, que abre com a velocidade e não treme.
+- Todos os números num módulo de dados, para ajustar rápido depois de cada teste dele.
+
 | Número | Valor |
 |---|---|
 | Velocidade máxima | 78 (correr = 28, trânsito = 46, voo = 52 a 96) |
