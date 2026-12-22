@@ -522,8 +522,109 @@ local sub = text(card, "Sub", "Herói", UDim2.fromOffset(0, 82), UDim2.new(1, 0,
 sub.TextTransparency = 1
 tr.Parent = StarterGui
 
+-- TouchControls: stick, jump and fight buttons for phones (TouchController) ---------------------
+-- Laid out for a 390 px tall phone screen; TouchController sets "TouchFit" from the real height.
+-- Squares with the plate lip, like every other sign; only the stick is round.
+
+local old = StarterGui:FindFirstChild("TouchControls")
+if old then
+	old:Destroy()
+end
+local touch = Instance.new("ScreenGui")
+touch.Name = "TouchControls"
+touch.ResetOnSpawn = false
+touch.IgnoreGuiInset = true
+touch.DisplayOrder = 6
+touch.Enabled = false
+touch.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function()
+	(touch :: any).ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+end)
+
+local function touchGroup(name: string, anchor: Vector2, pos: UDim2, size: UDim2): Frame
+	local f = box(touch, name, pos, size)
+	f.AnchorPoint = anchor
+	local sc = Instance.new("UIScale")
+	sc.Name = "TouchFit"
+	sc.Parent = f
+	return f
+end
+
+-- one square control: plate, pressed face, key / title
+local function touchButton(parent: Instance, name: string, right: number, bottom: number, px: number, title: string, key: string?, primary: boolean?): TextButton
+	local b = button(parent, name, UDim2.new(1, -right - px, 1, -bottom - px), UDim2.fromOffset(px, px), px, if primary then C.amber else C.enamel)
+	b.BackgroundTransparency = if primary then 0.08 else 0.2
+	local face = box(b, "Face", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream, 1)
+	corner(face, Theme.radius)
+	local ink = if primary then C.ink else C.cream
+	if key then
+		text(b, "Key", key, UDim2.fromOffset(6, 3), UDim2.fromOffset(20, 16), t(SZ.caption, if primary then C.ink else C.amber, LEFT, W.number))
+		local nm = text(b, "AbilityName", title, UDim2.new(0, 4, 1, -26), UDim2.new(1, -8, 0, 24), t(11, ink, CENTER, W.label))
+		nm.TextWrapped = true
+		nm.TextTruncate = Enum.TextTruncate.None
+		nm.TextYAlignment = Enum.TextYAlignment.Bottom
+		local shade = box(b, "Shade", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.scrim, 0.45)
+		corner(shade, Theme.radius)
+		shade.Visible = false
+		text(b, "Count", "", UDim2.fromScale(0, 0.18), UDim2.fromScale(1, 0.42), t(SZ.title, C.amber, CENTER, W.number))
+	else
+		text(b, "Title", title, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(if px >= 80 then SZ.title else SZ.body, ink, CENTER, W.label))
+	end
+	return b
+end
+
+-- movement stick, bottom-left
+local stickGroup = touchGroup("StickGroup", Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), UDim2.fromOffset(200, 200))
+local zone = Instance.new("TextButton")
+zone.Name = "StickZone"
+zone.Text = ""
+zone.AutoButtonColor = false
+zone.BackgroundTransparency = 1
+zone.Size = UDim2.fromScale(1, 1)
+zone.Parent = stickGroup
+local stickBase = box(zone, "StickBase", UDim2.fromOffset(22, 58), UDim2.fromOffset(120, 120), C.enamel, 0.45)
+local round = Instance.new("UICorner")
+round.CornerRadius = UDim.new(0.5, 0)
+round.Parent = stickBase
+local ring = Instance.new("UIStroke")
+ring.Color = C.cream
+ring.Transparency = 0.6
+ring.Thickness = 1.5
+ring.Parent = stickBase
+local knob = box(stickBase, "Knob", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(52, 52), C.cream, 0.15)
+knob.AnchorPoint = Vector2.new(0.5, 0.5)
+local kr = Instance.new("UICorner")
+kr.CornerRadius = UDim.new(0.5, 0)
+kr.Parent = knob
+
+-- fight pad, bottom-right: the punch under the thumb, jump beside it, the four abilities in an
+-- arc above (offsets are from the pad's bottom-right corner)
+local pad = touchGroup("Pad", Vector2.new(1, 1), UDim2.new(1, 0, 1, 0), UDim2.fromOffset(266, 232))
+touchButton(pad, "TouchJump", 10, 12, 76, "Pular")
+touchButton(pad, "TouchM1", 94, 10, 92, "Golpe", nil, true)
+touchButton(pad, "TouchDash", 196, 12, 60, "Esquivar")
+touchButton(pad, "TouchBlock", 18, 98, 60, "Bloquear")
+local abilitySpot = { Q = { 206, 84 }, E = { 150, 124 }, R = { 90, 148 }, G = { 26, 168 } }
+for _, slot in { "Q", "E", "R", "G" } do
+	local spot = abilitySpot[slot]
+	local b = touchButton(pad, `Touch{slot}`, spot[1], spot[2], 56, "", slot)
+	if slot == "G" then
+		local charge = box(b, "Charge", UDim2.fromScale(0, 1), UDim2.fromScale(1, 0), C.amber, 0.55)
+		charge.AnchorPoint = Vector2.new(0, 1)
+		charge.ZIndex = 0
+	end
+end
+-- the flight hint sits in the gap between the stick and the pad
+local hintGroup = touchGroup("HintGroup", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -10), UDim2.fromOffset(100, 44))
+local hint = text(hintGroup, "FlyHint", "Dois toques em Pular para voar", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.caption, C.cream, CENTER, W.label))
+hint.TextWrapped = true
+hint.TextYAlignment = Enum.TextYAlignment.Bottom
+hint.TextStrokeColor3 = C.lip
+hint.TextStrokeTransparency = 0.5
+touch.Parent = StarterGui
+
 local n = 0
 for _ in gui:GetDescendants() do
 	n += 1
 end
-return { hudInstances = n, transition = #tr:GetDescendants() }
+return { hudInstances = n, transition = #tr:GetDescendants(), touch = #touch:GetDescendants() }

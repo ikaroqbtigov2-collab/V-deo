@@ -349,7 +349,7 @@ shop.Parent = StarterGui
 
 local settings = screen("Settings", 21)
 scrim(settings, "Scrim", 0.3)
-local swin = window(settings, "SettingsWindow", 560, 460)
+local swin = window(settings, "SettingsWindow", 560, 520)
 text(swin, "Title", "Ajustes", UDim2.fromOffset(24, 0), UDim2.fromOffset(300, 64), SZ.number + 4, C.cream, LEFT, W.number)
 button(swin, "SettingsClose", UDim2.new(1, -56, 0, 10), UDim2.fromOffset(44, 44), "X")
 box(swin, "Rule", UDim2.fromOffset(0, 64), UDim2.new(1, 0, 0, 2), C.lip)
@@ -366,6 +366,7 @@ for i, spec in {
 	{ "sensitivity", "Sensibilidade do mouse", "step" },
 	{ "quality", "Gráficos", "toggle" },
 	{ "reduceFlashes", "Menos clarões na tela", "toggle" },
+	{ "touchControls", "Controles de toque", "toggle" },
 } do
 	local row = box(rows, `Row_{spec[1]}`, UDim2.new(), UDim2.new(1, 0, 0, 52), C.well)
 	row.LayoutOrder = i

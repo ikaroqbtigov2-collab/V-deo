@@ -13,6 +13,9 @@ STATUS
   UI redesign (after "design meio slop" and "ficou infantil"): station enamel signs, no
   Builder Sans; Theme + Motion modules; still, whole 3D figures in the shop; copy without shouting
   (no URGENTE/ALERTA, no all-caps labels). 70/70 tests. Critique: docs/critica_16_anos.md.
+  Slice 3 part 1 (fight): R6 forced, JJS-style M1 combo / block / dash / abilities, double-tap flight,
+  phone controls. Server code smoke-run in edit mode (CombatService.act); 80/80 tests. Feel, flight and
+  phone controls still need the user's manual test (Play forbidden here).
 
 HARD RULES
   - Never start Play/Run (no play tool, no ui_action test/play/run, no run_luau server/client, no send_input).
@@ -160,10 +163,47 @@ CITY (Slice 2)
     (RescueService), prompt only for heroes, reward SavePedestrian.
   - Lighting: LightingService draws Day/Sunset/Night at "Match"; NightController lights windows and lamps.
 
+FIGHT (Slice 3)
+  ReplicatedStorage.Shared.Combat:
+    CombatConfig    every tunable (speeds, M1 rhythm/damage/knock, block, dash, charge, fly, rates, shake)
+    CombatRules     pure rules shared by both sides: m1 combo (4 steps, chain window, end lag, server slack),
+                    finisher (ground knock / uppercut with jump held / slam in the air), block + guard break,
+                    dodge i-frames, shield, counter, charge, speed, dash direction, flight speed, double tap
+    AbilityKit      every data ability -> a spec of 6 kinds (dash, area, projectile, pull, shield, status);
+                    OVERRIDES keyed by the real ability ids (CombatSpec checks every id exists); slot G = ult
+                    (scaled by ULT_SCALE, paid with Charge = 1)
+    Poses           R6 pose library (Motor6D C0 angles) + Poses.m1 / Poses.ability -> (wind, pose)
+    RigAnimator     client pose engine: locomotion (walk, jump/fall, fly), attribute layers (Knocked, Hurt,
+                    Block), one-shot actions; writes C0 (Transform does not move parts here). Rigs > 320 studs culled.
+    CombatVfx       client effects (Neon cubes, rings, streaks, Highlight flash, camera shake); options from Ajustes.
+  ReplicatedStorage.Shared.Character.CharacterBuilder: R6 rig (standard joints, Neck C1 for the 1.25 head),
+    costume pieces welded and tagged Costume (cape only on fliers), starter(), isR6().
+  ServerScriptService.Services.CharacterService: StarterPlayer.StarterCharacter = R6 body (builders/characters.luau
+    saves it in the place), forceR6 rebuilds any non-R6 body, prepare(player, character) on every spawn
+    (removes Animate, dresses by team/hero, sets Team/Kind/CharacterId/CanFly/Flying, walk/jump values,
+    CombatService.register). DevTouchMovementMode = Scriptable.
+  ServerScriptService.Services.CombatService: server authority. Remote "Combat" (C2S) actions
+    M1(candidates, jumpHeld, airborne) / Block(on) / Dash(dir) / Ability(slot, aim) / Fly(on), rate-limited;
+    "CombatFx" (S2C) Swing / Hit / Ability / Impact / Dash / Knock / Fly. Knock-back is sent to the victim's
+    client (it owns its physics); dummies get velocity directly. Hooks (no require cycles): phase, reportHit
+    (MatchService), impact (DestructionService), news (NewsService "Fight"). CombatService.act(char, action, ...)
+    runs an action without the remote (tests, AI later). Character attributes: Team, Kind, CharacterId, CanFly,
+    Flying, Blocking, StunUntil, KnockUntil, Shield*, Fade, Blind; player: Charge, Cooldown_<slot>.
+  Client controllers (ClientMain order: ... Spectate, Touch, Flight, Combat, City...):
+    TouchController   StarterGui.TouchControls (stick + Pad + HintGroup, scale "TouchFit" = min(Y/390, X/600));
+                      setting "Controles de toque" Auto/On/Off; Auto = touch seen or touch without keyboard.
+                      Sets player attribute TouchControls; HudController then hides Slots/Controls/Minimap and
+                      moves MatchTop/Character/News/Toasts (TOUCH_LAYOUT).
+    FlightController  double tap jump (Space, ButtonA or Pular) toggles flight; start impulse that decays,
+                      speed builds up while flying straight, Space/Pular up, Shift down, lands near the ground.
+    CombatController  input map (M1 click / R2, block F / L2, dash Ctrl / B, Q E R G / X Y R1 L1), local
+                      prediction with the same rules, aim assist, poses, hit-stop, effects.
+
 RUSTUDIO NOTES
   - Web build on Android through the relay; the tab must stay in the foreground. A reload resets the window
     to an empty Baseplate: reopen /sdcard/Download/HeroisVsVariantes.rbxl, or re-push from the repo
-    (tools/push.py, then builders/lobby.luau and builders/hud.luau via run_luau).
+    (tools/push.py, then builders/lobby.luau, builders/characters.luau, builders/hud.luau, builders/menus.luau
+    via run_luau).
   - save_place only writes under /sdcard/Download.
   - Screenshots are tiny (viewport 249x163). StarterGui is not drawn in edit screenshots: HUD is previewed by
     projecting a clone on a temporary SurfaceGui panel (SizingMode PixelsPerStud; FixedSize did not draw),
@@ -174,12 +214,17 @@ RUSTUDIO NOTES
     Condensed renders well in every weight tried.
   - Train animation is checked in edit mode by posing the cars with TrainTimeline values, then posing back
     to rest (dx 0, doors 0) before saving.
+  - The user's phone reports TouchEnabled, no keyboard/mouse, PreferredInput Touch, viewport 432x283; touches
+    arrive as MouseButton1 too (TouchController takes both). No PlayerModule: movement on touch is ours.
+  - Motor6D.Transform does not move parts in edit mode; C0 does. Edit-mode require caches: clone first.
+  - Probed OK: Spherecast, GetPartBoundsInBox, LinearVelocity, Highlight, Trail, ChangeState, Humanoid:Move,
+    ColorCorrectionEffect, LocalTransparencyModifier.
   - Probed OK: GetServerTimeNow, Random, HttpService GUID/JSON, DataStoreService:GetDataStore (edit),
     MaterialVariant, SurfaceType studs, LightingStyle. JobId is "" in edit.
 
 NEXT STEP
-  Slice 3: heroes and variants (R6 part characters, abilities Q/E/R/G, combat validation). Abilities hook into
-  DestructionService.impact, TrafficService.take (grab/throw cars), NewsService.report("Fight").
+  After the user's manual test of the fight: tune CombatConfig from their notes; grab/throw cars
+  (TrafficService.take) for the abilities that ask for it; then Slice 4 (shop, skins as rigs, sound, polish).
 ]]
 
 return {}

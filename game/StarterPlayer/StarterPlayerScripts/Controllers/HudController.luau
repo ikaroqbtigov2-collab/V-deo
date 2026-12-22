@@ -81,8 +81,10 @@ local function fit()
 		return
 	end
 	local size = camera.ViewportSize
-	-- laid out for 1280x720; shrinks on small screens, never below what keeps text readable
-	local scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.7, 1.35)
+	-- laid out for 1280x720; shrinks on small screens. Phones go smaller (their controls take the
+	-- corners), but never below what keeps the numbers readable.
+	local floor = if player:GetAttribute("TouchControls") then 0.46 else 0.7
+	local scale = math.clamp(math.min(size.X / 1280, size.Y / 720), floor, 1.35)
 	for _, d in gui:GetDescendants() do
 		if d:IsA("UIScale") and d.Name == "Fit" then
 			d.Scale = scale
@@ -92,6 +94,42 @@ local function fit()
 	local fitCard = transition and transition:FindFirstChild("Fit", true) :: UIScale?
 	if fitCard then
 		fitCard.Scale = scale
+	end
+end
+
+-- Phone layout: the stick and fight pad take both bottom corners, so the character block goes to
+-- the top-left under the match bar, news and toasts move right, the minimap goes away.
+local TOUCH_LAYOUT: { [string]: { anchor: Vector2, pos: UDim2, size: UDim2? } } = {
+	MatchTop = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 8) },
+	Character = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 40) },
+	NewsBanner = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -8, 0, 40), size = UDim2.fromOffset(400, 36) },
+	Toasts = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -8, 0, 62) },
+	Nav = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 52) },
+	LastMatch = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -8, 0, 44) },
+	Spectate = { anchor = Vector2.new(0.5, 0), pos = UDim2.new(0.5, 0, 0, 44) },
+}
+local desktopLayout: { [string]: { anchor: Vector2, pos: UDim2, size: UDim2 } } = {}
+
+local function touchLayout()
+	local on = player:GetAttribute("TouchControls") == true
+	for name, spot in TOUCH_LAYOUT do
+		local frame = find(name) :: GuiObject?
+		if frame == nil then
+			continue
+		end
+		if desktopLayout[name] == nil then
+			desktopLayout[name] = { anchor = frame.AnchorPoint, pos = frame.Position, size = frame.Size }
+		end
+		local base = desktopLayout[name]
+		frame.AnchorPoint = if on then spot.anchor else base.anchor
+		frame.Position = if on then spot.pos else base.pos
+		frame.Size = if on and spot.size then spot.size else base.size
+	end
+	local char = find("Character") :: Frame
+	local layout = char:FindFirstChildOfClass("UIListLayout")
+	if layout then
+		layout.VerticalAlignment = if on then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+		layout.HorizontalAlignment = if on then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center
 	end
 end
 
@@ -279,6 +317,9 @@ local function refreshCharacter()
 	healthBar.Visible = matchMode
 	local chargeRow = find("ChargeRow") :: Frame
 	chargeRow.Visible = matchMode
+	-- on phones the ability slots live on the touch buttons (TouchController)
+	local slots = find("Slots") :: Frame
+	slots.Visible = player:GetAttribute("TouchControls") ~= true
 end
 
 local function refreshHealth()
@@ -509,8 +550,8 @@ local function refreshMode()
 		Nav = not match,
 		LastMatch = not match and hasLast,
 		MatchTop = match,
-		Minimap = match,
-		Controls = match and UserInputService.KeyboardEnabled,
+		Minimap = match and player:GetAttribute("TouchControls") ~= true,
+		Controls = match and UserInputService.KeyboardEnabled and player:GetAttribute("TouchControls") ~= true,
 	} do
 		local frame = find(name) :: GuiObject
 		frame.Visible = visible
@@ -705,6 +746,11 @@ function HudController.start()
 	for _, name in { "Lives", "CharacterName", "CharacterId", "EquippedHero" } do
 		player:GetAttributeChangedSignal(name):Connect(refreshCharacter)
 	end
+	player:GetAttributeChangedSignal("TouchControls"):Connect(function()
+		fit()
+		touchLayout()
+		refreshMode()
+	end)
 	Net.get("MatchEvent").OnClientEvent:Connect(onMatchEvent)
 	Net.get("Notify").OnClientEvent:Connect(onNotify)
 
@@ -718,11 +764,12 @@ function HudController.start()
 	end
 	UserInputService.LastInputTypeChanged:Connect(function()
 		local controls = find("Controls") :: Frame
-		controls.Visible = inMatch() and UserInputService.KeyboardEnabled
+		controls.Visible = inMatch() and UserInputService.KeyboardEnabled and player:GetAttribute("TouchControls") ~= true
 	end)
 
 	phaseStartedAt = now()
 	fit()
+	touchLayout()
 	refreshCounts()
 	refreshCredits()
 	refreshMode()

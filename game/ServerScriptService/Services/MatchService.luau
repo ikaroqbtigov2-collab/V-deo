@@ -24,6 +24,8 @@ local MatchRules = require(Rules:WaitForChild("MatchRules"))
 local TeamDraft = require(Rules:WaitForChild("TeamDraft"))
 local VariantPicker = require(Rules:WaitForChild("VariantPicker"))
 
+local CharacterService = require(script.Parent:WaitForChild("CharacterService"))
+local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local LobbyService = require(script.Parent:WaitForChild("LobbyService"))
 local ProfileService = require(script.Parent:WaitForChild("ProfileService"))
@@ -163,6 +165,8 @@ local function spawnAt(player: Player, cframe: CFrame, configure: ((Humanoid) ->
 	if humanoid and configure then
 		configure(humanoid)
 	end
+	-- R6 check, costume, speed and combat registration (lobby: the equipped hero, training only)
+	CharacterService.prepare(player, character)
 end
 
 local function spawnInLobby(player: Player)
@@ -362,6 +366,7 @@ end
 local function cleanupMatch()
 	matchMaid:clean()
 	EconomyService.resetMatch()
+	CombatService.resetAll()
 	local toRespawn = {}
 	for player, p in participants do
 		if not p.left and player.Parent then

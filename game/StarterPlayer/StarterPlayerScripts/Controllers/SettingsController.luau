@@ -25,6 +25,7 @@ local values: { [string]: any } = {
 	cameraShake = 1,
 	sensitivity = 1,
 	reduceFlashes = false,
+	touchControls = "Auto",
 }
 
 -- step settings: min, max, step, how the value is shown
@@ -36,6 +37,8 @@ local STEPS: { [string]: { min: number, max: number, step: number, show: (number
 }
 local QUALITY = { "Auto", "Low", "High" }
 local QUALITY_NAME = { Auto = "Automático", Low = "Leve", High = "Bonito" }
+local TOUCH = { "Auto", "On", "Off" }
+local TOUCH_NAME = { Auto = "Automático", On = "Ligados", Off = "Desligados" }
 
 local gui: ScreenGui
 local changedEvent = Instance.new("BindableEvent")
@@ -60,6 +63,8 @@ local function render()
 	(q:FindFirstChild("Label") :: TextLabel).Text = QUALITY_NAME[values.quality] or "Automático"
 	local f = (sel("Row_reduceFlashes") :: Frame):FindFirstChild("Toggle") :: TextButton;
 	(f:FindFirstChild("Label") :: TextLabel).Text = if values.reduceFlashes then "Ligado" else "Desligado"
+	local tc = (sel("Row_touchControls") :: Frame):FindFirstChild("Toggle") :: TextButton;
+	(tc:FindFirstChild("Label") :: TextLabel).Text = TOUCH_NAME[values.touchControls] or "Automático"
 end
 
 local function set(key: string, value: any)
@@ -147,6 +152,10 @@ function SettingsController.start()
 	end)
 	;((sel("Row_reduceFlashes") :: Frame):FindFirstChild("Toggle") :: TextButton).Activated:Connect(function()
 		set("reduceFlashes", not values.reduceFlashes)
+	end)
+	;((sel("Row_touchControls") :: Frame):FindFirstChild("Toggle") :: TextButton).Activated:Connect(function()
+		local i = table.find(TOUCH, values.touchControls) or 1
+		set("touchControls", TOUCH[i % #TOUCH + 1])
 	end)
 	Net.get("MatchEvent").OnClientEvent:Connect(function(kind: string, payload: any)
 		if kind == "Profile" and type(payload) == "table" and type(payload.settings) == "table" then

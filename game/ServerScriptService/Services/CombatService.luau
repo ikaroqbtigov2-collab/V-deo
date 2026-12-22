@@ -1,0 +1,899 @@
+--!strict
+-- The server side of the fight. Clients only ask (remote "Combat"); this service decides every
+-- hit, block, dodge, stun, knock, cooldown, special charge and flight. Rules live in the pure
+-- CombatRules module; numbers in CombatConfig and AbilityKit.
+--
+-- Combat(action, ...) from a client, rate-limited:
+--   "M1", candidates: {Model}?, jumpHeld: boolean, airborne: boolean
+--   "Block", on: boolean
+--   "Dash", dir: "F" | "B" | "L" | "R"
+--   "Ability", slot: "Q" | "E" | "R" | "G", aim: Vector3
+--   "Fly", on: boolean
+-- CombatFx(kind, payload) to every client: Swing, Hit, Ability, Dash, Fly, Knock (victim only).
+--
+-- Character attributes it keeps: StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
+-- BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Combat = Shared:WaitForChild("Combat")
+local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
+local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
+local CombatRules = require(Combat:WaitForChild("CombatRules"))
+local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
+
+local M1 = CombatConfig.M1
+local FLY = CombatConfig.Fly
+
+local CombatService = {}
+
+export type Combatant = {
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	player: Player?,
+	team: string, -- "Hero" | "Variant" | "Lobby" | "Dummy"
+	kind: string,
+	id: string,
+	state: CombatRules.State,
+	specs: { [string]: AbilityKit.Spec },
+	color: Color3,
+	baseSpeed: number,
+	fastSince: number, -- flight speed check
+	connections: { RBXScriptConnection },
+}
+
+local combatants: { [Model]: Combatant } = {}
+local byPlayer: { [Player]: Combatant } = {}
+local fx: RemoteEvent
+local combatLimiter = RateLimiter.new(CombatConfig.Rates.combat[1], CombatConfig.Rates.combat[2])
+local flyLimiter = RateLimiter.new(CombatConfig.Rates.fly[1], CombatConfig.Rates.fly[2])
+local hooks: { [string]: any } = {} -- phase(), reportHit(a, v), impact(pos, r, power, player), news(pos)
+local effectsFolder: Folder
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+-- Registration ---------------------------------------------------------------------------------
+
+local function unregister(character: Model)
+	local c = combatants[character]
+	if c == nil then
+		return
+	end
+	for _, conn in c.connections do
+		conn:Disconnect()
+	end
+	combatants[character] = nil
+	if c.player and byPlayer[c.player] == c then
+		byPlayer[c.player] = nil
+	end
+end
+
+export type RegisterInfo = { player: Player?, team: string, kind: string, id: string, abilities: { [string]: any }, color: Color3? }
+
+function CombatService.register(character: Model, info: RegisterInfo): Combatant?
+	unregister(character)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if humanoid == nil or root == nil then
+		return nil
+	end
+	local specs = {}
+	for slot, ability in info.abilities do
+		specs[slot] = AbilityKit.get(ability, slot)
+	end
+	local torso = character:FindFirstChild("Torso") :: BasePart?
+	local c: Combatant = {
+		character = character,
+		humanoid = humanoid,
+		root = root,
+		player = info.player,
+		team = info.team,
+		kind = info.kind,
+		id = info.id,
+		state = CombatRules.newState(),
+		specs = specs,
+		color = info.color or (if torso then torso.Color else Color3.new(1, 1, 1)),
+		baseSpeed = (CombatConfig.Speed :: any)[info.team] or CombatConfig.Speed.Lobby,
+		fastSince = 0,
+		connections = {},
+	}
+	combatants[character] = c
+	if info.player then
+		byPlayer[info.player] = c
+		for _, slot in { "Q", "E", "R" } do
+			info.player:SetAttribute(`Cooldown_{slot}`, 0)
+		end
+		info.player:SetAttribute("Charge", 0)
+	end
+	table.insert(c.connections, humanoid.Died:Connect(function()
+		unregister(character)
+	end))
+	table.insert(c.connections, character.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			unregister(character)
+		end
+	end))
+	return c
+end
+
+function CombatService.get(character: Model): Combatant?
+	return combatants[character]
+end
+
+-- Helpers --------------------------------------------------------------------------------------
+
+local function alive(c: Combatant): boolean
+	return c.humanoid.Health > 0 and c.character.Parent ~= nil
+end
+
+local function inMatch(): boolean
+	return hooks.phase ~= nil and hooks.phase() == "Match"
+end
+
+-- May `a` hurt `b`?
+function CombatService.canDamage(a: Combatant, b: Combatant): boolean
+	if a == b or not alive(b) then
+		return false
+	end
+	if b.team == "Dummy" then
+		return a.team ~= "Dummy"
+	end
+	if a.team == "Lobby" or b.team == "Lobby" or a.team == "Dummy" then
+		return false
+	end
+	return a.team ~= b.team and inMatch()
+end
+
+local function allies(a: Combatant, b: Combatant): boolean
+	return a == b or (a.team == b.team and a.team ~= "Dummy" and alive(b))
+end
+
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 1e-3 then f.Unit else Vector3.new(0, 0, -1)
+end
+
+local function validUnit(v: any): Vector3?
+	if typeof(v) ~= "Vector3" then
+		return nil
+	end
+	local m = v.Magnitude
+	if m ~= m or m < 1e-3 or m > 1e6 then
+		return nil
+	end
+	return v.Unit
+end
+
+local function refreshSpeed(c: Combatant)
+	if not alive(c) then
+		return
+	end
+	local t = now()
+	c.humanoid.WalkSpeed = CombatRules.speed(c.baseSpeed, c.state, t)
+	c.humanoid.JumpPower = if CombatRules.stunned(c.state, t) then 0 else CombatConfig.JumpPower
+end
+
+local function setFlying(c: Combatant, on: boolean)
+	if c.character:GetAttribute("Flying") ~= on then
+		c.character:SetAttribute("Flying", on)
+		fx:FireAllClients("Fly", { who = c.character, on = on })
+	end
+end
+
+local function publishCharge(c: Combatant)
+	if c.player then
+		c.player:SetAttribute("Charge", math.floor(c.state.charge * 100 + 0.5) / 100)
+	end
+end
+
+-- Characters whose parts touch a box / sphere (other than `except`).
+local function inBox(cf: CFrame, size: Vector3, except: Model?): { Combatant }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = if except then { except, effectsFolder } else { effectsFolder }
+	local out, seen = {}, {}
+	for _, part in Workspace:GetPartBoundsInBox(cf, size, params) do
+		local model = part:FindFirstAncestorOfClass("Model")
+		while model and combatants[model] == nil do
+			model = model:FindFirstAncestorOfClass("Model")
+		end
+		if model and not seen[model] then
+			seen[model] = true
+			table.insert(out, combatants[model])
+		end
+	end
+	return out
+end
+
+local function inRadius(center: Vector3, radius: number, except: Model?): { Combatant }
+	local out = {}
+	for model, c in combatants do
+		if model ~= except and alive(c) and (c.root.Position - center).Magnitude <= radius + 1.5 then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+-- Damage ---------------------------------------------------------------------------------------
+
+export type HitOpts = {
+	amount: number,
+	stun: number,
+	knock: Vector3?,
+	guardCost: number,
+	heavy: boolean?,
+	ragdoll: boolean?,
+	source: string, -- "m1" | ability id
+}
+
+-- One hit from `a` on `v`. Returns true when it landed (not dodged / countered).
+function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
+	if not CombatService.canDamage(a, v) then
+		return false
+	end
+	local t = now()
+	local fromFront = CombatRules.inFront(v.root.Position, v.root.CFrame.LookVector, a.root.Position, CombatConfig.Block.frontDot)
+	local amount = o.amount * ((CombatConfig.Power :: any)[a.team] or 1) * CombatRules.outgoingMult(a.state, t)
+	local r = CombatRules.resolveHit(v.state, t, { amount = amount, stun = o.stun, guardCost = o.guardCost, fromFront = fromFront })
+	local pos = v.root.Position
+	if r.dodged then
+		fx:FireAllClients("Hit", { victim = v.character, attacker = a.character, pos = pos, dodged = true })
+		return false
+	end
+	if r.countered then
+		local stun = v.state.counterStun
+		a.state.stunUntil = math.max(a.state.stunUntil, t + stun)
+		a.character:SetAttribute("StunUntil", a.state.stunUntil)
+		refreshSpeed(a)
+		fx:FireAllClients("Hit", { victim = a.character, attacker = v.character, pos = a.root.Position, countered = true })
+		return false
+	end
+	if r.damage > 0 then
+		v.humanoid:TakeDamage(r.damage)
+		CombatRules.addCharge(a.state, r.damage * CombatConfig.Charge.perDamageDealt)
+		CombatRules.addCharge(v.state, r.damage * CombatConfig.Charge.perDamageTaken)
+		publishCharge(a)
+		publishCharge(v)
+		if a.player and v.player and hooks.reportHit then
+			hooks.reportHit(a.player, v.player)
+		end
+	end
+	v.character:SetAttribute("Blocking", v.state.blocking)
+	if r.stun > 0 then
+		v.character:SetAttribute("StunUntil", v.state.stunUntil)
+		if r.stun >= 0.8 then
+			setFlying(v, false) -- a heavy hit knocks you out of the air
+		end
+		task.delay(r.stun + 0.02, refreshSpeed, v)
+	end
+	refreshSpeed(v)
+	local knock = if r.blocked then nil else o.knock
+	if r.guardBroken then
+		knock = nil
+	end
+	if knock and knock.Magnitude > 0 then
+		local ragdoll = o.ragdoll == true
+		if ragdoll then
+			v.character:SetAttribute("KnockUntil", t + CombatConfig.Knock.ragdollSeconds)
+		end
+		if v.player then
+			fx:FireClient(v.player, "Knock", { vel = knock, ragdoll = ragdoll })
+		elseif not v.root.Anchored then
+			v.root.AssemblyLinearVelocity = knock
+		end
+	end
+	fx:FireAllClients("Hit", {
+		victim = v.character,
+		attacker = a.character,
+		pos = pos,
+		blocked = r.blocked,
+		broke = r.guardBroken,
+		heavy = o.heavy == true or r.guardBroken,
+		color = a.color,
+	})
+	if inMatch() and hooks.news and a.team ~= "Dummy" then
+		hooks.news(pos)
+	end
+	return true
+end
+
+-- M1 -------------------------------------------------------------------------------------------
+
+local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
+	local t = now()
+	local step = CombatRules.m1(c.state, t, M1.timingSlack)
+	if step == nil then
+		return
+	end
+	local mode = CombatRules.finisherMode(airborne == true, jumpHeld == true)
+	refreshSpeed(c)
+	task.delay(M1.interval, refreshSpeed, c)
+	fx:FireAllClients("Swing", { who = c.character, step = step, mode = mode })
+	task.delay(0.07, function()
+		if not alive(c) or CombatRules.stunned(c.state, now()) then
+			return
+		end
+		local cf = c.root.CFrame
+		local look = flat(cf.LookVector)
+		local boxCf = CFrame.lookAt(cf.Position + look * (M1.range / 2 + 0.5), cf.Position + look * 10)
+		local targets: { [Combatant]: boolean } = {}
+		for _, v in inBox(boxCf, Vector3.new(M1.width, M1.height, M1.range + 1), c.character) do
+			targets[v] = true
+		end
+		if type(candidates) == "table" then
+			local n = 0
+			for _, model in candidates do
+				n += 1
+				if n > 4 then
+					break
+				end
+				local v = if typeof(model) == "Instance" and model:IsA("Model") then combatants[model] else nil
+				if v and CombatRules.validMeleeTarget(cf.Position, look, v.root.Position, M1.range) then
+					targets[v] = true
+				end
+			end
+		end
+		local count = 0
+		for v in targets do
+			count += 1
+			if count > 3 then
+				break
+			end
+			CombatService.hit(c, v, {
+				amount = M1.damage[step],
+				stun = M1.stun[step],
+				knock = CombatRules.m1Knock(step, mode, look),
+				guardCost = 1,
+				heavy = step == M1.steps,
+				ragdoll = step == M1.steps and mode == "knock",
+				source = "m1",
+			})
+		end
+	end)
+end
+
+-- Abilities ------------------------------------------------------------------------------------
+
+local function knockFrom(center: Vector3, target: Vector3, power: number, lift: number): Vector3
+	return flat(target - center) * power + Vector3.new(0, lift, 0)
+end
+
+local function areaHit(c: Combatant, spec: AbilityKit.Spec, center: Vector3, radius: number, hitOnce: { [Combatant]: boolean }?)
+	for _, v in inRadius(center, radius, c.character) do
+		if hitOnce and hitOnce[v] then
+			continue
+		end
+		if CombatService.canDamage(c, v) then
+			if hitOnce then
+				hitOnce[v] = true
+			end
+			local knock = if spec.pullIn
+				then flat(center - v.root.Position) * spec.pullIn
+				else knockFrom(center, v.root.Position, spec.knock or 0, spec.lift or 0)
+			local landed = CombatService.hit(c, v, {
+				amount = spec.damage or 0,
+				stun = spec.stun or 0,
+				knock = knock,
+				guardCost = 2,
+				heavy = (spec.knock or 0) >= 50,
+				ragdoll = (spec.knock or 0) >= 60,
+				source = spec.id,
+			})
+			if landed and spec.slow then
+				v.state.slowMult = spec.slow
+				v.state.slowUntil = now() + (spec.slowSeconds or 2)
+				refreshSpeed(v)
+				task.delay((spec.slowSeconds or 2) + 0.02, refreshSpeed, v)
+			end
+		end
+	end
+	if spec.destroy and inMatch() and hooks.impact then
+		hooks.impact(center, radius, spec.destroy, c.player)
+	end
+end
+
+local function doDash(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
+	local t0 = now()
+	if spec.iframes then
+		c.state.iframeUntil = t0 + spec.iframes
+	end
+	if spec.blink then
+		local origin = c.root.Position
+		local dir = flat(aim)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { c.character, effectsFolder }
+		local hit = Workspace:Raycast(origin, dir * spec.blink, params)
+		local dist = if hit then math.max(0, hit.Distance - 2.5) else spec.blink
+		c.character:PivotTo(CFrame.lookAt(origin + dir * dist, origin + dir * (dist + 1)))
+		return
+	end
+	local hits = spec.hits or 1
+	local duration = spec.duration or 0.3
+	local hitCounts: { [Combatant]: number } = {}
+	local lastHit: { [Combatant]: number } = {}
+	local gap = duration / hits
+	local steps = math.max(2, math.ceil(duration / 0.07))
+	for i = 1, steps do
+		task.delay(duration * i / steps, function()
+			if not alive(c) or CombatRules.stunned(c.state, now()) then
+				return
+			end
+			if (spec.damage or 0) > 0 then
+				for _, v in inRadius(c.root.Position, spec.hitRadius or 4.5, c.character) do
+					local n = hitCounts[v] or 0
+					if n < hits and now() - (lastHit[v] or -math.huge) >= gap * 0.9 and CombatService.canDamage(c, v) then
+						hitCounts[v] = n + 1
+						lastHit[v] = now()
+						local look = flat(c.root.CFrame.LookVector)
+						CombatService.hit(c, v, {
+							amount = spec.damage,
+							stun = spec.stun or 0.6,
+							knock = look * (spec.knock or 30) + Vector3.new(0, spec.lift or 8, 0),
+							guardCost = 2,
+							heavy = (spec.knock or 0) >= 50,
+							ragdoll = (spec.knock or 0) >= 60,
+							source = spec.id,
+						})
+					end
+				end
+			end
+			if i == steps and spec.slamRadius then
+				areaHit(c, { id = spec.id, damage = math.max(spec.damage or 0, 12), stun = 0.8, knock = spec.knock or 40, lift = spec.lift or 20, destroy = spec.destroy }, c.root.Position, spec.slamRadius, nil)
+				fx:FireAllClients("Ability", { who = c.character, slot = spec.slot, id = spec.id, kind = "area", radius = spec.slamRadius, pos = c.root.Position, color = c.color, echo = true })
+			end
+		end)
+	end
+end
+
+local function doArea(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
+	local hits = spec.hits or 1
+	for i = 1, hits do
+		task.delay((i - 1) * (spec.interval or 0.2), function()
+			if not alive(c) then
+				return
+			end
+			local center = c.root.Position + flat(aim) * (spec.offset or 0)
+			areaHit(c, spec, center, spec.radius or 10, nil)
+		end)
+	end
+end
+
+local function doProjectile(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
+	local size = spec.size or 1.6
+	local speed = spec.speed or 120
+	local range = spec.range or 140
+	local origin = c.root.Position + Vector3.new(0, 0.8, 0) + aim * 2.5
+	local ball = Instance.new("Part")
+	ball.Name = spec.id
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.one * size
+	ball.Material = Enum.Material.Neon
+	ball.Color = c.color
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.CanTouch = false
+	ball.CastShadow = false
+	ball.CFrame = CFrame.new(origin)
+	ball.Parent = effectsFolder
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { c.character, effectsFolder }
+	params.FilterDescendantsInstances = ignore
+	local travelled = 0
+	local pos = origin
+	local conn: RBXScriptConnection
+	local function finish(at: Vector3, victim: Combatant?)
+		conn:Disconnect()
+		ball:Destroy()
+		if victim then
+			local knock = if spec.pullOnHit
+				then flat(c.root.Position - victim.root.Position) * spec.pullOnHit + Vector3.new(0, 8, 0)
+				else aim * (spec.knock or 30) + Vector3.new(0, spec.lift or 6, 0)
+			CombatService.hit(c, victim, {
+				amount = spec.damage or 0,
+				stun = spec.stun or 0.6,
+				knock = knock,
+				guardCost = 2,
+				heavy = (spec.knock or 0) >= 50,
+				ragdoll = (spec.knock or 0) >= 60,
+				source = spec.id,
+			})
+		end
+		if spec.explode then
+			areaHit(c, { id = spec.id, damage = (spec.damage or 0) * 0.5, stun = 0.5, knock = spec.knock or 30, lift = 14, destroy = spec.destroy }, at, spec.explode, if victim then { [victim] = true } else nil)
+		elseif spec.destroy and inMatch() and hooks.impact then
+			hooks.impact(at, size * 2, spec.destroy, c.player)
+		end
+		fx:FireAllClients("Impact", { pos = at, color = c.color, size = math.max(size, spec.explode or 0) })
+	end
+	conn = RunService.Heartbeat:Connect(function(dt)
+		local stepLen = math.min(speed * dt, range - travelled)
+		local result = Workspace:Spherecast(pos, size / 2, aim * stepLen, params)
+		if result then
+			local model = result.Instance:FindFirstAncestorOfClass("Model")
+			while model and combatants[model] == nil do
+				model = model:FindFirstAncestorOfClass("Model")
+			end
+			local victim = if model then combatants[model] else nil
+			if victim and not CombatService.canDamage(c, victim) then
+				victim = nil -- passes through allies
+				table.insert(ignore, model :: Model)
+				params.FilterDescendantsInstances = ignore
+			else
+				finish(result.Position, victim)
+				return
+			end
+		end
+		pos += aim * stepLen
+		travelled += stepLen
+		ball.CFrame = CFrame.new(pos)
+		if travelled >= range then
+			finish(pos, nil)
+		end
+	end)
+end
+
+local function doPull(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
+	local look = flat(aim)
+	local range = spec.range or 30
+	local width = spec.width or 5
+	local boxCf = CFrame.lookAt(c.root.Position + look * (range / 2), c.root.Position + look * range)
+	local list = inBox(boxCf, Vector3.new(width, 10, range), c.character)
+	table.sort(list, function(x, y)
+		return (x.root.Position - c.root.Position).Magnitude < (y.root.Position - c.root.Position).Magnitude
+	end)
+	local wantAll = width >= 20
+	for _, v in list do
+		if CombatService.canDamage(c, v) then
+			local dist = (v.root.Position - c.root.Position).Magnitude
+			local speed = math.min(spec.pullSpeed or 80, dist * 4.5)
+			local landed = CombatService.hit(c, v, {
+				amount = spec.damage or 0,
+				stun = spec.stun or 1,
+				knock = flat(c.root.Position - v.root.Position) * speed + Vector3.new(0, 10, 0),
+				guardCost = 2,
+				source = spec.id,
+			})
+			if landed and (spec.throw or 0) > 0 then
+				task.delay(0.4, function()
+					if alive(c) and alive(v) then
+						CombatService.hit(c, v, {
+							amount = (spec.damage or 0) * 0.6,
+							stun = 1,
+							knock = flat(c.root.CFrame.LookVector) * spec.throw + Vector3.new(0, 30, 0),
+							guardCost = 0,
+							heavy = true,
+							ragdoll = true,
+							source = spec.id,
+						})
+					end
+				end)
+			end
+			if not wantAll then
+				break
+			end
+		end
+	end
+end
+
+local function doShield(c: Combatant, spec: AbilityKit.Spec)
+	local t = now()
+	local duration = spec.duration or 3
+	local targets = { c }
+	if spec.allies then
+		for _, v in inRadius(c.root.Position, spec.allies, c.character) do
+			if allies(c, v) then
+				table.insert(targets, v)
+			end
+		end
+	end
+	for _, v in targets do
+		v.state.shieldUntil = t + duration
+		v.state.shieldReduction = spec.reduction or 0.6
+		v.character:SetAttribute("ShieldUntil", v.state.shieldUntil)
+	end
+	if spec.counter then
+		c.state.counterUntil = t + duration
+		c.state.counterStun = spec.counter
+	end
+end
+
+local function doStatus(c: Combatant, spec: AbilityKit.Spec)
+	local t = now()
+	local duration = spec.duration or 5
+	local function heal(v: Combatant, amount: number)
+		v.humanoid.Health = math.min(v.humanoid.MaxHealth, v.humanoid.Health + amount)
+	end
+	local group = { c }
+	if spec.healAllies then
+		for _, v in inRadius(c.root.Position, spec.healAllies, c.character) do
+			if allies(c, v) and v.team ~= "Lobby" then
+				table.insert(group, v)
+			end
+		end
+	end
+	for _, v in group do
+		if spec.heal then
+			heal(v, spec.heal)
+		end
+		if spec.speedMult then
+			v.state.speedMult = spec.speedMult
+			v.state.speedMultUntil = t + duration
+			refreshSpeed(v)
+			task.delay(duration + 0.02, refreshSpeed, v)
+		end
+	end
+	if spec.damageMult then
+		c.state.damageMult = spec.damageMult
+		c.state.damageMultUntil = t + duration
+	end
+	if spec.speedMult or spec.damageMult then
+		c.character:SetAttribute("BuffUntil", t + duration)
+	end
+	if spec.fade then
+		c.character:SetAttribute("Fade", spec.fade)
+		c.character:SetAttribute("FadeUntil", t + duration)
+	end
+	if spec.blind then
+		for _, v in inRadius(c.root.Position, spec.blind, c.character) do
+			if CombatService.canDamage(c, v) then
+				v.character:SetAttribute("BlindUntil", t + duration)
+			end
+		end
+	end
+	if spec.liftEnemies then
+		for _, v in inRadius(c.root.Position, spec.liftEnemies, c.character) do
+			CombatService.hit(c, v, {
+				amount = 12,
+				stun = duration,
+				knock = Vector3.new(0, 70, 0),
+				guardCost = 3,
+				heavy = true,
+				source = spec.id,
+			})
+		end
+	end
+end
+
+local RUN = { dash = doDash, area = doArea, projectile = doProjectile, pull = doPull, shield = doShield, status = doStatus }
+
+local function onAbility(c: Combatant, slot: any, aimArg: any)
+	if type(slot) ~= "string" then
+		return
+	end
+	local spec = c.specs[slot]
+	if spec == nil then
+		return
+	end
+	local t = now()
+	local s = c.state
+	if not CombatRules.canAct(s, t) or s.blocking then
+		return
+	end
+	if slot == "G" then
+		if not inMatch() or s.charge < 1 then
+			return
+		end
+		s.charge = 0
+		publishCharge(c)
+	else
+		if not CombatRules.cooldownReady(s, slot, t) then
+			return
+		end
+		s.cooldowns[slot] = t + (spec.cooldown or 6)
+		if c.player then
+			c.player:SetAttribute(`Cooldown_{slot}`, s.cooldowns[slot])
+		end
+	end
+	local aim = validUnit(aimArg) or c.root.CFrame.LookVector
+	if spec.kind == "dash" and spec.dir == "forward" then
+		aim = flat(aim)
+	end
+	local windup = spec.windup or 0.1
+	s.busyUntil = t + windup + math.min(spec.duration or 0.35, 0.9)
+	fx:FireAllClients("Ability", {
+		who = c.character,
+		slot = slot,
+		id = spec.id,
+		kind = spec.kind,
+		pose = spec.pose,
+		aim = aim,
+		windup = windup,
+		radius = spec.radius,
+		duration = spec.duration,
+		color = c.color,
+	})
+	task.delay(windup, function()
+		if not alive(c) or CombatRules.stunned(c.state, now()) then
+			return -- interrupted
+		end
+		local run = RUN[spec.kind]
+		if run then
+			(run :: any)(c, spec, aim)
+		end
+	end)
+end
+
+-- Block, dash, flight ---------------------------------------------------------------------------
+
+local function onBlock(c: Combatant, on: any)
+	if type(on) ~= "boolean" then
+		return
+	end
+	if on and not CombatRules.setBlocking(c.state, true, now()) then
+		return
+	end
+	if not on then
+		c.state.blocking = false
+	end
+	c.character:SetAttribute("Blocking", c.state.blocking)
+	refreshSpeed(c)
+end
+
+local DASH_DIRS = { F = true, B = true, L = true, R = true }
+local function onDash(c: Combatant, dir: any)
+	if type(dir) ~= "string" or not DASH_DIRS[dir] then
+		return
+	end
+	local t = now()
+	local s = c.state
+	if not CombatRules.canAct(s, t) or t < s.dashReadyAt then
+		return
+	end
+	local D = CombatConfig.Dash
+	s.dashReadyAt = t + D.cooldown
+	s.iframeUntil = t + D.iframes
+	s.busyUntil = t + D.duration * 0.7
+	s.blocking = false
+	c.character:SetAttribute("Blocking", false)
+	fx:FireAllClients("Dash", { who = c.character, dir = dir })
+end
+
+local function onFly(c: Combatant, on: any)
+	if type(on) ~= "boolean" then
+		return
+	end
+	if on and (not c.character:GetAttribute("CanFly") or CombatRules.stunned(c.state, now())) then
+		if c.player then
+			fx:FireClient(c.player, "Fly", { who = c.character, on = false })
+		end
+		return
+	end
+	c.fastSince = 0
+	setFlying(c, on)
+end
+
+local function onCombat(player: Player, action: any, a: any, b: any, d: any)
+	if type(action) ~= "string" then
+		return
+	end
+	local limiter = if action == "Fly" then flyLimiter else combatLimiter
+	if not limiter:allow(player) then
+		return
+	end
+	local c = byPlayer[player]
+	if c == nil or c.character ~= player.Character or not alive(c) then
+		return
+	end
+	CombatService.act(c.character, action, a, b, d)
+end
+
+-- Runs one action for a registered character, after the remote's checks (also used by tests and,
+-- later, by AI). Arguments are still validated by each handler.
+function CombatService.act(character: Model, action: string, a: any, b: any, d: any)
+	local c = combatants[character]
+	if c == nil or not alive(c) then
+		return
+	end
+	if action == "M1" then
+		onM1(c, a, b, d)
+	elseif action == "Block" then
+		onBlock(c, a)
+	elseif action == "Dash" then
+		onDash(c, a)
+	elseif action == "Ability" then
+		onAbility(c, a, b)
+	elseif action == "Fly" then
+		onFly(c, a)
+	end
+end
+
+-- Upkeep: guard regeneration, speeds, flight speed check ----------------------------------------
+
+local lastUpkeep = 0
+local function upkeep(dt: number)
+	lastUpkeep += dt
+	if lastUpkeep < 0.25 then
+		return
+	end
+	local elapsed = lastUpkeep
+	lastUpkeep = 0
+	local t = now()
+	for _, c in combatants do
+		if alive(c) then
+			CombatRules.regenGuard(c.state, t, elapsed)
+			if c.character:GetAttribute("Flying") then
+				local speed = c.root.AssemblyLinearVelocity.Magnitude
+				if speed > FLY.maxServerSpeed then
+					if c.fastSince == 0 then
+						c.fastSince = t
+					elseif t - c.fastSince > 1 then
+						setFlying(c, false)
+					end
+				else
+					c.fastSince = 0
+				end
+			end
+		end
+	end
+end
+
+-- Dummies of the training room ------------------------------------------------------------------
+
+local function registerDummy(model: Instance)
+	if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
+		CombatService.register(model, { team = "Dummy", kind = "Dummy", id = model.Name, abilities = {} })
+	end
+end
+
+-- Hooks set by Main / MatchService so this module does not require them (no require cycle).
+function CombatService.setHooks(h: { [string]: any })
+	for k, v in h do
+		hooks[k] = v
+	end
+end
+
+-- Ends a match cleanly: everyone stops flying, blocking and loses the charge.
+function CombatService.resetAll()
+	for _, c in combatants do
+		c.state = CombatRules.newState()
+		publishCharge(c)
+		if c.character.Parent then
+			setFlying(c, false)
+			c.character:SetAttribute("Blocking", false)
+		end
+	end
+end
+
+function CombatService.start()
+	fx = Net.get("CombatFx")
+	effectsFolder = Workspace:FindFirstChild("CombatEffects") :: Folder
+	if effectsFolder == nil then
+		effectsFolder = Instance.new("Folder")
+		effectsFolder.Name = "CombatEffects"
+		effectsFolder.Parent = Workspace
+	end
+	Net.get("Combat").OnServerEvent:Connect(onCombat)
+	Players.PlayerRemoving:Connect(function(player)
+		combatLimiter:forget(player)
+		flyLimiter:forget(player)
+		local c = byPlayer[player]
+		if c then
+			unregister(c.character)
+		end
+	end)
+	RunService.Heartbeat:Connect(upkeep)
+	local lobby = Workspace:FindFirstChild("Lobby")
+	local dummies = lobby and lobby:FindFirstChild("Dummies", true)
+	if dummies then
+		for _, d in dummies:GetChildren() do
+			registerDummy(d)
+		end
+		dummies.ChildAdded:Connect(function(d)
+			task.defer(registerDummy, d)
+		end)
+	end
+end
+
+return CombatService

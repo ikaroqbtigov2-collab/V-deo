@@ -33,6 +33,8 @@ return function(t: any)
 		for _, script in controllers:GetChildren() do
 			-- these bind their own ScreenGuis (Shop, Settings, Transition); checked in the next test
 			local ownGui = script.Name == "ShopController" or script.Name == "SettingsController" or script.Name == "TrainController"
+				or script.Name == "TouchController" -- TouchControls, checked in the next test
+				or script.Name == "CombatController" or script.Name == "FlightController" -- world lookups only
 			if script:IsA("ModuleScript") and not ownGui then
 				for _, name in lookedUpNames(script.Source) do
 					if name ~= "HUD" and name ~= "Humanoid" then
@@ -45,7 +47,7 @@ return function(t: any)
 
 	t.test("loja, ajustes e transição têm tudo que os controladores procuram", function()
 		local controllers = StarterPlayer.StarterPlayerScripts.Controllers
-		for _, pair in { { "ShopController", "Shop", "el" }, { "SettingsController", "Settings", "sel" } } do
+		for _, pair in { { "ShopController", "Shop", "el" }, { "SettingsController", "Settings", "sel" }, { "TouchController", "TouchControls", "find" } } do
 			local gui = StarterGui:FindFirstChild(pair[2])
 			t.ok(gui, `StarterGui.{pair[2]} não existe`)
 			local src = (controllers:FindFirstChild(pair[1]) :: any).Source :: string
@@ -62,7 +64,7 @@ return function(t: any)
 				end
 			end
 		end
-		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes" } do
+		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes", "touchControls" } do
 			t.ok(StarterGui.Settings:FindFirstChild(`Row_{key}`, true), `ajuste {key} sem linha`)
 		end
 		local tr = StarterGui:FindFirstChild("Transition")

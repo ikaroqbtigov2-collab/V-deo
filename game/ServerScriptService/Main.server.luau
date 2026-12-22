@@ -4,7 +4,7 @@
 --   2. data validation  (bad data is reported loudly at boot)
 --   3. ProfileService   (profiles load as players join)
 --   4. LobbyService     (telão, podiums, scoreboard), ShopService (loja / inventário)
---   5. DummyService     (training dummies)
+--   5. DummyService     (training dummies), CombatService (fights), CharacterService (R6 bodies)
 --   6. City services    (lighting, traffic, news, destruction, rescue: hook MatchService phases)
 --   7. MatchService     (round loop; spawns players once their profile is ready)
 
@@ -59,6 +59,8 @@ local order = {
 	"LobbyService",
 	"ShopService",
 	"DummyService",
+	"CombatService",
+	"CharacterService",
 	"LightingService",
 	"TrafficService",
 	"NewsService",
@@ -73,3 +75,16 @@ for _, name in order do
 		warn(`[Main] {name} failed to start: {err}`)
 	end
 end
+
+-- Combat talks to the match, the city and the news through hooks (no require cycle).
+local MatchService = require(Services:WaitForChild("MatchService")) :: any
+local DestructionService = require(Services:WaitForChild("DestructionService")) :: any
+local NewsService = require(Services:WaitForChild("NewsService")) :: any
+require(Services:WaitForChild("CombatService")).setHooks({
+	phase = MatchService.getPhase,
+	reportHit = MatchService.reportHit,
+	impact = DestructionService.impact,
+	news = function(pos: Vector3)
+		NewsService.report("Fight", pos)
+	end,
+})

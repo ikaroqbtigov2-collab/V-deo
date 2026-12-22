@@ -14,6 +14,7 @@ ProfileSchema.SETTINGS = {
 	cameraShake = { kind = "number", min = 0, max = 1 },
 	sensitivity = { kind = "number", min = 0.2, max = 3 },
 	reduceFlashes = { kind = "boolean" },
+	touchControls = { kind = "enum", values = { "Auto", "On", "Off" } },
 } :: { [string]: SettingSpec }
 
 local function defaultSettings()
@@ -24,6 +25,7 @@ local function defaultSettings()
 		cameraShake = 1,
 		sensitivity = 1,
 		reduceFlashes = false,
+		touchControls = "Auto",
 	}
 end
 

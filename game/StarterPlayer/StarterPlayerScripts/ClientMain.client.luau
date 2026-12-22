@@ -1,6 +1,7 @@
 --!strict
 -- Client entry point. Start order: HudController (owns the HUD), ShopController + SettingsController
--- (menus), TrainController (lobby train + boarding shot), SpectateController, then the
+-- (menus), TrainController (lobby train + boarding shot), SpectateController, the fight
+-- (TouchController = phone controls, FlightController, CombatController = input + poses), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController.
 -- Then tells the server the client is ready so it can send the profile snapshot.
@@ -16,6 +17,9 @@ for _, name in {
 	"SettingsController",
 	"TrainController",
 	"SpectateController",
+	"TouchController",
+	"FlightController",
+	"CombatController",
 	"CityHudController",
 	"NightController",
 	"TrafficController",

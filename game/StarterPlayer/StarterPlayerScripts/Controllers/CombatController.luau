@@ -1,0 +1,539 @@
+--!strict
+-- The player's side of the fight: reads input, shows the result at once (pose, lunge, dash move)
+-- and asks the server, which decides. Also plays what the server reports for everyone (swings,
+-- hits, abilities, dashes), applies knock-backs sent to this player, and runs the pose engine
+-- (RigAnimator) for every character nearby.
+--
+-- Keys: M1 = left mouse (or gamepad R2 / Golpe), F = block (L2 / Bloquear), Ctrl = dash
+-- (B / Esquivar), Q E R G = abilities (X, Y, R1, L1). Hold jump on the 4th M1 for an uppercut;
+-- the 4th M1 in the air slams down. On touch devices the screen tap is not an attack: only the
+-- Golpe button is.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Combat = Shared:WaitForChild("Combat")
+local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
+local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
+local CombatRules = require(Combat:WaitForChild("CombatRules"))
+local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
+local Poses = require(Combat:WaitForChild("Poses"))
+local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
+local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
+local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
+local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+
+local FlightController = require(script.Parent:WaitForChild("FlightController"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
+local TouchController = require(script.Parent:WaitForChild("TouchController"))
+
+local M1 = CombatConfig.M1
+local DASH = CombatConfig.Dash
+local player = Players.LocalPlayer
+
+local CombatController = {}
+
+local remote: RemoteEvent
+local predicted = CombatRules.newState() -- local mirror for timing only
+local drive: { vel: Vector3, untilT: number, keepY: boolean }? = nil
+local ragdollUntil = 0
+local blindFx: ColorCorrectionEffect? = nil
+local bubbles: { [Model]: Part } = {}
+
+local function serverNow(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function me(): (Model?, Humanoid?, BasePart?)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if humanoid and humanoid.Health <= 0 then
+		return nil, nil, nil
+	end
+	return character, humanoid, root
+end
+
+local function myStunned(character: Model): boolean
+	return (character:GetAttribute("StunUntil") or 0) > serverNow()
+end
+
+local function myDef(): any
+	local id = player:GetAttribute("CharacterId")
+	local team = player:GetAttribute("Team")
+	if player:GetAttribute("InMatch") and team == "Variant" then
+		return VariantData[id]
+	elseif player:GetAttribute("InMatch") and team == "Hero" then
+		return HeroData[id]
+	end
+	return HeroData[player:GetAttribute("EquippedHero") or "Rookie"]
+end
+
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 1e-3 then f.Unit else Vector3.new(0, 0, -1)
+end
+
+local function moveVector(humanoid: Humanoid): Vector3
+	return if TouchController.isActive() then TouchController.moveVector() else humanoid.MoveDirection
+end
+
+-- Moves the own character for a short time (lunges, dashes). The humanoid keeps running.
+local function push(vel: Vector3, seconds: number, keepY: boolean)
+	drive = { vel = vel, untilT = os.clock() + seconds, keepY = keepY }
+end
+
+local function characterOf(part: Instance): Model?
+	local model = part:FindFirstAncestorOfClass("Model")
+	while model and model:FindFirstChildOfClass("Humanoid") == nil do
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return model
+end
+
+-- Others in front of us, for aim assist and as hit candidates for the server.
+local function targetsInFront(character: Model, root: BasePart, range: number): { Model }
+	local look = flat(root.CFrame.LookVector)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local cf = CFrame.lookAt(root.Position + look * (range / 2 + 0.5), root.Position + look * 10)
+	local out, seen = {}, {}
+	for _, part in Workspace:GetPartBoundsInBox(cf, Vector3.new(M1.width, M1.height, range + 1), params) do
+		local model = characterOf(part)
+		if model and not seen[model] then
+			local h = model:FindFirstChildOfClass("Humanoid")
+			if h and h.Health > 0 then
+				seen[model] = true
+				table.insert(out, model)
+			end
+		end
+	end
+	return out
+end
+
+-- Turn towards the closest target in a cone so combos stick.
+local function aimAssist(character: Model, root: BasePart)
+	local best, bestDist = nil, M1.aimAssistRange
+	local look = flat(root.CFrame.LookVector)
+	for _, model in Workspace:GetChildren() do
+		if model ~= character and model:IsA("Model") then
+			local other = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local h = model:FindFirstChildOfClass("Humanoid")
+			if other and h and h.Health > 0 then
+				local d = other.Position - root.Position
+				local dist = d.Magnitude
+				if dist < bestDist and flat(d):Dot(look) >= M1.aimAssistCone then
+					best, bestDist = other, dist
+				end
+			end
+		end
+	end
+	local lobby = Workspace:FindFirstChild("Lobby")
+	local dummies = lobby and lobby:FindFirstChild("Dummies", true)
+	if dummies then
+		for _, model in dummies:GetChildren() do
+			local other = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if other then
+				local d = other.Position - root.Position
+				if d.Magnitude < bestDist and flat(d):Dot(look) >= M1.aimAssistCone then
+					best, bestDist = other, d.Magnitude
+				end
+			end
+		end
+	end
+	if best then
+		local p = root.Position
+		root.CFrame = CFrame.lookAt(p, Vector3.new(best.Position.X, p.Y, best.Position.Z))
+	end
+end
+
+-- Actions -----------------------------------------------------------------------------------------
+
+local function doM1()
+	local character, humanoid, root = me()
+	if character == nil or humanoid == nil or root == nil or myStunned(character) then
+		return
+	end
+	local step = CombatRules.m1(predicted, os.clock())
+	if step == nil then
+		return
+	end
+	local airborne = humanoid.FloorMaterial == Enum.Material.Air and not FlightController.isFlying()
+	local jumpHeld = UserInputService:IsKeyDown(Enum.KeyCode.Space) or TouchController.isHeld("Jump")
+	local mode = CombatRules.finisherMode(airborne, jumpHeld)
+	aimAssist(character, root)
+	local wind, pose = Poses.m1(step, mode)
+	RigAnimator.play(character, wind, pose, 0.07, M1.interval * 0.85)
+	push(flat(root.CFrame.LookVector) * M1.lunge, 0.12, true)
+	remote:FireServer("M1", targetsInFront(character, root, M1.range), jumpHeld, airborne)
+end
+
+local function setBlock(on: boolean)
+	local character = me()
+	if character == nil then
+		return
+	end
+	if on and (myStunned(character) or os.clock() < predicted.swingUntil) then
+		return
+	end
+	predicted.blocking = on
+	remote:FireServer("Block", on)
+end
+
+local function doDash()
+	local character, humanoid, root = me()
+	if character == nil or humanoid == nil or root == nil or myStunned(character) then
+		return
+	end
+	local t = os.clock()
+	if t < predicted.dashReadyAt then
+		return
+	end
+	predicted.dashReadyAt = t + DASH.cooldown
+	if FlightController.isFlying() then
+		FlightController.boost()
+		remote:FireServer("Dash", "F")
+		return
+	end
+	local localMove = root.CFrame:VectorToObjectSpace(moveVector(humanoid))
+	local dir = CombatRules.dashDirection(localMove)
+	local vec = CombatRules.dashVector(root.CFrame, dir)
+	local speed = if dir == "L" or dir == "R" then DASH.sideSpeed else DASH.speed
+	push(flat(vec) * speed, DASH.duration, true)
+	RigAnimator.play(character, nil, `Dash{dir}`, 0, DASH.duration + 0.05)
+	CombatVfx.streak(root.Position, root.Position + flat(vec) * speed * DASH.duration, Color3.fromRGB(226, 222, 212))
+	remote:FireServer("Dash", dir)
+end
+
+local function doAbility(slot: string)
+	local character, humanoid, root = me()
+	if character == nil or humanoid == nil or root == nil or myStunned(character) or predicted.blocking then
+		return
+	end
+	local def = myDef()
+	local ability = def and def.abilities[slot]
+	if ability == nil then
+		return
+	end
+	if slot == "G" then
+		if not player:GetAttribute("InMatch") or (player:GetAttribute("Charge") or 0) < 1 then
+			return
+		end
+	else
+		local readyAt = player:GetAttribute(`Cooldown_{slot}`)
+		if type(readyAt) == "number" and readyAt > serverNow() then
+			return
+		end
+	end
+	local spec = AbilityKit.get(ability, slot)
+	local camera = Workspace.CurrentCamera
+	local aim = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
+	if spec.kind ~= "projectile" and not (spec.kind == "dash" and spec.dir == "look") then
+		aim = flat(aim)
+	end
+	if spec.kind == "dash" or spec.kind == "pull" or spec.kind == "projectile" or spec.kind == "area" then
+		local p = root.Position
+		local f = flat(aim)
+		root.CFrame = CFrame.lookAt(p, p + f)
+	end
+	local wind, pose = Poses.ability(spec.pose or "Point")
+	local windup = spec.windup or 0.1
+	RigAnimator.play(character, wind, pose, windup, math.max(0.3, math.min(spec.duration or 0.35, 0.9)))
+	if spec.kind == "dash" and not spec.blink then
+		local dirVec = if spec.dir == "up" then (flat(aim) * 0.45 + Vector3.yAxis).Unit elseif spec.dir == "look" then aim else flat(aim)
+		task.delay(windup, function()
+			push(dirVec * (spec.speed or 80), spec.duration or 0.3, spec.dir == "forward")
+		end)
+	end
+	remote:FireServer("Ability", slot, aim)
+end
+
+-- Server reports -----------------------------------------------------------------------------------
+
+local function onFx(kind: string, p: any)
+	if type(p) ~= "table" then
+		return
+	end
+	local character = player.Character
+	if kind == "Swing" then
+		if p.who ~= character and typeof(p.who) == "Instance" then
+			local wind, pose = Poses.m1(p.step or 1, p.mode)
+			RigAnimator.play(p.who, wind, pose, 0.07, M1.interval * 0.85)
+		end
+	elseif kind == "Hit" then
+		local pos = if typeof(p.pos) == "Vector3" then p.pos else nil
+		local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
+		if pos then
+			if p.dodged then
+				CombatVfx.streak(pos, pos + Vector3.new(0, 2, 0), Color3.fromRGB(150, 186, 226))
+			elseif p.blocked then
+				CombatVfx.burst(pos, Color3.fromRGB(150, 186, 226), false)
+			else
+				CombatVfx.burst(pos, color, p.heavy or p.broke)
+				if p.heavy or p.broke then
+					CombatVfx.ring(pos - Vector3.new(0, 2.5, 0), if p.broke then 7 else 5, color)
+				end
+			end
+		end
+		if typeof(p.victim) == "Instance" and p.victim:IsA("Model") then
+			if not p.dodged and not p.blocked then
+				CombatVfx.flash(p.victim)
+			end
+			if p.broke then
+				RigAnimator.play(p.victim, nil, "GuardBroken", 0, CombatConfig.Block.breakStun)
+			end
+		end
+		local involved = p.victim == character or p.attacker == character
+		if involved and not p.dodged then
+			for _, who in { p.victim, p.attacker } do
+				if typeof(who) == "Instance" and who:IsA("Model") then
+					RigAnimator.freeze(who, CombatConfig.HitStop * (if p.heavy then 1.6 else 1))
+				end
+			end
+			local shake = if p.heavy or p.broke then CombatConfig.Shake.heavy else CombatConfig.Shake.light
+			CombatVfx.shake(if p.victim == character then shake else shake * 0.6)
+		end
+	elseif kind == "Ability" then
+		local who = p.who
+		if typeof(who) ~= "Instance" or not who:IsA("Model") then
+			return
+		end
+		local root = who:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
+		if who ~= character and not p.echo then
+			local wind, pose = Poses.ability(p.pose or "Point")
+			RigAnimator.play(who, wind, pose, p.windup or 0.1, math.max(0.3, math.min(p.duration or 0.35, 0.9)))
+		end
+		if root and (p.kind == "area" or p.kind == "status" or p.kind == "shield") then
+			task.delay(if p.echo then 0 else (p.windup or 0.1), function()
+				local at = if typeof(p.pos) == "Vector3" then p.pos else root.Position
+				CombatVfx.ring(at - Vector3.new(0, 2.6, 0), if type(p.radius) == "number" then p.radius else 6, color, 0.45)
+			end)
+		end
+	elseif kind == "Impact" then
+		if typeof(p.pos) == "Vector3" then
+			local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
+			CombatVfx.burst(p.pos, color, (p.size or 0) > 3)
+			if (p.size or 0) > 3 then
+				CombatVfx.ring(p.pos, p.size, color)
+			end
+		end
+	elseif kind == "Dash" then
+		if p.who ~= character and typeof(p.who) == "Instance" and type(p.dir) == "string" then
+			RigAnimator.play(p.who, nil, `Dash{p.dir}`, 0, DASH.duration + 0.05)
+		end
+	elseif kind == "Knock" then
+		local _, humanoid, root = me()
+		if humanoid and root and typeof(p.vel) == "Vector3" then
+			if FlightController.isFlying() and p.vel.Magnitude > 40 then
+				FlightController.stop()
+			end
+			drive = nil
+			root.AssemblyLinearVelocity = p.vel
+			if p.ragdoll then
+				ragdollUntil = os.clock() + CombatConfig.Knock.ragdollSeconds
+				humanoid.PlatformStand = true
+			end
+		end
+	end
+end
+
+-- Per frame: own movement drive, ragdoll end, pose engine, shields, fades, blindness -------------------
+
+local function trackAll()
+	for _, model in Workspace:GetChildren() do
+		if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
+			RigAnimator.track(model)
+		end
+	end
+	local lobby = Workspace:FindFirstChild("Lobby")
+	local dummies = lobby and lobby:FindFirstChild("Dummies", true)
+	if dummies then
+		for _, model in dummies:GetChildren() do
+			if model:IsA("Model") then
+				RigAnimator.track(model)
+			end
+		end
+	end
+end
+
+local function updateStatusVisuals(t: number)
+	for model in RigAnimator.tracked() do
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local shielded = (model:GetAttribute("ShieldUntil") or 0) > t
+		local bubble = bubbles[model]
+		if shielded and root then
+			if bubble == nil then
+				local torso = model:FindFirstChild("Torso") :: BasePart?
+				local b = Instance.new("Part")
+				b.Shape = Enum.PartType.Ball
+				b.Size = Vector3.one * 7
+				b.Material = Enum.Material.SmoothPlastic
+				b.Color = if torso then torso.Color:Lerp(Color3.new(1, 1, 1), 0.5) else Color3.new(1, 1, 1)
+				b.Transparency = 0.82
+				b.Anchored = true
+				b.CanCollide = false
+				b.CanQuery = false
+				b.CanTouch = false
+				b.CastShadow = false
+				b.Parent = Workspace.CurrentCamera
+				bubbles[model] = b
+				bubble = b
+			end
+			(bubble :: Part).CFrame = root.CFrame
+		elseif bubble then
+			bubble:Destroy()
+			bubbles[model] = nil
+		end
+		local fadeUntil = model:GetAttribute("FadeUntil") or 0
+		local fade = if fadeUntil > t then (model:GetAttribute("Fade") or 0.6) else 0
+		if model == player.Character and fade > 0 then
+			fade = math.min(fade, 0.5) -- you still see yourself
+		end
+		if model:GetAttribute("_fade") ~= fade then
+			model:SetAttribute("_fade", fade)
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+					part.LocalTransparencyModifier = fade
+				end
+			end
+		end
+	end
+	for model, bubble in bubbles do
+		if model.Parent == nil then
+			bubble:Destroy()
+			bubbles[model] = nil
+		end
+	end
+	local character = player.Character
+	local blind = character ~= nil and (character:GetAttribute("BlindUntil") or 0) > t
+	if blind and blindFx == nil then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "Blind"
+		cc.Brightness = -0.32
+		cc.Saturation = -0.7
+		cc.Contrast = 0.1
+		cc.Parent = Workspace.CurrentCamera
+		blindFx = cc
+	elseif not blind and blindFx then
+		blindFx:Destroy()
+		blindFx = nil
+	end
+end
+
+local function onRender(dt: number)
+	local camera = Workspace.CurrentCamera
+	RigAnimator.step(dt, if camera then camera.CFrame.Position else Vector3.zero)
+	CombatVfx.applyShake(dt)
+end
+
+local lastTrack = 0
+local function onHeartbeat()
+	local t = os.clock()
+	local _, humanoid, root = me()
+	if drive and root then
+		if t < drive.untilT then
+			local v = drive.vel
+			if drive.keepY then
+				v = Vector3.new(v.X, root.AssemblyLinearVelocity.Y, v.Z)
+			end
+			root.AssemblyLinearVelocity = v
+		else
+			drive = nil
+		end
+	end
+	if humanoid and ragdollUntil > 0 and t >= ragdollUntil then
+		ragdollUntil = 0
+		humanoid.PlatformStand = false
+		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
+	if t - lastTrack > 0.5 then
+		lastTrack = t
+		trackAll()
+	end
+	updateStatusVisuals(serverNow())
+end
+
+-- Input --------------------------------------------------------------------------------------------
+
+local KEY_ABILITY = {
+	[Enum.KeyCode.Q] = "Q",
+	[Enum.KeyCode.E] = "E",
+	[Enum.KeyCode.R] = "R",
+	[Enum.KeyCode.G] = "G",
+	[Enum.KeyCode.ButtonX] = "Q",
+	[Enum.KeyCode.ButtonY] = "E",
+	[Enum.KeyCode.ButtonR1] = "R",
+	[Enum.KeyCode.ButtonL1] = "G",
+}
+
+local function onInputBegan(input: InputObject, processed: boolean)
+	if processed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if not TouchController.isActive() then
+			doM1()
+		end
+		return
+	end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.ButtonR2 then
+		doM1()
+	elseif key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonL2 then
+		setBlock(true)
+	elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.RightControl or key == Enum.KeyCode.ButtonB then
+		doDash()
+	elseif KEY_ABILITY[key] then
+		doAbility(KEY_ABILITY[key])
+	end
+end
+
+local function onInputEnded(input: InputObject)
+	local key = input.KeyCode
+	if key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonL2 then
+		setBlock(false)
+	end
+end
+
+local function onTouchAction(name: string, down: boolean)
+	if name == "M1" and down then
+		doM1()
+	elseif name == "Block" then
+		setBlock(down)
+	elseif name == "Dash" and down then
+		doDash()
+	elseif (name == "Q" or name == "E" or name == "R" or name == "G") and down then
+		doAbility(name)
+	end
+end
+
+function CombatController.start()
+	remote = Net.get("Combat")
+	Net.get("CombatFx").OnClientEvent:Connect(onFx)
+	UserInputService.InputBegan:Connect(onInputBegan)
+	UserInputService.InputEnded:Connect(onInputEnded)
+	TouchController.action:Connect(onTouchAction)
+	-- after the camera has moved, so the shake is not undone
+	RunService:BindToRenderStep("CombatPoses", Enum.RenderPriority.Camera.Value + 1, onRender)
+	RunService.Heartbeat:Connect(onHeartbeat)
+	CombatVfx.setOptions({ reduceFlashes = SettingsController.get("reduceFlashes"), cameraShake = SettingsController.get("cameraShake") })
+	SettingsController.changed:Connect(function(key: string, value: any)
+		if key == "reduceFlashes" or key == "cameraShake" then
+			CombatVfx.setOptions({ [key] = value })
+		end
+	end)
+	player.CharacterAdded:Connect(function()
+		predicted = CombatRules.newState()
+		drive = nil
+		ragdollUntil = 0
+	end)
+	trackAll()
+end
+
+return CombatController

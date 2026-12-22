@@ -1,0 +1,280 @@
+--!strict
+-- Pure combat rules: combo timing, blocking and guard, dodges, charge, speed, dash direction,
+-- flight speed curve and double taps. No instances, no clock: callers pass `now`. The server uses
+-- these to decide; the client uses the same functions to predict, so both agree.
+
+local CombatConfig = require(script.Parent.CombatConfig)
+
+local M1 = CombatConfig.M1
+local BLOCK = CombatConfig.Block
+local FLY = CombatConfig.Fly
+
+local CombatRules = {}
+
+export type State = {
+	combo: number, -- last M1 step used (0 = none)
+	lastSwing: number,
+	nextSwingAt: number,
+	swingUntil: number, -- slower walk while swinging
+	stunUntil: number,
+	busyUntil: number, -- an ability or a dash is playing
+	blocking: boolean,
+	guard: number,
+	lastGuardHit: number,
+	dashReadyAt: number,
+	iframeUntil: number,
+	cooldowns: { [string]: number }, -- slot -> time ready
+	charge: number, -- 0..1
+	shieldUntil: number,
+	shieldReduction: number,
+	counterUntil: number,
+	counterStun: number,
+	damageMult: number,
+	damageMultUntil: number,
+	speedMult: number,
+	speedMultUntil: number,
+	slowMult: number,
+	slowUntil: number,
+}
+
+function CombatRules.newState(): State
+	return {
+		combo = 0,
+		lastSwing = -math.huge,
+		nextSwingAt = 0,
+		swingUntil = 0,
+		stunUntil = 0,
+		busyUntil = 0,
+		blocking = false,
+		guard = BLOCK.guard,
+		lastGuardHit = -math.huge,
+		dashReadyAt = 0,
+		iframeUntil = 0,
+		cooldowns = {},
+		charge = 0,
+		shieldUntil = 0,
+		shieldReduction = 0,
+		counterUntil = 0,
+		counterStun = 0,
+		damageMult = 1,
+		damageMultUntil = 0,
+		speedMult = 1,
+		speedMultUntil = 0,
+		slowMult = 1,
+		slowUntil = 0,
+	}
+end
+
+function CombatRules.stunned(s: State, now: number): boolean
+	return now < s.stunUntil
+end
+
+-- Free to start a swing, a dash or an ability.
+function CombatRules.canAct(s: State, now: number): boolean
+	return now >= s.stunUntil and now >= s.busyUntil
+end
+
+-- Asks for the next M1. Returns the combo step (1..steps) and updates the state, or nil.
+-- `slack` lets the server accept a request that arrives a little early (network jitter).
+function CombatRules.m1(s: State, now: number, slack: number?): number?
+	if not CombatRules.canAct(s, now) or s.blocking or now < s.nextSwingAt - (slack or 0) then
+		return nil
+	end
+	local step = if now - s.lastSwing > M1.chainWindow or s.combo >= M1.steps then 1 else s.combo + 1
+	s.combo = step
+	s.lastSwing = now
+	s.swingUntil = now + M1.interval
+	s.nextSwingAt = now + M1.interval + (if step == M1.steps then M1.endLag else 0)
+	return step
+end
+
+-- What a finisher (step 4) does: "knock" on the ground, "uppercut" with jump held, "slam" in the air.
+function CombatRules.finisherMode(airborne: boolean, jumpHeld: boolean): string
+	if airborne then
+		return "slam"
+	elseif jumpHeld then
+		return "uppercut"
+	end
+	return "knock"
+end
+
+-- Velocity given to the victim of an M1 step. `look` = attacker's flat look direction.
+function CombatRules.m1Knock(step: number, mode: string, look: Vector3): Vector3
+	if step < M1.steps then
+		return look * M1.push
+	elseif mode == "uppercut" then
+		return look * 8 + Vector3.new(0, M1.uppercutLift, 0)
+	elseif mode == "slam" then
+		return look * 18 - Vector3.new(0, M1.slamDown, 0)
+	end
+	return look * M1.finisherKnock + Vector3.new(0, M1.finisherLift, 0)
+end
+
+function CombatRules.setBlocking(s: State, on: boolean, now: number): boolean
+	if on and (not CombatRules.canAct(s, now) or now < s.swingUntil) then
+		return false
+	end
+	s.blocking = on
+	return true
+end
+
+-- Guard comes back slowly once you stop being hit.
+function CombatRules.regenGuard(s: State, now: number, dt: number)
+	if now - s.lastGuardHit >= BLOCK.regenDelay then
+		s.guard = math.min(BLOCK.guard, s.guard + BLOCK.regenPerSecond * dt)
+	end
+end
+
+export type HitInput = {
+	amount: number,
+	stun: number,
+	guardCost: number, -- 1 for an M1, 2 for an ability
+	fromFront: boolean, -- the attacker is in front of the victim
+	unblockable: boolean?,
+}
+
+export type HitResult = {
+	damage: number,
+	stun: number,
+	blocked: boolean,
+	guardBroken: boolean,
+	dodged: boolean,
+	countered: boolean,
+}
+
+-- Decides what a hit does to `s` (the victim) and applies the state changes.
+function CombatRules.resolveHit(s: State, now: number, hit: HitInput): HitResult
+	local result = { damage = 0, stun = 0, blocked = false, guardBroken = false, dodged = false, countered = false }
+	if now < s.iframeUntil then
+		result.dodged = true
+		return result
+	end
+	if now < s.counterUntil then
+		result.countered = true
+		s.counterUntil = 0
+		return result
+	end
+	local amount = hit.amount
+	if now < s.shieldUntil then
+		amount *= 1 - s.shieldReduction
+	end
+	if s.blocking and hit.fromFront and not hit.unblockable then
+		s.guard -= hit.guardCost
+		s.lastGuardHit = now
+		if s.guard <= 0 then
+			s.blocking = false
+			s.guard = BLOCK.guard
+			result.guardBroken = true
+			result.stun = BLOCK.breakStun
+			s.stunUntil = math.max(s.stunUntil, now + BLOCK.breakStun)
+			result.damage = amount * (1 - BLOCK.reduction)
+			return result
+		end
+		result.blocked = true
+		result.damage = amount * (1 - BLOCK.reduction)
+		return result
+	end
+	result.damage = amount
+	result.stun = hit.stun
+	if hit.stun > 0 then
+		s.stunUntil = math.max(s.stunUntil, now + hit.stun)
+		s.blocking = false
+		s.busyUntil = math.min(s.busyUntil, now) -- a hit cancels what you were doing
+	end
+	return result
+end
+
+function CombatRules.addCharge(s: State, amount: number): number
+	s.charge = math.clamp(s.charge + amount, 0, 1)
+	return s.charge
+end
+
+function CombatRules.outgoingMult(s: State, now: number): number
+	return if now < s.damageMultUntil then s.damageMult else 1
+end
+
+-- Walk speed for this moment.
+function CombatRules.speed(base: number, s: State, now: number): number
+	local mult = 1
+	if now < s.stunUntil then
+		mult *= CombatConfig.Speed.stunMult
+	elseif s.blocking then
+		mult *= CombatConfig.Speed.blockMult
+	elseif now < s.swingUntil then
+		mult *= CombatConfig.Speed.attackMult
+	end
+	if now < s.speedMultUntil then
+		mult *= s.speedMult
+	end
+	if now < s.slowUntil then
+		mult *= s.slowMult
+	end
+	return base * mult
+end
+
+function CombatRules.cooldownReady(s: State, slot: string, now: number): boolean
+	return now >= (s.cooldowns[slot] or 0)
+end
+
+-- Which dash a move direction asks for, in the character's own space (-z = forward).
+function CombatRules.dashDirection(localMove: Vector3): string
+	if localMove.Magnitude < 0.2 then
+		return "F"
+	end
+	if math.abs(localMove.X) > math.abs(localMove.Z) then
+		return if localMove.X > 0 then "R" else "L"
+	end
+	return if localMove.Z > 0 then "B" else "F"
+end
+
+-- Unit vector of a dash in world space for a root CFrame.
+function CombatRules.dashVector(rootCFrame: CFrame, dir: string): Vector3
+	if dir == "B" then
+		return -rootCFrame.LookVector
+	elseif dir == "L" then
+		return -rootCFrame.RightVector
+	elseif dir == "R" then
+		return rootCFrame.RightVector
+	end
+	return rootCFrame.LookVector
+end
+
+-- Flight speed: cruise, plus the build-up from flying forward without stopping, plus the start
+-- boost that fades. `sinceBoost` = seconds since the last boost, `forwardFor` = seconds of
+-- uninterrupted forward flight.
+function CombatRules.flightSpeed(sinceBoost: number, forwardFor: number): number
+	local build = math.clamp(forwardFor / FLY.buildUpSeconds, 0, 1)
+	local cruise = FLY.cruise + (FLY.cruiseMax - FLY.cruise) * build
+	return cruise + FLY.boost * math.exp(-math.max(sinceBoost, 0) / FLY.boostDecay)
+end
+
+-- Two presses close enough count as a double tap.
+function CombatRules.isDoubleTap(lastPress: number, now: number): boolean
+	local gap = now - lastPress
+	return gap > 0.04 and gap <= FLY.doubleTapWindow
+end
+
+-- Is `targetPos` in front of a character at `pos` looking at `look`?
+function CombatRules.inFront(pos: Vector3, look: Vector3, targetPos: Vector3, minDot: number): boolean
+	local d = targetPos - pos
+	local flat = Vector3.new(d.X, 0, d.Z)
+	if flat.Magnitude < 0.5 then
+		return true
+	end
+	local l = Vector3.new(look.X, 0, look.Z)
+	if l.Magnitude < 1e-3 then
+		return true
+	end
+	return flat.Unit:Dot(l.Unit) >= minDot
+end
+
+-- Server check for a client hit candidate: close enough (with latency tolerance) and not behind.
+function CombatRules.validMeleeTarget(attackerPos: Vector3, look: Vector3, targetPos: Vector3, reach: number): boolean
+	local dist = (targetPos - attackerPos).Magnitude
+	if dist > reach + M1.tolerance then
+		return false
+	end
+	return CombatRules.inFront(attackerPos, look, targetPos, -0.35)
+end
+
+return CombatRules

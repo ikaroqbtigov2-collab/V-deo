@@ -15,6 +15,8 @@ Net.Remotes = {
 	CityEvent = "S2C", -- (kind: "Breaks" | "Panic" | "Reset", payload: table)
 	ShopAction = "C2S", -- (action: "Sync" | "Buy" | "Equip", kind: "Hero" | "Skin" | "SkinDefault", id: string)
 	ShopState = "S2C", -- (snapshot: table, result: { ok: boolean, text: string }?)
+	Combat = "C2S", -- (action: "M1" | "Block" | "Dash" | "Ability" | "Fly", ...) CombatService validates
+	CombatFx = "S2C", -- (kind: "Swing" | "Hit" | "Ability" | "Dash" | "Fly" | "Knock" | "Impact", payload)
 }
 
 local FOLDER_NAME = "Remotes"
