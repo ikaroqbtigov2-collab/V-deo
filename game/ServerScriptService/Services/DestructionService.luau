@@ -651,10 +651,10 @@ local function sendFire(b: Building, flames: boolean)
 end
 
 -- The building is critical: it smokes from its wounds, and may catch fire.
-local function critical(b: Building)
+local function critical(b: Building, always: boolean?)
 	b.state = "Critical"
 	b.fires = table.clone(b.hits)
-	local flames = burning < BLD.MaxFires and rng:NextNumber() < BLD.FireChance
+	local flames = burning < BLD.MaxFires and (always or rng:NextNumber() < BLD.FireChance)
 	if flames then
 		b.state = "Burning"
 		burning += 1
@@ -969,6 +969,31 @@ function DestructionService.uproot(model: Model, target: Vector3, seconds: numbe
 	end
 	DestructionService.panic(target, 140)
 	return colors
+end
+
+-- Test menu: brings a whole building down, or sets it on fire. False = it cannot (already down, too many fires).
+function DestructionService.demolish(model: Model, by: Player?): boolean
+	local b = buildings[model]
+	if b == nil or b.state == "Fallen" or resetting then
+		return false
+	end
+	b.by = by
+	collapse(b, 1)
+	return true
+end
+
+function DestructionService.ignite(model: Model, by: Player?): boolean
+	local b = buildings[model]
+	if b == nil or b.state == "Fallen" or b.state == "Burning" or resetting or burning >= BLD.MaxFires then
+		return false
+	end
+	b.by = by
+	local size = b.max - b.min
+	for _ = 1, 3 do -- where it starts, low on the walls
+		table.insert(b.hits, Vector3.new(b.min.X + size.X * rng:NextNumber(), b.min.Y + rng:NextNumber(4, 14), if rng:NextNumber() < 0.5 then b.min.Z else b.max.Z))
+	end
+	critical(b, true)
+	return b.state == "Burning"
 end
 
 -- Leaves a heap of rubble on the ground; it goes with the next reset.

@@ -7,7 +7,7 @@
 -- CombatController = input + poses, EmoteController = the wheel + its music), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
--- Last, DebugController: the admin's test menu (nothing happens for anyone else).
+-- Last, DebugController: the test menu (nothing happens for whoever the server does not let in).
 -- Then tells the server the client is ready so it can send the profile snapshot.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

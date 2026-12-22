@@ -17,8 +17,8 @@ Net.Remotes = {
 	ShopState = "S2C", -- (snapshot: table, result: { ok: boolean, text: string }?)
 	Combat = "C2S", -- (action: "M1" | "Block" | "Dash" | "Ability" | "Fly", ...) CombatService validates
 	Emote = "C2S", -- (action: "Play" | "Stop", id: string?) EmoteService validates
-	Debug = "C2S", -- (action, ...) the admin's test menu; DebugService drops anyone else
-	DebugState = "S2C", -- (snapshot: table, text: string?) sent to admins only
+	Debug = "C2S", -- (action, ...) the test menu; DebugService drops whoever AdminRules does not let in
+	DebugState = "S2C", -- (snapshot: table, text: string?) sent to whoever may use the menu
 	CombatFx = "S2C", -- (kind: "Swing" | "Hit" | "Ability" | "Dash" | "Fly" | "Knock" | "Impact", payload)
 }
 

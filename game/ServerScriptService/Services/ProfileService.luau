@@ -185,6 +185,20 @@ function ProfileService.onLoaded(callback: (Player) -> ()): RBXScriptConnection
 	return loadedEvent.Event:Connect(callback)
 end
 
+-- Test menu: credits, purchases and what is equipped go back to a new player's. Settings and statistics stay.
+function ProfileService.startOver(player: Player): boolean
+	local profile = ProfileService.get(player)
+	if profile == nil then
+		return false
+	end
+	local new = migrate(nil)
+	for _, key in { "credits", "ownedHeroes", "ownedSkins", "equippedHero", "equippedSkins", "ownedEmotes", "emoteWheel" } do
+		profile[key] = new[key]
+	end
+	ProfileService.refresh(player)
+	return true
+end
+
 -- Call after changing credits or equipment so clients see it.
 function ProfileService.refresh(player: Player)
 	publishAttributes(player)

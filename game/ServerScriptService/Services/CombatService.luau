@@ -107,7 +107,7 @@ export type Combatant = {
 local combatants: { [Model]: Combatant } = {}
 local byPlayer: { [Player]: Combatant } = {}
 -- Test menu only (DebugService), by seat; cleared at the end of every match.
-export type Cheats = { immortal: boolean?, free: boolean? } -- free: no cooldown, full charge, no heat
+export type Cheats = { immortal: boolean?, free: boolean?, strong: boolean? } -- free: no cooldown, full charge, no heat; strong: one hit is enough
 local cheats: { [Instance]: Cheats } = {}
 local fx: RemoteEvent
 local combatLimiter = RateLimiter.new(CombatConfig.Rates.combat[1], CombatConfig.Rates.combat[2])
@@ -392,7 +392,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		return false
 	end
 	if r.damage > 0 then
-		hurt(v, r.damage)
+		hurt(v, if cheat(a, "strong") then math.max(r.damage, v.humanoid.MaxHealth) else r.damage)
 		CombatRules.addCharge(a.state, r.damage * CombatConfig.Charge.perDamageDealt)
 		CombatRules.addCharge(v.state, r.damage * CombatConfig.Charge.perDamageTaken)
 		publishCharge(a)

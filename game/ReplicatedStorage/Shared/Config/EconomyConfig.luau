@@ -19,6 +19,10 @@ local EconomyConfig = {
 
 	-- Safety cap for any single grant (catches bugs that would hand out huge sums).
 	MaxSingleGrant = 5000,
+
+	-- Test menu: the presents it may give and where they stop.
+	TestGifts = { 1000, 5000, 20000 },
+	MaxTestCredits = 1000000,
 }
 
 return EconomyConfig

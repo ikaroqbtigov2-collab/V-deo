@@ -1,6 +1,6 @@
 --!strict
--- Builds ReplicatedStorage.AdminMenu, the admin's test menu. DebugController clones it into the
--- PlayerGui only after the server answered as DebugService: nobody else ever has it on screen.
+-- Builds ReplicatedStorage.AdminMenu, the test menu. DebugController clones it into the
+-- PlayerGui only after the server answered as DebugService (AdminRules decides who).
 -- Same look as builders/menus.luau (Theme). A panel on the right, so the game stays visible while testing.
 -- The body scrolls; every button is at least 44 px. Run in edit mode; replaces the old one.
 
@@ -17,6 +17,8 @@ local shared = (ReplicatedStorage :: any).Shared
 local Theme = fresh(shared.Ui.Theme)
 local HeroData = fresh(shared.Config.HeroData)
 local VariantData = fresh(shared.Config.VariantData)
+local EconomyConfig = fresh(shared.Config.EconomyConfig)
+local Format = fresh(shared.Util.Format)
 local C = Theme.color
 local SZ = Theme.size
 local W = Theme.weight
@@ -153,6 +155,19 @@ local function row(names: { { string } }, h: number?): { TextButton }
 	return out
 end
 
+-- on/off rows: what it is on the left, its state on the right
+local function switches(list: { { string } })
+	for _, spec in list do
+		local b = button(body, spec[1], UDim2.fromOffset(PAD, y), UDim2.fromOffset(INNER, 44), spec[2])
+		local label = b:FindFirstChild("Label") :: TextLabel
+		label.TextXAlignment = LEFT
+		label.Position = UDim2.fromOffset(14, 0)
+		label.Size = UDim2.new(1, -110, 1, -Theme.lip)
+		text(b, "Value", "Desligado", UDim2.new(1, -96, 0, 0), UDim2.new(0, 82, 1, -Theme.lip), SZ.body, C.muted, Enum.TextXAlignment.Right, W.label)
+		y += 44 + GAP
+	end
+end
+
 -- every character, heroes first; the square in front is the team's line badge
 local people = {}
 for team, data in { Hero = HeroData, Variant = VariantData } do
@@ -193,7 +208,25 @@ end
 
 heading("Seu personagem")
 characters("Me")
-row({ { "Start", "Entrar sozinho na partida" } })
+row({ { "Door", "Entrar sozinho na partida" } })
+row({ { "Respawn", "Renascer" }, { "GoTo", "Ir até alguém" } })
+row({ { "StartNow", "Chamar o trem agora" } })
+row({ { "Stop", "Encerrar para todos" } })
+y += 12
+
+heading("Créditos e loja")
+text(body, "Balance", "", UDim2.fromOffset(PAD, y - 6), UDim2.fromOffset(INNER, 22), SZ.caption, C.muted, LEFT, W.body)
+y += 22
+local gifts = {}
+for _, amount in EconomyConfig.TestGifts do
+	table.insert(gifts, { `Give{amount}`, `+{Format.number(amount)}` })
+end
+for i, b in row(gifts) do
+	b:SetAttribute("Amount", EconomyConfig.TestGifts[i])
+end
+switches({ { "ShopFree", "Loja de graça" } })
+row({ { "Unlock", "Pegar tudo da loja" } })
+row({ { "StartOver", "Zerar créditos e compras" } })
 y += 12
 
 heading("Colocar um bot")
@@ -202,24 +235,24 @@ text(body, "BotCount", "Nenhum bot na partida", UDim2.fromOffset(PAD, y - 2), UD
 y += 26
 row({ { "Mode_Still", "Parados" }, { "Mode_Walk", "Andando" }, { "Mode_Fight", "Lutando" } })
 row({ { "Gather", "Trazer aqui" }, { "RemoveOne", "Tirar um" }, { "RemoveAll", "Tirar todos" } })
+switches({ { "BotsImmortal", "Bots não morrem" } })
 y += 12
 
 heading("Ajudas")
-for _, spec in { { "Immortal", "Vida infinita" }, { "Free", "Sem recarga, especial cheio" }, { "Endless", "Partida sem fim" } } do
-	local b = button(body, spec[1], UDim2.fromOffset(PAD, y), UDim2.fromOffset(INNER, 44), spec[2])
-	local label = b:FindFirstChild("Label") :: TextLabel
-	label.TextXAlignment = LEFT
-	label.Position = UDim2.fromOffset(14, 0)
-	label.Size = UDim2.new(1, -110, 1, -Theme.lip)
-	text(b, "Value", "Desligado", UDim2.new(1, -96, 0, 0), UDim2.new(0, 82, 1, -Theme.lip), SZ.body, C.muted, Enum.TextXAlignment.Right, W.label)
-	y += 44 + GAP
-end
+switches({
+	{ "Immortal", "Vida infinita" },
+	{ "Strong", "Um golpe derruba" },
+	{ "Free", "Sem recarga, especial cheio" },
+	{ "Endless", "Partida sem fim" },
+})
 row({ { "Heal", "Encher a vida" } })
 y += 12
 
 heading("Cidade")
 row({ { "Time_Day", "Dia" }, { "Time_Sunset", "Entardecer" }, { "Time_Night", "Noite" } })
-row({ { "Car", "Trazer um carro" }, { "Repair", "Consertar os prédios" } })
+row({ { "Car", "Trazer um carro" }, { "Civilian", "Chamar um civil" } })
+row({ { "Ignite", "Incendiar um prédio" }, { "Demolish", "Derrubar um prédio" } })
+row({ { "Repair", "Consertar os prédios" } })
 body.CanvasSize = UDim2.fromOffset(0, y + 8)
 
 gui.Parent = ReplicatedStorage

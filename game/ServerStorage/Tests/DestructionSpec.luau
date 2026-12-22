@@ -224,6 +224,30 @@ return function(t: any)
 		end)
 	end)
 
+	t.test("menu de teste: põe fogo, derruba inteiro, e o consertar traz de volta", function()
+		lab(function(D, model, sent, run)
+			local was = parts(model)
+			t.eq(D.ignite(model), true, "pega fogo")
+			t.eq(D.ignite(model), false, "já está queimando")
+			t.eq(count(sent, "Fire"), 1, "os jogadores veem o fogo")
+			t.eq(D.demolish(model), true, "cai")
+			t.eq(D.building(model).state, "Fallen", "inteiro")
+			t.eq(count(sent, "Collapse"), 1, "os jogadores veem a queda")
+			run(6)
+			t.eq(D.demolish(model), false, "já caiu")
+			D.resetAll()
+			local n = 0
+			for part in parts(model) do
+				n += if was[part] then 1 else 0
+			end
+			local all = 0
+			for _ in was do
+				all += 1
+			end
+			t.eq(n, all, "voltou inteiro")
+		end)
+	end)
+
 	t.test("fim da partida: a cidade volta igual, peça por peça", function()
 		lab(function(D, model, _, run)
 			local original = parts(model)

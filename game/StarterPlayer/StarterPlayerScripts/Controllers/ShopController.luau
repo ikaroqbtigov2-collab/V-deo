@@ -28,6 +28,7 @@ local ShopController = {}
 
 type Snapshot = {
 	credits: number,
+	free: boolean, -- the test menu's free shop
 	ownedHeroes: { [string]: boolean },
 	ownedSkins: { [string]: boolean },
 	equippedHero: string,
@@ -63,7 +64,7 @@ local KINDS: { [string]: { label: string, text: string } } = {
 local SLOT_KEYS = { "Q", "E", "R", "G" }
 
 local gui: ScreenGui
-local snapshot: Snapshot = { credits = 0, ownedHeroes = {}, ownedSkins = {}, equippedHero = "", equippedSkins = {}, ownedEmotes = {}, emoteWheel = {} }
+local snapshot: Snapshot = { credits = 0, free = false, ownedHeroes = {}, ownedSkins = {}, equippedHero = "", equippedSkins = {}, ownedEmotes = {}, emoteWheel = {} }
 local mode: "Shop" | "Inventory" = "Shop"
 local tab: "Hero" | "Variant" | "Emote" = "Hero"
 local view: "list" | "details" | "skins" = "list"
@@ -219,6 +220,9 @@ local function statusFor(def: any): (string, Color3, boolean)
 		end
 		return if mode == "Shop" then "Comprado" else "Equipar", C.text, false
 	end
+	if snapshot.free then
+		return "De graça", C.amber, false
+	end
 	return Format.number(def.price), if snapshot.credits >= def.price then C.amber else C.muted, true
 end
 
@@ -338,7 +342,7 @@ local function renderSkins(def: any)
 		elseif isHero(def.id) and not owned(def.id) then
 			status.Text, status.TextColor3 = `{Format.number(skin.price)}, precisa do herói`, C.muted
 		else
-			status.Text, status.TextColor3 = `{Format.number(skin.price)} créditos`, C.amber
+			status.Text, status.TextColor3 = if snapshot.free then "De graça" else `{Format.number(skin.price)} créditos`, C.amber
 		end
 		local stroke = card:FindFirstChild("Stroke") :: UIStroke
 		stroke.Transparency = if skin.id == selectedSkin then 0 else 1
@@ -357,6 +361,10 @@ local function renderSkins(def: any)
 end
 
 local function ask(what: string, title: string, price: number, onYes: () -> ())
+	if snapshot.free then
+		onYes() -- nothing to spend, nothing to confirm
+		return
+	end
 	(el("ConfirmWhat") :: TextLabel).Text = what;
 	(el("ConfirmTitle") :: TextLabel).Text = title;
 	(el("ConfirmPrice") :: TextLabel).Text = Format.number(price);
@@ -396,9 +404,9 @@ local function renderAction(def: any)
 		elseif skin and isHero(def.id) and not owned(def.id) then
 			label.Text, sub.Text, enabled = "Compre o herói antes", `Esta skin só vende para quem tem {def.name}`, false
 		elseif skin then
-			local short = skin.price - snapshot.credits
-			label.Text = `Comprar por {Format.number(skin.price)}`
-			sub.Text = if short > 0 then `Faltam {Format.number(short)} créditos` else `Você tem {Format.number(snapshot.credits)}`
+			local short = if snapshot.free then 0 else skin.price - snapshot.credits
+			label.Text = if snapshot.free then "Pegar de graça" else `Comprar por {Format.number(skin.price)}`
+			sub.Text = if snapshot.free then "Loja de graça ligada no menu de teste" elseif short > 0 then `Faltam {Format.number(short)} créditos` else `Você tem {Format.number(snapshot.credits)}`
 			enabled = short <= 0
 			onClick = function()
 				ask("Comprar skin", skin.name, skin.price, function()
@@ -408,9 +416,9 @@ local function renderAction(def: any)
 		end
 	elseif isHero(def.id) then
 		if not owned(def.id) then
-			local short = def.price - snapshot.credits
-			label.Text = `Comprar por {Format.number(def.price)}`
-			sub.Text = if short > 0 then `Faltam {Format.number(short)} créditos` else `Você tem {Format.number(snapshot.credits)}`
+			local short = if snapshot.free then 0 else def.price - snapshot.credits
+			label.Text = if snapshot.free then "Pegar de graça" else `Comprar por {Format.number(def.price)}`
+			sub.Text = if snapshot.free then "Loja de graça ligada no menu de teste" elseif short > 0 then `Faltam {Format.number(short)} créditos` else `Você tem {Format.number(snapshot.credits)}`
 			enabled = short <= 0
 			onClick = function()
 				ask("Comprar herói", def.name, def.price, function()
@@ -490,6 +498,7 @@ render = function()
 		cards.Position, cards.Size = UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1)
 		ShopEmotes.render(gui, {
 			credits = snapshot.credits,
+			free = snapshot.free,
 			owned = snapshot.ownedEmotes,
 			wheel = snapshot.emoteWheel,
 			onlyOwned = mode == "Inventory",
@@ -612,6 +621,7 @@ local function onState(data: any, result: any)
 	end
 	snapshot = {
 		credits = tonumber(data.credits) or 0,
+		free = data.free == true,
 		ownedHeroes = set(data.ownedHeroes),
 		ownedSkins = set(data.ownedSkins),
 		equippedHero = if type(data.equippedHero) == "string" then data.equippedHero else "",

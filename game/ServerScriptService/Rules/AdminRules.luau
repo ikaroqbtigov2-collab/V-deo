@@ -5,6 +5,10 @@
 
 local AdminRules = {}
 
+-- Beta: everyone who joins is a tester and has the menu. Set to false before the real launch: then only the
+-- list below has it.
+AdminRules.OpenToAll = true
+
 AdminRules.Names = { "igzfzlhdushccifxu" }
 AdminRules.UserIds = {} :: { number }
 
@@ -15,6 +19,10 @@ function AdminRules.isAdmin(who: any): boolean
 		return true
 	end
 	return table.find(AdminRules.Names, string.lower(who.Name)) ~= nil
+end
+
+function AdminRules.canUseMenu(who: any): boolean
+	return AdminRules.OpenToAll == true or AdminRules.isAdmin(who)
 end
 
 return AdminRules

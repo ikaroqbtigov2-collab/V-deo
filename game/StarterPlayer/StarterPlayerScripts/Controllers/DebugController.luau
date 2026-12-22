@@ -1,8 +1,8 @@
 --!strict
--- The admin's test menu, client side. Asks the server once (Debug "Sync"); only an admin gets an answer
--- (DebugState), and only then the menu (ReplicatedStorage.AdminMenu, builders/adminmenu.luau) is put on the
+-- The test menu, client side. Asks the server once (Debug "Sync"); only who may use it gets an answer
+-- (DebugState; in the beta that is everyone), and only then the menu (ReplicatedStorage.AdminMenu, builders/adminmenu.luau) is put on the
 -- screen. It only shows what the server says and sends requests; DebugService decides.
--- Opens with the "Teste" button or F2.
+-- Opens with the "Teste" button or F2. What cannot be undone, or ends the match for others, asks for a second press.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
+local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
 
 local player = Players.LocalPlayer
@@ -30,6 +31,11 @@ export type State = {
 	id: string?,
 	bots: { Hero: number, Variant: number },
 	botMode: string,
+	botsImmortal: boolean,
+	eliminated: boolean,
+	credits: number,
+	shopFree: boolean,
+	strong: boolean,
 	immortal: boolean,
 	free: boolean,
 	time: string?,
@@ -41,6 +47,20 @@ local buttons: { TextButton } = {}
 local state: State? = nil
 local picked = { team = "Hero", id = "" } -- who to be in the next match
 local answerToken = 0
+local armed: { [string]: number } = {} -- buttons waiting for the second press, until when
+local ARM_SECONDS = 3
+local TWICE = { Stop = "Encerrar para todos", StartOver = "Zerar créditos e compras" }
+local TOGGLES = { "Immortal", "Free", "Strong", "Endless", "BotsImmortal", "ShopFree" }
+
+-- What the big button does in this state: go in alone, go into the running match, or leave it (pure; tested).
+function DebugController.door(s: State): (string, string)
+	if s.phase == "Intermission" then
+		return "Start", "Entrar sozinho na partida"
+	elseif s.playing and not s.eliminated then
+		return "Leave", "Sair da partida"
+	end
+	return "Join", "Entrar na partida"
+end
 
 local function ask(action: string, a: any?, b: any?)
 	Net.get("Debug"):FireServer(action, a, b)
@@ -51,18 +71,17 @@ local function plural(n: number, one: string, many: string): string
 end
 
 -- What the menu says, from a state (pure; tested).
-function DebugController.lines(s: State): (string, string, string)
+function DebugController.lines(s: State): (string, string)
 	local status = if s.playing
 		then (if s.endless then "Na partida de teste, sem fim" else "Na partida, com as regras valendo")
 		elseif s.phase == "Intermission" then "No lobby"
 		elseif s.phase == "Result" then "Partida terminando"
 		else "Partida em andamento sem você"
-	local start = if s.phase == "Intermission" then "Entrar sozinho na partida" else "Encerrar a partida"
 	local total = s.bots.Hero + s.bots.Variant
 	local count = if total == 0
 		then "Nenhum bot na partida"
 		else `{plural(total, "bot", "bots")}: {plural(s.bots.Hero, "herói", "heróis")} e {plural(s.bots.Variant, "variante", "variantes")}`
-	return status, start, count
+	return status, count
 end
 
 -- Is this button the current choice?
@@ -81,7 +100,7 @@ local function chosen(b: TextButton): boolean
 	elseif group == "Time" then
 		return value == s.time
 	end
-	return b.Name == "Start" and s.phase == "Intermission"
+	return b.Name == "Door" and DebugController.door(s) ~= "Leave"
 end
 
 local function colorsOf(b: TextButton): Motion.Colors
@@ -96,11 +115,17 @@ local function render()
 	if s == nil or gui == nil then
 		return
 	end
-	local status, start, count = DebugController.lines(s)
+	local status, count = DebugController.lines(s)
+	local _, door = DebugController.door(s)
 	parts.Status.Text = status
-	parts.Start.Label.Text = start
+	parts.Door.Label.Text = door
+	parts.Balance.Text = `Você tem {Format.number(s.credits)} créditos. Fica salvo no seu perfil.`
 	parts.BotCount.Text = count
-	for name, on in { Immortal = s.immortal, Free = s.free, Endless = s.endless } do
+	for name, text in TWICE do
+		parts[name].Label.Text = if (armed[name] or 0) > os.clock() then "Toque de novo para confirmar" else text
+	end
+	for _, name in TOGGLES do
+		local on = (s :: any)[string.lower(string.sub(name, 1, 1)) .. string.sub(name, 2)]
 		parts[name].Value.Text = if on then "Ligado" else "Desligado"
 		parts[name].Value.TextColor3 = if on then C.amber else C.muted
 	end
@@ -143,6 +168,7 @@ local function fit()
 	parts.Open.AnchorPoint = Vector2.new(if touch then 0.5 else 0, 1)
 	parts.Open.Position = if touch then UDim2.new(0.5, 0, 1, -6) else UDim2.new(0, 20, 1, -20)
 	parts.Open.Size = UDim2.fromOffset(if touch then 72 else 112, 44)
+	parts.Open.Visible = player:GetAttribute("AtWheel") ~= true -- the car's dial sits there
 	parts.Open.Label.Text = if touch then "Teste" else "Teste (F2)"
 end
 
@@ -196,12 +222,50 @@ local function press(b: TextButton)
 		ask("BotMode", value)
 	elseif group == "Time" then
 		ask("Time", value)
-	elseif b.Name == "Start" then
-		if s.phase == "Intermission" then
+	elseif b:GetAttribute("Amount") then
+		ask("Give", b:GetAttribute("Amount"))
+	elseif b.Name == "Door" then
+		local action = DebugController.door(s)
+		if action == "Start" then
 			ask("Start", picked.team, picked.id)
+		elseif action == "Join" then
+			ask("Join", picked.team, picked.id)
 		else
-			ask("Stop")
+			ask("Leave")
 		end
+	elseif TWICE[b.Name] then
+		if (armed[b.Name] or 0) > os.clock() then
+			armed[b.Name] = nil
+			if b.Name == "Stop" then
+				ask("Stop")
+			else
+				ask("StartOver")
+			end
+		else
+			armed[b.Name] = os.clock() + ARM_SECONDS
+			task.delay(ARM_SECONDS + 0.05, render)
+		end
+		render()
+	elseif b.Name == "StartNow" then
+		ask("StartNow")
+	elseif b.Name == "Respawn" then
+		ask("Respawn")
+	elseif b.Name == "GoTo" then
+		ask("GoTo")
+	elseif b.Name == "Unlock" then
+		ask("Unlock")
+	elseif b.Name == "ShopFree" then
+		ask("ShopFree", not s.shopFree)
+	elseif b.Name == "Strong" then
+		ask("Strong", not s.strong)
+	elseif b.Name == "BotsImmortal" then
+		ask("BotsImmortal", not s.botsImmortal)
+	elseif b.Name == "Demolish" then
+		ask("Demolish")
+	elseif b.Name == "Ignite" then
+		ask("Ignite")
+	elseif b.Name == "Civilian" then
+		ask("Civilian")
 	elseif b.Name == "Gather" then
 		ask("Gather")
 	elseif b.Name == "RemoveOne" then
@@ -223,7 +287,7 @@ local function press(b: TextButton)
 	end
 end
 
--- The server has answered: this player is an admin.
+-- The server has answered: this player may use the menu.
 local function build()
 	local made = ReplicatedStorage:WaitForChild("AdminMenu"):Clone() :: ScreenGui
 	gui = made
@@ -255,6 +319,13 @@ local function build()
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
 	player:GetAttributeChangedSignal("TouchControls"):Connect(fit)
+	player:GetAttributeChangedSignal("AtWheel"):Connect(fit)
+	player:GetAttributeChangedSignal("Credits"):Connect(function() -- spent in the shop, earned in a match
+		if state then
+			state.credits = player:GetAttribute("Credits") or 0
+			render()
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if input.KeyCode == KEY and not processed then
 			DebugController.toggle()

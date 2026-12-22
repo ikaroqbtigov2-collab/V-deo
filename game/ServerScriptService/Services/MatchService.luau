@@ -3,7 +3,7 @@
 -- Owns teams, lives, respawns, eliminations, victory and the full cleanup between matches.
 -- Every rule decision is delegated to the pure modules in ServerScriptService.Rules.
 -- A participant sits in a "seat": a Player, or a bot's seat (a Folder made by BotService that takes the
--- same attributes). Test matches ("sandbox") are started by the admin's test menu (DebugService): they
+-- same attributes). Test matches ("sandbox") are started by the test menu (DebugService): they
 -- may have one team only, may never end, and pay no credits and no statistics.
 -- Timestamps use Workspace:GetServerTimeNow() so clients can count down on their own.
 
@@ -660,7 +660,7 @@ function MatchService.getTeam(player: Player): Team?
 	return p and p.team
 end
 
--- Test matches (DebugService only; it has already checked that an admin asked) -------------------
+-- Test matches (DebugService only; it has already checked who asked) -------------------
 -- Each returns ok and the text for the admin.
 
 function MatchService.sandbox(): { endless: boolean }?
@@ -717,6 +717,86 @@ function MatchService.startTest(player: Player, team: Team, id: string): (boolea
 	state:SetAttribute("PhaseEndsAt", 0)
 	publishTotals()
 	return true, "Partida de teste começou."
+end
+
+-- Another tester comes into the match that is already running (or comes back after being eliminated).
+function MatchService.join(player: Player, team: Team, id: string): (boolean, string)
+	if phase ~= "Match" then
+		return false, if phase == "Intermission" then "Nenhuma partida em andamento." else "Espere a partida começar."
+	end
+	if player:GetAttribute("ProfileLoaded") ~= true then
+		return false, "Seu perfil ainda está carregando."
+	end
+	local old = participants[player]
+	if old and not old.left and not old.eliminated then
+		return false, "Você já está na partida."
+	end
+	if teamSize(team, player) >= MatchConfig.TeamSize then
+		return false, `Esse time já tem {MatchConfig.TeamSize}.`
+	end
+	markTest()
+	local p = newParticipant(player, team, id)
+	participants[player] = p
+	player:SetAttribute("RespawnAt", 0)
+	spawnParticipant(p)
+	publishTotals()
+	return true, `Você entrou: {p.characterName}.`
+end
+
+-- Back to the lobby alone; the match goes on for the others (and ends by itself when nobody is left).
+function MatchService.leave(player: Player): (boolean, string)
+	if phase ~= "Match" or participants[player] == nil then
+		return false, "Você não está em uma partida."
+	end
+	markTest()
+	participants[player] = nil
+	for _, other in participants do
+		other.hits[player] = nil
+	end
+	clearPlayerMatchAttributes(player)
+	publishTotals()
+	spawnInLobby(player)
+	return true, "Você voltou ao saguão."
+end
+
+-- A new body with full health, at `at` or at a spawn of the team; in the lobby, at the lobby's.
+function MatchService.respawn(player: Player, at: CFrame?): (boolean, string)
+	local p = participants[player]
+	if phase ~= "Match" or p == nil or p.left then
+		if phase == "Draft" or at then
+			return false, "Entre em uma partida primeiro."
+		end
+		spawnInLobby(player)
+		return true, "Você voltou ao começo do saguão."
+	end
+	if p.eliminated then
+		return false, "Você foi eliminado. Entre na partida de novo."
+	end
+	markTest()
+	player:SetAttribute("RespawnAt", 0)
+	if at then
+		p.alive = true
+		publishParticipant(p)
+		spawnAt(player, at, configureFor(p))
+	else
+		spawnParticipant(p)
+	end
+	publishCounts()
+	return true, "Corpo novo, vida cheia."
+end
+
+-- The normal match (draft, train) without the wait.
+function MatchService.startNow(): (boolean, string)
+	if phase ~= "Intermission" then
+		return false, "Já tem uma partida em andamento."
+	end
+	local n = #eligiblePlayers()
+	if n < MatchConfig.MinPlayers then
+		return false, `Precisa de {MatchConfig.MinPlayers} jogadores no saguão.`
+	end
+	phaseEndsAt = now()
+	waitingSince = phaseEndsAt - MatchConfig.PartialWaitSeconds
+	return true, "O sorteio vai começar."
 end
 
 function MatchService.stopMatch(): (boolean, string)

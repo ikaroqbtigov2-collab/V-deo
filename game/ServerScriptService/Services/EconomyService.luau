@@ -70,7 +70,22 @@ function EconomyService.spend(player: Player, amount: number): boolean
 	return true
 end
 
--- Test matches (the admin's test menu) pay nothing.
+-- Test menu: credits as a present, even while a test match pays nothing. They do not count as earned.
+-- Returns what was added (0 = the balance is at the limit).
+function EconomyService.gift(player: Player, amount: number): number
+	local profile = ProfileService.get(player)
+	if profile == nil or type(amount) ~= "number" or amount ~= amount then
+		return 0
+	end
+	local added = math.clamp(math.floor(amount), 0, math.max(EconomyConfig.MaxTestCredits - profile.credits, 0))
+	if added > 0 then
+		profile.credits += added
+		ProfileService.refresh(player)
+	end
+	return added
+end
+
+-- Test matches (the test menu) pay nothing.
 function EconomyService.setPaused(on: boolean)
 	paused = on
 end

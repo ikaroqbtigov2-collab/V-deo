@@ -23,6 +23,7 @@ local ShopEmotes = {}
 
 export type State = {
 	credits: number,
+	free: boolean,
 	owned: { [string]: boolean },
 	wheel: { string },
 	onlyOwned: boolean,
@@ -111,6 +112,9 @@ local function statusOf(s: State, def: EmoteData.EmoteDef): (string, Color3)
 	elseif s.owned[def.id] or def.price <= 0 then
 		return if def.price <= 0 then "Grátis" else "Comprado", T.cream
 	end
+	if s.free then
+		return "De graça", T.amber
+	end
 	return `{Format.number(def.price)} créditos`, if s.credits >= def.price then T.amber else T.muted
 end
 
@@ -131,9 +135,9 @@ local function renderAction(s: State, def: EmoteData.EmoteDef)
 			end
 		end
 	else
-		local short = def.price - s.credits
+		local short = if s.free then 0 else def.price - s.credits
 		enabled = short <= 0
-		label.Text = if enabled then `Comprar por {Format.number(def.price)}` else `Faltam {Format.number(short)} créditos`
+		label.Text = if s.free then "Pegar de graça" elseif enabled then `Comprar por {Format.number(def.price)}` else `Faltam {Format.number(short)} créditos`
 		primary = enabled
 		action = if enabled then function()
 			s.buy(def)

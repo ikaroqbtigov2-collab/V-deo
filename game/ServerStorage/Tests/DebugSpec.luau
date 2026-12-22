@@ -1,5 +1,5 @@
 --!strict
--- The admin's test menu: who may use it, what it refuses, a match alone that does not end, bots that fight,
+-- The test menu: who may use it, what it refuses, a match alone that does not end, bots that fight,
 -- changing character, no credits. The whole Services folder is copied and runs with a stand-in player, a
 -- stand-in lobby and stand-in remotes: nothing presses Play. Physics does not run in edit mode, so bodies
 -- stay where they are put: how bots walk and fly is on the manual list.
@@ -83,6 +83,10 @@ return function(t: any)
 			Bots = require(services.BotService),
 			Economy = require(services.EconomyService),
 			Debug = require(services.DebugService),
+			Shop = require(services.ShopService),
+			Profiles = require(services.ProfileService),
+			City = require(services.DestructionService),
+			fake = fakePlayer,
 			state = stateFolder,
 			player = fakePlayer("igzfzlhdushccifxu"),
 			seen = {},
@@ -124,7 +128,153 @@ return function(t: any)
 		return n
 	end
 
-	t.test("só o ADM da lista usa o menu (nome de usuário, nunca o apelido)", function()
+	-- Gives the stand-in player a real new profile.
+	local function withProfile(l: any): any
+		local EmoteData = require(Shared.Config.EmoteData) :: any
+		local profile = (t.fresh(ServerScriptService.Rules.ProfileSchema)).migrate(nil, { "Flare", "Magnet" }, 0, EmoteData.freeIds())
+		l.Profiles.get = function(who: any)
+			return if who == l.player then profile else nil
+		end
+		l.Shop.sync = function() end -- a remote cannot be sent to a stand-in
+		return profile
+	end
+
+	t.test("beta: todo mundo usa o menu; fechado, só a lista", function()
+		local stranger = { Name = "outro", UserId = 9 }
+		t.eq(AdminRules.OpenToAll, true, "liberado para os testadores")
+		t.eq(AdminRules.canUseMenu(stranger), true, "qualquer um")
+		AdminRules.OpenToAll = false
+		t.eq(AdminRules.canUseMenu(stranger), false, "fechado para os outros")
+		t.eq(AdminRules.canUseMenu({ Name = "igzfzlhdushccifxu", UserId = 5 }), true, "o ADM continua")
+	end)
+
+	t.test("créditos: só os valores do menu, com limite, até na partida de teste, sem contar como ganho", function()
+		lab(function(l)
+			t.eq((l.Debug.run(l.player, "Give", 1000)), false, "sem perfil carregado")
+			local profile = withProfile(l)
+			for _, bad in { 999999, -1000, 0 / 0, "1000", 1 } :: { any } do
+				t.eq((l.Debug.run(l.player, "Give", bad)), false, `{tostring(bad)} recusado`)
+			end
+			t.eq(profile.credits, 0, "nada mudou")
+			t.eq((l.Debug.run(l.player, "Give", 5000)), true, "deu")
+			t.eq(profile.credits, 5000, "no saldo")
+			l.Debug.run(l.player, "Start", "Hero", "Flare")
+			l.Debug.run(l.player, "Give", 1000)
+			t.eq(profile.credits, 6000, "na partida de teste também")
+			t.eq(profile.stats.creditsEarned, 0, "não conta como ganho")
+			t.eq(l.Debug.snapshot(l.player).credits, 6000, "o menu mostra")
+			profile.credits = 999000
+			l.Debug.run(l.player, "Give", 20000)
+			t.eq(profile.credits, 1000000, "para no limite")
+			t.eq((l.Debug.run(l.player, "Give", 1000)), false, "cheio")
+		end)
+	end)
+
+	t.test("loja de graça, pegar tudo e zerar", function()
+		lab(function(l)
+			local profile = withProfile(l)
+			-- nothing in the shop costs anything today: price one hero to see the rule
+			local shopHeroes = require(Shared.Config.HeroData) :: any
+			local was = shopHeroes.Magnet.price
+			shopHeroes.Magnet.price = 900
+			local ok, err = pcall(function()
+				profile.ownedHeroes.Magnet = nil
+				t.eq((l.Shop.check(profile, false, "Buy", "Hero", "Magnet")), false, "sem saldo")
+				local can, _, price = l.Shop.check(profile, false, "Buy", "Hero", "Magnet", true)
+				t.ok(can and price == 0, "de graça")
+				t.eq((l.Shop.check(profile, true, "Buy", "Hero", "Magnet", true)), false, "na partida continua fechada")
+				t.eq((l.Debug.run(l.player, "ShopFree", "sim")), false, "valor inválido")
+				t.eq((l.Debug.run(l.player, "ShopFree", true)), true, "liga")
+				t.eq(l.player:GetAttribute("ShopFree"), true, "o servidor marca")
+				t.eq(l.Debug.snapshot(l.player).shopFree, true, "o menu mostra")
+				t.eq((l.Debug.run(l.player, "Unlock")), true, "pega tudo")
+				t.eq(profile.ownedHeroes.Magnet, true, "herói liberado")
+				t.eq(l.Shop.unlockAll(profile), 0, "nada sobrou")
+			end)
+			shopHeroes.Magnet.price = was
+			if not ok then
+				error(err, 0)
+			end
+			profile.credits, profile.stats.wins, profile.emoteWheel[1] = 700, 3, ""
+			t.eq((l.Debug.run(l.player, "StartOver")), true, "zera")
+			t.eq(profile.credits, 0, "créditos")
+			t.ok(profile.emoteWheel[1] ~= "", "roleta de novato")
+			t.eq(profile.stats.wins, 3, "estatística fica")
+		end)
+	end)
+
+	t.test("outro testador entra na partida, sai sozinho, e ela segue", function()
+		lab(function(l)
+			local other = l.fake("outro")
+			t.eq((l.Debug.run(other, "Join", "Hero", "Magnet")), false, "sem partida")
+			l.Debug.run(l.player, "Start", "Hero", "Flare")
+			t.eq((l.Debug.run(other, "Join", "Hero", "Nada")), false, "personagem inválido")
+			t.eq((l.Debug.run(other, "Join", "Variant", "Tyrant")), true, "entrou")
+			t.eq((l.Debug.run(other, "Join", "Hero", "Magnet")), false, "já está")
+			t.eq(count(l, "Hero") + count(l, "Variant"), 2, "dois na partida")
+			t.eq(other.Character:GetAttribute("Team"), "Variant", "corpo da variante")
+			t.eq((l.Debug.run(l.player, "GoTo")), true, "ir até ele")
+			t.ok((l.player.Character:GetPivot().Position - other.Character:GetPivot().Position).Magnitude < 12, "do lado dele")
+			t.eq((l.Debug.run(l.player, "GoTo")), false, "não dá para repetir na hora")
+			t.eq((l.Debug.run(other, "Leave")), true, "saiu")
+			t.eq(other:GetAttribute("InMatch"), false, "no saguão")
+			t.eq(other.Character:GetAttribute("Team"), "Lobby", "corpo do saguão")
+			t.eq((l.Debug.run(other, "Leave")), false, "sair duas vezes")
+			l.Match.tick()
+			t.eq(l.Match.getPhase(), "Match", "a partida segue")
+			t.eq((l.Debug.run(l.player, "GoTo")), false, "não sobrou ninguém")
+			l.Debug.run(l.player, "Leave")
+			l.Match.tick()
+			t.eq(l.Match.getPhase(), "Intermission", "vazia, acaba")
+			t.eq((l.Debug.run(l.player, "StartNow")), false, "trem precisa de 2 jogadores")
+			other.Character:Destroy()
+		end)
+	end)
+
+	t.test("um golpe derruba; bots imortais seguram; renascer", function()
+		lab(function(l)
+			l.Debug.run(l.player, "Start", "Hero", "Flare")
+			l.Debug.run(l.player, "BotMode", "Still")
+			l.Debug.run(l.player, "BotsImmortal", true)
+			l.Debug.run(l.player, "AddBot", "Variant", "Tyrant")
+			l.Debug.run(l.player, "Strong", true)
+			local a = l.Combat.get(l.player.Character)
+			local v = l.Combat.get(l.Bots.body(l.Bots.seats()[1]))
+			local tap = { amount = 2, stun = 0, guardCost = 0, source = "teste" }
+			l.Combat.hit(a, v, tap)
+			t.eq(v.humanoid.Health, v.humanoid.MaxHealth, "bot imortal")
+			l.Debug.run(l.player, "BotsImmortal", false)
+			l.Combat.hit(a, v, tap)
+			t.eq(v.humanoid.Health, 0, "caiu com um golpe")
+			a.humanoid.Health = 5
+			local first = l.player.Character
+			t.eq((l.Debug.run(l.player, "Respawn")), true, "renasce")
+			t.ok(l.player.Character ~= first and l.player.Character.Humanoid.Health > 5, "corpo novo, vida cheia")
+			t.eq(count(l, "Hero"), 1, "continua um só")
+		end)
+	end)
+
+	t.test("cidade: sem partida ou sem prédio perto, avisa", function()
+		lab(function(l)
+			for _, name in { "Demolish", "Ignite", "Civilian", "GoTo" } do
+				t.eq((l.Debug.run(l.player, name)), false, `{name} fora da partida`)
+			end
+			local none = Instance.new("Model")
+			t.eq(l.City.demolish(none), false, "não é prédio")
+			t.eq(l.City.ignite(none), false, "não é prédio")
+			none:Destroy()
+		end)
+	end)
+
+	t.test("botão grande: entrar sozinho, entrar, sair", function()
+		local D = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.DebugController)
+		t.eq((D.door({ phase = "Intermission", playing = false })), "Start", "no saguão")
+		t.eq((D.door({ phase = "Match", playing = false })), "Join", "partida dos outros")
+		t.eq((D.door({ phase = "Match", playing = true })), "Leave", "jogando")
+		t.eq((D.door({ phase = "Match", playing = true, eliminated = true })), "Join", "eliminado volta")
+	end)
+
+	t.test("só o ADM da lista (nome de usuário, nunca o apelido)", function()
 		t.ok(AdminRules.isAdmin({ Name = "igzfzlhdushccifxu", UserId = 5 }), "o ADM")
 		t.ok(AdminRules.isAdmin({ Name = "IgzfzLhdushccifxu", UserId = 5 }), "maiúsculas não importam")
 		for _, name in { "igzfzlhdushccifxu1", "igzfzlhdushccifx", "", "ikaro gd" } do
@@ -132,9 +282,14 @@ return function(t: any)
 		end
 	end)
 
-	t.test("pedido de quem não é ADM é ignorado; pedido inválido é recusado", function()
+	t.test("menu fechado: pedido de fora é ignorado; pedido inválido é recusado", function()
 		lab(function(l)
-			t.eq(l.Debug.request(fakePlayer("outro"), "Start", "Hero", "Flare"), false, "estranho")
+			local rules = require(ServerScriptService.Rules.AdminRules) :: any -- the one the services use
+			local open = rules.OpenToAll
+			rules.OpenToAll = false
+			local answered = l.Debug.request(fakePlayer("outro"), "Start", "Hero", "Flare")
+			rules.OpenToAll = open
+			t.eq(answered, false, "estranho")
 			t.eq(l.Match.getPhase(), "Intermission", "nada mudou")
 			for _, bad in { { "Start", "Hero", "Tyrant" }, { "Start", "Dummy", "Flare" }, { "Start", nil, nil }, { "Start", "Variant", {} }, { "Nada" }, { 5 }, { "BotMode", "Voar" }, { "RemoveBots", 0 / 0 }, { "Endless", "sim" }, { "Time", 3 }, { "Immortal", 1 } } do
 				t.eq((l.Debug.run(l.player, bad[1], bad[2], bad[3])), false, `{tostring(bad[1])} inválido`)

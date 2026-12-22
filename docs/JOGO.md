@@ -113,11 +113,11 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
 voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 1 dança),
-menu de teste com bots.
+menu de teste com bots, aberto a todos no beta.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
-e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta.
+e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste.
 
 **Falta (fatia 4, só quando ele pedir):**
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
@@ -127,7 +127,7 @@ e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e
 - Tutorial de 4 dicas (o perfil só guarda `tutorialDone`).
 - Entrada de 3 s das variantes, tela de vitória e destaques.
 - Estrutura de Robux desligada, com IDs vazios. Sem caixa aleatória paga.
-- Auditoria final.
+- Auditoria final. Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
 **⚠ Lacunas:**
 - **Golpes das variantes não quebram a cidade** (visto no código em 22/12, ainda não corrigido). O campo `destroy` no `AbilityKit` vale 1 a 8
@@ -135,7 +135,7 @@ e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e
   parede a partir de 35. As variantes quebram voando rápido, arremessando gente e carros. Conserto provável: converter para a escala 10 a 80.
 - **Ajustes que ainda não fazem nada:** "Efeitos sonoros" (não há som), "Música" (só controla a do emote, que ainda não tem ID) e **"Gráficos"** (nenhum código lê `quality`).
   "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
-- `AdminRules.UserIds` está vazio: o menu de teste depende do nick. Se ele trocar de nick, perde o acesso.
+- `AdminRules.UserIds` está vazio: com o menu fechado, o acesso depende do nick. Se ele trocar de nick, perde o acesso.
 - O repositório não chega ao GitHub. Se o contêiner sumir, sobra o que está no arquivo do lugar (seção 32).
 - 4 variantes na reserva esperam rig (seção 7).
 
@@ -427,6 +427,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 **Loja** (só no lobby): lista, boneco 3D inteiro e parado (`Lobby/RigPreview`), detalhes dos golpes, skins. Mostra variantes sem botão de comprar. **Inventário:** heróis e skins já comprados, para equipar.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
+Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 Hoje não há nada à venda: os 2 heróis são grátis e não há skins.
 **Skins:** preços Comum 600, Rara 1500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 
@@ -435,6 +436,7 @@ Hoje não há nada à venda: os 2 heróis são grátis e não há skins.
 ## 18. Perfil salvo e ajustes
 
 `ProfileService` + `Rules/ProfileSchema` (versão 1) + `Rules/ProfileStore`. DataStore `HvV_Profiles_v1`, trava de sessão de 300 s, salvamento a cada 60 s e ao fechar.
+O nome fica em `ProfileService`; trocar para `_v2` no lançamento faz todos começarem do zero.
 Se o DataStore falhar: perfil temporário, aviso na tela, **nada é gravado**.
 Guarda: créditos, heróis e skins comprados, equipados, emotes (`ownedEmotes`, `emoteWheel` com 8 lugares), estatísticas (partidas, vitórias, eliminações, assistências, vezes variante, última foi variante, créditos ganhos), ajustes, tutorial.
 
@@ -477,12 +479,15 @@ Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcle
 
 ## 21. Menu de teste e bots
 
-Só para o dono: `Rules/AdminRules` (nick `igzfzlhdushccifxu`, conferido no servidor). Botão "Teste" ou **F2**. Outros não recebem resposta.
-- **Seu personagem:** escolher e trocar ao vivo; "Entrar sozinho na partida" (sem trem nem espera).
-- **Bots:** colocar qualquer personagem, até 5 por time; Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos.
-- **Ajudas:** vida infinita; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
-- **Cidade:** hora do dia, consertar, trazer um carro.
-- Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai.
+**Beta: todo mundo que entra tem o menu** (`Rules/AdminRules.OpenToAll = true`, conferido no servidor). Botão "Teste" (some ao volante) ou **F2**.
+Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resposta.
+- **Seu personagem:** escolher e trocar ao vivo. Botão grande: "Entrar sozinho na partida" (sem trem nem espera), "Entrar na partida" (a que já está rolando, ou voltar depois de eliminado) ou "Sair da partida" (só ele; ela segue). Renascer. Ir até alguém (um por vez, na ordem). Chamar o trem agora (partida normal sem a espera, mínimo 2). Encerrar para todos (toque duplo; avisa quem foi).
+- **Créditos e loja:** +1.000, +5.000, +20.000 (`EconomyConfig.TestGifts`, saldo até 1.000.000, não conta como ganho); Loja de graça (atributo `ShopFree`, vale até sair do jogo); Pegar tudo da loja; Zerar créditos e compras (toque duplo; ajustes e estatísticas ficam). **Isso grava no perfil de verdade.**
+- **Bots:** colocar qualquer personagem, até 5 por time; Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
+- **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
+- **Cidade:** hora do dia, trazer um carro, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
+- Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
+- ⚠ **Antes de lançar:** `OpenToAll = false` e trocar o nome do DataStore (seção 18), senão os créditos do beta continuam valendo.
 - Bots (`BotService`, `Rules/BotRules`) não usam Propulsão nem Montaria e não desviam por caminho calculado: voam por cima ou dão a volta.
 - ⚠ Personagem novo: rodar `builders/adminmenu.luau` de novo para ganhar botão.
 
@@ -542,9 +547,9 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste; pronto |
-| Debug / DebugState | C→S / S→C | menu de teste, só admin |
+| Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
-**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, EmoteWheel (ids separados por vírgula).
+**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, ShopFree, EmoteWheel (ids separados por vírgula).
 **Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt.
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt.
@@ -563,8 +568,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 16 arquivos, 157 testes, todos passando em 22/12/2026.
-City 10, CityWorld 11, Combat 25, Data 4, Debug 12, Destruction 7, Draft 13, Drive 16, Emote 9, HeroKit 12, Match 9, Profile 7, Shop 6, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 16 arquivos, 165 testes, todos passando em 22/12/2026.
+City 10, CityWorld 11, Combat 25, Data 4, Debug 19, Destruction 8, Draft 13, Drive 16, Emote 9, HeroKit 12, Match 9, Profile 7, Shop 6, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação, bots andando e rede ficam para o teste manual.
@@ -612,7 +617,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Soco, bloqueio, esquiva, voo, calor, erguer carro | `Combat/CombatConfig` |
 | Dirigir, lataria, câmera do carro | `Config/DriveConfig` |
 | Destruição, fogo, trânsito, pedestres, luz | `Config/CityConfig` |
-| Prêmios | `Config/EconomyConfig` |
+| Prêmios, créditos do menu de teste | `Config/EconomyConfig` |
+| Quem usa o menu de teste | `Rules/AdminRules` (`OpenToAll`) |
 | Cores e fonte da interface | `Ui/Theme`, depois os builders |
 | Animação | `docs/animacoes/clips.js` → `tools/export_clips.mjs` |
 | Emotes (nome, preço, música) | `Config/EmoteData` |
@@ -662,6 +668,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 13. Queda do carro, detalhe configurável, cabeça redonda; depois carro que desliza ao raspar; depois times com qualquer número.
 14. Este documento. Emote de dança em HTML a partir de um vídeo dele.
 15. Emotes no jogo: aba na loja, roleta e a dança "Mão no queixo", com a música cortada antes do final do TikTok (falta o ID do som).
+16. Menu de teste aberto a todos (beta), com créditos, loja de graça, entrar e sair da partida dos outros e quebrar prédios.
 
 `git log` tem um commit por etapa.
 
@@ -671,6 +678,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_menu_beta.rbxl`: antes do menu aberto a todos.
 - `Herois_vs_Variantes_antes_emotes.rbxl`: antes dos emotes.
 - `HvV_backup_27_antes_dos_ajustes_do_carro.rbxl`, `HvV_backup_26_antes_do_carro.rbxl`, e os backups anteriores.
 

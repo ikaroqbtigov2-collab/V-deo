@@ -1,32 +1,44 @@
 --!strict
--- The admin's test menu, server side. Debug(action, ...) from a client: anyone who is not in AdminRules is
--- dropped without an answer; the rest is rate-limited and checked again here. DebugState goes back to
--- the admin only, with what the menu shows and one line of text.
+-- The test menu, server side. Debug(action, ...) from a client: anyone AdminRules does not let in is dropped
+-- without an answer (in the beta everyone is let in); the rest is rate-limited and checked again here.
+-- DebugState goes back to the asker with what the menu shows and one line of text; when something shared
+-- changed, the other open menus get the new state too.
 --
 --   "Sync"                       just the state
 --   "Start", team, id            into the city alone, now, as this character
---   "Stop"                       ends the match, back to the lobby
+--   "Join", team, id | "Leave"   into / out of the match that is running
+--   "StartNow"                   the normal match without the wait
+--   "Stop"                       ends the match for everyone (they are told who did it)
 --   "Character", team, id        become someone else where you stand
+--   "Respawn" | "GoTo"           a new body at a spawn / next to someone else in the match, one after the other
+--   "Give", amount               credits (EconomyConfig.TestGifts)
+--   "ShopFree", on               the shop charges this player nothing
+--   "Unlock" | "StartOver"       everything in the shop / back to a new player's credits and purchases
 --   "AddBot", team, id           one more bot
 --   "RemoveBots", count
 --   "BotMode", "Still" | "Walk" | "Fight"
+--   "BotsImmortal", on
 --   "Gather"                     every bot comes to you
---   "Endless" | "Immortal" | "Free", on: boolean
+--   "Endless" | "Immortal" | "Free" | "Strong", on: boolean
 --   "Heal"
 --   "Time", "Day" | "Sunset" | "Night"
---   "RepairCity"
--- A match touched by this menu pays no credits and no statistics (MatchService.markTest).
+--   "RepairCity" | "Car" | "Demolish" | "Ignite" | "Civilian"
+-- A match touched by this menu pays no credits and no statistics (MatchService.markTest). Credits and purchases
+-- from the menu ARE saved in the profile.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Rules = script.Parent.Parent:WaitForChild("Rules")
 local CityConfig = require(Config:WaitForChild("CityConfig"))
+local EconomyConfig = require(Config:WaitForChild("EconomyConfig"))
 local HeroData = require(Config:WaitForChild("HeroData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 local AdminRules = require(Rules:WaitForChild("AdminRules"))
 local BotRules = require(Rules:WaitForChild("BotRules"))
@@ -34,20 +46,33 @@ local BotService = require(script.Parent:WaitForChild("BotService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local DestructionService = require(script.Parent:WaitForChild("DestructionService"))
 local LightingService = require(script.Parent:WaitForChild("LightingService"))
+local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local MatchService = require(script.Parent:WaitForChild("MatchService"))
+local ProfileService = require(script.Parent:WaitForChild("ProfileService"))
+local RescueService = require(script.Parent:WaitForChild("RescueService"))
+local ShopService = require(script.Parent:WaitForChild("ShopService"))
 
 local DebugService = {}
 
-type Session = { immortal: boolean, free: boolean, time: string? }
+type Session = {
+	immortal: boolean,
+	free: boolean,
+	strong: boolean,
+	time: string?,
+	visit: number, -- whom "GoTo" went to last
+	bodyAt: number, -- when the last new body was made
+}
 
 local sessions: { [Player]: Session } = {}
 local limiter = RateLimiter.new(12, 5)
 local lastRepair = -math.huge
+local lastWreck = -math.huge
+local botsImmortal = false
 
 local function sessionOf(player: Player): Session
 	local s = sessions[player]
 	if s == nil then
-		s = { immortal = false, free = false, time = nil }
+		s = { immortal = false, free = false, strong = false, time = nil, visit = 0, bodyAt = -math.huge }
 		sessions[player] = s
 	end
 	return s :: Session
@@ -69,7 +94,17 @@ end
 
 local function applyCheats(player: Player)
 	local s = sessionOf(player)
-	CombatService.setCheats(player, if s.immortal or s.free then { immortal = s.immortal, free = s.free } else nil)
+	CombatService.setCheats(player, if s.immortal or s.free or s.strong then { immortal = s.immortal, free = s.free, strong = s.strong } else nil)
+end
+
+local function applyBots()
+	for _, seat in BotService.seats() do
+		CombatService.setCheats(seat, if botsImmortal then { immortal = true } else nil)
+	end
+end
+
+local function announce(text: string)
+	Net.get("Notify"):FireAllClients("Warning", text)
 end
 
 function DebugService.snapshot(player: Player): any
@@ -81,6 +116,7 @@ function DebugService.snapshot(player: Player): any
 		end
 	end
 	local test = MatchService.sandbox()
+	local profile = ProfileService.get(player)
 	return {
 		phase = MatchService.getPhase(),
 		playing = playing(player),
@@ -89,6 +125,11 @@ function DebugService.snapshot(player: Player): any
 		id = player:GetAttribute("CharacterId"),
 		bots = bots,
 		botMode = BotService.mode(),
+		botsImmortal = botsImmortal,
+		eliminated = player:GetAttribute("Eliminated") == true,
+		credits = if profile then profile.credits else 0,
+		shopFree = player:GetAttribute("ShopFree") == true,
+		strong = s.strong,
 		immortal = s.immortal,
 		free = s.free,
 		time = (ReplicatedStorage:FindFirstChild("CityState") :: Instance):GetAttribute("TimeOfDay"),
@@ -112,8 +153,134 @@ function ACTIONS.Start(player, team, id)
 	return ok, text
 end
 
-function ACTIONS.Stop()
-	return MatchService.stopMatch()
+function ACTIONS.Stop(player)
+	local ok, text = MatchService.stopMatch()
+	if ok then
+		announce(`{player.DisplayName} encerrou a partida pelo menu de teste.`)
+	end
+	return ok, text
+end
+
+function ACTIONS.Join(player, team, id)
+	if not validCharacter(team, id) then
+		return false, "Personagem inválido."
+	end
+	local ok, text = MatchService.join(player, team, id)
+	if ok then
+		applyCheats(player)
+	end
+	return ok, text
+end
+
+function ACTIONS.Leave(player)
+	local ok, text = MatchService.leave(player)
+	if ok then
+		CombatService.setCheats(player, nil)
+	end
+	return ok, text
+end
+
+function ACTIONS.StartNow(player)
+	local ok, text = MatchService.startNow()
+	if ok then
+		announce(`{player.DisplayName} chamou o trem: a partida vai começar.`)
+	end
+	return ok, text
+end
+
+-- One new body every two seconds is enough for anyone.
+local function mayRespawn(player: Player): boolean
+	local s = sessionOf(player)
+	if os.clock() - s.bodyAt < 2 then
+		return false
+	end
+	s.bodyAt = os.clock()
+	return true
+end
+
+function ACTIONS.Respawn(player)
+	if not mayRespawn(player) then
+		return false, "Espere um pouco para fazer isso de novo."
+	end
+	return MatchService.respawn(player)
+end
+
+function ACTIONS.GoTo(player)
+	if not playing(player) then
+		return false, "Entre em uma partida primeiro."
+	end
+	local others = {}
+	for _, who in MatchService.roster() do
+		local body: Model? = if who.bot then BotService.body(who.seat) else who.seat.Character
+		local root = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if who.seat ~= player and who.alive and root then
+			table.insert(others, { name = who.name, root = root, body = body })
+		end
+	end
+	if #others == 0 then
+		return false, "Não tem mais ninguém na partida."
+	end
+	if not mayRespawn(player) then
+		return false, "Espere um pouco para fazer isso de novo."
+	end
+	local s = sessionOf(player)
+	s.visit = s.visit % #others + 1
+	local to = others[s.visit]
+	-- behind them, short of any wall, looking at them
+	local look = to.root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { to.body, player.Character }
+	local middle = to.root.Position
+	local hit = Workspace:Raycast(middle, -flat * 8, params)
+	local at = middle - flat * (if hit then math.max(hit.Distance - 2.5, 0) else 8) + Vector3.new(0, 1, 0)
+	local ok, text = MatchService.respawn(player, CFrame.lookAt(at, at + flat))
+	return ok, if ok then `Você está com {to.name}.` else text
+end
+
+function ACTIONS.Give(player, amount)
+	if type(amount) ~= "number" or table.find(EconomyConfig.TestGifts, amount) == nil then
+		return false, ""
+	end
+	if ProfileService.get(player) == nil then
+		return false, "Seu perfil ainda está carregando."
+	end
+	local added = EconomyService.gift(player, amount)
+	if added == 0 then
+		return false, `O limite é {Format.number(EconomyConfig.MaxTestCredits)} créditos.`
+	end
+	ShopService.sync(player)
+	return true, `Você ganhou {Format.number(added)} créditos.`
+end
+
+function ACTIONS.ShopFree(player, on)
+	if type(on) ~= "boolean" then
+		return false, ""
+	end
+	player:SetAttribute("ShopFree", on)
+	ShopService.sync(player)
+	return true, if on then "Tudo na loja sai de graça para você." else "A loja voltou a cobrar."
+end
+
+function ACTIONS.Unlock(player)
+	local profile = ProfileService.get(player)
+	if profile == nil then
+		return false, "Seu perfil ainda está carregando."
+	end
+	local n = ShopService.unlockAll(profile)
+	ProfileService.refresh(player)
+	ShopService.sync(player)
+	return true, if n == 0 then "Você já tem tudo que existe na loja." elseif n == 1 then "Um item novo no inventário." else `{n} itens novos no inventário.`
+end
+
+function ACTIONS.StartOver(player)
+	if not ProfileService.startOver(player) then
+		return false, "Seu perfil ainda está carregando."
+	end
+	ShopService.sync(player)
+	return true, "Créditos e compras zerados."
 end
 
 function ACTIONS.Character(player, team, id)
@@ -127,7 +294,11 @@ function ACTIONS.AddBot(_, team, id)
 	if not validCharacter(team, id) then
 		return false, "Personagem inválido."
 	end
-	return MatchService.addBot(team, id)
+	local ok, text = MatchService.addBot(team, id)
+	if ok then
+		applyBots()
+	end
+	return ok, text
 end
 
 function ACTIONS.RemoveBots(_, count)
@@ -142,6 +313,15 @@ function ACTIONS.BotMode(_, name)
 		return false, ""
 	end
 	BotService.setMode(name)
+	return true, ""
+end
+
+function ACTIONS.BotsImmortal(_, on)
+	if type(on) ~= "boolean" then
+		return false, ""
+	end
+	botsImmortal = on
+	applyBots()
 	return true, ""
 end
 
@@ -180,6 +360,7 @@ local function toggle(name: string)
 end
 ACTIONS.Immortal = toggle("immortal")
 ACTIONS.Free = toggle("free")
+ACTIONS.Strong = toggle("strong")
 
 function ACTIONS.Heal(player)
 	local character = player.Character
@@ -201,7 +382,7 @@ function ACTIONS.Time(player, name)
 	return true, ""
 end
 
--- A car from the street, parked in front of the admin.
+-- A car from the street, parked in front of the tester.
 function ACTIONS.Car(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -224,6 +405,41 @@ function ACTIONS.Car(player)
 	return true, "Carro na sua frente."
 end
 
+-- The closest building to the tester that `act` can be done to.
+local function wreck(act: (model: Model, by: Player?) -> boolean, done: string): (player: Player, a: any, b: any) -> (boolean, string)
+	return function(player: Player): (boolean, string)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root == nil or not playing(player) then
+			return false, "Entre em uma partida primeiro."
+		end
+		if os.clock() - lastWreck < 1.5 then
+			return false, "Espere um pouco para fazer isso de novo."
+		end
+		for _, b in DestructionService.pickBuildings(root.Position, 160, 6) do
+			if act(b.model, player) then
+				lastWreck = os.clock()
+				MatchService.markTest()
+				return true, done
+			end
+		end
+		return false, "Nenhum prédio perto que dê para usar."
+	end
+end
+ACTIONS.Demolish = wreck(DestructionService.demolish, "O prédio mais perto está caindo.")
+ACTIONS.Ignite = wreck(DestructionService.ignite, "O prédio mais perto está pegando fogo.")
+
+function ACTIONS.Civilian(player)
+	if not playing(player) then
+		return false, "Entre em uma partida primeiro."
+	end
+	if RescueService.spawnOne() == nil then
+		return false, "Todos os lugares de resgate estão ocupados."
+	end
+	MatchService.markTest()
+	return true, "Tem um civil esperando resgate."
+end
+
 function ACTIONS.RepairCity()
 	if os.clock() - lastRepair < 5 then
 		return false, "Espere um pouco para consertar de novo."
@@ -233,7 +449,7 @@ function ACTIONS.RepairCity()
 	return true, "Prédios consertados."
 end
 
--- One request, already known to come from an admin. Returns ok and the line for the menu.
+-- One request, already known to come from someone who may use the menu. Returns ok and the line for the menu.
 function DebugService.run(player: Player, action: any, a: any, b: any): (boolean, string)
 	local handler = if type(action) == "string" then ACTIONS[action] else nil
 	if handler == nil then
@@ -246,13 +462,26 @@ local function send(player: Player, ok: boolean, text: string)
 	Net.get("DebugState"):FireClient(player, DebugService.snapshot(player), text, ok)
 end
 
+-- What everybody's menu shows.
+local SHARED: { [string]: boolean } = {
+	Start = true, Stop = true, Join = true, Leave = true, Character = true, AddBot = true, RemoveBots = true,
+	BotMode = true, BotsImmortal = true, Endless = true, Time = true,
+}
+
 -- What the remote calls. Returns false when the request was dropped.
 function DebugService.request(player: Player, action: any, a: any, b: any): boolean
-	if not AdminRules.isAdmin(player) or not limiter:allow(player) then
+	if not AdminRules.canUseMenu(player) or not limiter:allow(player) then
 		return false
 	end
 	local ok, text = DebugService.run(player, action, a, b)
 	send(player, ok, text)
+	if ok and SHARED[action] then
+		for other in sessions do
+			if other ~= player and other.Parent then
+				send(other, true, "")
+			end
+		end
+	end
 	return true
 end
 
@@ -279,7 +508,7 @@ function DebugService.start()
 							LightingService.apply(s.time)
 						end
 					else
-						s.immortal, s.free = false, false -- a real match starts without help
+						s.immortal, s.free, s.strong = false, false, false -- a real match starts without help
 					end
 				end
 				send(player, true, "")

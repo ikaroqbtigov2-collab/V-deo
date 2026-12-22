@@ -359,19 +359,22 @@ NEXT STEP
   Tests: HeroKitSpec runs every ability on the server with a fake clock and fake remotes
     (CombatService.prepare(events, time)). Client logic was only simulated in edit mode with a stand-in player.
 
--- Round 21: the admin's test menu -----------------------------------------------------------------------
-  Asked instead of slice 4 (postponed). Only for Rules/AdminRules (server only: username igzfzlhdushccifxu;
+-- Round 21: the test menu -----------------------------------------------------------------------
+  Asked instead of slice 4 (postponed). Beta: open to everyone (Rules/AdminRules.OpenToAll, server only).
+  With OpenToAll = false only the list there has it (username igzfzlhdushccifxu;
   UserIds is empty, fill it in when known: names can change). DebugService drops everyone else silently.
+  Credits, purchases and StartOver from the menu are saved in the real profile: before launch close the menu and
+  change STORE_NAME in ProfileService. ShopFree (player attribute, set by the server) makes ShopService charge 0.
   ReplicatedStorage.AdminMenu (builders/adminmenu.luau) is cloned to the screen by DebugController only after
   the server answers. Opens with the "Teste" button or F2. A new character needs builders/adminmenu.luau again.
   MatchService: a participant is a "seat" (Player, or a bot's Folder in ServerStorage.MatchBots). Test match =
     `sandbox`: startTest (alone, no train, no clock), addBot, removeBots, setCharacter, setEndless, stopMatch,
-    markTest. EconomyService is paused and profile stats are skipped while it is on. Touching a real match with
+    join, leave, respawn, startNow, markTest. EconomyService is paused and profile stats are skipped while it is on. Touching a real match with
     the menu turns it into a test for everyone (they are told). It ends when the last person leaves.
   BotService: bodies simulated by the server; does for them what a client does for a player (held, thrown,
     lunge, dash, flight). Decisions in Rules/BotRules. Bots never use thrust / metalRide (client-moved), never
     path-find: they fly over what blocks them, or turn around if they cannot fly.
-  CombatService: Combatant.seat / onKnock, setCheats (immortal, free), nearestEnemy; resetAll clears cheats.
+  CombatService: Combatant.seat / onKnock, setCheats (immortal, free, strong), nearestEnemy; resetAll clears cheats.
   Tests: DebugSpec copies the whole Services folder with a stand-in player. Physics and Humanoid.Died do not run
     in edit mode, so how bots move is only on the manual list.
 
