@@ -285,7 +285,10 @@ export function build(loco) {
 	}
 
 	// ===== Dashes (measured)
+	// dashes are gameplay-timed bursts (0.2 s): faster turns allowed, never more than 2.5x longer
 	const dashStart = (c, crouch = {}) => {
+		c.maxTurn = 20;
+		c.maxGrow = 3;
 		c.key(0, G, 'quadIn');
 		c.key(3, merge(G, merge({ Torso: { lean: 16, twist: -16, pos: { up: -0.6 } }, LeftArm: { raise: 70, swing: 15, pos: { forward: 0.05 } }, RightArm: { raise: 80, swing: 30 } }, crouch)), 'snap');
 	};
@@ -354,7 +357,7 @@ export function build(loco) {
 			RightLeg: { raise: 28, pos: { up: 0.5 } }, LeftLeg: { raise: -4 },
 		});
 		c.key(0, a).key(70, b).key(140, a);
-		c.lead('Torso', 4).lead('RightArm', -6).lead('LeftArm', -9).lead('RightLeg', -8).lead('LeftLeg', -12);
+		c.lead('Torso', 2).lead('RightArm', -3).lead('LeftArm', -4).lead('RightLeg', -4).lead('LeftLeg', -6);
 		add(done(c));
 	}
 	{
@@ -367,7 +370,7 @@ export function build(loco) {
 			LeftLeg: { raise: 42, spread: 3, pos: { up: 0.65, forward: 0.3 } },
 		};
 		c.key(0, a).key(40, merge(a, { Torso: { lean: 84, tilt: 3 }, LeftArm: { raise: 14, spread: 14 }, LeftLeg: { raise: 36, pos: { up: 0.6 } }, RightLeg: { raise: -10 } })).key(80, a);
-		c.lead('LeftArm', -6).lead('LeftLeg', -10).lead('RightLeg', -14);
+		c.lead('LeftArm', -3).lead('LeftLeg', -5).lead('RightLeg', -7);
 		add(done(c));
 	}
 	{
@@ -388,7 +391,7 @@ export function build(loco) {
 			RightLeg: { raise: 24, spread: -4, pos: { up: 0.45, forward: 0.15 } }, LeftLeg: { raise: -6, spread: -10, pos: { up: 0.1 } },
 		};
 		c.key(0, a).key(60, merge(a, { Torso: { tilt: 17, pos: { up: 0.3 } }, LeftArm: { spread: 46 }, RightLeg: { raise: 30 } })).key(120, a);
-		c.lead('Torso', 3).lead('LeftArm', -6).lead('RightArm', -8).lead('RightLeg', -10);
+		c.lead('Torso', 2).lead('LeftArm', -3).lead('RightArm', -4).lead('RightLeg', -5);
 		add(done(c));
 	}
 
@@ -492,7 +495,7 @@ export function build(loco) {
 		const slide = {
 			Torso: { lean: -52, twist: -6, pos: { up: -1.55, forward: 0.2 } }, Head: { nod: 34 },
 			RightLeg: { raise: 84, spread: 4, pos: { up: 0.35, forward: 0.4 } }, LeftLeg: { raise: 18, spread: 6, pos: { up: 0.9, forward: 0.25 } },
-			RightArm: { raise: -36, spread: 28, pos: { forward: -0.35, up: -0.2 } }, LeftArm: { raise: 60, spread: 18, pos: { forward: 0.25 } },
+			RightArm: { raise: -30, spread: 34, pos: { forward: -0.35, up: -0.25 } }, LeftArm: { raise: 105, spread: 38, swing: -10, pos: { forward: 0.15, up: 0.15 } },
 		};
 		c.key(14, slide, { settle: 0.1 });
 		c.key(36, merge(slide, { Torso: { lean: -50 } }), { recover: 0.1 });

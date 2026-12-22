@@ -1,199 +1,8 @@
 // R6 animation viewer: poses the uploaded R6 dummy with the clips in clips.js.
 import * as THREE from './three.module.min.js';
 import { OrbitControls } from './OrbitControls.js';
-import { build, OLD } from './clips.js';
-
-const D = Math.PI / 180;
-const FPS = 60;
-const PARTS = ['Torso', 'Head', 'RightArm', 'LeftArm', 'RightLeg', 'LeftLeg'];
-const MESH = { Torso: 'Torso', Head: 'Head', RightArm: 'Right Arm', LeftArm: 'Left Arm', RightLeg: 'Right Leg', LeftLeg: 'Left Leg' };
-// joint position in the parent, joint position in the part (Roblox R6 Motor6D C0 / C1)
-const JOINT = {
-	Torso: [[0, 0, 0], [0, 0, 0]],
-	Head: [[0, 1, 0], [0, -0.5, 0]],
-	RightArm: [[1, 0.5, 0], [-0.5, 0.5, 0]],
-	LeftArm: [[-1, 0.5, 0], [0.5, 0.5, 0]],
-	RightLeg: [[1, -1, 0], [0.5, 1, 0]],
-	LeftLeg: [[-1, -1, 0], [-0.5, 1, 0]],
-};
-const SIDE = { RightArm: 1, LeftArm: -1, RightLeg: 1, LeftLeg: -1 };
-const LIMBS = ['RightArm', 'LeftArm', 'RightLeg', 'LeftLeg'];
-
-const M = () => new THREE.Matrix4();
-const T = (x, y, z) => M().makeTranslation(x, y, z);
-const Tv = v => T(v[0], v[1], v[2]);
-const Tn = v => T(-v[0], -v[1], -v[2]);
-
-// ---------------------------------------------------------------- easing
-function bezier(x1, y1, x2, y2) {
-	const f = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
-	return x => {
-		let lo = 0, hi = 1;
-		for (let i = 0; i < 24; i++) {
-			const m = (lo + hi) / 2;
-			if (f(x1, x2, m) < x) lo = m; else hi = m;
-		}
-		return f(y1, y2, (lo + hi) / 2);
-	};
-}
-const inOutCubic = t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-const NAMED = {
-	linear: t => t,
-	sineInOut: t => -(Math.cos(Math.PI * t) - 1) / 2,
-	quadIn: t => t * t,
-	quadOut: t => 1 - (1 - t) ** 2,
-	quadInOut: t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2),
-	snap: t => 1 - (1 - t) ** 3,
-	heavyIn: bezier(0.65, 0, 0.85, 0.45),
-};
-function settle(o) {
-	const d = -Math.log(o) / 0.4, w = 2 * Math.PI * 1.25;
-	return t => (t >= 1 ? 1 : 1 - Math.exp(-d * t) * Math.cos(w * t));
-}
-const recover = o => t => (t >= 1 ? 1 : inOutCubic(t) + o * Math.sin(Math.PI * Math.max(0, (t - 0.5) * 2)));
-const easeCache = new Map();
-function ease(spec) {
-	if (typeof spec === 'string') return NAMED[spec] || NAMED.sineInOut;
-	if (!easeCache.has(spec)) easeCache.set(spec, spec.settle ? settle(spec.settle) : spec.recover ? recover(spec.recover) : NAMED.sineInOut);
-	return easeCache.get(spec);
-}
-
-// ---------------------------------------------------------------- sampling the new clips
-const ANG = ['lean', 'twist', 'tilt', 'nod', 'turn', 'raise', 'spread', 'swing'];
-function lerpEntry(a = {}, b = {}, u) {
-	const o = { pos: {} };
-	for (const k of ANG) o[k] = (a[k] || 0) + ((b[k] || 0) - (a[k] || 0)) * u;
-	for (const k of ['forward', 'up', 'right']) {
-		const x = a.pos?.[k] || 0, y = b.pos?.[k] || 0;
-		o.pos[k] = x + (y - x) * u;
-	}
-	const root = p => (p.space === 'root' ? 1 : 0), gr = p => (p.ground ? 1 : 0);
-	o.rootW = root(a) + (root(b) - root(a)) * u;
-	o.groundW = gr(a) + (gr(b) - gr(a)) * u;
-	o.hips = (a.hips ?? 0.35) + ((b.hips ?? 0.35) - (a.hips ?? 0.35)) * u;
-	return o;
-}
-function partAt(clip, part, f) {
-	let t = f + (clip.leads[part] || 0);
-	if (clip.loop) t = ((t % clip.len) + clip.len) % clip.len;
-	else t = Math.min(Math.max(t, 0), clip.len);
-	const ks = clip.keys;
-	let i = 0;
-	while (i < ks.length - 2 && ks[i + 1].f <= t) i++;
-	const a = ks[i], b = ks[i + 1] || a;
-	const span = b.f - a.f;
-	const u = span > 0 ? ease(a.ease)(Math.min(Math.max((t - a.f) / span, 0), 1)) : 0;
-	return lerpEntry(a.pose[part], b.pose[part], u);
-}
-function rot(part, a) {
-	const m = M();
-	if (part === 'Torso' || part === 'Head') {
-		m.makeRotationY((part === 'Torso' ? a.twist : a.turn) * D);
-		m.multiply(M().makeRotationX(-(part === 'Torso' ? a.lean : a.nod) * D));
-		m.multiply(M().makeRotationZ(-a.tilt * D));
-	} else {
-		const s = SIDE[part];
-		m.makeRotationY(a.swing * s * D);
-		m.multiply(M().makeRotationX(a.raise * D));
-		m.multiply(M().makeRotationZ(a.spread * s * D));
-		m.multiply(M().makeRotationY(a.twist * s * D));
-	}
-	return m;
-}
-const off = a => T(a.pos.right, a.pos.up, -a.pos.forward);
-
-// Part matrices in root space (HumanoidRootPart at the origin, floor at y = -3), plus the socket
-// each limb hangs from, so the slide can be drawn.
-function poseNew(clip, f) {
-	const e = {};
-	for (const p of PARTS) e[p] = partAt(clip, p, f);
-	const out = {}, socket = {};
-	const torso = off(e.Torso).multiply(rot('Torso', e.Torso));
-	out.Torso = torso;
-	for (const p of ['Head', 'RightArm', 'LeftArm']) {
-		const [jp, jc] = JOINT[p];
-		out[p] = torso.clone().multiply(Tv(jp)).multiply(off(e[p])).multiply(rot(p, e[p])).multiply(Tn(jc));
-		socket[p] = new THREE.Vector3(...jp).applyMatrix4(torso);
-	}
-	const tPos = new THREE.Vector3(), tQ = new THREE.Quaternion(), tS = new THREE.Vector3();
-	torso.decompose(tPos, tQ, tS);
-	for (const p of ['RightLeg', 'LeftLeg']) {
-		const a = e[p], [jp, jc] = JOINT[p];
-		const local = torso.clone().multiply(Tv(jp)).multiply(off(a)).multiply(rot(p, a)).multiply(Tn(jc));
-		let m = local;
-		if (a.rootW > 0) {
-			const pq = new THREE.Quaternion().slerp(tQ, a.hips);
-			const pel = T(tPos.x, tPos.y, tPos.z).multiply(M().makeRotationFromQuaternion(pq));
-			const rooted = off(a).multiply(pel).multiply(Tv(jp)).multiply(rot(p, a)).multiply(Tn(jc));
-			m = blend(local, rooted, a.rootW);
-		}
-		if (a.groundW > 0) {
-			const sole = new THREE.Vector3(0, -1, 0).applyMatrix4(m);
-			m = T(0, (-3 - sole.y) * a.groundW, 0).multiply(m);
-		}
-		out[p] = m;
-		socket[p] = new THREE.Vector3(...jp).applyMatrix4(torso);
-	}
-	return { parts: out, socket };
-}
-function blend(a, b, w) {
-	if (w >= 1) return b;
-	const pa = new THREE.Vector3(), qa = new THREE.Quaternion(), s = new THREE.Vector3();
-	const pb = new THREE.Vector3(), qb = new THREE.Quaternion();
-	a.decompose(pa, qa, s);
-	b.decompose(pb, qb, s);
-	return M().compose(pa.lerp(pb, w), qa.slerp(qb, w), new THREE.Vector3(1, 1, 1));
-}
-
-// ---------------------------------------------------------------- the game's current poses
-const OLDJ = { Torso: 'root', Head: 'neck', RightArm: 'rs', LeftArm: 'ls', RightLeg: 'rh', LeftLeg: 'lh' };
-const BASE_STANCE = new Set(['Combate', 'Defesa', 'Dash', 'Habilidades']);
-function oldAngles(clip, f) {
-	const t = f / FPS;
-	const z = { root: [0, 0, 0], neck: [0, 0, 0], rs: [0, 0, 0], ls: [0, 0, 0], rh: [0, 0, 0], lh: [0, 0, 0] };
-	if (clip.old === 'idle') {
-		const b = Math.sin(t * 1.6) * 2;
-		return { ...z, rs: [0, 0, 3 + b], ls: [0, 0, -3 - b] };
-	}
-	if (clip.old === 'walk' || clip.old === 'run') {
-		const run = clip.old === 'run', speed = run ? 26 : 16;
-		const ph = t * (run ? 6 + speed * 0.3 : 4 + speed * 0.42), s = Math.sin(ph);
-		if (run) return { ...z, rs: [-62 * s + 8, 0, 6], ls: [62 * s + 8, 0, -6], rh: [58 * s, 0, 0], lh: [-58 * s, 0, 0], root: [-16, Math.cos(ph) * 6, 0], neck: [10, 0, 0] };
-		const amp = Math.min(speed / 18, 1.3) * 38;
-		return { ...z, rs: [-amp * s, 0, 4], ls: [amp * s, 0, -4], rh: [amp * s, 0, 0], lh: [-amp * s, 0, 0], root: [-speed * 0.35, 0, 0] };
-	}
-	if (clip.old === 'hover') {
-		const h = OLD.FlyHover, bob = Math.sin(t * 2.4) * 4;
-		return { ...z, ...h, rh: [h.rh[0] + bob, 0, 0], lh: [h.lh[0] - bob, 0, 0] };
-	}
-	const seq = clip.old;
-	const base = BASE_STANCE.has(clip.group) && clip.id !== 'carregar' ? OLD.Stance : {};
-	const at = name => {
-		const p = OLD[name] || {};
-		const o = {};
-		for (const j of Object.keys(z)) o[j] = p[j] || base[j] || [0, 0, 0];
-		return o;
-	};
-	let i = 0;
-	while (i < seq.length - 2 && seq[i + 1][0] <= f) i++;
-	const [fa, na] = seq[i], [fb, nb] = seq[i + 1] || seq[i];
-	const u0 = fb > fa ? Math.min(Math.max((f - fa) / (fb - fa), 0), 1) : 0;
-	const u = u0 * u0 * (3 - 2 * u0);
-	const A = at(na), B = at(nb), o = {};
-	for (const j of Object.keys(z)) o[j] = A[j].map((v, k) => v + (B[j][k] - v) * u);
-	return o;
-}
-function poseOld(clip, f) {
-	const a = oldAngles(clip, f);
-	const R = v => M().makeRotationX(v[0] * D).multiply(M().makeRotationY(v[1] * D)).multiply(M().makeRotationZ(v[2] * D));
-	const torso = R(a.root);
-	const out = { Torso: torso };
-	for (const p of PARTS.slice(1)) {
-		const [jp, jc] = JOINT[p];
-		out[p] = torso.clone().multiply(Tv(jp)).multiply(R(a[OLDJ[p]])).multiply(Tn(jc));
-	}
-	return { parts: out, socket: {} };
-}
+import { build } from './clips.js';
+import { FPS, PARTS, MESH, JOINT, LIMBS, poseNew, poseOld, retime, metrics, MAX_TURN } from './engine.js';
 
 // ---------------------------------------------------------------- scene
 const $ = id => document.getElementById(id);
@@ -286,8 +95,18 @@ const state = { clip: null, f: 0, playing: true, speed: 1, compare: false, socke
 let clips = [], rigNew, rigOld;
 const HOLD = 24; // frames a one-shot rests in its last pose before it plays again
 
+const HITSTOP = 4.5; // frames (75 ms) the body stops on contact when it plays, like the game's hit-stop
 function clipLength(c) {
-	return c.loop ? c.len : c.len + HOLD;
+	return c.loop ? c.len : c.len + HOLD + (c.hit != null ? HITSTOP : 0);
+}
+// playback time -> clip frame: a one-shot freezes HITSTOP frames on its hit
+function clipFrame(c, t) {
+	if (c.loop) return t;
+	if (c.hit != null && state.playing && state.speed >= 0.5) {
+		if (t > c.hit + HITSTOP) t -= HITSTOP;
+		else if (t > c.hit) t = c.hit;
+	}
+	return Math.min(t, c.len + 12); // trailing parts land
 }
 function slides(c) {
 	let arm = 0, leg = 0;
@@ -318,6 +137,8 @@ function select(id, fromHash) {
 	$('slideLeg').textContent = fmt(s.leg);
 	$('slideArmBar').style.width = Math.min(100, (s.arm / 1.2) * 100) + '%';
 	$('slideLegBar').style.width = Math.min(100, (s.leg / 1.8) * 100) + '%';
+	const q = c._metrics || (c._metrics = metrics(c));
+	$('speedInfo').textContent = `giro mais rápido: ${Math.round(q.peak)}° por quadro (limite ${MAX_TURN * 2})`;
 	$('len').textContent = (c.len / FPS).toFixed(2).replace('.', ',') + ' s' + (c.loop ? ' · em loop' : '');
 	$('hitInfo').textContent = c.hit != null ? `acerto no quadro ${c.hit} (${Math.round((c.hit / FPS) * 1000)} ms)` : '';
 	const scrub = $('scrub');
@@ -386,7 +207,7 @@ function frame(now) {
 	if (c) {
 		const total = clipLength(c);
 		if (state.playing) state.f = (state.f + dt * FPS * state.speed) % total;
-		const f = c.loop ? state.f : Math.min(state.f, c.len);
+		const f = clipFrame(c, state.f);
 		const xNew = state.compare ? 2.3 : 0;
 		const pn = poseNew(c, f);
 		setPose(rigNew, pn, xNew, c.air);
@@ -433,6 +254,7 @@ async function boot() {
 	rigNew = makeRig(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, alphaTest: 0.1 }));
 	rigOld = makeRig(geo, new THREE.MeshStandardMaterial({ color: 0x8b9096, roughness: 0.85 }));
 	clips = build(loco);
+	for (const c of clips) retime(c);
 	renderList();
 	resize();
 	select(location.hash.slice(1), true);
@@ -483,6 +305,7 @@ window.r6view = {
 		setCamera(opts.cam || state.cam);
 	},
 	ids: () => clips.map(c => c.id),
+	report: () => clips.map(c => ({ id: c.id, len: Math.round(c.len), hit: c.hit != null ? Math.round(c.hit) : null, ...(c._metrics || (c._metrics = metrics(c))) })),
 };
 
 boot().catch(err => {
