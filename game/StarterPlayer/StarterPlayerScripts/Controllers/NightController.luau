@@ -14,6 +14,8 @@ local NightController = {}
 
 local CFG = CityConfig.Lighting
 local WINDOW = Color3.fromRGB(CFG.WindowColor[1], CFG.WindowColor[2], CFG.WindowColor[3])
+-- lamps, an office's cold light, a dim room: a lit facade is never one flat yellow
+local WINDOW_TONES = { WINDOW, WINDOW, Color3.fromRGB(146, 156, 166), Color3.fromRGB(122, 104, 82) }
 
 type Original = { color: Color3, material: Enum.Material, transparency: number }
 local originals: { [BasePart]: Original } = setmetatable({}, { __mode = "k" }) :: any
@@ -34,7 +36,8 @@ local function applyWindow(part: Instance)
 		if originals[part] == nil then
 			originals[part] = { color = part.Color, material = part.Material, transparency = part.Transparency }
 		end
-		part.Color = WINDOW
+		local p = part.Position
+		part.Color = WINDOW_TONES[math.abs(math.floor(p.X * 1.3 + p.Y * 0.71 + p.Z * 2.1)) % #WINDOW_TONES + 1]
 		part.Material = Enum.Material.Neon
 		part.Transparency = 0.15
 	else

@@ -18,6 +18,7 @@ local CombatConfig = {
 	M1 = {
 		steps = 4,
 		interval = 0.32, -- seconds between two swings of a combo
+		contact = 0.13, -- seconds from the press until the fist lands on screen (the hit itself is instant)
 		chainWindow = 0.9, -- a pause longer than this restarts the combo at 1
 		endLag = 0.85, -- extra wait after the 4th swing
 		damage = { 7, 7, 7, 12 }, -- heroes; variants multiply by Power.Variant

@@ -24,7 +24,9 @@ local GRASS = rgb(96, 118, 80)
 local SIDEWALK = rgb(160, 158, 152)
 local CURB = rgb(132, 130, 126)
 local PAVING = rgb(150, 146, 138)
-local ASPHALT = rgb(46, 48, 52)
+local ASPHALT = rgb(78, 79, 82)
+local ASPHALT_WORN = rgb(71, 72, 75) -- where the tyres run
+local ASPHALT_PATCH = rgb(65, 66, 69) -- repairs
 local LINE_WHITE = rgb(220, 215, 200)
 local LINE_YELLOW = rgb(200, 160, 60)
 local STONE = rgb(176, 172, 164)
@@ -710,6 +712,47 @@ function CityBuilder.buildStreets(): number
 			local m = b * CityLayout.BLOCK
 			Kit.part(s, "LineNS", Vector3.new(0.5, 0.1, seg), CFrame.new(v, 0.45, m), LINE_YELLOW, "plain", { decor = true, collide = false })
 			Kit.part(s, "LineEW", Vector3.new(seg, 0.1, 0.5), CFrame.new(m, 0.47, v), LINE_YELLOW, "plain", { decor = true, collide = false })
+		end
+	end
+	return Kit.partCount - before
+end
+
+-- Wear on the asphalt: tyre tracks, repairs and manholes for the streets of one axis ("NS" / "EW").
+-- About 155 flat parts per axis, decor only (the world budget of 35k parts leaves little room).
+function CityBuilder.buildStreetWear(axis: string): number
+	local before = Kit.partCount
+	local city = root()
+	local name = `StreetWear{axis}`
+	local old = city:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local s = sub(city, name)
+	local ns = axis == "NS"
+	local top = if ns then 0.4 else 0.42
+	local flatOpts = { decor = true, collide = false }
+	-- `across` / `along` = position across and along the street; w x l = its size that way
+	local function lay(n: string, v: number, across: number, along: number, w: number, l: number, h: number, color: Color3)
+		local size = if ns then Vector3.new(w, 0.1, l) else Vector3.new(l, 0.1, w)
+		local at = if ns then Vector3.new(v + across, top + h - 0.05, along) else Vector3.new(along, top + h - 0.05, v + across)
+		Kit.part(s, n, size, CFrame.new(at), color, "plain", flatOpts)
+	end
+	local rng = Random.new(if ns then 41 else 42)
+	for k = -CityLayout.N - 1, CityLayout.N do
+		local v = CityLayout.streetCoord(k)
+		for _, across in { -9.4, -4.8, 4.8, 9.4 } do
+			lay("TyreTrack", v, across, 0, 1.7, 2 * CityLayout.EXTENT, if ns then 0.008 else 0.01, ASPHALT_WORN)
+		end
+		for b = -CityLayout.N, CityLayout.N do
+			local m = b * CityLayout.BLOCK
+			if rng:NextNumber() < 0.3 then
+				lay("Patch", v, (rng:NextInteger(0, 1) * 2 - 1) * rng:NextNumber(5, 9), m + rng:NextNumber(-85, 85), rng:NextInteger(4, 7), rng:NextInteger(5, 16), 0.02, ASPHALT_PATCH)
+			end
+			if rng:NextNumber() < 0.2 then
+				local across, along = (rng:NextInteger(0, 1) * 2 - 1) * 7.1, m + rng:NextNumber(-80, 80)
+				local at = if ns then Vector3.new(v + across, top + 0.01, along) else Vector3.new(along, top + 0.01, v + across)
+				Kit.part(s, "Manhole", Vector3.new(0.1, 3, 3), CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2), DARK_METAL, "plain", { decor = true, collide = false, shape = Enum.PartType.Cylinder })
+			end
 		end
 	end
 	return Kit.partCount - before

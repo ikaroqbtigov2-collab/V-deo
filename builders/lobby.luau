@@ -23,13 +23,13 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 local C = {
-	stone = rgb(178, 170, 156), -- limestone walls
-	stoneLight = rgb(198, 191, 178), -- trim, sills, cornices
+	stone = rgb(156, 147, 132), -- limestone walls
+	stoneLight = rgb(176, 168, 153), -- trim, sills, cornices
 	stoneDark = rgb(146, 138, 126),
 	granite = rgb(98, 96, 94), -- plinths, risers
-	floor = rgb(186, 182, 172), -- terrazzo
-	floorBand = rgb(122, 116, 108),
-	floorInlay = rgb(156, 148, 136),
+	floor = rgb(130, 125, 116), -- terrazzo
+	floorBand = rgb(94, 89, 82),
+	floorInlay = rgb(110, 103, 93),
 	steel = rgb(50, 60, 58), -- station ironwork, dark green-grey
 	steelLight = rgb(74, 86, 84),
 	brass = rgb(176, 148, 92),

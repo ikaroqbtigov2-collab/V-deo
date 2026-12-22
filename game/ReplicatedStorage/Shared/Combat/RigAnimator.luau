@@ -1,37 +1,89 @@
 --!strict
--- Client-side pose engine for R6 rigs: walk cycle, fighting stance, jumps, flight, block, stun,
--- knock-down, and one-shot actions (M1 swings, abilities, dashes) with a wind-up. It bends the
--- Motor6D C0s with Poses.bend, so no animation asset is needed and every client animates every
--- character itself from replicated state (attributes) and CombatFx events.
+-- Client-side animator for R6 rigs. It poses the Motor6D C0s from the baked clips (ClipPlayer), so no
+-- animation asset is needed and every client animates every character itself from replicated state
+-- (attributes) and CombatFx events.
+--
+-- Layers: base (idle, walk <-> run, jump, fall, levitate, fly) < state (carry, block, hit, thrown) <
+-- one-shot action (M1, dashes, abilities). An upper layer takes the torso, head and arms; the legs
+-- keep walking under it while the body moves, unless the move is full body (Poses.FULL_BODY).
+-- Every change of layer cross-fades from the pose on screen, so nothing snaps.
 
 local Workspace = game:GetService("Workspace")
 
+local ClipPlayer = require(script.Parent.ClipPlayer)
 local Poses = require(script.Parent.Poses)
 
 local RigAnimator = {}
 
-type Joint = { motor: Motor6D, base: CFrame, current: Vector3 }
+type Pose = ClipPlayer.Pose
+type Action = {
+	id: string,
+	serial: number,
+	t0: number, -- clock at the first frame
+	from: number, -- frame it starts at
+	hit: number, -- frame of contact
+	hold: number, -- frame where the contact pose ends
+	contact: number, -- seconds to the contact
+	holdTime: number, -- seconds the contact pose lasts
+	length: number, -- seconds in all
+	loop: boolean,
+	full: boolean,
+}
 type Rig = {
 	model: Model,
 	root: BasePart,
 	humanoid: Humanoid,
-	joints: { [string]: Joint },
-	phase: number,
-	actionWind: string?,
-	actionPose: string?,
-	windEnd: number,
-	actionEnd: number,
+	motors: { [string]: Motor6D },
+	rest: { [string]: CFrame }, -- rotation of each joint's own frame
+	out: Pose, -- on screen now
+	offset: { [string]: CFrame }, -- what was on screen minus the new layer, faded to nothing
+	fadeAt: number,
+	fadeTime: number,
+	top: string,
+	base: string,
+	action: Action?,
+	seed: number, -- so two people never breathe in step
+	phase: number, -- stride, 0..1
+	speed: number, -- smoothed ground speed
+	turn: number, -- hips turned towards the direction of travel, radians
+	backwards: boolean,
+	lateral: number, -- sideways drift in the air, -1..1
+	legs: number, -- share of the legs the upper layer has, 0..1
+	airAt: number,
+	stunEnd: number,
+	stunAt: number,
+	stunSeconds: number,
+	stunCount: number,
 	stanceUntil: number,
 	freezeUntil: number,
+	pending: number, -- time a far rig has not been stepped yet
 	localFlying: boolean?, -- own character: set before the server confirms
 	trail: Trail?,
 }
 
+local FPS = 60
+local MAX_WIND_RATE = 1.5 -- a wind-up plays at most this much faster than authored; then it starts later
+local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the clips
+local HIP_TURN = math.rad(55)
+
+-- seconds of cross-fade into each layer
+local FADE = { stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, base = 0.3 }
+local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
+
 local rigs: { [Model]: Rig } = {}
-local ZERO = Vector3.zero
+local serial = 0
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
+end
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function towards(current: number, goal: number, dt: number, rate: number): number
+	return current + (goal - current) * (1 - math.exp(-dt * rate))
 end
 
 function RigAnimator.track(model: Model): boolean
@@ -43,33 +95,50 @@ function RigAnimator.track(model: Model): boolean
 	if root == nil or humanoid == nil then
 		return false
 	end
-	local joints = {}
-	for key, name in Poses.JOINTS do
+	local motors: { [string]: Motor6D } = {}
+	local rest: { [string]: CFrame } = {}
+	for part, name in ClipPlayer.MOTORS do
 		local motor = model:FindFirstChild(name, true)
-		if motor and motor:IsA("Motor6D") then
-			local base = motor:GetAttribute("RestC0")
-			if typeof(base) ~= "CFrame" then
-				base = motor.C0
-				motor:SetAttribute("RestC0", base) -- local only; survives a re-track
-			end
-			joints[key] = { motor = motor, base = base :: CFrame, current = ZERO }
+		if motor == nil or not motor:IsA("Motor6D") then
+			return false
 		end
+		local base = motor:GetAttribute("RestC0")
+		if typeof(base) ~= "CFrame" then
+			base = motor.C0
+			motor:SetAttribute("RestC0", base) -- local only; survives a re-track
+		end
+		motors[part] = motor
+		rest[part] = (base :: CFrame).Rotation
 	end
-	if joints.rs == nil or joints.root == nil then
-		return false
-	end
+	local idle = ClipPlayer.sample("parado", 0)
 	rigs[model] = {
 		model = model,
 		root = root,
 		humanoid = humanoid,
-		joints = joints,
+		motors = motors,
+		rest = rest,
+		out = idle,
+		offset = {},
+		fadeAt = 0,
+		fadeTime = 0,
+		top = "",
+		base = "ground",
+		action = nil,
+		seed = math.random() * 10,
 		phase = 0,
-		actionWind = nil,
-		actionPose = nil,
-		windEnd = 0,
-		actionEnd = 0,
+		speed = 0,
+		turn = 0,
+		backwards = false,
+		lateral = 0,
+		legs = 1,
+		airAt = 0,
+		stunEnd = 0,
+		stunAt = 0,
+		stunSeconds = 0.5,
+		stunCount = 0,
 		stanceUntil = 0,
 		freezeUntil = 0,
+		pending = 0,
 		localFlying = nil,
 		trail = nil,
 	}
@@ -88,26 +157,67 @@ function RigAnimator.tracked(): { [Model]: any }
 	return rigs
 end
 
--- One-shot action: `wind` for `windTime` seconds, then `pose` until `holdTime` more have passed.
-function RigAnimator.play(model: Model, wind: string?, pose: string, windTime: number, holdTime: number)
-	local rig = rigs[model]
-	if rig == nil and not RigAnimator.track(model) then
-		return
+-- When the clip's frames happen: contact after `contact` seconds, the contact pose held `hold` seconds
+-- (never shorter than authored), then the recovery at its own pace. A contact sooner than the clip's
+-- wind-up skips into it instead of rushing it.
+function RigAnimator.plan(id: string, contact: number, hold: number, t: number): Action
+	local clip = ClipPlayer.info(id)
+	serial += 1
+	local full = Poses.FULL_BODY[id] == true
+	if clip.loop then
+		return {
+			id = id, serial = serial, t0 = t, from = 0, hit = 0, hold = 0, contact = contact, holdTime = hold,
+			length = contact + hold, loop = true, full = full,
+		}
 	end
-	rig = rigs[model] :: Rig
-	local t = os.clock()
-	rig.actionWind = wind
-	rig.actionPose = pose
-	rig.windEnd = t + windTime
-	rig.actionEnd = t + windTime + holdTime
-	rig.stanceUntil = t + 3
+	local hit = clip.hit or 0
+	local holdFrame = clip.hold or hit
+	local from = math.max(0, hit - contact * FPS * MAX_WIND_RATE)
+	local holdTime = math.max(hold, (holdFrame - hit) / FPS)
+	return {
+		id = id, serial = serial, t0 = t, from = from, hit = hit, hold = holdFrame, contact = contact, holdTime = holdTime,
+		length = contact + holdTime + (clip.len - holdFrame) / FPS, loop = false, full = full,
+	}
 end
 
--- Hit stop: hold the current pose for `seconds`.
+function RigAnimator.frameAt(a: Action, elapsed: number): number
+	if a.loop then
+		return elapsed * FPS
+	elseif elapsed < a.contact then
+		return a.from + (a.hit - a.from) * elapsed / a.contact
+	end
+	elapsed -= a.contact
+	if elapsed < a.holdTime then
+		return a.hit + (a.hold - a.hit) * elapsed / a.holdTime
+	end
+	return a.hold + (elapsed - a.holdTime) * FPS
+end
+
+-- One-shot action: contact in `contact` seconds, contact pose for at least `hold` seconds.
+function RigAnimator.play(model: Model, id: string, contact: number, hold: number, clock: number?)
+	if rigs[model] == nil and not RigAnimator.track(model) then
+		return
+	end
+	local rig = rigs[model]
+	local t = clock or os.clock()
+	rig.action = RigAnimator.plan(id, contact, hold, t)
+	rig.stanceUntil = t + 3.5
+end
+
+-- Hit stop: hold the current pose for `seconds`; the move goes on from the same frame.
 function RigAnimator.freeze(model: Model, seconds: number)
 	local rig = rigs[model]
 	if rig then
-		rig.freezeUntil = os.clock() + seconds
+		local t = os.clock()
+		local more = t + seconds - math.max(rig.freezeUntil, t)
+		if more > 0 then
+			rig.freezeUntil = t + seconds
+			rig.fadeAt += more
+			rig.stunAt += more
+			if rig.action then
+				rig.action.t0 += more
+			end
+		end
 	end
 end
 
@@ -115,14 +225,6 @@ function RigAnimator.setLocalFlying(model: Model, on: boolean?)
 	local rig = rigs[model]
 	if rig then
 		rig.localFlying = on
-	end
-end
-
-local function apply(target: { [string]: Vector3 }, pose: { [string]: Vector3 }?)
-	if pose then
-		for key, angles in pose do
-			target[key] = angles
-		end
 	end
 end
 
@@ -158,99 +260,212 @@ local function ensureTrail(rig: Rig): Trail?
 	return trail
 end
 
+-- The hips turn towards the direction of travel, the chest follows half way, the head stays put.
+local function turned(p: Pose, turn: number): Pose
+	if math.abs(turn) < 0.01 then
+		return p
+	end
+	local hips = CFrame.Angles(0, turn, 0)
+	local chest = CFrame.Angles(0, turn * 0.5, 0)
+	return {
+		T = chest * p.T,
+		H = CFrame.new(p.H.Position) * CFrame.Angles(0, -turn * 0.5, 0) * p.H.Rotation,
+		RA = p.RA,
+		LA = p.LA,
+		RL = hips * p.RL,
+		LL = hips * p.LL,
+	}
+end
+
+-- `fight` = fists up (idle guard; walking keeps the guard's arms). It is its own base state, so going in
+-- and out of it cross-fades like any other change instead of mixing two far-apart arm poses.
+local function groundPose(rig: Rig, fight: boolean, vel: Vector3, dt: number, t: number): Pose
+	local moving = rig.speed > 0.8
+	if moving and Vector3.new(vel.X, 0, vel.Z).Magnitude > 1 then
+		local v = rig.root.CFrame:VectorToObjectSpace(vel)
+		local a = math.atan2(-v.X, -v.Z) -- 0 ahead, + to the left
+		if math.abs(a) > math.rad(110) then
+			rig.backwards = true
+		elseif math.abs(a) < math.rad(80) then
+			rig.backwards = false
+		end
+		if rig.backwards then
+			a -= math.sign(a) * math.pi
+		end
+		rig.turn = towards(rig.turn, math.clamp(a, -HIP_TURN, HIP_TURN), dt, 9)
+	else
+		rig.turn = towards(rig.turn, 0, dt, 9)
+	end
+	local clock = (t + rig.seed) * FPS
+	local idle = ClipPlayer.sample(if fight then "guarda" else "parado", clock)
+	local share = smooth(rig.speed / 7)
+	if share <= 0.001 then
+		return idle
+	end
+	local run = if rig.backwards then 0 else smooth((rig.speed - 9) / 17)
+	local stride = WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * math.clamp((rig.speed - 6) / 20, 0, 1)
+	rig.phase = (rig.phase + dt * math.min(rig.speed, 34) / stride * (if rig.backwards then -1 else 1)) % 1
+	-- the walk and the run start on opposite feet
+	local walk = ClipPlayer.sample("andar", (rig.phase + 0.5) * ClipPlayer.info("andar").len)
+	local go = if run > 0 then ClipPlayer.lerp(walk, ClipPlayer.sample("correr", rig.phase * ClipPlayer.info("correr").len), run) else walk
+	if fight then
+		go = { T = go.T, H = go.H, RA = idle.RA, LA = idle.LA, RL = go.RL, LL = go.LL }
+	end
+	return ClipPlayer.lerp(idle, turned(go, rig.turn), share)
+end
+
+local function airPose(rig: Rig, state: string, vel: Vector3, dt: number, t: number): Pose
+	local clock = (t + rig.seed) * FPS
+	if state == "boost" then
+		return ClipPlayer.sample("impulso", clock)
+	elseif state == "cruise" then
+		return ClipPlayer.sample("voar", clock)
+	elseif state == "jump" then
+		return ClipPlayer.sample("pulo", (t - rig.airAt) * FPS)
+	elseif state == "fall" then
+		return ClipPlayer.sample("queda", clock)
+	end
+	local drift = rig.root.CFrame:VectorToObjectSpace(vel).X / 30
+	rig.lateral = towards(rig.lateral, math.clamp(drift, -1, 1), dt, 6)
+	local p = ClipPlayer.sample("levitar", clock)
+	local amount = smooth(math.abs(rig.lateral)) * 0.8 -- the flight already leans the body too
+	if amount > 0.01 then
+		local side = ClipPlayer.sample("voo_lado", clock)
+		p = ClipPlayer.lerp(p, if rig.lateral > 0 then side else ClipPlayer.mirror(side), amount)
+	end
+	return p
+end
+
+-- `upper` over `base`: its torso, head and arms, and `legs` (0..1) of its legs.
+local function over(base: Pose, upper: Pose, legs: number): Pose
+	local shift = (upper.T.Position - base.T.Position) * Vector3.new(0.7, 0, 0.7) * (1 - legs)
+	return {
+		T = upper.T,
+		H = upper.H,
+		RA = upper.RA,
+		LA = upper.LA,
+		RL = (base.RL + shift):Lerp(upper.RL, legs),
+		LL = (base.LL + shift):Lerp(upper.LL, legs),
+	}
+end
+
+local function difference(shown: CFrame, goal: CFrame): CFrame
+	return CFrame.new(shown.Position - goal.Position) * shown.Rotation * goal.Rotation:Inverse()
+end
+
+local function write(rig: Rig, p: Pose)
+	for part, motor in rig.motors do
+		motor.C0 = ClipPlayer.c0(p, part, rig.rest[part])
+	end
+end
+
 local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	if t < rig.freezeUntil then
 		return
 	end
 	local model = rig.model
 	local vel = rig.root.AssemblyLinearVelocity
-	local flatSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
-	local target: { [string]: Vector3 } = {}
+	rig.speed = towards(rig.speed, Vector3.new(vel.X, 0, vel.Z).Magnitude, dt, 12)
 	local flying = if rig.localFlying ~= nil then rig.localFlying else model:GetAttribute("Flying") == true
-	local stunned = (model:GetAttribute("StunUntil") or 0) > st
+	local stunUntil: number = model:GetAttribute("StunUntil") or 0
+	local stunned = stunUntil > st
 	local knocked = (model:GetAttribute("KnockUntil") or 0) > st
-	local blocking = model:GetAttribute("Blocking") == true
-	local carrying = model:GetAttribute("Carrying") == true
-	local acting = t < rig.actionEnd
 
-	-- layer 1: locomotion
+	-- base
+	local base = "ground"
 	if flying then
 		local speed = vel.Magnitude
 		-- lying down only when the body points along the flight (FlightController turns the root that
 		-- way when flying forward); sideways, backwards or slow it stands up and levitates
 		local along = if speed > 1 then vel.Unit:Dot(rig.root.CFrame.LookVector) else 0
-		local cruising = speed > 16 and along > 0.6
-		apply(target, Poses.Library[if cruising and speed > 120 then "FlyBoost" elseif cruising then "FlyFast" else "FlyHover"])
-		if not cruising then
-			local bob = math.sin(t * 2.4) * 4
-			target.rh = (target.rh or ZERO) + Vector3.new(bob, 0, 0)
-			target.lh = (target.lh or ZERO) - Vector3.new(bob, 0, 0)
+		local was = rig.base == "cruise" or rig.base == "boost"
+		local cruising = speed > (if was then 13 else 18) and along > (if was then 0.5 else 0.65)
+		base = if not cruising then "hover" elseif speed > (if rig.base == "boost" then 112 else 124) then "boost" else "cruise"
+	elseif math.abs(vel.Y) > 7 then
+		base = if vel.Y > 0 then "jump" else "fall"
+	elseif t < rig.stanceUntil and rig.speed < (if rig.base == "fight" then 23 else 20) then
+		base = "fight" -- a full run drops the guard to pump the arms
+	end
+	local grounded = base == "ground" or base == "fight"
+	if base == "jump" and rig.base ~= "jump" then
+		rig.airAt = t
+	end
+	local pose = if grounded then groundPose(rig, base == "fight", vel, dt, t) else airPose(rig, base, vel, dt, t)
+
+	-- a new hit restarts the reaction, on the other side each time
+	if stunned and stunUntil > rig.stunEnd + 0.05 then
+		rig.stunCount += 1
+		rig.stunAt = t
+		rig.stunSeconds = stunUntil - st
+		if rig.action and rig.action.id ~= "guarda_quebrada" then
+			rig.action = nil
 		end
-	else
-		local airborne = math.abs(vel.Y) > 7
-		if airborne then
-			apply(target, Poses.Library[if vel.Y > 0 then "Jump" else "Fall"])
-		elseif flatSpeed > 21 then
-			-- run: long strides, arms pumping, body leaning in
-			rig.phase += dt * (6 + flatSpeed * 0.3)
-			local s = math.sin(rig.phase)
-			target.rs = Vector3.new(-62 * s + 8, 0, 6)
-			target.ls = Vector3.new(62 * s + 8, 0, -6)
-			target.rh = Vector3.new(58 * s, 0, 0)
-			target.lh = Vector3.new(-58 * s, 0, 0)
-			target.root = Vector3.new(-16, math.cos(rig.phase) * 6, 0)
-			target.neck = Vector3.new(10, 0, 0)
-		elseif flatSpeed > 0.8 then
-			rig.phase += dt * (4 + flatSpeed * 0.42)
-			local amp = math.min(flatSpeed / 18, 1.3) * 38
-			local s = math.sin(rig.phase)
-			target.rs = Vector3.new(-amp * s, 0, 4)
-			target.ls = Vector3.new(amp * s, 0, -4)
-			target.rh = Vector3.new(amp * s, 0, 0)
-			target.lh = Vector3.new(-amp * s, 0, 0)
-			target.root = Vector3.new(-math.min(flatSpeed, 30) * 0.35, 0, 0)
-		else
-			local breathe = math.sin(t * 1.6) * 2
-			target.rs = Vector3.new(0, 0, 3 + breathe)
-			target.ls = Vector3.new(0, 0, -3 - breathe)
-		end
-		if t < rig.stanceUntil and not airborne then
-			local stance = Poses.Library.Stance
-			target.rs = stance.rs
-			target.ls = stance.ls
-			target.neck = stance.neck
-			if flatSpeed <= 0.8 then
-				target.root = stance.root
-			end
+		rig.stanceUntil = math.max(rig.stanceUntil, t + rig.stunSeconds + 2)
+	end
+	rig.stunEnd = stunUntil
+
+	local action = rig.action
+	if action then
+		local elapsed = t - action.t0
+		local left = action.full and rig.speed > 6 and elapsed > action.contact + action.holdTime -- walks out of it
+		if elapsed >= action.length or left then
+			rig.action = nil
+			action = nil
 		end
 	end
 
-	-- layer 2: states from the server
-	if knocked and flying then
-		apply(target, Poses.Library.Hurt) -- thrown in the air: the body spins (FlightController), limbs loose
+	-- upper layer
+	local top, fade, upper = "", FADE.base, nil :: Pose?
+	local full = false
+	if action and (not stunned or action.id == "guarda_quebrada") then
+		top, fade, full = `action{action.serial}`, if action.contact < 0.05 then 0.17 else math.clamp(action.contact, 0.1, 0.18), action.full
+		upper = ClipPlayer.sample(action.id, RigAnimator.frameAt(action, t - action.t0))
 	elseif knocked then
-		apply(target, Poses.Library.Knocked)
+		top, fade, full = "thrown", FADE.thrown, true
+		upper = ClipPlayer.sample("nocaute", (t + rig.seed) * FPS)
 	elseif stunned then
-		apply(target, Poses.Library.Hurt)
-	elseif carrying then
-		apply(target, Poses.Library.Carry)
-	elseif blocking then
-		apply(target, Poses.Library.Block)
+		top, fade = `stun{rig.stunCount}`, FADE.stun
+		local id = if rig.stunSeconds >= 0.8 then "golpe_forte" else "golpeado"
+		local rate = math.clamp(ClipPlayer.info(id).len / FPS / math.max(rig.stunSeconds, 0.1), 0.45, 1)
+		local p = ClipPlayer.sample(id, (t - rig.stunAt) * FPS * rate)
+		upper = if rig.stunCount % 2 == 0 then ClipPlayer.mirror(p) else p
+	elseif model:GetAttribute("Carrying") == true then
+		top, fade = "carry", FADE.carry
+		upper = ClipPlayer.sample("carregar", (t + rig.seed) * FPS)
+	elseif model:GetAttribute("Blocking") == true then
+		top, fade = "block", FADE.block
+		upper = ClipPlayer.sample("bloquear", (t + rig.seed) * FPS)
+	end
+	local changedTop, changedBase = top ~= rig.top, base ~= rig.base
+	local legs = if full then 1 elseif not grounded then 0 else 1 - smooth((rig.speed - 5) / 7)
+	rig.legs = if changedTop then legs else towards(rig.legs, legs, dt, 12)
+	if upper then
+		pose = over(pose, upper, rig.legs)
 	end
 
-	-- layer 3: the one-shot action
-	if acting and not stunned then
-		local name = if t < rig.windEnd and rig.actionWind then rig.actionWind else rig.actionPose
-		apply(target, if name then Poses.Library[name] else nil)
+	-- Cross-fade: keep the difference to what is on screen and let it die out. The difference is taken
+	-- once, so a limb always goes round the same way, and the new layer's own motion shows from its
+	-- first frame.
+	if changedTop or changedBase then
+		for _, part in ClipPlayer.PARTS do
+			rig.offset[part] = difference((rig.out :: any)[part], (pose :: any)[part])
+		end
+		rig.fadeAt = t
+		rig.fadeTime = if changedTop then fade else (BASE_FADE :: any)[base]
+		rig.top, rig.base = top, base
 	end
-
-	local rate = if acting or stunned then 26 else 12
-	local alpha = 1 - math.exp(-dt * rate)
-	for key, joint in rig.joints do
-		local goal = target[key] or ZERO
-		joint.current = joint.current:Lerp(goal, alpha)
-		joint.motor.C0 = Poses.bend(joint.base, joint.current)
+	if t < rig.fadeAt + rig.fadeTime then
+		local left = 1 - smooth((t - rig.fadeAt + dt) / rig.fadeTime)
+		local faded: any = {}
+		for _, part in ClipPlayer.PARTS do
+			local goal: CFrame = (pose :: any)[part]
+			local d = CFrame.identity:Lerp(rig.offset[part], left)
+			faded[part] = CFrame.new(goal.Position + d.Position) * d.Rotation * goal.Rotation
+		end
+		pose = faded
 	end
+	rig.out = pose
+	write(rig, pose)
 
 	if flying and vel.Magnitude > 34 then
 		local trail = ensureTrail(rig)
@@ -262,17 +477,35 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	end
 end
 
--- Call every frame. `focus` = camera position: far rigs are skipped.
-function RigAnimator.step(dt: number, focus: Vector3)
-	local t = os.clock()
+-- Call every frame. `focus` = camera position: far rigs move at a lower rate, very far ones not at all.
+-- `clock` replaces the time in edit-mode checks.
+function RigAnimator.step(dt: number, focus: Vector3, clock: number?)
+	local t = clock or os.clock()
 	local st = serverNow()
 	for model, rig in rigs do
 		if model.Parent == nil or rig.humanoid.Health <= 0 then
 			RigAnimator.untrack(model)
-		elseif (rig.root.Position - focus).Magnitude < 320 then
-			stepRig(rig, dt, t, st)
+			continue
+		end
+		local distance = (rig.root.Position - focus).Magnitude
+		if distance < 320 then
+			rig.pending += dt
+			if distance < 130 or rig.pending > 0.045 then
+				stepRig(rig, rig.pending, t, st)
+				rig.pending = 0
+			end
 		end
 	end
+end
+
+-- One still frame of a clip on a rig (previews and edit-mode checks).
+function RigAnimator.still(model: Model, id: string, frame: number, mirrored: boolean?): boolean
+	if not RigAnimator.track(model) then
+		return false
+	end
+	local p = ClipPlayer.sample(id, frame)
+	write(rigs[model], if mirrored then ClipPlayer.mirror(p) else p)
+	return true
 end
 
 return RigAnimator

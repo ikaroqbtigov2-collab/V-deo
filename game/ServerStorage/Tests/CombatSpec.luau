@@ -14,6 +14,8 @@ return function(t: any)
 	local CombatRules = t.fresh(Shared.Combat.CombatRules)
 	local AbilityKit = t.fresh(Shared.Combat.AbilityKit)
 	local Poses = t.fresh(Shared.Combat.Poses)
+	local ClipPlayer = t.fresh(Shared.Combat.ClipPlayer)
+	local RigAnimator = t.fresh(Shared.Combat.RigAnimator)
 	local CharacterBuilder = t.fresh(Shared.Character.CharacterBuilder)
 	local HeroData = t.fresh(Shared.Config.HeroData)
 	local VariantData = t.fresh(Shared.Config.VariantData)
@@ -129,8 +131,8 @@ return function(t: any)
 					local spec = AbilityKit.get(ability, slot)
 					t.ok(AbilityKit.KINDS[spec.kind] ~= nil, `{ability.id}: tipo {spec.kind}`)
 					t.ok(type(spec.windup) == "number" and spec.windup >= 0, `{ability.id}: windup`)
-					local wind, pose = Poses.ability(spec.pose or "Point")
-					t.ok(Poses.Library[wind] and Poses.Library[pose], `{ability.id}: pose {tostring(spec.pose)}`)
+					t.ok(spec.pose == nil or Poses.ABILITY[spec.pose] ~= nil, `{ability.id}: pose {tostring(spec.pose)}`)
+					t.ok(ClipPlayer.exists(Poses.ability(spec.pose or "Point")), `{ability.id}: animação`)
 					if slot ~= "G" then
 						t.ok((spec.cooldown or 0) >= 3, `{ability.id}: recarga`)
 					end
@@ -177,28 +179,132 @@ return function(t: any)
 		end
 	end)
 
-	t.test("poses: dobrar uma junta gira em volta do ombro, sem soltar o braço", function()
+	t.test("animações: todo golpe, dash e habilidade tem clipe; laços fecham sem tranco", function()
+		for step = 1, 4 do
+			for _, mode in { "knock", "uppercut", "slam", "air" } do
+				t.ok(ClipPlayer.exists(Poses.m1(step, mode)), `golpe {step} {mode}`)
+			end
+		end
+		for _, id in Poses.DASH do
+			t.ok(ClipPlayer.exists(id), id)
+		end
+		for _, id in Poses.ABILITY do
+			t.ok(ClipPlayer.exists(id), id)
+		end
+		for id in Poses.FULL_BODY do
+			t.ok(ClipPlayer.exists(id), id)
+		end
+		for _, id in { "parado", "andar", "correr", "queda", "guarda", "levitar", "voar", "impulso", "voo_lado", "bloquear", "carregar", "nocaute" } do
+			local len = ClipPlayer.info(id).len
+			t.ok(ClipPlayer.info(id).loop, `{id} é laço`)
+			local a, b = ClipPlayer.sample(id, len - 0.01), ClipPlayer.sample(id, 0)
+			for _, part in ClipPlayer.PARTS do
+				t.ok(((a :: any)[part].Position - (b :: any)[part].Position).Magnitude < 0.03, `{id} {part}: emenda`)
+			end
+		end
+	end)
+
+	t.test("animações: braço é antebraço e perna é canela — deslizam pouco, nunca soltam", function()
+		local socket = { RA = Vector3.new(1, 0.5, 0), LA = Vector3.new(-1, 0.5, 0), RL = Vector3.new(1, -1, 0), LL = Vector3.new(-1, -1, 0) }
+		for _, id in { "andar", "correr", "soco1", "soco2", "soco3", "gancho", "martelo", "investida", "voar", "bloquear" } do
+			local clip = ClipPlayer.info(id)
+			local slid = 0
+			for f = 0, math.floor(clip.len), 4 do
+				local p = ClipPlayer.sample(id, f)
+				for _, part in { "RA", "LA" } do
+					slid = math.max(slid, ((p :: any)[part].Position - (socket :: any)[part]).Magnitude)
+				end
+				for _, part in { "RL", "LL" } do
+					t.ok((p.T:PointToObjectSpace((p :: any)[part].Position) - (socket :: any)[part]).Magnitude < 1.9, `{id} {part} q{f}: perna solta`)
+				end
+			end
+			t.ok(slid > 0.1 and slid < 1.2, `{id}: braço desliza {math.round(slid * 100) / 100}`)
+		end
+		-- mirror twice = the same pose
+		local p = ClipPlayer.sample("soco1", 13)
+		local q = ClipPlayer.mirror(ClipPlayer.mirror(p))
+		t.ok((p.RA.Position - q.RA.Position).Magnitude < 1e-4 and p.T.LookVector:Dot(q.T.LookVector) > 0.9999, "espelhar duas vezes volta ao mesmo")
+	end)
+
+	t.test("animações: o punho chega na hora certa e o tempo nunca anda para trás", function()
+		for _, id in { "soco1", "soco2", "soco3", "chute", "gancho", "martelo", "investida", "apontar", "puxar", "poder", "pancada_chao", "dash_frente" } do
+			for _, contact in { 0.08, M1.contact, 0.42 } do
+				local a = RigAnimator.plan(id, contact, 0.3, 0)
+				t.ok(math.abs(RigAnimator.frameAt(a, contact) - a.hit) < 0.01, `{id}: contato em {contact}`)
+				local last = -1
+				for e = 0, a.length, 1 / 60 do
+					local f = RigAnimator.frameAt(a, e)
+					t.ok(f >= last, `{id}: volta no tempo`)
+					last = f
+				end
+				t.ok(math.abs(RigAnimator.frameAt(a, a.length) - ClipPlayer.info(id).len) < 0.01, `{id}: termina a recuperação`)
+			end
+		end
+		-- on a real rig the jab's fist ends in front of the chest
 		local rig = CharacterBuilder.rig("Pose")
 		local hrp = rig:FindFirstChild("HumanoidRootPart") :: BasePart
 		hrp.Anchored = true
 		rig.Parent = Workspace
-		local motor = rig:FindFirstChild("Right Shoulder", true) :: Motor6D
-		local arm = rig:FindFirstChild("Right Arm") :: BasePart
-		local before = arm.Position
-		motor.C0 = Poses.bend(motor.C0, Vector3.new(90, 0, 0))
-		local after = arm.Position
+		local ok = RigAnimator.still(rig, "soco1", ClipPlayer.info("soco1").hit :: number)
+		local arm = rig:FindFirstChild("Left Arm") :: BasePart
+		local fist = hrp.CFrame:PointToObjectSpace(arm.CFrame * Vector3.new(0, -1, 0))
+		RigAnimator.untrack(rig)
 		rig:Destroy()
-		t.ok(after.Z < before.Z - 0.4, "braço vai para a frente")
-		t.ok(after.Y > before.Y + 0.4, "e sobe")
-		for _, name in Poses.JOINTS do
-			t.ok(table.find(CharacterBuilder.JOINT_NAMES, name), `junta {name} existe no rig`)
-		end
-		for step = 1, 4 do
-			for _, mode in { "knock", "uppercut", "slam" } do
-				local w, p = Poses.m1(step, mode)
-				t.ok(Poses.Library[w] and Poses.Library[p], `pose do golpe {step} {mode}`)
+		t.ok(ok, "pose aplicada nas juntas")
+		t.ok(fist.Z < -2, `punho na frente ({math.round(fist.Z * 10) / 10})`)
+	end)
+
+	t.test("animações: trocar de estado nunca dá tranco; no voo só deita quando vai para a frente", function()
+		local rig = CharacterBuilder.rig("Pose")
+		local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+		rig.Parent = Workspace
+		root.CFrame = CFrame.new(0, 500, 0)
+		t.ok(RigAnimator.track(rig), "rig animado")
+		local state = RigAnimator.tracked()[rig]
+		local limbs = { "Torso", "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
+		local clock, vel = os.clock(), Vector3.zero
+		local last: { [string]: CFrame } = {}
+		local function run(name: string, seconds: number, goal: Vector3, limit: number)
+			local worst = 0
+			for _ = 1, math.floor(seconds * 60) do
+				clock += 1 / 60
+				vel = vel:Lerp(goal, 0.25)
+				root.AssemblyLinearVelocity = vel
+				RigAnimator.step(1 / 60, root.Position, clock)
+				for _, limb in limbs do
+					local cf = root.CFrame:ToObjectSpace((rig:FindFirstChild(limb) :: BasePart).CFrame)
+					if last[limb] then
+						local _, angle = last[limb]:ToObjectSpace(cf):ToAxisAngle()
+						worst = math.max(worst, math.deg(math.abs(angle)))
+					end
+					last[limb] = cf
+				end
 			end
+			t.ok(worst < limit, `{name}: {math.floor(worst)} graus num quadro`)
 		end
+		run("parado", 0.3, Vector3.zero, 5)
+		run("andar", 0.8, Vector3.new(0, 0, -16), 26)
+		run("correr", 0.8, Vector3.new(0, 0, -28), 26)
+		run("de lado", 0.6, Vector3.new(16, 0, 0), 26)
+		for step = 1, 4 do
+			RigAnimator.play(rig, Poses.m1(step), M1.contact, 0, clock)
+			run(`golpe {step}`, M1.interval, Vector3.zero, 45)
+		end
+		run("recuperar", 1, Vector3.zero, 26)
+		RigAnimator.play(rig, "dash_frente", 0, 0.22, clock)
+		run("dash", 0.3, Vector3.new(0, 0, -72), 60)
+		run("sair do dash", 0.5, Vector3.new(0, 0, -16), 35)
+		rig:SetAttribute("Flying", true)
+		run("levitar", 0.6, Vector3.zero, 26)
+		t.eq(state.base, "hover", "parado no ar levita")
+		run("de lado no ar", 0.6, Vector3.new(28, 0, 0), 26)
+		t.eq(state.base, "hover", "de lado levita em pé")
+		run("voar", 0.8, Vector3.new(0, 0, -60), 26)
+		t.eq(state.base, "cruise", "para a frente deita")
+		run("impulso", 0.6, Vector3.new(0, 0, -200), 26)
+		t.eq(state.base, "boost", "impulso")
+		RigAnimator.untrack(rig)
+		rig:Destroy()
 	end)
 
 	t.test("remotes, serviços e controles de celular ligados", function()
@@ -324,7 +430,8 @@ return function(t: any)
 		t.ok(v.Z < -C.throwSpeed * 0.95 and v.Y > 0, "arremesso para a frente e um pouco para cima")
 		t.ok(CombatRules.carThrow(Vector3.zero).Magnitude > 100, "direção vazia ainda arremessa")
 		t.ok(C.damage > M1.damage[1] * 2 and C.smashPower >= 35, "carro dói e quebra paredes")
-		t.ok(Poses.Library.Carry and Poses.Library.Carry.rs.X > 150, "pose de segurar o carro no alto")
+		local hand = ClipPlayer.sample("carregar", 0)
+		t.ok((hand.T * hand.RA * Vector3.new(0.5, -1.5, 0)).Y > 1.9, "mãos acima da cabeça para segurar o carro")
 		local src = (ServerScriptService.Services.CombatService :: any).Source :: string
 		t.ok(string.find(src, '"Grab"', 1, true) and string.find(src, "releaseCar(c, CombatRules.carThrow", 1, true), "Grab pega e arremessa")
 		t.ok(string.find(src, "a hard hit makes you drop the car", 1, true) ~= nil, "apanhar forte larga o carro")
@@ -405,8 +512,6 @@ return function(t: any)
 		t.ok(string.find(fc, "math.asin(math.clamp(dir.Y", 1, true) ~= nil, "o corpo inclina para cima e para baixo com o voo")
 		t.ok(string.find(fc, "cruising = (f > FLY.cruiseCone", 1, true) ~= nil, "só para a frente deita")
 		t.ok(string.find(fc, "math.min(speed, FLY.hoverSpeed)", 1, true) ~= nil, "levitando é mais devagar")
-		local ra = (Shared.Combat.RigAnimator :: any).Source :: string
-		t.ok(string.find(ra, "along > 0.6", 1, true) ~= nil, "pose deitada só quando aponta para onde voa")
 		t.ok(CombatConfig.Fly.hoverSpeed < CombatConfig.Fly.cruise, "levitar < cruzeiro")
 	end)
 

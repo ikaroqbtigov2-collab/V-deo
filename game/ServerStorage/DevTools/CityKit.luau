@@ -76,7 +76,7 @@ function Kit.part(parent: Instance, name: string, size: Vector3, cf: CFrame, col
 	p.Anchored = true
 	p.Size = size
 	p.CFrame = cf
-	p.Color = color
+	p.Color = if role == "glass" and o.tags and table.find(o.tags, "WindowGlass") then Kit.glassTone(color, cf.Position) else color
 	p.Material = if o.neon then Enum.Material.Neon elseif o.smooth or role == "glass" then Enum.Material.SmoothPlastic else Enum.Material.Plastic
 	if o.shape and p:IsA("Part") then
 		p.Shape = o.shape
@@ -99,7 +99,7 @@ function Kit.part(parent: Instance, name: string, size: Vector3, cf: CFrame, col
 		p.CanQuery = false
 	end
 	if role == "glass" then
-		p.Reflectance = o.reflectance or 0.12
+		p.Reflectance = o.reflectance or 0.05
 		p.Transparency = o.transparency or 0.18
 	elseif o.transparency then
 		p.Transparency = o.transparency
@@ -173,6 +173,23 @@ end
 Kit.faceBox = faceBox
 
 local GLASS_NIGHT = { "WindowGlass" }
+
+-- A wall of windows is never one flat sheet: each pane takes the palette's glass lifted towards the
+-- sky, a little lighter or darker than its neighbours, and one in eight has its blinds down. Stable by
+-- position, so a rebuild gives the same city.
+local SKY_GLASS = rgb(150, 162, 170)
+local BLINDS = rgb(204, 198, 184)
+function Kit.glassTone(color: Color3, at: Vector3): Color3
+	local n = math.noise(at.X * 0.131 + 7.3, at.Y * 0.217 + 1.7, at.Z * 0.131 - 4.1)
+	local roll = math.abs(math.floor(at.X * 3.7 + at.Y * 11.3 + at.Z * 5.9)) % 100
+	local c = color:Lerp(SKY_GLASS, 0.3 + 0.16 * math.clamp(n * 1.6, -1, 1))
+	if roll < 12 then
+		c = c:Lerp(BLINDS, 0.4)
+	elseif roll < 34 then
+		c = c:Lerp(color, 0.45) -- a darker room
+	end
+	return c
+end
 
 -- Palettes -------------------------------------------------------------------------------------
 -- wall (body), pier (structure), trim (bands, cornice), glass, roof, accent (signs, awnings).
@@ -307,7 +324,7 @@ function Kit.building(parent: Instance, spec: BuildingSpec): Model
 				local n = math.min(2, nf - f + 1)
 				local y0 = baseY + (f - 1) * fh
 				local h = n * fh - (if f + n - 1 == nf then 1.4 else 0)
-				faceBox(m, "Curtain", c, hd, face, 0, inner, h - 0.1, 0.4, y0 + h / 2, -0.1, P.glass, "glass", { tags = GLASS_NIGHT, breakKind = "Glass", reflectance = 0.2, transparency = 0.12 })
+				faceBox(m, "Curtain", c, hd, face, 0, inner, h - 0.1, 0.4, y0 + h / 2, -0.1, P.glass, "glass", { tags = GLASS_NIGHT, breakKind = "Glass", reflectance = 0.08, transparency = 0.12 })
 				f += n
 			end
 		else

@@ -5,6 +5,7 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
@@ -46,7 +47,11 @@ function LightingService.apply(name: string)
 		(Lighting :: any).LightingStyle = Enum.LightingStyle.Soft
 	end)
 	Lighting.ClockTime = preset.ClockTime
+	Lighting.GeographicLatitude = preset.Latitude
 	Lighting.Brightness = preset.Brightness
+	Lighting.ExposureCompensation = preset.Exposure
+	Lighting.EnvironmentDiffuseScale = preset.Diffuse
+	Lighting.EnvironmentSpecularScale = preset.Specular
 	Lighting.Ambient = rgb(preset.Ambient)
 	Lighting.OutdoorAmbient = rgb(preset.OutdoorAmbient)
 	Lighting.ColorShift_Top = rgb(preset.ColorShiftTop)
@@ -54,9 +59,19 @@ function LightingService.apply(name: string)
 	atmosphere.Color = rgb(preset.AtmosphereColor)
 	atmosphere.Decay = rgb(preset.AtmosphereDecay)
 	atmosphere.Density = preset.AtmosphereDensity
-	atmosphere.Offset = 0.12
-	atmosphere.Haze = 1.6
-	atmosphere.Glare = if name == "Night" then 0 else 0.2
+	atmosphere.Offset = preset.AtmosphereOffset
+	atmosphere.Haze = preset.Haze
+	atmosphere.Glare = preset.Glare
+	local bloom = child("BloomEffect") :: BloomEffect
+	bloom.Intensity = preset.Bloom
+	bloom.Size = 24
+	bloom.Threshold = 1.6
+	local terrain = Workspace.Terrain
+	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = preset.CloudCover
+	clouds.Density = 0.5
+	clouds.Color = rgb(preset.CloudColor)
+	clouds.Parent = terrain
 	local cc = child("ColorCorrectionEffect") :: ColorCorrectionEffect
 	cc.TintColor = rgb(preset.Tint)
 	cc.Saturation = preset.Saturation

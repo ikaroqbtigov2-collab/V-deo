@@ -28,6 +28,7 @@ local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
+local ClipPlayer = require(Combat:WaitForChild("ClipPlayer"))
 local Poses = require(Combat:WaitForChild("Poses"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
@@ -252,7 +253,7 @@ local function doGrab()
 		end
 		local f = flat(aim)
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + f)
-		RigAnimator.play(character, "Hook3Wind", "Hook3", 0.08, 0.3)
+		RigAnimator.play(character, "soco3", 0.12, 0.1)
 		remote:FireServer("Grab", aim)
 	elseif carState(character, root) == "grab" then
 		remote:FireServer("Grab")
@@ -324,7 +325,7 @@ local function doM1()
 	local airborne = humanoid.FloorMaterial == Enum.Material.Air and not flying
 	local jumpHeld = UserInputService:IsKeyDown(Enum.KeyCode.Space) or TouchController.isHeld("Jump")
 	local mode = CombatRules.finisherMode(airborne, jumpHeld, flying)
-	local wind, pose = Poses.m1(step, mode)
+	local clip = Poses.m1(step, mode)
 	local target = if inAir(humanoid) then pickAirTarget(character, root) else nil
 	local targetRoot = target and target:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if targetRoot then
@@ -340,7 +341,7 @@ local function doM1()
 			seconds = travel / speed
 			push(offset.Unit * speed, seconds, false)
 		end
-		RigAnimator.play(character, wind, pose, 0.07 + seconds, M1.interval * 0.85)
+		RigAnimator.play(character, clip, M1.contact + seconds, 0)
 		task.delay(seconds, function()
 			local _, _, r = me()
 			if r == nil then
@@ -354,7 +355,7 @@ local function doM1()
 		return
 	end
 	aimAssist(character, root)
-	RigAnimator.play(character, wind, pose, 0.07, M1.interval * 0.85)
+	RigAnimator.play(character, clip, M1.contact, 0)
 	push(flat(root.CFrame.LookVector) * M1.lunge, 0.12, true)
 	remote:FireServer("M1", targetsInFront(character, root, M1.range), jumpHeld, airborne)
 end
@@ -396,7 +397,7 @@ local function doDash()
 	local vec = CombatRules.dashVector(root.CFrame, dir)
 	local speed = if dir == "L" or dir == "R" then DASH.sideSpeed else DASH.speed
 	push(flat(vec) * speed, DASH.duration, true)
-	RigAnimator.play(character, nil, `Dash{dir}`, 0, DASH.duration + 0.05)
+	RigAnimator.play(character, Poses.dash(dir), 0, DASH.duration)
 	CombatVfx.streak(root.Position, root.Position + flat(vec) * speed * DASH.duration, Color3.fromRGB(226, 222, 212))
 	remote:FireServer("Dash", dir)
 end
@@ -441,9 +442,8 @@ local function doAbility(slot: string)
 		local f = flat(aim)
 		root.CFrame = CFrame.lookAt(p, p + f)
 	end
-	local wind, pose = Poses.ability(spec.pose or "Point")
 	local windup = spec.windup or 0.1
-	RigAnimator.play(character, wind, pose, windup, math.max(0.3, math.min(spec.duration or 0.35, 0.9)))
+	RigAnimator.play(character, Poses.ability(spec.pose or "Point"), math.max(windup, 0.08), math.clamp(spec.duration or 0.2, 0.1, 0.9))
 	if spec.kind == "dash" and not spec.blink then
 		local dirVec = if spec.dir == "up" then (flat(aim) * 0.45 + Vector3.yAxis).Unit elseif spec.dir == "look" then aim else flat(aim)
 		task.delay(windup, function()
@@ -462,8 +462,7 @@ local function onFx(kind: string, p: any)
 	local character = player.Character
 	if kind == "Swing" then
 		if p.who ~= character and typeof(p.who) == "Instance" then
-			local wind, pose = Poses.m1(p.step or 1, p.mode)
-			RigAnimator.play(p.who, wind, pose, 0.07, M1.interval * 0.85)
+			RigAnimator.play(p.who, Poses.m1(p.step or 1, p.mode), M1.contact, 0)
 		end
 	elseif kind == "Hit" then
 		local pos = if typeof(p.pos) == "Vector3" then p.pos else nil
@@ -485,7 +484,7 @@ local function onFx(kind: string, p: any)
 				CombatVfx.flash(p.victim)
 			end
 			if p.broke then
-				RigAnimator.play(p.victim, nil, "GuardBroken", 0, CombatConfig.Block.breakStun)
+				RigAnimator.play(p.victim, "guarda_quebrada", 0.08, CombatConfig.Block.breakStun - 0.5)
 			end
 		end
 		local involved = p.victim == character or p.attacker == character
@@ -506,8 +505,7 @@ local function onFx(kind: string, p: any)
 		local root = who:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
 		if who ~= character and not p.echo then
-			local wind, pose = Poses.ability(p.pose or "Point")
-			RigAnimator.play(who, wind, pose, p.windup or 0.1, math.max(0.3, math.min(p.duration or 0.35, 0.9)))
+			RigAnimator.play(who, Poses.ability(p.pose or "Point"), math.max(p.windup or 0.1, 0.08), math.clamp(p.duration or 0.2, 0.1, 0.9))
 		end
 		if root and (p.kind == "area" or p.kind == "status" or p.kind == "shield") then
 			task.delay(if p.echo then 0 else (p.windup or 0.1), function()
@@ -525,7 +523,7 @@ local function onFx(kind: string, p: any)
 		end
 	elseif kind == "Dash" then
 		if p.who ~= character and typeof(p.who) == "Instance" and type(p.dir) == "string" then
-			RigAnimator.play(p.who, nil, `Dash{p.dir}`, 0, DASH.duration + 0.05)
+			RigAnimator.play(p.who, Poses.dash(p.dir), 0, DASH.duration)
 		end
 	elseif kind == "Impulse" then
 		if p.who ~= character and typeof(p.pos) == "Vector3" and typeof(p.who) == "Instance" then
@@ -813,6 +811,7 @@ function CombatController.start()
 		ragdollUntil = 0
 	end)
 	trackAll()
+	task.spawn(ClipPlayer.warmUp)
 end
 
 return CombatController
