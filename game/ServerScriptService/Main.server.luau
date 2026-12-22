@@ -3,7 +3,7 @@
 --   1. Net.setup        (remotes + MatchState exist before anyone waits for them)
 --   2. data validation  (bad data is reported loudly at boot)
 --   3. ProfileService   (profiles load as players join)
---   4. LobbyService     (telão, podiums, scoreboard)
+--   4. LobbyService     (telão, podiums, scoreboard), ShopService (loja / inventário)
 --   5. DummyService     (training dummies)
 --   6. City services    (lighting, traffic, news, destruction, rescue: hook MatchService phases)
 --   7. MatchService     (round loop; spawns players once their profile is ready)
@@ -57,6 +57,7 @@ end
 local order = {
 	"ProfileService",
 	"LobbyService",
+	"ShopService",
 	"DummyService",
 	"LightingService",
 	"TrafficService",

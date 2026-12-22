@@ -3,7 +3,8 @@
 -- for the next match. Built directly at LOBBY_ORIGIN, in stages so each run_luau stays small:
 --   shell     -> deletes the old Lobby; floor, walls, gables, glass roof on steel arches
 --   fixtures  -> departures board (telão), team lineup (Podiums), clock, spawns, scoreboard
---   platform  -> platform edge, track pit, rails, tunnel mouths, parked train, ticket gates
+--   platform  -> platform edge, track pit, rails, open tunnel mouths + tubes, edge barrier, ticket gates
+--               (the train is built afterwards by tools/train_build.py)
 --   rooms     -> shop front (ShopEntrance), café, training room (Training.Dummies), benches, lamps
 --   lighting  -> base daylight (LightingService applies the per-match draw)
 -- Run each stage in edit mode: replace the STAGE value below (tools: scratchpad lobby/run.sh).
@@ -164,6 +165,9 @@ local function plate(parentPart: BasePart, face: Enum.NormalId, text: string, co
 	textLabel(g, "Text", text, UDim2.fromScale(0.04, 0.1), UDim2.fromScale(0.92, 0.8), color, maxSize, true)
 end
 
+-- The tunnel mouth in both end walls: the train's way in (west) and out (east).
+local TUNNEL = { z0 = 36, z1 = 58, top = 14 }
+
 -- Roof arch: polygon nodes over the hall's width (z -62..62), springing at y 36, crown at y 58.
 local ARCH_SEGMENTS = 8
 local function archNode(k: number): (number, number)
@@ -275,19 +279,34 @@ local function buildShell(): number
 		end
 	end
 
-	-- End walls (east x = +92, west x = -92): solid, cornice, a few pilasters, gable with a lunette.
+	-- End walls (east x = +92, west x = -92): cornice, a few pilasters, gable with a lunette, and a
+	-- real tunnel mouth over the track (z 36..58, y -4..14) for the train to come and go.
+	local T0, T1, TTOP = TUNNEL.z0, TUNNEL.z1, TUNNEL.top
+	local function aroundMouth(xc: number, y0: number, y1: number)
+		box(walls, "HallWall", xc, (y0 + y1) / 2, (-64 + T0) / 2, 4, y1 - y0, T0 + 64, C.stone, { pattern = PATTERN.structure })
+		box(walls, "HallWall", xc, (y0 + y1) / 2, (T1 + 64) / 2, 4, y1 - y0, 64 - T1, C.stone, { pattern = PATTERN.structure })
+	end
 	for _, side in { -1, 1 } do
 		local xc = side * 92
 		local xi = side * 90
 		if side == 1 then
-			box(walls, "HallWall", xc, 16, 0, 4, 40, 128, C.stone, { pattern = PATTERN.structure })
+			aroundMouth(xc, -4, 36)
+			box(walls, "HallWall", xc, (TTOP + 36) / 2, (T0 + T1) / 2, 4, 36 - TTOP, T1 - T0, C.stone, { pattern = PATTERN.structure })
 		else
-			-- west end: a glazed screen above y 12 lets the afternoon sun into the training room
-			box(walls, "HallWall", xc, 4, 0, 4, 16, 128, C.stone, { pattern = PATTERN.structure })
-			box(walls, "ScreenSill", xi + 0.4, 12.4, 0, 3.2, 0.8, 124, C.stoneLight, { pattern = PATTERN.structure })
-			box(walls, "Screen", xc, 24.4, 0, 0.4, 24, 124, C.glassFrost, GLASS)
+			-- west end: a glazed screen above y 12 lets the afternoon sun into the training room;
+			-- over the tunnel mouth the glass starts higher, above a stone header.
+			aroundMouth(xc, -4, 12)
+			box(walls, "HallWall", xc, (TTOP + 16.4) / 2, (T0 + T1) / 2, 4, 16.4 - TTOP, T1 - T0, C.stone, { pattern = PATTERN.structure })
+			box(walls, "ScreenSill", xi + 0.4, 12.4, (-62 + T0) / 2, 3.2, 0.8, T0 + 62, C.stoneLight, { pattern = PATTERN.structure })
+			box(walls, "ScreenSill", xi + 0.4, 12.4, (T1 + 62) / 2, 3.2, 0.8, 62 - T1, C.stoneLight, { pattern = PATTERN.structure })
+			box(walls, "ScreenSill", xi + 0.4, 16.8, (T0 + T1) / 2, 3.2, 0.8, T1 - T0, C.stoneLight, { pattern = PATTERN.structure })
+			box(walls, "Screen", xc, 24.4, (-62 + T0) / 2, 0.4, 24, T0 + 62, C.glassFrost, GLASS)
+			box(walls, "Screen", xc, 24.4, (T1 + 62) / 2, 0.4, 24, 62 - T1, C.glassFrost, GLASS)
+			box(walls, "Screen", xc, 26.8, (T0 + T1) / 2, 0.4, 19.2, T1 - T0, C.glassFrost, GLASS)
 			for z = -56, 56, 8 do
-				box(walls, "ScreenBar", xc + 0.6, 24.4, z, 0.6, 24, 0.6, C.steel, { decor = true })
+				local over = z > T0 and z < T1
+				local y0 = if over then 17.2 else 12.4
+				box(walls, "ScreenBar", xc + 0.6, (y0 + 36.4) / 2, z, 0.6, 36.4 - y0, 0.6, C.steel, { decor = true })
 			end
 			box(walls, "ScreenTransom", xc + 0.6, 26, 0, 0.6, 0.6, 124, C.steel, { decor = true })
 			for _, z in { -62.5, 62.5 } do
@@ -526,35 +545,6 @@ local function buildFixtures(): number
 end
 
 -- Stage: platform -------------------------------------------------------------------------------
-local function trainCar(parent: Instance, name: string, cx: number, cabSide: number)
-	local m = model(parent, name)
-	local z = 41.5
-	local face = 36.9 -- platform-side face
-	box(m, "Body", cx, 4.6, z, 64, 10.8, 9, C.train, { pattern = PATTERN.structure })
-	box(m, "Roof", cx, 10.4, z, 63, 0.8, 8.2, C.trainDark, { decor = true })
-	box(m, "RoofUnit", cx - 14, 11.3, z, 12, 1, 4.4, C.trainDark, { decor = true })
-	box(m, "Stripe", cx, 2.4, face, 64, 0.5, 0.2, C.brass, { decor = true })
-	for _, w in { { -29, 5 }, { -11, 14 }, { 11, 14 }, { 29, 5 } } do
-		box(m, "Window", cx + w[1], 6.4, face, w[2], 3.4, 0.2, C.glassDark, { decor = true, pattern = PATTERN.smooth })
-	end
-	for _, dx in { -21, 0, 21 } do
-		box(m, "Door", cx + dx, 4.6, face - 0.05, 4, 8, 0.2, C.trainDark, { decor = true })
-		box(m, "DoorWindow", cx + dx, 6.8, face - 0.1, 2.8, 2.6, 0.2, C.glassDark, { decor = true, pattern = PATTERN.smooth })
-	end
-	for _, dx in { -22, 22 } do
-		box(m, "Bogie", cx + dx, -1.8, z, 9, 2, 6.4, C.trainDark, { decor = true })
-	end
-	if cabSide ~= 0 then
-		local ex = cx + cabSide * 32.1
-		box(m, "Windshield", ex, 6.6, z, 0.2, 3.6, 7, C.glassDark, { decor = true, pattern = PATTERN.smooth })
-		for _, dz in { -2.8, 2.8 } do
-			box(m, "Headlight", ex, 1.6, z + dz, 0.2, 0.6, 1.2, rgb(240, 230, 200), { decor = true, material = Enum.Material.Neon })
-		end
-		local sign = box(m, "Destination", ex, 9.3, z, 0.2, 1.2, 5.4, C.screen, { decor = true })
-		plate(sign, if cabSide > 0 then Enum.NormalId.Right else Enum.NormalId.Left, "CENTRO", C.amber, 40)
-	end
-end
-
 local function buildPlatform(): number
 	local lobby = lobbyModel()
 	local platform = fresh(lobby, "Platform")
@@ -569,21 +559,39 @@ local function buildPlatform(): number
 	for _, x in { -86, -80, -74, -68, 68, 74, 80, 86 } do
 		box(platform, "Sleeper", x, -3.3, 41.5, 1.2, 0.3, 7, C.woodDark, { decor = true })
 	end
-	-- tunnel mouths in both end walls
+	-- tunnel mouths in both end walls: stone portal inside, a dark tube outside running 236 studs
+	-- to a closed end. The train waits in the west tube and leaves through the east one.
+	local zc = (TUNNEL.z0 + TUNNEL.z1) / 2
+	local zw = TUNNEL.z1 - TUNNEL.z0
+	local tunnels = folder(platform, "Tunnels")
 	for _, side in { -1, 1 } do
-		local x = side * 89.8
-		box(platform, "Tunnel", x, 4, 48, 0.4, 16, 20, C.tunnel, { decor = true })
-		for _, z in { 37.2, 58.8 } do
-			box(platform, "Jamb", side * 89.4, 4, z, 1.2, 16, 1.6, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+		for _, z in { TUNNEL.z0 - 0.6, TUNNEL.z1 + 0.6 } do
+			box(platform, "Jamb", side * 89.4, (TUNNEL.top - 4) / 2, z, 1.2, TUNNEL.top + 4, 1.6, C.stoneLight, { pattern = PATTERN.structure, decor = true })
 		end
-		box(platform, "Lintel", side * 89.4, 13, 48, 1.2, 2, 23.2, C.stoneLight, { pattern = PATTERN.structure, decor = true })
-		box(platform, "Keystone", side * 89.2, 13, 48, 1.6, 2.6, 2.4, C.stoneDark, { pattern = PATTERN.structure, decor = true })
+		box(platform, "Lintel", side * 89.4, TUNNEL.top + 1, zc, 1.2, 2, zw + 2.8, C.stoneLight, { pattern = PATTERN.structure, decor = true })
+		box(platform, "Keystone", side * 89.2, TUNNEL.top + 1, zc, 1.6, 2.6, 2.4, C.stoneDark, { pattern = PATTERN.structure, decor = true })
+		local tx = side * (94 + 118)
+		box(tunnels, "TunnelFloor", tx, -4.5, zc, 236, 1, zw, C.tunnel, { decor = true })
+		box(tunnels, "TunnelRoof", tx, TUNNEL.top + 0.5, zc, 236, 1, zw + 2, C.tunnel, { decor = true })
+		for _, z in { TUNNEL.z0 - 0.5, TUNNEL.z1 + 0.5 } do
+			box(tunnels, "TunnelWall", tx, (TUNNEL.top - 4) / 2, z, 236, TUNNEL.top + 4, 1, C.tunnel, { decor = true })
+		end
+		box(tunnels, "TunnelEnd", side * 330.5, (TUNNEL.top - 4) / 2, zc, 1, TUNNEL.top + 4, zw, C.tunnel, { decor = true })
+		box(tunnels, "TunnelBallast", tx, -3.6, 41.5, 236, 0.8, 8, rgb(40, 38, 36), { decor = true })
+		for _, z in { 39.25, 43.75 } do
+			box(tunnels, "TunnelRail", tx, -2.95, z, 236, 0.5, 0.4, C.rail, { decor = true })
+		end
+		for k = 0, 6 do
+			box(tunnels, "TunnelLamp", side * (104 + k * 32), 9, TUNNEL.z1 - 0.2, 1.4, 0.3, 0.3, rgb(255, 217, 160), { decor = true, material = Enum.Material.Neon })
+		end
 	end
-	-- parked train: two cars, cabs at both outer ends
-	local train = model(platform, "Train")
-	trainCar(train, "CarA", -34, -1)
-	trainCar(train, "CarB", 34, 1)
-	box(train, "Gangway", 0, 5, 41.5, 4.2, 8, 6, C.trainDark, { decor = true })
+	-- invisible edge barrier: nobody walks onto the track (boarding is a camera move, not a walk)
+	local edge = box(platform, "EdgeBarrier", 0, 6, 36.2, 176, 10, 0.4, C.stone, { collide = true })
+	edge.Transparency = 1
+	edge.CanQuery = false
+	edge.CastShadow = false
+	-- the train itself (Platform.Train) is built by tools/train_build.py from builders/train/train.json:
+	-- run it after this stage.
 	-- ticket gates in front of the platform (gaps between cabinets are the walkways)
 	for _, x in { -30, -22, -14, 14, 22, 30 } do
 		box(platform, "Gate", x, 2.9, 28.5, 1.2, 3.8, 4, C.steel, { pattern = PATTERN.structure })

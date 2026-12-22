@@ -12,7 +12,7 @@ local MatchConfig = {
 	PartialWaitSeconds = 60,
 	WaitingRecheckSeconds = 5,
 
-	DraftSeconds = 8,
+	DraftSeconds = 16, -- the lobby train: arrives, opens, camera boards, black card, teleport (TrainTimeline.TELEPORT)
 	MatchSeconds = 600,
 	ResultSeconds = 12,
 

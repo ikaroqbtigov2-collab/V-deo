@@ -1,5 +1,6 @@
 --!strict
--- Client entry point. Start order: HudController (owns the HUD), SpectateController, then the
+-- Client entry point. Start order: HudController (owns the HUD), ShopController + SettingsController
+-- (menus), TrainController (lobby train + boarding shot), SpectateController, then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController.
 -- Then tells the server the client is ready so it can send the profile snapshot.
@@ -11,6 +12,9 @@ local Controllers = script.Parent:WaitForChild("Controllers")
 
 for _, name in {
 	"HudController",
+	"ShopController",
+	"SettingsController",
+	"TrainController",
 	"SpectateController",
 	"CityHudController",
 	"NightController",

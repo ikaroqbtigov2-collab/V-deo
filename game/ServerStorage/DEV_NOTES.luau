@@ -8,6 +8,8 @@ STATUS
   Slice 2 REMAKE (user asked for a serious look): sober palette, no Roblox material textures, hollow
   buildings you can cross, lobby moved off the map, sober HUD, MinPlayers 2. Waiting for "próximo". Runtime behaviour (traffic motion, pedestrians, debris, news) needs the user's
   manual test: Play is forbidden here.
+  Lobby train + boarding shot + new UI (lobby/match HUD, Loja/Inventário, Ajustes, result, transition):
+  built and checked in edit mode (69/69 tests). Slice 3 not started.
 
 HARD RULES
   - Never start Play/Run (no play tool, no ui_action test/play/run, no run_luau server/client, no send_input).
@@ -33,14 +35,36 @@ STRUCTURE
   ServerStorage.Assets                        empty (Slice 3: character parts / VFX templates)
   StarterPlayerScripts.ClientMain             entry: Hud -> Spectate -> CityHud -> Night -> Traffic ->
                                               Pedestrian -> Debris controllers -> ClientReady
-  StarterGui.HUD                              built by builders/hud.luau (repo), names bound by controllers
+  StarterGui.HUD + StarterGui.Transition      built by builders/hud.luau (1280x720 offsets, UIScale "Fit"
+                                              per group, Oswald/Montserrat); groups LobbyStatus, MatchTop,
+                                              NewsBanner, CreditsPanel, Nav (LOJA/INVENTÁRIO/AJUSTES), Character
+                                              (name, health, lives, charge, Slot1..4), Controls, LastMatch,
+                                              Minimap, Toasts, Banner, Roulette, ResultPanel, Warning, Respawn,
+                                              Spectate. Transition = boarding black + "PARTIDA" card.
+  StarterGui.Shop + StarterGui.Settings       built by builders/menus.luau: one window for Loja and
+                                              Inventário (list / details / skins views, RigView 3D preview,
+                                              confirm, toast) and the AJUSTES window (Row_<settingKey>).
+  ServerScriptService.Services.ShopService    validated shop (Buy/Equip Hero/Skin/SkinDefault), lobby-only
+                                              buying, rate 6 burst / 3 per s. Pure decision: ShopService.check.
+  ReplicatedStorage.Shared.Lobby.*            TrainTimeline (pure train/camera/fade timeline, shared by
+                                              server and client), RigPreview (placeholder block rig for the
+                                              shop preview until Slice 3/4 rigs exist)
+  Controllers (client)                        Hud, Shop, Settings, Train (poses the train locally with
+                                              BulkMoveTo, plays the boarding shot), Spectate, CityHud, ...
   Workspace.Lobby                             built by builders/lobby.luau: "Estação Central", a closed
                                               train-station hall at (0, 60, 2000), OFF the map. Board
                                               (departures board = telão), Podiums (lineup under the board),
                                               Clock, Spawns (face the board), Scoreboard (platform
-                                              indicator), Platform + parked Train, ShopEntrance (east wall),
+                                              indicator), Platform (track, open tunnel mouths at x +-92,
+                                              Tunnels to x +-330, EdgeBarrier), ShopEntrance (east wall),
                                               Cafe, Training (west, glazed), EndWalls, Furniture. ~710 parts.
                                               Stages: shell, fixtures, platform, rooms, lighting (set STAGE).
+  Workspace.Lobby.Platform.Train              2 voxel cars (CarA west, turned; CarB east), 2764 parts, built by
+                                              tools/train_build.py from builders/train/train.json (exported
+                                              from ui/mockups/trem/index.html). Body/Roof models, Doors.Leaf1..6
+                                              (attrs Dir, Base), Wheels.Wheel1..8 (attr Base). Never collides.
+                                              ModelStreamingMode Persistent. The SERVER LEAVES IT AT REST at
+                                              the platform: clients take offsets from that pose.
   Workspace.MatchSpawns.Hero/Variant          8 + 8 sidewalk corners (CityBuilder.buildMatchSpawns)
   Workspace.City                              Ground (sea, quay, hills), Streets (roads + centre lines),
                                               Intersections/Row_k (zebras + traffic lights),
@@ -55,7 +79,11 @@ STRUCTURE
 
 PLAYER ATTRIBUTES (server-set)
   Credits, EquippedHero, ProfileLoaded, ProfileTemporary,
-  Team ("Hero"/"Variant"/""), InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt
+  Team ("Hero"/"Variant"/""), InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt,
+  TrainDoor ("A1".."A3" heroes, "B1".."B3" variants; set at Draft, cleared with the match attributes)
+  Read by the HUD when present (Slice 3 sets them): Cooldown_Q/E/R (server time ready), Charge (0..1, G),
+  RevealAt (server time a still variant is revealed)
+MATCHSTATE extra: TrainArriveAt (server time the draw started = train timeline t 0)
 
 REMOTES
   S2C Notify(kind, text)         kinds: Warning, Elimination, Info
@@ -63,6 +91,8 @@ REMOTES
   S2C CityEvent(kind, payload)   kinds: Breaks {from, power, list}, Panic {pos, radius}, Reset {}
   C2S ClientReady()              rate 2 burst / 0.5 per s
   C2S SetSetting(key, value)     validated by ProfileSchema.SETTINGS, rate 10 burst / 5 per s
+  C2S ShopAction(action, kind, id)  Sync | Buy Hero/Skin | Equip Hero/Skin/SkinDefault (ShopService)
+  S2C ShopState(snapshot, result?)  snapshot {credits, ownedHeroes[], ownedSkins[], equippedHero, equippedSkins}
 
 DECISIONS
   - Players.CharacterAutoLoads = false; MatchService spawns everyone (lobby / podium / match spawn).
@@ -85,7 +115,15 @@ DECISIONS
   - Lobby screen (telão) is updated by the server (LobbyService) twice per second.
   - Characters are default avatars for now; CharacterBuilder (R6 blocky looks + skins) is Slice 3.
     Humanoid MaxHealth already comes from HeroData / VariantData at spawn.
-  - Shop entrance is decorative until Slice 4 adds the shop screen (no dead prompt was added).
+  - Shop entrance is decorative; the shop opens from the LOJA button (lobby only). Inventário and Ajustes too.
+  - Lobby train timeline (TrainTimeline, seconds after TrainArriveAt): arrive 1-8, doors 8.3-9.1, camera
+    9-12 (one straight move into the player's door, no "walking" motion), black from 11.2, "PARTIDA" card
+    12.6-15.4, teleport 16 (= DraftSeconds 16), doors close 16-16.8, leaves 17-24. Black holds until the
+    player is in the city (or 8 s), then fades out in 0.6 s and the Custom camera comes back.
+  - Variants are never bought (they come from the draw); their skins are. A hero skin can be viewed before
+    the hero is owned but only bought after it (ShopService.check). Skins show as palette swaps on the
+    placeholder rig until the real skin rigs exist (Slice 4).
+  - Part budget: world <= 35k (test), the train has its own cap of 3k.
 
 CITY (Slice 2)
   - Grid: 11 x 11 blocks of 250 studs (street 28, sidewalk 6, lot 210), city ~2780 studs + sea to the east.
@@ -119,7 +157,10 @@ RUSTUDIO NOTES
     (tools/push.py, then builders/lobby.luau and builders/hud.luau via run_luau).
   - save_place only writes under /sdcard/Download.
   - Screenshots are tiny (viewport 249x163). StarterGui is not drawn in edit screenshots: HUD is previewed by
-    projecting a clone on a temporary SurfaceGui panel.
+    projecting a clone on a temporary SurfaceGui panel (SizingMode PixelsPerStud; FixedSize did not draw),
+    shot in 4 quadrants and stitched. ViewportFrames do not show in that preview.
+  - Train animation is checked in edit mode by posing the cars with TrainTimeline values, then posing back
+    to rest (dx 0, doors 0) before saving.
   - Probed OK: GetServerTimeNow, Random, HttpService GUID/JSON, DataStoreService:GetDataStore (edit),
     MaterialVariant, SurfaceType studs, LightingStyle. JobId is "" in edit.
 

@@ -1,0 +1,163 @@
+--!strict
+-- The shop and the inventory, server side. Every request is checked here; the client only asks.
+--   Sync              -> sends the player's shop snapshot
+--   Buy Hero <id>     -> a priced hero the player does not own
+--   Buy Skin <id>     -> a skin not owned; a HERO skin needs its hero first (it can be viewed before)
+--   Equip Hero <id>   -> an owned hero (used from the next match)
+--   Equip Skin <id>   -> an owned skin;  Equip SkinDefault <ownerId> -> back to the default look
+-- Buying is lobby-only (not while InMatch). Rate-limited per player. Replies on ShopState.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local HeroData = require(Config:WaitForChild("HeroData"))
+local VariantData = require(Config:WaitForChild("VariantData"))
+local SkinData = require(Config:WaitForChild("SkinData"))
+local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
+local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
+
+local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
+local ProfileService = require(script.Parent:WaitForChild("ProfileService"))
+
+local ShopService = {}
+
+local MAX_ID = 48
+
+local function setOf(map: any): { string }
+	local out = {}
+	if type(map) == "table" then
+		for id, owned in map do
+			if owned == true and type(id) == "string" then
+				table.insert(out, id)
+			end
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+function ShopService.snapshot(profile: { [string]: any }): { [string]: any }
+	local equipped = {}
+	if type(profile.equippedSkins) == "table" then
+		for owner, skin in profile.equippedSkins do
+			if type(owner) == "string" and type(skin) == "string" then
+				equipped[owner] = skin
+			end
+		end
+	end
+	return {
+		credits = profile.credits,
+		ownedHeroes = setOf(profile.ownedHeroes),
+		ownedSkins = setOf(profile.ownedSkins),
+		equippedHero = profile.equippedHero,
+		equippedSkins = equipped,
+	}
+end
+
+-- Pure decision: what a request would do to this profile. Returns ok, message, price (to spend).
+function ShopService.check(profile: { [string]: any }, inMatch: boolean, action: string, kind: string, id: string): (boolean, string, number)
+	if action == "Buy" then
+		if inMatch then
+			return false, "A loja só funciona no lobby.", 0
+		end
+		if kind == "Hero" then
+			local def = (HeroData :: any)[id]
+			if def == nil then
+				return false, "Herói desconhecido.", 0
+			elseif profile.ownedHeroes[id] == true or def.price <= 0 then
+				return false, `Você já tem {def.name}.`, 0
+			elseif profile.credits < def.price then
+				return false, `Faltam {Format.number(def.price - profile.credits)} créditos.`, 0
+			end
+			return true, `{def.name} comprado.`, def.price
+		elseif kind == "Skin" then
+			local def = SkinData.ById[id]
+			if def == nil then
+				return false, "Skin desconhecida.", 0
+			elseif profile.ownedSkins[id] == true then
+				return false, `Você já tem {def.name}.`, 0
+			elseif def.ownerKind == "Hero" and profile.ownedHeroes[def.owner] ~= true then
+				local hero = (HeroData :: any)[def.owner]
+				return false, `Compre {if hero then hero.name else "o herói"} antes desta skin.`, 0
+			elseif profile.credits < def.price then
+				return false, `Faltam {Format.number(def.price - profile.credits)} créditos.`, 0
+			end
+			return true, `Skin {def.name} comprada.`, def.price
+		end
+	elseif action == "Equip" then
+		if kind == "Hero" then
+			local def = (HeroData :: any)[id]
+			if def == nil or profile.ownedHeroes[id] ~= true then
+				return false, "Você não tem esse herói.", 0
+			end
+			return true, `{def.name} equipado.`, 0
+		elseif kind == "Skin" then
+			local def = SkinData.ById[id]
+			if def == nil or profile.ownedSkins[id] ~= true then
+				return false, "Você não tem essa skin.", 0
+			end
+			return true, `Skin {def.name} equipada.`, 0
+		elseif kind == "SkinDefault" then
+			if (HeroData :: any)[id] == nil and (VariantData :: any)[id] == nil then
+				return false, "Personagem desconhecido.", 0
+			end
+			return true, "Visual padrão equipado.", 0
+		end
+	end
+	return false, "Pedido inválido.", 0
+end
+
+local function apply(player: Player, profile: { [string]: any }, action: string, kind: string, id: string): boolean
+	local ok, message, price = ShopService.check(profile, player:GetAttribute("InMatch") == true, action, kind, id)
+	if ok and price > 0 then
+		ok = EconomyService.spend(player, price)
+		if not ok then
+			message = "Créditos insuficientes."
+		end
+	end
+	if ok then
+		if action == "Buy" and kind == "Hero" then
+			profile.ownedHeroes[id] = true
+		elseif action == "Buy" and kind == "Skin" then
+			profile.ownedSkins[id] = true
+		elseif action == "Equip" and kind == "Hero" then
+			profile.equippedHero = id
+		elseif action == "Equip" and kind == "Skin" then
+			profile.equippedSkins[SkinData.ById[id].owner] = id
+		elseif action == "Equip" and kind == "SkinDefault" then
+			profile.equippedSkins[id] = nil
+		end
+		ProfileService.refresh(player)
+	end
+	Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile), { ok = ok, text = message })
+	return ok
+end
+
+function ShopService.start()
+	local limiter = RateLimiter.new(6, 3)
+	Net.get("ShopAction").OnServerEvent:Connect(function(player: Player, action: unknown, kind: unknown, id: unknown)
+		if not limiter:allow(player) then
+			return
+		end
+		local profile = ProfileService.get(player)
+		if profile == nil or type(action) ~= "string" then
+			return
+		end
+		if action == "Sync" then
+			Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile), nil)
+			return
+		end
+		if type(kind) ~= "string" or type(id) ~= "string" or #kind > 16 or #id == 0 or #id > MAX_ID then
+			return
+		end
+		apply(player, profile, action, kind, id)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		limiter:forget(player)
+	end)
+end
+
+return ShopService

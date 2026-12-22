@@ -13,6 +13,8 @@ Net.Remotes = {
 	ClientReady = "C2S", -- ()
 	SetSetting = "C2S", -- (key: string, value: any)
 	CityEvent = "S2C", -- (kind: "Breaks" | "Panic" | "Reset", payload: table)
+	ShopAction = "C2S", -- (action: "Sync" | "Buy" | "Equip", kind: "Hero" | "Skin" | "SkinDefault", id: string)
+	ShopState = "S2C", -- (snapshot: table, result: { ok: boolean, text: string }?)
 }
 
 local FOLDER_NAME = "Remotes"

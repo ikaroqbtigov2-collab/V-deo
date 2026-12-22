@@ -196,15 +196,23 @@ function lamp(sx,sy,sz, x,y,z, color, glow, parent) {
 // A sign: canvas text on a thin plane (a SurfaceGui in the game, not a Part).
 function sign(p, w, h, x,y,z, rotY, draw) {
   const cv = document.createElement('canvas'); cv.width = Math.round(w*72); cv.height = Math.round(h*72);
-  const g = cv.getContext('2d'); draw(g, cv.width, cv.height);
+  const g = cv.getContext('2d');
+  SIGN = { bg:null, texts:[] }; const W0 = cv.width, H0 = cv.height;
+  const fr = g.fillRect.bind(g);
+  g.fillRect = (x, y, w, h) => { if (!SIGN.bg && w >= W0 && h >= H0) SIGN.bg = g.fillStyle; fr(x, y, w, h); };
+  draw(g, cv.width, cv.height);
+  SIGN.texts.forEach(t => { t.x /= W0; t.y /= H0; t.size /= H0; t.maxW /= W0; });
+  const rec = SIGN; SIGN = null;
   const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({ map:tex, toneMapped:false }));
-  m.position.set(x,y,z); m.rotation.y = rotY; p.add(m); return m;
+  m.position.set(x,y,z); m.rotation.y = rotY; m.userData.sign = rec; p.add(m); return m;
 }
+let SIGN = null;  // what the last sign drew, kept so the game can rebuild it as a SurfaceGui
 function text(g, s, x, y, size, color, weight='600', font='Oswald', align='center', maxW=0) {
   g.font = `${weight} ${size}px ${font}, sans-serif`;
   if (maxW) { const w = g.measureText(s).width; if (w > maxW) { size = Math.floor(size*maxW/w); g.font = `${weight} ${size}px ${font}, sans-serif`; } }
   g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y);
+  if (SIGN) SIGN.texts.push({ s, x, y, size, color, align, font, weight, maxW:maxW || 0 });
 }
 function studTexture(rx, ry, base) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -471,6 +479,7 @@ function car(key, cx, flipped, number) {
 const train = new THREE.Group(); scene.add(train);
 train.add(car('A', -34, true, '02'));
 train.add(car('B', 34, false, '01'));
+window.__train = { train, doorLeaves, wheels, roofGroups, headLights, tailLights, warnLights };
 const beam = new THREE.SpotLight(0xfff0d0, 0, 90, .5, .6, 1.4);
 beam.position.set(67, 2.2, 0); beam.target.position.set(140, 0, 0); train.add(beam, beam.target);
 

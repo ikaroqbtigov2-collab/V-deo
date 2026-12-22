@@ -18,6 +18,7 @@ local HeroData = require(Config:WaitForChild("HeroData"))
 local MatchConfig = require(Config:WaitForChild("MatchConfig"))
 local VariantData = require(Config:WaitForChild("VariantData"))
 local Maid = require(Util:WaitForChild("Maid"))
+local TrainTimeline = require(Shared:WaitForChild("Lobby"):WaitForChild("TrainTimeline"))
 local Net = require(Util:WaitForChild("Net"))
 local MatchRules = require(Rules:WaitForChild("MatchRules"))
 local TeamDraft = require(Rules:WaitForChild("TeamDraft"))
@@ -124,6 +125,7 @@ local function clearPlayerMatchAttributes(player: Player)
 	player:SetAttribute("Eliminated", false)
 	player:SetAttribute("Lives", 0)
 	player:SetAttribute("RespawnAt", 0)
+	player:SetAttribute("TrainDoor", "")
 end
 
 local function notifyAll(kind: string, text: string)
@@ -420,6 +422,8 @@ local function enterDraft(perTeam: number): boolean
 	local variantIds = VariantPicker.pick(sortedVariantIds, #variantPlayers, rng)
 
 	setPhase("Draft", MatchConfig.DraftSeconds, "Sorteando os times...")
+	-- The lobby train arrives now; clients animate it from this server time (TrainTimeline).
+	state:SetAttribute("TrainArriveAt", now())
 	local heroNames, variantNames = {}, {}
 
 	for i, player in variantPlayers do
@@ -442,6 +446,7 @@ local function enterDraft(perTeam: number): boolean
 		participants[player] = p
 		table.insert(variantNames, player.DisplayName)
 		publishParticipant(p)
+		player:SetAttribute("TrainDoor", TrainTimeline.doorFor("Variant", i))
 		local reel = VariantPicker.rouletteReel(sortedVariantIds, def.id, 14, rng)
 		local reelNames = {}
 		for j, id in reel do
@@ -450,7 +455,7 @@ local function enterDraft(perTeam: number): boolean
 		Net.get("MatchEvent"):FireClient(player, "Roulette", { reel = reelNames, result = def.name, resultId = def.id })
 	end
 
-	for _, player in heroPlayers do
+	for heroSlot, player in heroPlayers do
 		local profile = ProfileService.get(player)
 		local heroId = profile and profile.equippedHero or "Rookie"
 		local def = HeroData[heroId] or HeroData.Rookie
@@ -472,6 +477,7 @@ local function enterDraft(perTeam: number): boolean
 		participants[player] = p
 		table.insert(heroNames, player.DisplayName)
 		publishParticipant(p)
+		player:SetAttribute("TrainDoor", TrainTimeline.doorFor("Hero", heroSlot))
 	end
 
 	state:SetAttribute("HeroesTotal", #heroPlayers)

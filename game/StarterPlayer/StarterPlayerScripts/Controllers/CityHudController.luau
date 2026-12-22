@@ -26,8 +26,8 @@ local labels: { TextLabel } = {}
 local enlarged = false
 local newsToken = 0
 
-local SMALL = UDim2.fromOffset(150, 150)
-local BIG = UDim2.fromOffset(300, 300)
+local SMALL = UDim2.fromOffset(160, 176)
+local BIG = UDim2.fromOffset(320, 336)
 local FAST = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local function find(name: string): any
@@ -57,8 +57,8 @@ local function showNews()
 	kicker.Text = head or (if kind == "Rescue" then "AGORA" else "NOTÍCIA")
 	label.Text = rest or text
 	banner.Visible = true
-	banner.Position = UDim2.new(0.5, 0, 0, 80)
-	TweenService:Create(banner, FAST, { Position = UDim2.new(0.5, 0, 0, 96) }):Play()
+	banner.Position = UDim2.new(0.5, 0, 0, 62)
+	TweenService:Create(banner, FAST, { Position = UDim2.new(0.5, 0, 0, 76) }):Play()
 	task.delay(CityConfig.News.BannerSeconds, function()
 		if token == newsToken then
 			banner.Visible = false
@@ -113,7 +113,7 @@ local function buildMap()
 			label.Size = UDim2.fromScale(0.3, 0.07)
 			label.Text = CityLayout.Regions[id].name
 			label.TextScaled = true
-			label.Font = Enum.Font.GothamMedium
+			label.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold)
 			label.TextColor3 = Color3.new(1, 1, 1)
 			label.ZIndex = 3
 			local stroke = Instance.new("UIStroke")
