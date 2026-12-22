@@ -5,7 +5,8 @@
 --     CombatService registers it, so it obeys the same rules as a player (cooldowns, stun, guard, heat).
 --   * What a player's own client does for its body (lunge, dash, being held or thrown, flying) is done
 --     here, in step().
---   * Decisions are the pure BotRules; actions go through CombatService.act.
+--   * Fighting is Bots/BotBrain (hunting, flying, buildings, cars); its decisions are the pure BotRules; actions go
+--     through CombatService.act. Flight has the speeds, the build-up and the Impulso of a player's (FlightController).
 --   * A bot takes the hand of a flying hero who offers a lift, in every mode. In "Still" a bot who can fly on a car
 --     gives lifts itself to a player on foot beside it, and flies them once around: both sides can be tried alone.
 -- Modes, for all bots at once: "Still" | "Walk" | "Fight".
@@ -23,35 +24,16 @@ local CombatRules = require(Shared:WaitForChild("Combat"):WaitForChild("CombatRu
 local LiftRules = require(Shared:WaitForChild("Combat"):WaitForChild("LiftRules"))
 local LiftConfig = require(Shared:WaitForChild("Config"):WaitForChild("LiftConfig"))
 local BotRules = require(Rules:WaitForChild("BotRules"))
+local BotBrain = require(script.Parent:WaitForChild("Bots"):WaitForChild("BotBrain"))
 local CharacterService = require(script.Parent:WaitForChild("CharacterService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 
-local M1 = CombatConfig.M1
+local FLY = CombatConfig.Fly
 local THINK = 0.12 -- seconds between two decisions
 local CORPSE_SECONDS = 2.5
 local FALL_Y = -40
 
-type Bot = {
-	seat: Folder,
-	body: Model?,
-	died: RBXScriptConnection?,
-	held: { point: Vector3, face: Vector3, untilT: number }?,
-	downUntil: number, -- thrown: physics has the body
-	drive: { vel: Vector3, untilT: number }?, -- lunge or dash
-	move: Vector3, -- where the brain wants to go: a direction, length 0..1 (3D while flying)
-	face: Vector3?, -- a point to look at
-	goal: Vector3?, -- walking about
-	thinkAt: number,
-	punchAt: number,
-	castAt: number,
-	guardUntil: number,
-	release: { slot: string, at: number }?,
-	stuckAt: number,
-	stuckPos: Vector3,
-	blocked: number, -- walls in the way: how many checks in a row it has not moved
-	liftAt: number, -- when it takes the hand it was offered
-	taxi: { center: Vector3, startT: number }?, -- flying somebody around
-}
+type Bot = BotBrain.Bot
 
 local BotService = {}
 
@@ -104,6 +86,16 @@ function BotService.create(): Folder
 		blocked = 0,
 		liftAt = 0,
 		taxi = nil,
+		speed = nil,
+		vel = Vector3.zero,
+		forwardAt = 0,
+		boostAt = -math.huge,
+		impulseAt = -math.huge,
+		attitude = CFrame.identity,
+		yaw = nil,
+		roll = 0,
+		spin = nil,
+		mind = nil,
 	}
 	table.insert(order, seat)
 	return seat
@@ -116,6 +108,11 @@ end
 function BotService.body(seat: Instance): Model?
 	local bot = bots[seat]
 	return if bot then bot.body else nil
+end
+
+-- What it is up to (tests and simulations).
+function BotService.record(seat: Instance): Bot?
+	return bots[seat]
 end
 
 -- Oldest first.
@@ -169,6 +166,9 @@ function BotService.load(seat: Instance, cframe: CFrame): Model?
 	bot.held, bot.drive, bot.release, bot.goal, bot.face = nil, nil, nil, nil, nil
 	bot.move = Vector3.zero
 	bot.downUntil, bot.guardUntil, bot.blocked = 0, 0, 0
+	bot.vel, bot.impulseAt, bot.boostAt = Vector3.zero, -math.huge, -math.huge
+	bot.attitude, bot.yaw, bot.roll = cframe.Rotation, nil, 0
+	BotBrain.calm(bot)
 	bot.stuckPos = cframe.Position
 	bot.died = humanoid.Died:Once(function()
 		BotService.bodyDied(seat, body)
@@ -197,12 +197,16 @@ function BotService.ready(seat: Instance)
 		end
 		bot.held = nil
 		c.root.AssemblyLinearVelocity = p.vel
+		bot.vel = p.vel
 		local flying = body:GetAttribute("Flying") == true
 		if p.ragdoll then
 			bot.downUntil = at + CombatConfig.Knock.ragdollSeconds
 			c.humanoid.PlatformStand = true
 		elseif p.vel.Magnitude > 20 then
 			bot.downUntil = at + (if flying then CombatConfig.Knock.tumbleSeconds else 0.3)
+			if flying then
+				bot.spin = { untilT = bot.downUntil, sign = 1 }
+			end
 		end
 	end
 end
@@ -231,6 +235,9 @@ end
 function BotService.setMode(name: string)
 	if BotRules.Modes[name] then
 		mode = name
+		for _, bot in bots do
+			BotBrain.calm(bot)
+		end
 	end
 end
 
@@ -279,7 +286,7 @@ local function watchProgress(bot: Bot, c: CombatService.Combatant, t: number)
 	bot.blocked = if wants and moved < 3 then bot.blocked + 1 else 0
 	bot.stuckPos = c.root.Position
 	bot.stuckAt = t + 0.8
-	if bot.blocked == 1 then
+	if bot.blocked == 1 and c.character:GetAttribute("Flying") ~= true then
 		c.humanoid.Jump = true
 	elseif bot.blocked >= 2 then
 		bot.goal = nil -- another way
@@ -293,28 +300,6 @@ local function wallAhead(c: CombatService.Combatant, dir: Vector3, reach: number
 	return Workspace:Raycast(c.root.Position, unit(dir) * reach, params) ~= nil
 end
 
--- Goes to `goal`, on foot or through the air (over the roofs when a building is in the way).
-local function travel(bot: Bot, c: CombatService.Combatant, goal: Vector3, target: Model?)
-	local offset = goal - c.root.Position
-	local canFly = c.character:GetAttribute("CanFly") == true
-	local flying = c.character:GetAttribute("Flying") == true
-	local across = flat(offset)
-	local blocked = bot.blocked >= 2 or (flying and across.Magnitude > 4 and wallAhead(c, across, math.min(across.Magnitude, 20), target))
-	local up = BotRules.wantsFlight(canFly, flying, offset, blocked)
-	fly(c, up)
-	if up then
-		if blocked and c.root.Position.Y < BotRules.CEILING then
-			bot.move = Vector3.new(0, 1, 0) + unit(across) * 0.15 -- climb the front of the building
-		elseif across.Magnitude > 40 then
-			bot.move = unit(across) + Vector3.new(0, if offset.Y > 6 then 0.4 else 0, 0) -- keep the height until close
-		else
-			bot.move = unit(offset)
-		end
-	else
-		bot.move = unit(across)
-	end
-end
-
 local function wander(bot: Bot, c: CombatService.Combatant)
 	fly(c, false)
 	local goal = bot.goal
@@ -324,93 +309,6 @@ local function wander(bot: Bot, c: CombatService.Combatant)
 	end
 	bot.move = unit(flat(goal :: Vector3 - c.root.Position))
 	bot.face = nil
-end
-
-local function cast(bot: Bot, c: CombatService.Combatant, aim: Vector3, dist: number, t: number)
-	local s = c.state
-	local at = Workspace:GetServerTimeNow()
-	local slots = BotRules.usable(c.specs, dist, function(slot: string)
-		return if slot == "G" then s.charge >= 1 else CombatRules.cooldownReady(s, slot, at)
-	end)
-	if #slots == 0 then
-		return
-	end
-	local slot = slots[rng:NextInteger(1, #slots)]
-	local spec: any = c.specs[slot]
-	bot.castAt = t + rng:NextNumber(2.5, 5)
-	CombatService.act(c.character, "Ability", slot, aim)
-	if spec.hold then
-		bot.release = { slot = slot, at = t + math.max(BotRules.Use[spec.kind].hold, spec.minTime or 0) }
-	elseif spec.kind == "dash" and not spec.blink then
-		-- a player's client carries its own body along the dash; here the server does
-		local duration = spec.duration or 0.3
-		task.delay(spec.windup or 0.1, function()
-			if bot.body == c.character and not CombatRules.stunned(c.state, Workspace:GetServerTimeNow()) then
-				local dir = if c.character:GetAttribute("Flying") == true then aim else unit(flat(aim))
-				bot.drive = { vel = dir * math.min(spec.speed or 80, 140), untilT = os.clock() + duration }
-			end
-		end)
-	end
-end
-
-local function fight(bot: Bot, c: CombatService.Combatant, t: number)
-	local target = CombatService.nearestEnemy(c)
-	if target == nil then
-		wander(bot, c)
-		return
-	end
-	local offset = target.root.Position - c.root.Position
-	local dist = offset.Magnitude
-	local aim = unit(offset + target.root.AssemblyLinearVelocity * 0.08)
-	bot.face = target.root.Position
-	if c.channel then
-		CombatService.act(c.character, "Aim", aim)
-	end
-	local release = bot.release
-	if release then
-		if t >= release.at or c.channel == nil then
-			CombatService.act(c.character, "Release", release.slot, aim)
-			bot.release = nil
-		else
-			bot.move = Vector3.zero
-			return
-		end
-	end
-	if bot.guardUntil > 0 then
-		if t < bot.guardUntil then
-			bot.move = Vector3.zero
-			return
-		end
-		bot.guardUntil = 0
-		CombatService.act(c.character, "Block", false)
-	end
-	if t >= bot.castAt then
-		if dist < 12 or not wallAhead(c, offset, dist, target.character) then
-			cast(bot, c, aim, dist, t)
-		end
-		if t >= bot.castAt then
-			bot.castAt = t + 0.6 -- nothing to use from here: look again soon
-		end
-	end
-	if dist > BotRules.MELEE then
-		travel(bot, c, target.root.Position, target.character)
-		return
-	end
-	bot.move = Vector3.zero
-	bot.blocked = 0
-	if t < bot.punchAt then
-		return
-	end
-	if rng:NextNumber() < 0.08 then
-		bot.guardUntil = t + rng:NextNumber(0.5, 1)
-		CombatService.act(c.character, "Block", true)
-		return
-	end
-	local combo = c.state.combo
-	CombatService.act(c.character, "M1", { target.character }, rng:NextNumber() < 0.25, false)
-	bot.drive = { vel = unit(flat(offset)) * M1.lunge, untilT = t + 0.12 }
-	-- a breather after each combo, so a person can answer
-	bot.punchAt = t + (if combo == M1.steps - 1 then rng:NextNumber(1, 1.7) else M1.interval + rng:NextNumber(0.04, 0.14))
 end
 
 -- Someone holds a hand out: a moment to notice it, then up.
@@ -484,11 +382,12 @@ local function giveLift(bot: Bot, c: CombatService.Combatant, t: number)
 end
 
 local function think(bot: Bot, c: CombatService.Combatant, t: number)
+	bot.speed = nil
 	if c.lifted == nil and takeLift(bot, c, t) then
 		return
 	end
 	if mode == "Fight" then
-		fight(bot, c, t)
+		BotBrain.fight(bot, c, t, bots, wander)
 		return
 	end
 	if bot.release then
@@ -498,6 +397,9 @@ local function think(bot: Bot, c: CombatService.Combatant, t: number)
 	if bot.guardUntil > 0 then
 		bot.guardUntil = 0
 		CombatService.act(c.character, "Block", false)
+	end
+	if c.carrying then
+		CombatService.act(c.character, "Grab") -- puts the car down
 	end
 	if mode == "Walk" then
 		wander(bot, c)
@@ -537,10 +439,65 @@ local function rideHeight(c: CombatService.Combatant): number
 	return if ground then (clear - ground.Distance) * 6 else 0
 end
 
+-- The body in the air: lying along the flight and leaning into the curves, or upright and facing somebody (or standing on
+-- a car). The same attitude a player's own client gives its body (FlightController.orient).
+local function orient(bot: Bot, c: CombatService.Combatant, riding: boolean, dt: number, t: number)
+	local root, v = c.root, bot.vel
+	local speed = v.Magnitude
+	local face = if bot.face then flat(bot.face - root.Position) else Vector3.zero
+	local looks = root.CFrame.LookVector
+	local ahead = if face.Magnitude > 0.3 then face.Unit elseif flat(v).Magnitude > 4 then flat(v).Unit else unit(flat(looks))
+	local along = speed > 30 and (bot.face == nil or (bot.face - root.Position).Unit:Dot(v.Unit) > 0.55)
+	local lying = along and not riding and not c.carrying and t >= bot.downUntil
+	local dir = if (lying or riding) and flat(v).Magnitude > speed * 0.08 and speed > 8 then flat(v) else ahead
+	local yaw = if dir.Magnitude > 1e-3 then math.atan2(-dir.X, -dir.Z) else (bot.yaw or 0)
+	local turn = if bot.yaw and dt > 0 then ((yaw - bot.yaw + math.pi) % (2 * math.pi) - math.pi) / dt else 0
+	bot.yaw = yaw
+	local goal: CFrame
+	if lying or riding then
+		bot.roll += (CombatRules.bank(turn) * (if riding then 0.6 else 1) - bot.roll) * (1 - math.exp(-dt * 6))
+		local pitch = if riding
+			then math.atan2(v.Y, flat(v).Magnitude + 40) * 0.5
+			else math.clamp(math.asin(math.clamp(v.Y / speed, -1, 1)), -math.rad(FLY.maxPitch), math.rad(FLY.maxPitch))
+		goal = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, bot.roll)
+	else
+		bot.roll -= bot.roll * (1 - math.exp(-dt * 6))
+		local facing = CFrame.Angles(0, yaw, 0)
+		local drift = facing:VectorToObjectSpace(v)
+		local lean = math.rad(FLY.hoverLean)
+		goal = facing * CFrame.Angles(math.clamp(drift.Z / FLY.hoverSpeed, -1, 1) * lean, 0, -math.clamp(drift.X / FLY.hoverSpeed, -1, 1) * lean)
+	end
+	bot.attitude = bot.attitude:Lerp(goal, 1 - math.exp(-dt * FLY.turnSmooth))
+	local extra = 0
+	local spin = bot.spin
+	if spin then
+		if t < spin.untilT then
+			extra = spin.sign * (1 - (spin.untilT - t) / FLY.rollSeconds) * math.pi * 2
+		else
+			bot.spin = nil
+		end
+	end
+	root.CFrame = CFrame.new(root.Position) * bot.attitude * CFrame.Angles(0, 0, extra)
+	root.AssemblyAngularVelocity = Vector3.zero
+end
+
 local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: number)
 	local root, humanoid = c.root, c.humanoid
+	c.flightVel = nil
 	if c.lifted then
 		return -- the pilot's car carries it (LiftService)
+	end
+	local flying = c.character:GetAttribute("Flying") == true
+	if flying and bot.yaw == nil then -- off the ground
+		bot.attitude = root.CFrame.Rotation
+		bot.yaw = select(2, root.CFrame:ToOrientation())
+		bot.vel = root.AssemblyLinearVelocity + Vector3.new(0, FLY.startLift, 0)
+		bot.forwardAt = t
+		humanoid.AutoRotate = false
+		humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	elseif not flying and bot.yaw then -- back on its feet: upright
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, bot.yaw, 0)
+		bot.yaw, bot.spin = nil, nil
 	end
 	local held = bot.held
 	if held then
@@ -548,48 +505,83 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 			humanoid:Move(Vector3.zero)
 			local to = held.point - root.Position
 			root.AssemblyLinearVelocity = unit(to) * math.min(to.Magnitude * 14, 90)
+			bot.vel = Vector3.zero
+			bot.attitude = root.CFrame.Rotation
 			turnTo(root, held.face)
 			return
 		end
 		bot.held = nil
 	end
 	if t < bot.downUntil then
+		if flying then -- thrown in the air: tumbles, then flies on
+			bot.vel *= math.exp(-dt * FLY.tumbleDrag)
+			root.AssemblyLinearVelocity = bot.vel + Vector3.new(0, Workspace.Gravity * dt, 0)
+			orient(bot, c, false, dt, t)
+		end
 		return
 	elseif humanoid.PlatformStand then
 		humanoid.PlatformStand = false
 		root.CFrame = CFrame.new(root.Position + Vector3.new(0, 1, 0)) * CFrame.Angles(0, select(2, root.CFrame:ToOrientation()), 0)
 	end
-	local flying = c.character:GetAttribute("Flying") == true
 	local stunned = CombatRules.stunned(c.state, Workspace:GetServerTimeNow())
 	local drive = bot.drive
-	if drive and t < drive.untilT and not stunned then
-		root.AssemblyLinearVelocity = if flying then drive.vel else Vector3.new(drive.vel.X, root.AssemblyLinearVelocity.Y, drive.vel.Z)
-		return
+	if drive and (t >= drive.untilT or stunned) then
+		bot.drive, drive = nil, nil
 	end
-	bot.drive = nil
 	local move = if stunned then Vector3.zero else bot.move
 	if flying then
-		local want = Vector3.new(move.X * BotRules.FLY_SPEED, move.Y * BotRules.CLIMB, move.Z * BotRules.FLY_SPEED)
-		if c.channel and c.channel.kind == "Ride" then
-			want += Vector3.new(0, rideHeight(c), 0) -- the car under its feet keeps off the ground
+		local riding = c.channel ~= nil and c.channel.kind == "Ride"
+		local cap = bot.speed
+		if drive then
+			bot.vel = drive.vel
+		elseif stunned then
+			bot.vel *= math.exp(-dt * 6)
+			bot.forwardAt = t
+		elseif cap == nil then -- the calm flight
+			local want = Vector3.new(move.X * BotRules.FLY_SPEED, move.Y * BotRules.CLIMB, move.Z * BotRules.FLY_SPEED)
+			bot.vel = bot.vel:Lerp(want, 1 - math.exp(-dt * FLY.hoverAccel))
+			bot.forwardAt = t
+		elseif move.Magnitude < 0.05 then
+			bot.vel = bot.vel:Lerp(Vector3.zero, 1 - math.exp(-dt * FLY.hoverAccel))
+			bot.forwardAt = t
+		else
+			local dir = move.Unit
+			if bot.vel.Magnitude > 5 and bot.vel.Unit:Dot(dir) < 0.3 then
+				bot.forwardAt = t -- a turn back starts the build-up again
+			end
+			local since = t - bot.impulseAt
+			local speed = CombatRules.flightGoalSpeed(t - bot.boostAt, t - bot.forwardAt, since, dir.Y)
+			if since > FLY.impulseHold + FLY.impulseDecay then
+				speed = math.min(speed, cap)
+			end
+			bot.vel = bot.vel:Lerp(dir * speed * math.min(move.Magnitude, 1), 1 - math.exp(-dt * (if since < FLY.impulseHold then 3 else FLY.accel)))
 		end
-		root.AssemblyLinearVelocity = root.AssemblyLinearVelocity:Lerp(want, 1 - math.exp(-dt * CombatConfig.Fly.hoverAccel))
-		root.AssemblyAngularVelocity = Vector3.zero
+		local vel = bot.vel
+		if riding then
+			vel += Vector3.new(0, rideHeight(c), 0) -- the car under its feet keeps off the ground
+		elseif not drive then
+			c.flightVel = vel -- a wall that stops it still breaks
+		end
+		root.AssemblyLinearVelocity = vel + Vector3.new(0, Workspace.Gravity * dt, 0)
 		humanoid:Move(Vector3.zero)
-	else
-		-- a player runs forward: so do they (CombatService sets the walking speed)
-		local walk = c.character:GetAttribute("WalkBase") or c.baseSpeed
-		humanoid.WalkSpeed = if mode == "Fight" and not stunned then walk * CombatConfig.Speed.runMult else walk
-		humanoid:Move(flat(move))
+		orient(bot, c, riding, dt, t)
+		return
 	end
+	if drive then
+		root.AssemblyLinearVelocity = Vector3.new(drive.vel.X, root.AssemblyLinearVelocity.Y, drive.vel.Z)
+		return
+	end
+	-- a player runs forward: so do they (CombatService sets the walking speed)
+	local walk = c.character:GetAttribute("WalkBase") or c.baseSpeed
+	local forward = bot.face == nil or move.Magnitude < 0.05 or unit(flat(bot.face - root.Position)):Dot(unit(flat(move))) > CombatConfig.Speed.runCone
+	humanoid.WalkSpeed = if mode == "Fight" and forward and not stunned then walk * CombatConfig.Speed.runMult else walk
+	humanoid:Move(flat(move))
 	if stunned then
 		return
 	end
 	if bot.face then
 		humanoid.AutoRotate = false
 		turnTo(root, bot.face)
-	elseif flying and flat(move).Magnitude > 0.1 then
-		turnTo(root, root.Position + flat(move))
 	else
 		humanoid.AutoRotate = true
 	end
@@ -615,6 +607,11 @@ function BotService.step(dt: number)
 		end
 		moveBody(bot, c, dt, t)
 	end
+end
+
+-- What the bots may know and do about the city (see BotBrain.World).
+function BotService.connect(world: BotBrain.World)
+	BotBrain.connect(world)
 end
 
 function BotService.setOnDied(callback: (seat: Folder) -> ())

@@ -119,7 +119,8 @@ menu de teste com bots, aberto a todos no beta.
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
-sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto.
+sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto,
+bots que voam, caçam e derrubam prédios.
 
 **Esperando o ok dele** (página https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ): animação de roubar o carro. O roubo já funciona, com a animação de
 entrar; depois do ok, levar `ui/mockups/carro/roubar.js` para o jogo (exportar como `tools/drive_pose_export.js` faz). Os pedestres da mesma página já estão no jogo.
@@ -386,7 +387,7 @@ Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, 
 - Força mínima: vidro 10, objeto de rua 15, parede e painel 35. Força ≥ 30 também empurra carros do trânsito.
 - Cada prédio é medido por andar de 12 studs: abaixo de **78%** de pé = crítico (fumaça, 70% de chance de fogo); abaixo de **58%** o andar cede e **tudo acima desaba**, deixando tocos e 16 blocos de entulho.
 - **Fogo:** 50 s, come um pedaço a cada 2,5 s, no máximo 3 prédios ao mesmo tempo; pode derrubar o prédio.
-- Prédio que cai causa 120 nos inimigos de quem derrubou.
+- Prédio que cai causa 120 nos inimigos de quem derrubou (vale também para um bot; créditos, só para jogador).
 - **Contra lag:** 3 ms de cortes por quadro (o resto entra na fila), 90 peças removidas por quadro, mensagens a cada .1 s, 2600 pedaços soltos no máximo, destroços só no cliente (120 PC, 50 celular).
 - O estrago fica até o fim da partida e volta sozinho.
 - API: `impact(pos, raio, força, quem)`, `sweep(de, até, raio, força, quem)`, `pickBuildings`, `uproot`, `heap`, `resetAll`.
@@ -538,7 +539,16 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 - **Cidade:** hora do dia, trazer um carro, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
 - ⚠ **Antes de lançar:** `OpenToAll = false` e trocar o nome do DataStore (seção 18), senão os créditos do beta continuam valendo.
-- Bots (`BotService`, `Rules/BotRules`) não usam Propulsão nem, lutando, a Montaria (parados, dão e aceitam carona: seção 10) e não desviam por caminho calculado: voam por cima ou dão a volta.
+
+**Como o bot em "Lutando" pensa** (contas em `Rules/BotRules`, cérebro em `Services/Bots/BotBrain`, corpo em `BotService`):
+- **Voa como jogador:** 52 a 96 studs/s em 3 s, Impulso (220, a cada 2,2 s), corpo deitado e inclinado nas curvas, sem teto de altura. Passa por cima dos prédios ou, com pressa, atravessa. Quem não voa anda pelas ruas.
+- **Caça sem trapaça:** só sabe onde o inimigo está se o vê (340 studs, sem parede no meio) ou se está a 42. Fora disso procura em volta de um palpite que melhora a cada busca. Prefere o mais perto, o mais fraco e quem está batendo num aliado.
+- **Reveza:** no máximo 2 em cima do mesmo alvo e um combo por vez; os outros cercam, arremessam carro ou vão quebrar prédio. Quem ataca há 12 a 18 s dá a vez.
+- **Ataca** mergulhando com o Impulso, faz combo, golpes, às vezes sobe e mergulha de novo. **Defende** com tempo de reação: bloqueia ou esquiva. **Recua** com pouca vida, mas não foge para sempre.
+- **Derruba prédios:** só variantes, até 2 bots por vez. Atravessa várias vezes o andar baixo mais fraco até cair (na simulação, 10 e 18 s) e desiste depois de 14 passadas.
+- **Jeito de cada um** (`BotRules.Temper`): Carniceiro destrói e joga carro mais, Cometa quase só bate e foge, Tirano e Brasa no meio. Heróis lutam de longe (Fulgor 46, Ímã 40 studs) e **não** quebram a cidade.
+- Limites: não usam Propulsão, não dirigem. O Ímã monta no carro para chegar perto e depois o arremessa. "Andando" continua a pé; parados, dão e aceitam carona (seção 10).
+- Custo medido no modo edição: 1 a 2,5 ms por quadro com 4 a 6 bots lutando (chegou a 4 com o aparelho carregado). Decidem 8 vezes por segundo.
 - ⚠ Personagem novo: rodar `builders/adminmenu.luau` de novo para ganhar botão.
 
 ---
@@ -574,11 +584,11 @@ Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalSc
 - **`ReplicatedStorage/Shared`**: `Config` (dados), `Combat`, `City`, `Character`, `Lobby`, `Ui`, `Vfx`, `Util` (Net, RateLimiter, Maid, Format, DataValidator), `Types`.
 - **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
-- **`ServerScriptService/Services`** e `Services/Abilities` (LaserKit, MagnetKit, Projectiles).
+- **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
 - **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
-Maiores arquivos: CombatService (~1600 linhas), DestructionService (~1100), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
+Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
 
 "Seat" no MatchService = participante: um Player ou a pasta de um bot.
 
@@ -622,14 +632,14 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 205 testes, todos passando em 22/12/2026.
-City 19, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 210 testes, todos passando em 22/12/2026.
+City 19, CityWorld 11, Combat 25, Data 4, Debug 26, Destruction 8, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
   só a ferramenta `delete_instances`. Rodar um grupo por vez e conferir a cena antes de salvar.
-- ⚠ `DebugSpec` leva ~17 s. Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
-- ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação, bots andando e rede ficam para o teste manual.
+- ⚠ `DebugSpec` leva ~32 s (bots lutam em tempo real). Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
+- ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação e rede ficam para o teste manual. Os testes de bots movem o corpo à mão.
 
 ---
 
@@ -681,6 +691,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Por onde andam, paradas, fuga | `City/PedRules` |
 | Prêmios, créditos do menu de teste | `Config/EconomyConfig` |
 | Quem usa o menu de teste | `Rules/AdminRules` (`OpenToAll`) |
+| Bots: jeito de cada um, visão, quantos atacam ou destroem juntos | `Rules/BotRules` (`Temper`, `SIGHT`, `ATTACKERS`, `WRECKERS`) |
+| Bots: como voam, atacam, destroem | `Services/Bots/BotBrain` |
 | Cores e fonte da interface | `Ui/Theme`, depois os builders |
 | Animação | `docs/animacoes/clips.js` → `tools/export_clips.mjs` |
 | Emotes (nome, preço, música) | `Config/EmoteData` |
@@ -740,6 +752,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 23. Montaria do Ímã sem limite de tempo; carona refeita para ser fácil (alcance 42, mão que fica estendida, pedir carona com T).
 24. Cidade viva: 90 pedestres, motoristas nos carros, 585 carros vazios no meio-fio, roubar com T, variantes derrubam pedestres. Modelo novo dos pedestres e animação de roubar em HTML.
 25. "Arrume as pendências e coloque os pedestres": modelo da página no jogo, os mesmos pedestres para todos (servidor decide fuga e queda), civil do telhado pode ser morto. Civis ficavam afundados na laje: corrigido.
+26. "Deixe os bots mais inteligentes": bots voam como jogador, caçam, revezam, desviam, arremessam carro e derrubam prédios. Antes tinham teto de 220 studs e travavam nas torres de até 369.
 
 `git log` tem um commit por etapa.
 
@@ -749,6 +762,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_bots_espertos.rbxl`: com os pedestres novos, antes dos bots que voam e caçam.
 - `Herois_vs_Variantes_antes_pedestres_novos.rbxl`: cidade viva com os pedestres antigos.
 - `Herois_vs_Variantes_antes_cidade_viva.rbxl`: antes do voo sem limite, da carona fácil e da cidade viva.
 - `Herois_vs_Variantes_antes_queda_ao_sair.rbxl`: com a animação de sair, antes de corrigir a queda.

@@ -109,7 +109,7 @@ local function bolts(ctx: any, c: any, spec: any, aim: Vector3)
 								guardCost = 0.6, source = spec.id,
 							})
 						elseif ctx.inMatch() then
-							ctx.hooks.impact(pos, 2.5, spec.carvePower, c.player)
+							ctx.hooks.impact(pos, 2.5, spec.carvePower, c.seat)
 						end
 					end,
 				})
@@ -160,7 +160,7 @@ local function beam(ctx: any, c: any, spec: any, aim: Vector3)
 			if wall and ctx.inMatch() then
 				-- the cut goes from the last burnt point to this one, a bit into the wall
 				local from = if cutFrom and (cutFrom - finish).Magnitude < 26 then cutFrom else finish
-				ctx.hooks.sweep(from, finish + dir * 2, spec.carveRadius, spec.carvePower, c.player)
+				ctx.hooks.sweep(from, finish + dir * 2, spec.carveRadius, spec.carvePower, c.seat)
 			end
 			cutFrom = if wall then finish else nil
 		end,

@@ -53,7 +53,7 @@ type Building = {
 	hits: { Vector3 }, -- the last places it was cut
 	burnUntil: number,
 	nextBurn: number,
-	by: Player?,
+	by: Instance?, -- the seat of who broke it last: a player, or a bot's
 	fires: { Vector3 },
 }
 
@@ -73,10 +73,10 @@ type Rec = {
 
 type Hooks = {
 	send: ((kind: string, payload: any) -> ())?,
-	reward: ((player: Player, points: number) -> ())?,
+	reward: ((player: Instance, points: number) -> ())?,
 	news: ((kind: string, pos: Vector3, detail: string) -> ())?,
 	knock: ((pos: Vector3, radius: number, power: number) -> ())?,
-	crush: ((min: Vector3, max: Vector3, by: Player?, amount: number) -> ())?,
+	crush: ((min: Vector3, max: Vector3, by: Instance?, amount: number) -> ())?,
 	evacuate: ((min: Vector3, max: Vector3) -> ())?,
 	panic: ((pos: Vector3, radius: number) -> ())?,
 }
@@ -343,7 +343,7 @@ end
 
 -- Breaking ---------------------------------------------------------------------------------------
 
-type Blow = { from: Vector3, power: number, by: Player?, char: boolean, jagged: boolean }
+type Blow = { from: Vector3, power: number, by: Instance?, char: boolean, jagged: boolean }
 type Job = { rec: Rec, lo: Vector3, hi: Vector3, blow: Blow }
 
 local jobs: { Job } = {}
@@ -883,7 +883,7 @@ local function bad(v: any): boolean
 	return typeof(v) ~= "Vector3" or v ~= v or v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z
 end
 
-local function blowAt(from: Vector3, to: Vector3, radius: number, power: number, attacker: Player?, jagged: boolean): number
+local function blowAt(from: Vector3, to: Vector3, radius: number, power: number, attacker: Instance?, jagged: boolean): number
 	local n = strike(from, to, radius, { from = from, power = power, by = attacker, char = false, jagged = jagged })
 	if n > 0 then
 		DestructionService.panic(to, math.max(60, radius * 2))
@@ -892,7 +892,7 @@ local function blowAt(from: Vector3, to: Vector3, radius: number, power: number,
 end
 
 -- Breaks everything within `radius` of `pos` that `power` is strong enough for.
-function DestructionService.impact(pos: Vector3, radius: number, power: number, attacker: Player?): number
+function DestructionService.impact(pos: Vector3, radius: number, power: number, attacker: Instance?): number
 	if bad(pos) or type(radius) ~= "number" or type(power) ~= "number" or radius ~= radius or power ~= power then
 		return 0
 	end
@@ -904,7 +904,7 @@ function DestructionService.impact(pos: Vector3, radius: number, power: number, 
 end
 
 -- Breaks what a moving thing passes through on the way from `from` to `to`: a capsule of `radius`.
-function DestructionService.sweep(from: Vector3, to: Vector3, radius: number, power: number, attacker: Player?): number
+function DestructionService.sweep(from: Vector3, to: Vector3, radius: number, power: number, attacker: Instance?): number
 	if bad(from) or bad(to) or type(radius) ~= "number" or type(power) ~= "number" or radius ~= radius or power ~= power then
 		return 0
 	end
@@ -947,7 +947,7 @@ function DestructionService.pickBuildings(pos: Vector3, range: number, count: nu
 end
 
 -- Tears a whole building off the ground. The clients carry it to `target` in `seconds`.
-function DestructionService.uproot(model: Model, target: Vector3, seconds: number, by: Player?): { Color3 }
+function DestructionService.uproot(model: Model, target: Vector3, seconds: number, by: Instance?): { Color3 }
 	local b = buildings[model]
 	if b == nil or b.state == "Fallen" or resetting then
 		return {}
@@ -973,7 +973,7 @@ function DestructionService.uproot(model: Model, target: Vector3, seconds: numbe
 end
 
 -- Test menu: brings a whole building down, or sets it on fire. False = it cannot (already down, too many fires).
-function DestructionService.demolish(model: Model, by: Player?): boolean
+function DestructionService.demolish(model: Model, by: Instance?): boolean
 	local b = buildings[model]
 	if b == nil or b.state == "Fallen" or resetting then
 		return false
@@ -983,7 +983,7 @@ function DestructionService.demolish(model: Model, by: Player?): boolean
 	return true
 end
 
-function DestructionService.ignite(model: Model, by: Player?): boolean
+function DestructionService.ignite(model: Model, by: Instance?): boolean
 	local b = buildings[model]
 	if b == nil or b.state == "Fallen" or b.state == "Burning" or resetting or burning >= BLD.MaxFires then
 		return false
@@ -1097,8 +1097,10 @@ function DestructionService.start()
 		send = function(kind: string, payload: any)
 			remote:FireAllClients(kind, payload)
 		end,
-		reward = function(player: Player, points: number)
-			EconomyService.rewardDestruction(player, points)
+		reward = function(player: Instance, points: number)
+			if player:IsA("Player") then -- bots earn nothing
+				EconomyService.rewardDestruction(player, points)
+			end
 		end,
 		news = NewsService.report,
 		knock = TrafficService.knock,

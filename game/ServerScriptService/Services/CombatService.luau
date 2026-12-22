@@ -101,6 +101,7 @@ export type Combatant = {
 	driving: Model?, -- DriveService
 	lifted: Combatant?, -- LiftService: whose car this one rides on
 	mate: Combatant?, -- LiftService: who rides on this one's car
+	flightVel: Vector3?, -- bots: how fast it wants to fly, even when a wall has just stopped it (the wall breaks)
 	liftReady: number, -- when the hands of a passenger are free to shoot
 	lastHitBy: Combatant?, -- who threw this body (wall breaks are theirs)
 	smashFrom: Vector3?, -- position at the last wall check
@@ -201,6 +202,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		driving = nil,
 		lifted = nil,
 		mate = nil,
+		flightVel = nil,
 		liftReady = 0,
 		lastHitBy = nil,
 		smashFrom = nil,
@@ -595,7 +597,7 @@ local function areaHit(c: Combatant, spec: AbilityKit.Spec, center: Vector3, rad
 		end
 	end
 	if spec.destroy and inMatch() and hooks.impact then
-		hooks.impact(center, radius, spec.destroy, c.player)
+		hooks.impact(center, radius, spec.destroy, c.seat)
 	end
 end
 
@@ -711,7 +713,7 @@ local function doProjectile(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
 		if spec.explode then
 			areaHit(c, { id = spec.id, damage = (spec.damage or 0) * 0.5, stun = 0.5, knock = spec.knock or 30, lift = 14, destroy = spec.destroy }, at, spec.explode, if victim then { [victim] = true } else nil)
 		elseif spec.destroy and inMatch() and hooks.impact then
-			hooks.impact(at, size * 2, spec.destroy, c.player)
+			hooks.impact(at, size * 2, spec.destroy, c.seat)
 		end
 		fx:FireAllClients("Impact", { who = c.character, pos = at, color = c.color, size = math.max(size, spec.explode or 0) })
 	end
@@ -1477,8 +1479,13 @@ end
 
 -- A building falls on whoever is inside its box: the enemies of the one who brought it down are hit
 -- and knocked to the ground.
-function CombatService.crush(min: Vector3, max: Vector3, by: Player?, amount: number)
-	local a = if by then byPlayer[by] else nil
+function CombatService.crush(min: Vector3, max: Vector3, by: Instance?, amount: number)
+	local a: Combatant? = nil
+	for _, c in combatants do
+		if by ~= nil and c.seat == by then
+			a = c
+		end
+	end
 	if a == nil then
 		return
 	end
@@ -1514,7 +1521,7 @@ local function stepThrown(t: number)
 			continue
 		end
 		if inMatch() and hooks.sweep and speed > 25 then
-			hooks.sweep(th.last, pos + vel * SMASH.lookAhead, math.max(CAR.smashRadius, Carve.radiusFor(speed)), CAR.smashPower, th.by.player)
+			hooks.sweep(th.last, pos + vel * SMASH.lookAhead, math.max(CAR.smashRadius, Carve.radiusFor(speed)), CAR.smashPower, th.by.seat)
 		end
 		th.last = pos
 		local push = if speed > 1 then vel.Unit else flat(th.by.root.CFrame.LookVector)
@@ -1556,12 +1563,15 @@ local function stepSmash(t: number)
 		local flying = c.character:GetAttribute("Flying") == true
 		local motion = dummyMotion[c]
 		local vel = if c.home then (if motion then motion.vel else Vector3.zero) else c.root.AssemblyLinearVelocity
+		if flying and not knocked and c.flightVel then
+			vel = c.flightVel
+		end
 		local power = CombatRules.smashPower(vel.Magnitude, knocked, flying)
 		if power > 0 then
 			local from = c.smashFrom or pos
 			local by = if knocked and c.lastHitBy then c.lastHitBy else c
 			-- the faster the body, the bigger the hole it leaves
-			local n = hooks.sweep(from, pos + vel * SMASH.lookAhead, Carve.radiusFor(vel.Magnitude), power, by.player)
+			local n = hooks.sweep(from, pos + vel * SMASH.lookAhead, Carve.radiusFor(vel.Magnitude), power, by.seat)
 			if n > 0 and knocked and not c.slammed and c.lastHitBy and CombatService.canDamage(c.lastHitBy, c) then
 				c.slammed = true
 				hurt(c, SMASH.slamDamage)
@@ -1591,6 +1601,7 @@ local function stepWorld(dt: number)
 	end
 end
 
+CombatService.stepWorld = stepWorld -- tests
 
 local function registerDummy(model: Instance)
 	if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then

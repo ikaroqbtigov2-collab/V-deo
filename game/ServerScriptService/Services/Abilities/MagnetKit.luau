@@ -106,7 +106,7 @@ local function throwScraps(ctx: any, c: any, spec: any)
 						guardCost = 1, source = spec.id,
 					})
 				elseif ctx.inMatch() then
-					ctx.hooks.impact(pos, 3, 30, c.player)
+					ctx.hooks.impact(pos, 3, 30, c.seat)
 				end
 			end,
 		})
@@ -333,7 +333,7 @@ local function skyfall(ctx: any, c: any, spec: any)
 				local colors: { Color3 } = {}
 				local b = picked[i]
 				if b then
-					colors = ctx.hooks.uproot(b.model, target, flight, c.player) or colors
+					colors = ctx.hooks.uproot(b.model, target, flight, c.seat) or colors
 				end
 				task.delay(flight, function()
 					ctx.area(c, {

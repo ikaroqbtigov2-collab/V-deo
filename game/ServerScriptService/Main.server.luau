@@ -103,3 +103,11 @@ require(Services:WaitForChild("CombatService")).setHooks({
 		NewsService.report("Fight", pos)
 	end,
 })
+require(Services:WaitForChild("BotService")).connect({
+	nearestCar = function(pos: Vector3, range: number): Vector3?
+		local _, at = TrafficService.nearestVehicle(pos, range)
+		return at
+	end,
+	buildings = DestructionService.pickBuildings,
+	building = DestructionService.building,
+})

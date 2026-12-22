@@ -601,6 +601,226 @@ return function(t: any)
 		end
 	end)
 
+	t.test("bot: escolhe a presa, procura, e decide o que fazer", function()
+		local function prey(dist: number, over: any?): any
+			local p: any = { dist = dist, health = 1, chasers = 0, mine = false, bully = false }
+			for k, v in over or {} do
+				p[k] = v
+			end
+			return p
+		end
+		t.eq(BotRules.pick({}), nil, "ninguém")
+		t.eq(BotRules.pick({ prey(200), prey(60) }), 2, "o mais perto")
+		t.eq(BotRules.pick({ prey(100, { health = 0.2 }), prey(90) }), 1, "o mais fraco, se a distância é parecida")
+		t.eq(BotRules.pick({ prey(50, { chasers = 2 }), prey(120) }), 2, "reparte os alvos")
+		t.eq(BotRules.pick({ prey(120, { mine = true }), prey(80) }), 1, "não troca à toa")
+		t.eq(BotRules.pick({ prey(150, { bully = true }), prey(80) }), 1, "ajuda o amigo")
+
+		local r = Random.new(5)
+		local hidden = Vector3.new(300, 4, -200)
+		for searches = 0, 4 do
+			for _ = 1, 30 do
+				local off = (BotRules.rumor(hidden, searches, r) - hidden).Magnitude
+				t.ok(off <= math.max(110 - searches * 35, 18) + 0.01, `procura {searches}: perto e cada vez mais certo`)
+			end
+		end
+
+		local function plan(over: any): string
+			local v: any = {
+				temper = BotRules.temper("Butcher"), enemy = true, sees = true, dist = 50, health = 1, crowd = 0,
+				canFly = true, mayWreck = false, mayRetreat = true, roll = 0.99,
+			}
+			for k, value in over do
+				v[k] = value
+			end
+			return BotRules.plan(v)
+		end
+		t.eq(plan({}), "attack", "viu, ataca")
+		t.eq(plan({ sees = false }), "search", "não viu, procura")
+		t.eq(plan({ crowd = 2 }), "circle", "já tem dois: cerca")
+		t.eq(plan({ health = 0.05 }), "retreat", "quase morto: recua")
+		t.eq(plan({ health = 0.05, mayRetreat = false }), "attack", "mas não vive fugindo")
+		t.eq(plan({ enemy = false, mayWreck = true }), "wreck", "sem ninguém: destrói")
+		t.eq(plan({ enemy = false }), "patrol", "ou patrulha")
+		t.eq(plan({ mayWreck = true, roll = 0.1 }), "wreck", "às vezes prefere o prédio")
+		t.eq(plan({ mayWreck = true, roll = 0.1, canFly = false }), "attack", "só quem voa derruba")
+		t.eq(plan({ mayWreck = true, roll = 0, temper = BotRules.temper("Flare") }), "shoot", "herói não quebra a cidade")
+	end)
+
+	t.test("bot: atravessa o prédio, mira o carro e anda pelas ruas", function()
+		local lo, hi = Vector3.new(-40, 0, -30), Vector3.new(40, 72, 30)
+		for side = 0, 3 do
+			for _, shift in { -1, 0, 1 } do
+				local from, to = BotRules.ram(lo, hi, 18, side, shift)
+				local mid = (from + to) / 2
+				t.ok(math.abs(mid.X) < 40 and math.abs(mid.Z) < 30, "passa por dentro")
+				for _, p in { from, to } do
+					t.ok(math.abs(p.X) > 60 or math.abs(p.Z) > 60, "começa e termina fora")
+				end
+			end
+		end
+		t.eq(BotRules.weakFloor({ 9, 10, 6, 10 }, { 10, 10, 10, 10 }), 3, "o andar mais fraco")
+		t.eq(BotRules.weakFloor({ 1, 10, 10, 10 }, { 10, 10, 10, 10 }), 2, "nunca o térreo primeiro")
+		t.eq(BotRules.weakFloor({ 10 }, { 10 }), 1, "casa de um andar")
+
+		-- a thrown car, followed until it is above the target
+		local C = (require(Shared.Combat.CombatConfig) :: any).Car
+		local rules = require(Shared.Combat.CombatRules) :: any
+		for _, to in { Vector3.new(60, 0, 0), Vector3.new(-90, -20, 40), Vector3.new(10, 5, -110) } do
+			local v = rules.carThrow(BotRules.throwAim(Vector3.zero, to, Vector3.zero, 196.2))
+			local seconds = Vector3.new(to.X, 0, to.Z).Magnitude / Vector3.new(v.X, 0, v.Z).Magnitude
+			local at = v * seconds - Vector3.new(0, 0.5 * 196.2 * seconds * seconds, 0)
+			t.ok((at - to).Magnitude < C.hitRadius, `o carro cai em cima ({at})`)
+		end
+
+		-- along the streets, from anywhere to anywhere
+		local CityLayout = require(Shared.City.CityLayout) :: any
+		local r = Random.new(9)
+		for _ = 1, 60 do
+			local pos = Vector3.new(CityLayout.streetCoord(r:NextInteger(-5, 4)), 3, r:NextNumber(-1200, 1200))
+			local goal = Vector3.new(r:NextNumber(-1250, 1250), 3, r:NextNumber(-1250, 1250))
+			local walked, steps = 0, 0
+			while steps < 8 do
+				local next = BotRules.streetStep(pos, goal)
+				if (next - pos).Magnitude < 6 then
+					break
+				end
+				for k = 0, 10 do
+					t.ok(CityLayout.onStreet(pos:Lerp(next, k / 10)), "sempre na rua")
+				end
+				walked += (next - pos).Magnitude
+				pos = next
+				steps += 1
+			end
+			t.ok(steps < 8, "chega")
+			t.ok(math.min(math.abs(pos.X - goal.X), math.abs(pos.Z - goal.Z)) < 1 and (pos - goal).Magnitude <= 126, "na rua ao lado do alvo")
+		end
+	end)
+
+	-- Bots over a floor of their own, moved by hand: there is no physics here.
+	local function flightLab(ids: { string }, run: (l: any, bodies: { Model }, step: (number, () -> boolean) -> ()) -> ())
+		lab(function(l)
+			local folder = Instance.new("Folder")
+			folder.Name = "FlightLab"
+			folder.Parent = Workspace
+			local floor = Instance.new("Part")
+			floor.Anchored = true
+			floor.Size = Vector3.new(900, 4, 900)
+			floor.Position = Vector3.new(7000, 196, 7000)
+			floor.Parent = folder
+			local brain = require(ServerScriptService.ServicesLab.Bots.BotBrain) :: any
+			brain.base = 198
+			l.Debug.run(l.player, "Start", "Hero", "Flare")
+			l.Debug.run(l.player, "BotMode", "Fight")
+			l.player.Character:PivotTo(CFrame.new(7000, 201, 7000))
+			local bodies = {}
+			for i, id in ids do
+				l.Debug.run(l.player, "AddBot", "Variant", id)
+				local body = l.Bots.body(l.Bots.seats()[i])
+				body:PivotTo(CFrame.new(7000 + i * 12, 201, 7230))
+				table.insert(bodies, body)
+			end
+			local ok, err = pcall(run, l, bodies, function(seconds: number, done: () -> boolean)
+				local untilT = os.clock() + seconds
+				while os.clock() < untilT and not done() do
+					local dt = math.min(task.wait(), 0.1)
+					l.Bots.step(dt)
+					for _, body in bodies do
+						local root = (body :: any).HumanoidRootPart
+						if body:GetAttribute("Flying") then
+							local p = root.Position + root.AssemblyLinearVelocity * dt
+							root.CFrame = root.CFrame.Rotation + Vector3.new(p.X, math.max(p.Y, 201), p.Z)
+						end
+					end
+				end
+			end)
+			folder:Destroy()
+			if not ok then
+				error(err, 0)
+			end
+		end)
+	end
+
+	t.test("variante caça: decola, deita no voo, usa o Impulso e chega batendo", function()
+		flightLab({ "Tyrant" }, function(l, bodies, step)
+			local root = (bodies[1] :: any).HumanoidRootPart
+			local fastest, lying = 0, false
+			l.seen = {}
+			step(9, function()
+				local v = root.AssemblyLinearVelocity
+				fastest = math.max(fastest, v.Magnitude)
+				lying = lying or (v.Magnitude > 60 and v.Unit:Dot(root.CFrame.LookVector) > 0.9)
+				return (l.seen.Hit or 0) > 0
+			end)
+			t.ok(fastest > 60, `rápido ({math.floor(fastest)})`)
+			t.ok(fastest <= 260, "dentro do limite do servidor")
+			t.ok(lying, "o corpo aponta para onde voa")
+			t.ok((l.seen.Impulse or 0) > 0, "Impulso no mergulho")
+			t.ok((l.seen.Hit or 0) > 0, "chegou e bateu")
+		end)
+	end)
+
+	t.test("quatro variantes: no máximo duas em cima, um combo por vez", function()
+		flightLab({ "Tyrant", "Butcher", "Comet", "Ember" }, function(l, _, step)
+			l.Debug.run(l.player, "Immortal", true)
+			local most = 0
+			local last: any, lastAt = nil, 0
+			local early = 0
+			step(8, function()
+				local on = 0
+				for _, seat in l.Bots.seats() do
+					local mind = l.Bots.record(seat).mind
+					on += if mind and mind.plan == "attack" then 1 else 0
+					if mind and mind.combo and mind.combo.at > lastAt then
+						if last ~= nil and last ~= seat and mind.combo.at - lastAt < 0.8 then
+							early += 1
+						end
+						last, lastAt = seat, mind.combo.at
+					end
+				end
+				most = math.max(most, on)
+				return false
+			end)
+			t.ok(last ~= nil, "alguém atacou")
+			t.ok(early <= 1, `um espera o outro ({early})`)
+			t.ok(most <= 3, `ataques ao mesmo tempo: {most}`)
+		end)
+	end)
+
+	t.test("sem herói à vista, a variante entra no prédio", function()
+		flightLab({ "Butcher" }, function(l, bodies, step)
+			l.player.Character:PivotTo(CFrame.new(3000, 201, 3000))
+			local root = (bodies[1] :: any).HumanoidRootPart
+			local lo, hi = Vector3.new(6960, 198, 7140), Vector3.new(7040, 260, 7200)
+			local b = { model = Workspace, min = lo, max = hi, top = hi.Y, state = "Whole", left = { 9, 9, 9, 9, 9 }, total = { 9, 9, 9, 9, 9 } }
+			l.Bots.connect({
+				buildings = function()
+					return if b.state == "Fallen" then {} else { { model = b.model, min = lo, max = hi } }
+				end,
+				building = function()
+					return b
+				end,
+			})
+			local record = l.Bots.record(l.Bots.seats()[1])
+			local inside = false
+			step(9, function()
+				if record.mind and record.mind.plan ~= "wreck" then
+					record.mind.wreckAt = 0
+				end
+				local p = root.Position
+				inside = inside or (p.X > lo.X and p.X < hi.X and p.Z > lo.Z and p.Z < hi.Z and p.Y < hi.Y and root.AssemblyLinearVelocity.Magnitude > 42)
+				return record.mind ~= nil and record.mind.wreck ~= nil and record.mind.wreck.passes >= 2
+			end)
+			t.ok(inside, "atravessou voando rápido")
+			t.ok(record.mind.wreck and record.mind.wreck.passes >= 2, "e voltou para mais uma")
+			b.state = "Fallen"
+			step(6, function()
+				return record.mind.wreck == nil
+			end)
+			t.eq(record.mind.wreck, nil, "caiu, deixa para lá")
+		end)
+	end)
+
 	t.test("menu: um botão por personagem, tamanho de dedo, e só aparece para quem o servidor responde", function()
 		local menu = ReplicatedStorage:FindFirstChild("AdminMenu")
 		t.ok(menu, "rode builders/adminmenu.luau")

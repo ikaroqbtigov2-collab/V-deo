@@ -382,6 +382,8 @@ return function(t: any)
 		Instance.new("Humanoid").Parent = who
 		who.Parent = folder
 		local fighting = {}
+		local camera = workspace.CurrentCamera
+		local view = camera.CFrame
 		local ok, err = pcall(function()
 			local asked = 0
 			service.connect({
@@ -398,6 +400,7 @@ return function(t: any)
 			}, clock)
 			one.test.begin(folder, 40, 4, clock)
 			two.test.begin(folder, 40, 4, clock)
+			camera.CFrame = CFrame.new(0, 30, 0) -- the street fills around it, wherever it was left
 			one.test.fill()
 			t.eq(one.count(), 40, "a rua enche")
 			one.test.update()
@@ -446,6 +449,7 @@ return function(t: any)
 			service.reset()
 			t.eq(next(one.test.states), nil, "partida nova, rua inteira")
 		end)
+		camera.CFrame = view
 		folder:Destroy()
 		if not ok then
 			error(err, 0)

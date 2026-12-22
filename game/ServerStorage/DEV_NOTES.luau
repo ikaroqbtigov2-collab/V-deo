@@ -377,8 +377,10 @@ NEXT STEP
     join, leave, respawn, startNow, markTest. EconomyService is paused and profile stats are skipped while it is on. Touching a real match with
     the menu turns it into a test for everyone (they are told). It ends when the last person leaves.
   BotService: bodies simulated by the server; does for them what a client does for a player (held, thrown,
-    lunge, dash, flight). Decisions in Rules/BotRules. Bots never use thrust / metalRide (client-moved), never
-    path-find: they fly over what blocks them, or turn around if they cannot fly.
+    lunge, dash, flight with a player's speeds and attitude). Fight mode thinks in Services/Bots/BotBrain (plan: attack,
+    shoot, circle, search, wreck, retreat, patrol) with the numbers of Rules/BotRules (Temper = character). A bot only
+    knows about an enemy it sees or hears. Bots never use thrust, never drive; walkers follow the streets.
+    Destruction hooks get the seat, not the player, so what a bot breaks is its own. BotBrain.base = street height (tests).
   CombatService: Combatant.seat / onKnock, setCheats (immortal, free, strong), nearestEnemy; resetAll clears cheats.
   Tests: DebugSpec copies the whole Services folder with a stand-in player. Physics and Humanoid.Died do not run
     in edit mode, so how bots move is only on the manual list.
