@@ -76,7 +76,7 @@ local function shell(model: Model, driven: boolean)
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Massless = driven -- the driver's root carries the assembly
-			p.CanCollide = not (driven and p.Name == "Wheel") -- DriveController keeps the height itself
+			p.CanCollide = not driven -- DriveController finds what it touches; the engine would throw the car
 			p.CanQuery = true
 		end
 	end
@@ -182,6 +182,9 @@ function DriveService.leave(c: Combatant, why: string): boolean
 	end
 	drives[c], byModel[d.model] = nil, nil
 	c.driving = nil
+	if why == "thrown" or why == "broken" then -- to find out why a driver fell out
+		print(`[DriveService] {c.character.Name} out of the car: {why}, speed {math.floor(d.speed)}, bodywork {math.floor(life(d.model) * 100)}%, put back {d.backs}, height {math.floor(d.chassis.Position.Y)}`)
+	end
 	local t = now()
 	readyAt[c] = t + (if why == "broken" then ENTER.thrownWait else ENTER.cooldown)
 	local velocity = d.dir * d.speed

@@ -289,6 +289,9 @@ return function(t: any)
 			t.eq(me.character:GetAttribute("Driving"), true, "Driving")
 			t.eq(me.character:GetAttribute("DriveSide"), 1, "porta direita")
 			t.ok(car:GetAttribute("Carried") and car:GetAttribute("Driven"), "o carro é dele")
+			for _, p in car:GetDescendants() do
+				t.ok(not p:IsA("BasePart") or not p.CanCollide, "dirigido não tem colisão física: encostar não arremessa")
+			end
 			local seat = (car.PrimaryPart :: BasePart).CFrame:ToObjectSpace(me.root.CFrame)
 			t.ok((seat.Position - DrivePose.SEAT.Position).Magnitude < 0.05, `no banco: {seat.Position}`)
 			local before = (car.PrimaryPart :: BasePart).Position
@@ -300,6 +303,7 @@ return function(t: any)
 			l.Combat.act(me.character, "Grab")
 			t.eq(me.driving, nil, "saiu")
 			t.ok(not me.character:GetAttribute("Driving") and not car:GetAttribute("Carried"), "carro livre")
+			t.ok((car.PrimaryPart :: BasePart).CanCollide, "e sólido de novo")
 			local gap = me.root.Position - (car.PrimaryPart :: BasePart).Position
 			t.ok(Vector3.new(gap.X, 0, gap.Z).Magnitude > 5 and gap.Magnitude < 14, `ao lado: {gap}`)
 			l.Combat.act(me.character, "Grab")

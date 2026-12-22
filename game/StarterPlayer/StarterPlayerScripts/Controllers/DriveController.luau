@@ -4,8 +4,9 @@
 -- Getting in and out is asked with the car button (CombatController -> "Grab"); the server welds the car to the
 -- character and sets the attribute Driving, and from then on this module sets the speed and the heading of the
 -- character's root every frame, like FlightController does in the air. The height comes from four rays, one
--- per wheel. Walls the car can break stop colliding just before the bumper reaches them (the server breaks them
--- a moment later); anything else is slid along.
+-- per wheel. A driven car has no physical collisions at all: the engine's answer to a touch is a violent push, and
+-- it threw drivers out for grazing a post. Instead four box sweeps look around the car: what the car can break
+-- lets it through (the server breaks it a moment later), anything else is slid along.
 --
 -- Keys: W S A D or the arrows, Space = handbrake, V = get out, Q = quick shots, R = out through the roof.
 -- Right mouse button or a drag on the screen looks around. Gamepad: R2 / L2, left stick, A = handbrake.
@@ -41,6 +42,8 @@ local TouchController = require(script.Parent:WaitForChild("TouchController"))
 local FEEL, HIT, CAM, ENTER = DriveConfig.Feel, DriveConfig.Hit, DriveConfig.Camera, DriveConfig.Enter
 local RIDE = VehicleKit.Specs.car.pivotY -- chassis centre over the road
 local HALF = Vector3.new(3.6, 1, 8.4)
+local LOW, HIGH = -0.95, 2.5 -- the part of the car that hits things, from the chassis centre (kerbs pass below)
+local SIDES = { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) }
 local WHEELS = { Vector3.new(2.98, 0, -5.2), Vector3.new(-2.98, 0, -5.2), Vector3.new(2.98, 0, 4.9), Vector3.new(-2.98, 0, 4.9) }
 local player = Players.LocalPlayer
 
@@ -57,14 +60,15 @@ type Drive = {
 	heading: number, -- radians around Y
 	slope: CFrame, -- how the road tilts the car
 	climb: number, -- vertical speed
+	lift: number, -- the same for this step, never past the ground
 	grounded: boolean,
 	road: boolean,
 	spin: number,
 	drop: { number },
 	wallAt: number,
-	expect: number, -- studs it should have moved, and did (stuck check)
-	moved: number,
-	from: Vector3,
+	touchAt: number, -- the last touch with a corner
+	push: Vector3, -- away from what the car is inside of, in its own axes (studs per second)
+	solid: { BasePart }, -- the body's parts that collide when it is on foot
 	view: { yaw: number, pitch: number, turnedAt: number, distance: number, fov: number, focus: Vector3, blend: number, start: CFrame },
 }
 
@@ -154,23 +158,32 @@ local function ignoreFor(d: Drive): { Instance }
 	return list
 end
 
+-- The way is open: this part is not looked at again for a moment.
 local function ghost(part: BasePart, seconds: number)
-	if part.CanCollide then
-		part.CanCollide = false
-		ghosted[part] = os.clock() + seconds
-	end
+	ghosted[part] = os.clock() + seconds
 end
 
 local function clearGhosts(all: boolean)
 	local t = os.clock()
 	for part, untilT in ghosted do
 		if all or t > untilT or part.Parent == nil then
-			if part.Parent then
-				part.CanCollide = true
-			end
 			ghosted[part] = nil
 		end
 	end
+end
+
+-- The driver's body does not collide either (the engine turns that back on by itself, so this repeats).
+local function unsolid(d: Drive)
+	for _, p in d.solid do
+		if p.CanCollide then
+			p.CanCollide = false
+		end
+	end
+end
+
+local function drivenCar(part: BasePart): boolean
+	local model = part:FindFirstAncestorOfClass("Model")
+	return model ~= nil and model:GetAttribute("Driven") == true
 end
 
 -- What a surface does to the car: "wall" and "prop" break and let it through, "car" and "pass" (people) are
@@ -200,62 +213,94 @@ local function crash(d: Drive, keep: number, shake: number)
 	CombatVfx.shake(shake)
 end
 
--- Looks ahead along the movement and either opens the way or stops the car. Returns the speed to use.
-local function probe(d: Drive, dt: number)
+-- Does something ahead touch only the outer edge of the bumper? -1 left, 1 right, 0 no: then the middle is blocked too.
+local function cornerOf(d: Drive, side: Vector3, x: number, ignore: { Instance }): number
+	if math.abs(x) < HALF.X * 0.6 then
+		return 0
+	end
+	local cf = d.chassis.CFrame
+	rays.FilterDescendantsInstances = ignore
+	local slab = Vector3.new(HALF.X * 1.2, HIGH - LOW, 0.2)
+	local middle = Workspace:Blockcast(cf * CFrame.new(0, (HIGH + LOW) / 2, 0), slab, cf:VectorToWorldSpace(side) * (HALF.Z + 4), rays)
+	return if middle and middle.Normal.Y <= 0.6 and (middle.Instance :: BasePart).CanCollide then 0 else math.sign(x)
+end
+
+-- One side of the car: a thin slab as wide as the car goes from its middle outwards. Opens the way, or slides the car
+-- along what it meets. Returns the push that gets it out.
+local function probeSide(d: Drive, side: Vector3, dt: number, ignore: { Instance }): Vector3
 	local s = d.s
 	local cf = d.chassis.CFrame
-	local flat = Vector3.new(s.side, 0, -s.forward) -- in the car's axes
-	local speed = flat.Magnitude
-	if speed < 1.5 then
-		return
-	end
-	local dir = flat.Unit
-	local across = Vector3.new(-dir.Z, 0, dir.X)
-	-- how far the body reaches that way, and how wide it is there
-	local reach = math.min(HALF.X / math.max(math.abs(dir.X), 1e-3), HALF.Z / math.max(math.abs(dir.Z), 1e-3))
-	local half = math.abs(across.X) * HALF.X + math.abs(across.Z) * HALF.Z
-	local length = reach + 1 + speed * dt * 2.5
-	local power = DriveRules.power(speed)
-	local ignore = ignoreFor(d)
-	local t = os.clock()
-	for _, k in { 0, -0.86, 0.86 } do
-		for _, height in { 0.1, 2.2 } do
-			local origin = cf * (across * half * k + Vector3.new(0, height, 0))
-			for _ = 1, 4 do
-				rays.FilterDescendantsInstances = ignore
-				local hit = Workspace:Raycast(origin, cf:VectorToWorldSpace(dir) * length, rays)
-				if hit == nil or hit.Normal.Y > 0.6 then
-					break
+	local ahead = side.Z ~= 0
+	local reach = if ahead then HALF.Z else HALF.X
+	local width = if ahead then HALF.X else HALF.Z
+	local into = math.max(Vector3.new(s.side, 0, -s.forward):Dot(side), 0) -- speed towards that side
+	local slab = if ahead then Vector3.new(width * 2, HIGH - LOW, 0.2) else Vector3.new(0.2, HIGH - LOW, width * 2)
+	local from = cf * CFrame.new(0, (HIGH + LOW) / 2, 0)
+	local power = DriveRules.power(into)
+	for _ = 1, 8 do
+		rays.FilterDescendantsInstances = ignore
+		local hit = Workspace:Blockcast(from, slab, cf:VectorToWorldSpace(side) * (reach + 0.4 + into * dt * 2.5), rays)
+		if hit == nil then
+			break
+		end
+		local part = hit.Instance :: BasePart
+		if hit.Normal.Y > 0.6 or not (part.CanCollide or drivenCar(part)) then
+			table.insert(ignore, part)
+			continue
+		end
+		local what = DriveController.meet(part, power)
+		if what ~= "stop" then
+			ghost(part, if what == "car" then 0.5 else 1.2)
+			table.insert(ignore, part)
+			local t = os.clock()
+			if (what == "wall" or what == "prop") and t > d.wallAt + (if what == "wall" then 0.45 else 0.2) then
+				d.wallAt = t
+				crash(d, if what == "wall" then HIT.wallKeep else HIT.propKeep, if what == "wall" then 0.8 else 0.3)
+			end
+			continue
+		end
+		-- along the surface, seen from the car
+		local n = cf:VectorToObjectSpace(hit.Normal) * Vector3.new(1, 0, 1)
+		n = if n.Magnitude > 0.2 then n.Unit else -side
+		if n:Dot(side) > -0.05 then
+			n = -side
+		end
+		local depth = math.max(reach - hit.Distance, 0) * math.max(-n:Dot(side), 0.2)
+		local corner = if ahead and math.abs(n.Z) > 0.9 then cornerOf(d, side, cf:PointToObjectSpace(hit.Position).X, ignore) else 0
+		if corner ~= 0 then -- only the edge of the bumper: aside, hardly any speed lost
+			n = (Vector3.new(-corner, 0, 0) - side * 0.12).Unit
+			depth = HALF.X * 0.45
+		end
+		if hit.Distance < reach + 0.1 + into * dt * 1.5 then
+			local t = os.clock()
+			if corner == 0 or t > d.touchAt + 0.3 then
+				local force = DriveRules.bump(s, n)
+				if math.abs(n.X) > 0.5 and ahead then
+					s.yaw += math.sign(n.X) * math.min(force * 0.05, 0.9) -- the nose follows the wall
 				end
-				local part = hit.Instance :: BasePart
-				if not part.CanCollide then
-					table.insert(ignore, part)
-					continue
+				if force > 14 then
+					CombatVfx.shake(math.clamp(force / 60, 0.1, 0.9))
 				end
-				local what = DriveController.meet(part, power)
-				if what == "stop" then
-					local n = cf:VectorToObjectSpace(hit.Normal)
-					n = Vector3.new(n.X, 0, n.Z)
-					if n.Magnitude > 0.1 and hit.Distance < reach + 0.6 + speed * dt * 1.5 then
-						local into = DriveRules.bump(s, n.Unit)
-						if into > 14 then
-							CombatVfx.shake(math.clamp(into / 60, 0.1, 0.9))
-						end
-						if into > HIT.bumpFrom then
-							CombatVfx.burst(hit.Position, Color3.fromRGB(196, 190, 178), into > 45)
-						end
-					end
-					break
-				end
-				ghost(part, if what == "car" then 0.5 else 1.2)
-				table.insert(ignore, part)
-				if (what == "wall" or what == "prop") and t > d.wallAt + (if what == "wall" then 0.45 else 0.2) then
-					d.wallAt = t
-					crash(d, if what == "wall" then HIT.wallKeep else HIT.propKeep, if what == "wall" then 0.8 else 0.3)
+				if force > HIT.bumpFrom then
+					CombatVfx.burst(hit.Position, Color3.fromRGB(196, 190, 178), force > 45)
 				end
 			end
+			if corner ~= 0 then
+				d.touchAt = t
+			end
 		end
+		return n * math.min(depth * 10, 24) -- out of what it is already inside of
 	end
+	return Vector3.zero
+end
+
+local function probe(d: Drive, dt: number)
+	local ignore = ignoreFor(d)
+	local push = Vector3.zero
+	for _, side in SIDES do
+		push += probeSide(d, side, dt, ignore)
+	end
+	d.push = push
 end
 
 -- Road under the wheels: height, tilt, and whether it is a street.
@@ -267,7 +312,7 @@ local function feelGround(d: Drive, dt: number)
 	local count, sum, road = 0, 0, 0
 	for i, w in WHEELS do
 		local from = at + yaw * w + Vector3.new(0, 1.4, 0)
-		local hit = Workspace:Raycast(from, Vector3.new(0, -7, 0), rays)
+		local hit = Workspace:Raycast(from, Vector3.new(0, -7 - math.max(-d.climb, 0) * dt * 1.5, 0), rays)
 		if hit and hit.Normal.Y > 0.5 then
 			h[i] = hit.Position.Y
 			count += 1
@@ -300,29 +345,14 @@ local function feelGround(d: Drive, dt: number)
 			local own = if h[i] then math.clamp(h[i] :: number - (at.Y - RIDE), -0.35, 0.45) else -0.3
 			d.drop[i] = towards(d.drop[i], own, dt, 16)
 		end
+		d.lift = d.climb
 	else
 		d.climb = math.max(d.climb - Workspace.Gravity * dt, -140)
+		d.lift = if count > 0 then math.max(d.climb, -math.max(gap, 0) / math.max(dt, 1e-3)) else d.climb
 		d.slope = d.slope:Lerp(CFrame.Angles(-0.06, 0, 0), 1 - math.exp(-dt * 0.9))
 		for i = 1, 4 do
 			d.drop[i] = towards(d.drop[i], -0.35, dt, 9)
 		end
-	end
-end
-
--- The car should have moved further than it did: something the rays missed holds it.
-local function notStuck(d: Drive, dt: number)
-	local at = d.chassis.Position
-	local step = at - d.from
-	d.from = at
-	d.moved += Vector3.new(step.X, 0, step.Z).Magnitude
-	d.expect += math.sqrt(d.s.forward ^ 2 + d.s.side ^ 2) * dt
-	if d.expect > 7 then
-		if d.moved < d.expect * 0.45 then
-			local keep = math.clamp(d.moved / d.expect, 0.1, 1)
-			d.s.forward *= keep
-			d.s.side *= keep
-		end
-		d.expect, d.moved = 0, 0
 	end
 end
 
@@ -335,6 +365,9 @@ local function stop()
 	end
 	drive = nil
 	clearGhosts(true)
+	for _, p in d.solid do
+		p.CanCollide = true
+	end
 	CarController.setOwn(nil)
 	RigAnimator.setSway(d.character, nil)
 	ChannelController.aimOverride = nil
@@ -387,10 +420,16 @@ local function begin(character: Model)
 	local heading = math.atan2(-look.X, -look.Z)
 	local eye = camera.CFrame.LookVector
 	fovBefore = if camera.CameraType == Enum.CameraType.Scriptable then 70 else camera.FieldOfView
+	local solid: { BasePart } = {}
+	for _, p in character:GetChildren() do
+		if p:IsA("BasePart") and p.CanCollide then
+			table.insert(solid, p)
+		end
+	end
 	drive = {
 		character = character, humanoid = humanoid, root = root, model = model, chassis = chassis,
-		since = os.clock(), s = DriveRules.new(), heading = heading, slope = CFrame.identity, climb = 0,
-		grounded = true, road = true, spin = 0, drop = { 0, 0, 0, 0 }, wallAt = 0, expect = 0, moved = 0, from = chassis.Position,
+		since = os.clock(), s = DriveRules.new(), heading = heading, slope = CFrame.identity, climb = 0, lift = 0,
+		grounded = true, road = true, spin = 0, drop = { 0, 0, 0, 0 }, wallAt = 0, touchAt = 0, push = Vector3.zero, solid = solid,
 		view = {
 			yaw = math.atan2(-eye.X, -eye.Z), pitch = 0, turnedAt = -math.huge, distance = CAM.distance, fov = fovBefore,
 			focus = chassis.Position, blend = 0, start = camera.CFrame,
@@ -424,12 +463,12 @@ local function step(dt: number)
 		d.humanoid.PlatformStand = true -- a hit or the engine stood the driver up
 	end
 	clearGhosts(false)
+	unsolid(d)
 	local s = d.s
 	local ready = os.clock() - d.since > ENTER.control
 	local input: DriveRules.Input = if ready then DriveController.input() else { throttle = 0, steer = 0, handbrake = false }
 
 	feelGround(d, dt)
-	notStuck(d, dt)
 	DriveRules.step(s, input, { on = d.grounded, road = d.road }, dt)
 	probe(d, dt)
 
@@ -438,7 +477,7 @@ local function step(dt: number)
 	local yaw = CFrame.Angles(0, d.heading, 0)
 	local at = d.chassis.Position
 	local cf = CFrame.new(at) * yaw * d.slope
-	local velocity = yaw * Vector3.new(s.side, 0, -s.forward) + Vector3.new(0, d.climb, 0)
+	local velocity = yaw * (Vector3.new(s.side, 0, -s.forward) + d.push) + Vector3.new(0, d.lift, 0)
 	local turning = Vector3.new(0, -s.yaw, 0)
 	d.root.CFrame = cf * DrivePose.SEAT
 	d.root.AssemblyAngularVelocity = turning
@@ -487,8 +526,7 @@ local function onFx(kind: string, p: any)
 		d.root.CFrame = p.at * DrivePose.SEAT
 		d.root.AssemblyLinearVelocity = Vector3.zero
 		d.s = DriveRules.new()
-		d.from = p.at.Position
-		d.expect, d.moved = 0, 0
+		d.push = Vector3.zero
 	elseif kind == "CarBump" and type(p.keep) == "number" then
 		crash(d, math.clamp(p.keep, 0, 1), math.clamp((tonumber(p.power) or 0) / 90, 0.15, 0.9))
 		if typeof(p.pos) == "Vector3" then
@@ -636,6 +674,11 @@ end
 function DriveController.start()
 	Net.get("CombatFx").OnClientEvent:Connect(onFx)
 	RunService.Heartbeat:Connect(step)
+	RunService.Stepped:Connect(function()
+		if drive then
+			unsolid(drive)
+		end
+	end)
 	RunService:BindToRenderStep("DriveCamera", Enum.RenderPriority.Camera.Value, onRender)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if input.UserInputType == Enum.UserInputType.MouseButton2 and drive and not processed then

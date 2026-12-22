@@ -383,6 +383,10 @@ CARS AND DRIVING
     driver's root (DriveWeld; "SeatWeld" is the engine's own name), so the driver's machine simulates it: DriveController sets the root's CFrame and
     velocity each Heartbeat (four rays for the height, probe() for walls), holds the camera, and feeds
     CarController.setOwn and RigAnimator.setSway. player attribute AtWheel = driving here.
+  No physical collisions while driven (shell and driver): the engine's push on a touch looked like an impossible
+    move and threw the driver out. probe() = four Blockcasts (front, back, sides) from the middle outwards: slide
+    along the real surface, step aside when only the bumper's corner touches (cornerOf), push out of overlaps.
+    A driver who is thrown out leaves a line in the server output: "[DriveService] ... out of the car: why, ...".
   Server: DriveService owns getting in and out, the speed it measures itself, impossible movement
     (DriveRules.allow: an allowance of 2.5 s of driving, so bursts of late positions are fine; beyond it the car is
     put back with CarBack, and only the fifth time in a row takes the driver out), a lost weld (made again),
