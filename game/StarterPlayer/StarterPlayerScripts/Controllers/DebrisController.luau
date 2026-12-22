@@ -50,8 +50,10 @@ local function spawnPiece(at: Vector3, size: Vector3, color: Color3, glass: bool
 	local p = table.remove(free) or newPart()
 	p.Size = size
 	p.Color = color
-	p.Material = if glass then Enum.Material.Glass else Enum.Material.SmoothPlastic
+	p.Material = Enum.Material.SmoothPlastic -- no engine materials: glass is see-through plastic
 	p.Transparency = if glass then 0.35 else 0
+	p.Reflectance = if glass then 0.15 else 0
+	p:SetAttribute("Glass", glass)
 	p.CanCollide = true
 	p.Anchored = false
 	p.CFrame = CFrame.new(at) * CFrame.Angles(rng:NextNumber() * 6, rng:NextNumber() * 6, rng:NextNumber() * 6)
@@ -90,6 +92,22 @@ local function onBreaks(payload: any)
 		local glass = item.k == "Glass"
 		local color = if typeof(item.c) == "Color3" then item.c else Color3.new(0.7, 0.7, 0.7)
 		local s: Vector3 = item.s
+		if item.k == "Chunk" then
+			-- the block cut out of a wall / floor: it bursts into blocks of its own colour, more the
+			-- bigger the hole
+			local volume = s.X * s.Y * s.Z
+			local count = math.clamp(math.floor(volume / 6) + 2, 2, 8)
+			for _ = 1, count do
+				local offset = Vector3.new(rng:NextNumber(-0.5, 0.5) * s.X, rng:NextNumber(-0.5, 0.5) * s.Y, rng:NextNumber(-0.5, 0.5) * s.Z)
+				local edge = rng:NextNumber(0.5, 1.7)
+				local piece = Vector3.new(math.min(edge, s.X), math.min(edge * rng:NextNumber(0.6, 1.2), s.Y), math.min(edge, s.Z))
+				spawnPiece(item.p + offset, piece, color, false, from, power)
+			end
+			if index <= 8 then
+				burst(item.p, false)
+			end
+			continue
+		end
 		-- a few pieces from the broken face, sized from it
 		local count = if glass then 3 else 4
 		for _ = 1, count do
@@ -121,7 +139,7 @@ local function fadeStep()
 			table.remove(live, i)
 		else
 			if age > CFG.DebrisLife then
-				local base = if piece.part.Material == Enum.Material.Glass then 0.35 else 0
+				local base = if piece.part:GetAttribute("Glass") then 0.35 else 0
 				piece.part.Transparency = base + (1 - base) * (age - CFG.DebrisLife) / CFG.DebrisFade
 				if piece.part.CanCollide then
 					piece.part.CanCollide = false

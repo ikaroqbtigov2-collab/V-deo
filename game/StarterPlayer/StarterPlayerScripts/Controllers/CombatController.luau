@@ -33,6 +33,7 @@ local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -263,8 +264,9 @@ local function doGrab()
 	end
 end
 
--- Thrown, or flying very fast: the glass and panels just ahead stop colliding for this body (the
--- server breaks them a moment later), so it goes through the wall instead of bouncing off it.
+-- Thrown, or flying fast: the glass, panels and building parts just ahead stop colliding for this
+-- body (the server breaks them / cuts the hole a moment later), so it goes through the wall instead
+-- of bouncing off it. The ground, streets and cars still stop it.
 local ghosted: { [BasePart]: number } = {}
 local function passThrough(character: Model, root: BasePart)
 	local t = os.clock()
@@ -295,8 +297,9 @@ local function passThrough(character: Model, root: BasePart)
 			break
 		end
 		local part = hit.Instance
-		if not (CollectionService:HasTag(part, "Breakable") or (part.Parent and CollectionService:HasTag(part.Parent, "Breakable"))) then
-			break -- a pier or a floor slab: that one stops you
+		local breakable = CollectionService:HasTag(part, "Breakable") or (part.Parent ~= nil and CollectionService:HasTag(part.Parent, "Breakable"))
+		if not breakable and not Carve.eligible(part) then
+			break -- the ground or a car: that stops you
 		end
 		part.CanCollide = false
 		ghosted[part] = t + 1.2

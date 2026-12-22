@@ -38,6 +38,7 @@ local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
+local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 
 local M1 = CombatConfig.M1
 local FLY = CombatConfig.Fly
@@ -1088,7 +1089,7 @@ local function stepThrown(t: number)
 			continue
 		end
 		if inMatch() and hooks.sweep and speed > 25 then
-			hooks.sweep(th.last, pos + vel * SMASH.lookAhead, CAR.smashRadius, CAR.smashPower, th.by.player)
+			hooks.sweep(th.last, pos + vel * SMASH.lookAhead, math.max(CAR.smashRadius, Carve.radiusFor(speed)), CAR.smashPower, th.by.player)
 		end
 		th.last = pos
 		local push = if speed > 1 then vel.Unit else flat(th.by.root.CFrame.LookVector)
@@ -1130,7 +1131,8 @@ local function stepSmash(t: number)
 		if power > 0 then
 			local from = c.smashFrom or pos
 			local by = if knocked and c.lastHitBy then c.lastHitBy else c
-			local n = hooks.sweep(from, pos + vel * SMASH.lookAhead, SMASH.radius, power, by.player)
+			-- the faster the body, the bigger the hole it leaves
+			local n = hooks.sweep(from, pos + vel * SMASH.lookAhead, Carve.radiusFor(vel.Magnitude), power, by.player)
 			if n > 0 and knocked and not c.slammed and c.lastHitBy and CombatService.canDamage(c.lastHitBy, c) then
 				c.slammed = true
 				c.humanoid:TakeDamage(SMASH.slamDamage)

@@ -9,7 +9,10 @@
 --   * Impulso (dash key Ctrl / B, or the Esquivar button, which reads "Impulso" in the air): a burst
 --     to CombatConfig.Fly.impulse that holds, then falls back; ring, speed lines, wider view
 --   * dash with the stick to a side = a barrel roll with a short invulnerability
---   * the body banks into turns; speed lines and a wider field of view when fast
+--   * flying forward the body lies along the flight: it points up when you climb and down when you
+--     dive, and banks into turns; sideways or backwards you stand up and levitate (leaning a little
+--     into the drift), slower, facing where the camera looks
+--   * speed lines and a wider field of view when fast
 --   * you fly where the camera looks; Space / held Pular goes up, C goes down
 --   * a hit never ends the flight: a combo hit holds you in the air in front of the attacker, a
 --     finisher throws you (you tumble) and then you fly on
@@ -51,6 +54,8 @@ local baseFov = 70
 local remote: RemoteEvent
 local lastYaw: number? = nil
 local roll = 0 -- banking, radians
+local cruising = false -- lying down and flying forward (else upright, levitating)
+local attitude = CFrame.identity -- the body's current rotation (smoothed)
 local spin = { untilT = 0, length = 1, sign = 1 } -- barrel roll
 local override: { vel: Vector3, untilT: number }? = nil -- lunges and homing from the fight
 local tumble: { untilT: number }? = nil -- thrown by a finisher
@@ -128,6 +133,8 @@ function FlightController.takeOff()
 	forwardSince = t
 	lastYaw = nil
 	roll = 0
+	cruising = false
+	attitude = root.CFrame.Rotation
 	local camera = Workspace.CurrentCamera
 	if camera then
 		baseFov = camera.FieldOfView
@@ -218,22 +225,47 @@ local function verticalInput(): number
 	return (if up then 1 else 0) - (if down then 1 else 0)
 end
 
--- Where the body faces and how it leans; writes the root CFrame.
+-- The body's attitude; writes the root CFrame.
+--   cruising: it points along the flight (yaw + pitch from the velocity) and banks into turns
+--   otherwise: upright, facing `face`, leaning a little into the drift
 local function orient(root: BasePart, face: Vector3, dt: number, t: number)
-	local yaw = math.atan2(-face.X, -face.Z)
-	local yawRate = 0
-	if lastYaw and dt > 0 then
-		local d = yaw - lastYaw
-		d = (d + math.pi) % (2 * math.pi) - math.pi
-		yawRate = d / dt
+	local goal: CFrame
+	local speed = velocity.Magnitude
+	if cruising and speed > 8 then
+		local dir = velocity.Unit
+		local flat = Vector3.new(dir.X, 0, dir.Z)
+		local yaw = if flat.Magnitude > 0.05 then math.atan2(-flat.X, -flat.Z) else (lastYaw or math.atan2(-face.X, -face.Z))
+		local yawRate = 0
+		if lastYaw and dt > 0 then
+			local d = yaw - lastYaw
+			d = (d + math.pi) % (2 * math.pi) - math.pi
+			yawRate = d / dt
+		end
+		lastYaw = yaw
+		roll += (CombatRules.bank(yawRate) - roll) * (1 - math.exp(-dt * 6))
+		local pitch = math.clamp(math.asin(math.clamp(dir.Y, -1, 1)), -math.rad(FLY.maxPitch), math.rad(FLY.maxPitch))
+		goal = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, roll)
+	else
+		local yaw = math.atan2(-face.X, -face.Z)
+		lastYaw = yaw
+		roll += (0 - roll) * (1 - math.exp(-dt * 6))
+		local facing = CFrame.Angles(0, yaw, 0)
+		local drift = facing:VectorToObjectSpace(velocity)
+		local lean = math.rad(FLY.hoverLean)
+		local pitch = math.clamp(drift.Z / FLY.hoverSpeed, -1, 1) * lean -- backwards: chest up
+		local side = -math.clamp(drift.X / FLY.hoverSpeed, -1, 1) * lean
+		goal = facing * CFrame.Angles(pitch, 0, side)
 	end
-	lastYaw = yaw
-	roll += (CombatRules.bank(yawRate) - roll) * (1 - math.exp(-dt * 6))
+	attitude = attitude:Lerp(goal, 1 - math.exp(-dt * FLY.turnSmooth))
 	local extra = 0
 	if t < spin.untilT then
 		extra = spin.sign * (1 - (spin.untilT - t) / spin.length) * math.pi * 2
 	end
-	root.CFrame = CFrame.lookAt(root.Position, root.Position + face) * CFrame.Angles(0, 0, roll + extra)
+	root.CFrame = CFrame.new(root.Position) * attitude * CFrame.Angles(0, 0, extra)
+end
+
+function FlightController.isCruising(): boolean
+	return flying and cruising
 end
 
 local function step(dt: number)
@@ -253,6 +285,9 @@ local function step(dt: number)
 	local vertical = verticalInput()
 	local face: Vector3? = nil
 
+	if not (override and t < override.untilT) then
+		cruising = false -- set again below when flying forward
+	end
 	if held and t < held.untilT then
 		-- a combo holds us in the air in front of the attacker
 		local toPoint = held.point - root.Position
@@ -267,6 +302,7 @@ local function step(dt: number)
 		forwardSince = t
 	elseif override and t < override.untilT then
 		velocity = override.vel
+		cruising = velocity.Magnitude > 30 -- homing on a target: point at it
 	elseif stunned(character) then
 		-- hit but not held: hang where we are
 		velocity *= math.exp(-dt * 6)
@@ -281,6 +317,9 @@ local function step(dt: number)
 		local goal: Vector3
 		local rate: number
 		local sinceImpulse = t - impulseAt
+		local impulsing = sinceImpulse < FLY.impulseHold + FLY.impulseDecay
+		-- forward = lie down and fly; sideways / backwards = stand up and levitate
+		cruising = (f > FLY.cruiseCone and f >= math.abs(r) * 0.7) or impulsing
 		if wish.Magnitude > 0.1 then
 			if f < 0.4 then
 				forwardSince = t -- the build-up is only for flying forward
@@ -289,6 +328,8 @@ local function step(dt: number)
 			local speed = CombatRules.flightGoalSpeed(t - boostAt, t - forwardSince, sinceImpulse, dir.Y)
 			if math.abs(f) < 0.1 and math.abs(r) < 0.1 then
 				speed = FLY.verticalSpeed
+			elseif not cruising then
+				speed = math.min(speed, FLY.hoverSpeed)
 			end
 			goal = dir * speed
 			rate = if sinceImpulse < FLY.impulseHold then 3 else FLY.accel
@@ -311,9 +352,8 @@ local function step(dt: number)
 	root.AssemblyLinearVelocity = velocity + Vector3.new(0, Workspace.Gravity * dt, 0)
 	root.AssemblyAngularVelocity = Vector3.zero
 	if face == nil then
-		local flatVel = Vector3.new(velocity.X, 0, velocity.Z)
-		-- shift lock: face where the camera looks, to aim; otherwise face the way we fly
-		face = if MovementController.isLocked() or flatVel.Magnitude <= 4 then flatLook else flatVel.Unit
+		-- upright (levitating) we face where the camera looks; cruising points along the flight
+		face = flatLook
 	end
 	orient(root, face :: Vector3, dt, t)
 

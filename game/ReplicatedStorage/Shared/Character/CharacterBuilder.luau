@@ -46,6 +46,30 @@ local BODY = {
 	{ "Left Leg", Vector3.new(1, 2, 1), CFrame.new(-0.5, -2, 0) },
 }
 
+-- Standard R6 accessory attachments (the head is a 1.25 block, so its top / front are at 0.625).
+local ATTACHMENTS: { [string]: { { any } } } = {
+	Head = {
+		{ "HatAttachment", Vector3.new(0, 0.625, 0) },
+		{ "HairAttachment", Vector3.new(0, 0.625, 0) },
+		{ "FaceFrontAttachment", Vector3.new(0, 0, -0.625) },
+		{ "FaceCenterAttachment", Vector3.zero },
+	},
+	Torso = {
+		{ "NeckAttachment", Vector3.new(0, 1, 0) },
+		{ "BodyFrontAttachment", Vector3.new(0, 0, -0.5) },
+		{ "BodyBackAttachment", Vector3.new(0, 0, 0.5) },
+		{ "LeftCollarAttachment", Vector3.new(-1, 1, 0) },
+		{ "RightCollarAttachment", Vector3.new(1, 1, 0) },
+		{ "WaistFrontAttachment", Vector3.new(0, -1, -0.5) },
+		{ "WaistCenterAttachment", Vector3.new(0, -1, 0) },
+		{ "WaistBackAttachment", Vector3.new(0, -1, 0.5) },
+	},
+	["Left Arm"] = { { "LeftShoulderAttachment", Vector3.new(0, 1, 0) }, { "LeftGripAttachment", Vector3.new(0, -1, 0) } },
+	["Right Arm"] = { { "RightShoulderAttachment", Vector3.new(0, 1, 0) }, { "RightGripAttachment", Vector3.new(0, -1, 0) } },
+	["Left Leg"] = { { "LeftFootAttachment", Vector3.new(0, -1, 0) } },
+	["Right Leg"] = { { "RightFootAttachment", Vector3.new(0, -1, 0) } },
+}
+
 local function basePart(name: string, size: Vector3, cf: CFrame, color: Color3, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Name = name
@@ -91,6 +115,15 @@ function CharacterBuilder.rig(name: string?, at: CFrame?): Model
 	local attach = Instance.new("Attachment")
 	attach.Name = "RootAttachment"
 	attach.Parent = hrp
+	-- the standard R6 attachments, so a Roblox avatar's accessories sit where they should
+	for limb, list in ATTACHMENTS do
+		for _, a in list do
+			local at = Instance.new("Attachment")
+			at.Name = a[1]
+			at.Position = a[2]
+			at.Parent = parts[limb]
+		end
+	end
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R6
 	humanoid.HipHeight = 0
@@ -333,10 +366,35 @@ function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?,
 	end
 end
 
--- The neutral lobby look (before a hero is dressed on).
+-- A plain person (no costume): shirt, trousers and two eyes. The lobby puts the player's own avatar
+-- on top of this (CharacterService); the eyes go when the avatar's face arrives.
+CharacterBuilder.STARTER_VERSION = 3
+function CharacterBuilder.plain(model: Model)
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") and d:GetAttribute("Costume") then
+			d:Destroy()
+		end
+	end
+	local shirt = Color3.fromRGB(126, 134, 130)
+	local trousers = Color3.fromRGB(62, 72, 88)
+	for name, color in { Torso = shirt, ["Left Arm"] = CharacterBuilder.SKIN, ["Right Arm"] = CharacterBuilder.SKIN, ["Left Leg"] = trousers, ["Right Leg"] = trousers } do
+		local p = model:FindFirstChild(name) :: BasePart?
+		if p then
+			p.Color = color
+		end
+	end
+	local head = model:FindFirstChild("Head") :: BasePart?
+	if head then
+		head.Color = CharacterBuilder.SKIN
+		weldPiece(model, head, "EyeL", Vector3.new(0.18, 0.22, 0.04), CFrame.new(-0.24, 0.08, -0.64), CharacterBuilder.DARK)
+		weldPiece(model, head, "EyeR", Vector3.new(0.18, 0.22, 0.04), CFrame.new(0.24, 0.08, -0.64), CharacterBuilder.DARK)
+	end
+end
+
 function CharacterBuilder.starter(): Model
 	local m = CharacterBuilder.rig("StarterCharacter")
-	CharacterBuilder.dress(m, CharacterBuilder.LOBBY, false)
+	CharacterBuilder.plain(m)
+	m:SetAttribute("StarterVersion", CharacterBuilder.STARTER_VERSION)
 	return m
 end
 

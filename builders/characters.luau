@@ -19,7 +19,7 @@ local old = StarterPlayer:FindFirstChild("StarterCharacter")
 if old then
 	old:Destroy()
 end
-local starter = CharacterBuilder.starter()
+local starter = CharacterBuilder.starter() -- plain person (no costume), version-stamped
 starter.Name = "StarterCharacter"
 starter.Parent = StarterPlayer
 

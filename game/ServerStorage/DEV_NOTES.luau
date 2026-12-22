@@ -268,6 +268,32 @@ RUSTUDIO NOTES
 NEXT STEP
   After the user's manual test of the fight: tune CombatConfig from their notes; grab/throw cars
   (TrafficService.take) for the abilities that ask for it; then Slice 4 (shop, skins as rigs, sound, polish).
+
+--- Round 17: clean lobby body, flight attitude, real holes in buildings --------------------------------
+  Lobby body:
+    * StarterCharacter is a plain person (CharacterBuilder.plain: shirt, trousers, two eyes; no costume),
+      version-stamped (StarterVersion; CharacterService.ensureStarterCharacter rebuilds an older one).
+      rig() now has the standard R6 accessory attachments, so the avatar's hats / hair sit right.
+    * lobby: strip -> plain -> the player's own avatar (ApplyDescription); the drawn eyes go once it lands.
+    * an eliminated player goes back to the lobby with InMatch still set: spawnInLobby marks the body
+      Team = "Lobby" and CharacterService.infoFor treats that body as lobby (bug: hero skin after a match).
+  Flight (FlightController.orient):
+    * flying forward (stick forward share > Fly.cruiseCone, or an Impulso) = lying along the flight:
+      yaw and pitch from the velocity (up to Fly.maxPitch), banked into turns;
+    * sideways / backwards = upright levitation facing the camera, at most Fly.hoverSpeed, leaning
+      Fly.hoverLean into the drift; the attitude is smoothed (Fly.turnSmooth);
+    * RigAnimator lies down only when the body points along the velocity, else FlyHover.
+  Destruction (Shared.City.Carve + DestructionService):
+    * every anchored part under City.Regions that is not ground (top <= 1.6), not Breakable / StreetProp /
+      Civilian, not a vehicle and has no attachments can be cut (~10.6k parts indexed in a grid);
+    * an impact of power >= CarvePower cuts a cube (+2 smaller ones, ragged) out of each part it touches:
+      the part is replaced by up to 6 boxes around the hole (Carve.subtract, in its own axes, half-stud
+      snapped); the removed box is sent as a "Chunk" and clients burst it into blocks of its colour;
+    * hole size = Carve.radiusFor(speed) (thrown bodies, fast fliers >= Smash.flySpeed 40, thrown cars);
+    * MaxFragments caps the new parts a match makes; resetAll destroys the pieces and puts the originals
+      back (0.04 s, measured);
+    * the client lets a fast body pass through any part Carve.eligible says (ground and cars stop it).
+  Debris pieces use SmoothPlastic only (glass = see-through plastic), no engine materials.
 ]]
 
 return {}

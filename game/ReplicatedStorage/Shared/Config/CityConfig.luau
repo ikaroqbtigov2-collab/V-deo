@@ -27,11 +27,15 @@ local CityConfig = {
 		GlassPower = 10, -- minimum impact power per kind
 		PanelPower = 35,
 		PropPower = 15,
-		MaxDebris = 150,
+		MaxDebris = 220,
 		DebrisLife = 6, -- seconds before a debris piece starts fading
 		DebrisFade = 1.5,
 		PanicInterval = 0.5, -- at most one panic broadcast per this many seconds
-		PointsPerBreak = { Glass = 1, Panel = 2, Prop = 1, StreetProp = 1 },
+		PointsPerBreak = { Glass = 1, Panel = 2, Prop = 1, StreetProp = 1, Chunk = 1 },
+		CarvePower = 35, -- impacts this strong cut holes in any building part (Shared.City.Carve)
+		CarveMaxHalf = 12, -- the biggest hole (half size, studs), however big the blast
+		MaxFragments = 6000, -- new pieces a match may create by carving; past it, only glass and panels break
+		MaxPayload = 60, -- debris boxes sent to clients per impact
 	},
 	News = {
 		MinInterval = 12, -- seconds between two news items

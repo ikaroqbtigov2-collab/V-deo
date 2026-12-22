@@ -95,6 +95,11 @@ local CombatConfig = {
 		climbCost = 14,
 		startLift = 34, -- upward kick when leaving the ground
 		accel = 7, -- how quickly velocity follows the stick (per second)
+		hoverSpeed = 30, -- sideways / backwards: upright, levitating, slower
+		cruiseCone = 0.35, -- the stick's forward share that makes you lie down and fly forward
+		maxPitch = 80, -- degrees the body points up / down along the flight
+		turnSmooth = 9, -- how fast the body turns to its new attitude (per second)
+		hoverLean = 16, -- degrees the upright body leans into a sideways / backwards drift
 		hoverAccel = 4,
 		verticalSpeed = 36, -- Space / held Pular up, C down
 		bankMax = 0.85, -- radians of roll in a hard turn
@@ -132,9 +137,8 @@ local CombatConfig = {
 
 	Smash = { -- bodies that go through buildings
 		knockedSpeed = 30, -- a thrown body faster than this breaks what it hits
-		flySpeed = 70, -- a flier faster than this (Impulso) breaks through too
-		power = 45, -- glass and panels (DestructionService thresholds 10 / 35)
-		radius = 3.6,
+		flySpeed = 40, -- a flier faster than this breaks through too (cruise is 52)
+		power = 45, -- glass, panels and holes in any building part (thresholds 10 / 35 / CarvePower 35)
 		slamDamage = 8, -- extra damage once per throw when the body breaks a wall
 		lookAhead = 0.1, -- seconds of velocity checked ahead, so the wall breaks before the body stops
 	},

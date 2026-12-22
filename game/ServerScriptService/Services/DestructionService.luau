@@ -1,7 +1,13 @@
 --!strict
--- Light destruction. The server owns what is broken: facade panels / glass (tag Breakable,
--- attribute BreakKind) and whole street props (tag StreetProp). A broken piece is un-parented and
--- remembered, so resetAll() puts the city back without rebuilding it.
+-- Destruction. The server owns what is broken:
+--   * facade panels / glass (tag Breakable, attribute BreakKind) and whole street props (tag
+--     StreetProp) break whole;
+--   * every other part of the buildings (walls, piers, floors, roofs, furniture: Shared.City.Carve
+--     says which) gets a hole cut where it is hit: the part is replaced by the pieces around the hole
+--     (box subtraction, in the part's own axes), so it breaks exactly there. Ground, streets, cars
+--     and people are never cut.
+-- Broken / cut originals are un-parented and remembered and the pieces are tracked, so resetAll()
+-- puts the city back without rebuilding it.
 -- Debris and dust are client visuals: the server sends one "Breaks" CityEvent per impact and
 -- DebrisController spawns pooled pieces (max CityConfig.Destruction.MaxDebris).
 --
@@ -16,6 +22,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
+local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 
 local CFG = CityConfig.Destruction
 
@@ -198,8 +205,175 @@ local function newAcc(): Acc
 	return { seen = {}, payload = {}, points = 0, headline = nil }
 end
 
--- Marks as broken every entry within `radius` of `pos` that `power` is strong enough for.
+-- Carving ---------------------------------------------------------------------------------------
+
+type Solid = { part: BasePart, dead: boolean }
+local solidCells: { [number]: { Solid } } = {}
+local solidOf: { [BasePart]: Solid } = {}
+local carved: { { part: BasePart, parent: Instance } } = {} -- originals taken out
+local fragments: { [BasePart]: boolean } = {} -- pieces made by carving
+local fragmentCount = 0
+local rng = Random.new()
+
+local function addSolid(part: BasePart)
+	local rec = { part = part, dead = false }
+	solidOf[part] = rec
+	local half = Carve.worldHalf(part.CFrame, part.Size)
+	local p = part.Position
+	local ax, az = cellOf(p.X - half.X, p.Z - half.Z)
+	local bx, bz = cellOf(p.X + half.X, p.Z + half.Z)
+	for cx = ax, bx do
+		for cz = az, bz do
+			local k = key(cx, cz)
+			local list = solidCells[k]
+			if list == nil then
+				list = {}
+				solidCells[k] = list
+			end
+			table.insert(list, rec)
+		end
+	end
+end
+
+-- Indexes every part that may be carved under `root` (the city's Regions folder).
+function DestructionService.indexSolids(root: Instance): number
+	table.clear(solidCells)
+	table.clear(solidOf)
+	local n = 0
+	for _, d in root:GetDescendants() do
+		if Carve.eligible(d, root) then
+			addSolid(d :: BasePart)
+			n += 1
+		end
+	end
+	return n
+end
+
+local function takeOut(part: BasePart)
+	local rec = solidOf[part]
+	if rec then
+		rec.dead = true
+		solidOf[part] = nil
+	end
+	if fragments[part] then
+		fragments[part] = nil
+		fragmentCount -= 1
+		part:Destroy()
+	elseif part.Parent then
+		table.insert(carved, { part = part, parent = part.Parent })
+		part.Parent = nil
+	end
+end
+
+local function chunk(acc: Acc, at: Vector3, size: Vector3, part: BasePart)
+	acc.points += (CFG.PointsPerBreak :: any).Chunk or 1
+	if acc.headline == nil then
+		acc.headline = labelFor(part)
+	end
+	if #acc.payload < CFG.MaxPayload then
+		table.insert(acc.payload, { p = at, s = size, c = part.Color, k = "Chunk" })
+	end
+end
+
+-- Cuts a cube of half size `half` around `center` out of every carvable part it touches.
+local function carveCube(center: Vector3, half: number, acc: Acc)
+	local ax, az = cellOf(center.X - half, center.Z - half)
+	local bx, bz = cellOf(center.X + half, center.Z + half)
+	local found: { BasePart } = {}
+	local seen: { [BasePart]: boolean } = {}
+	for cx = ax, bx do
+		for cz = az, bz do
+			local list = solidCells[key(cx, cz)]
+			if list then
+				local i = 1
+				while i <= #list do
+					local rec = list[i]
+					if rec.dead or rec.part.Parent == nil then
+						list[i] = list[#list] -- drop stale records as we go
+						list[#list] = nil
+						continue
+					end
+					local part = rec.part
+					if not seen[part] then
+						seen[part] = true
+						local wh = Carve.worldHalf(part.CFrame, part.Size)
+						local d = part.Position - center
+						-- the hole is a cube in the part's axes: reach it with its circumscribed radius
+						local reach = half * 1.75
+						if math.abs(d.X) <= wh.X + reach and math.abs(d.Y) <= wh.Y + reach and math.abs(d.Z) <= wh.Z + reach then
+							table.insert(found, part)
+						end
+					end
+					i += 1
+				end
+			end
+		end
+	end
+	for _, part in found do
+		local cf = part.CFrame
+		local isBlock = part:IsA("Part") and (part :: Part).Shape == Enum.PartType.Block
+		if not isBlock then
+			-- wedges, cylinders, balls: the small ones go whole, the big ones stay
+			local local_ = cf:PointToObjectSpace(center)
+			if math.max(part.Size.X, part.Size.Y, part.Size.Z) <= half * 2.4 and local_.Magnitude <= half * 1.75 + part.Size.Magnitude / 2 then
+				chunk(acc, part.Position, part.Size, part)
+				takeOut(part)
+			end
+			continue
+		end
+		local pieces, removed = Carve.subtract(part.Size, Carve.snap(cf:PointToObjectSpace(center)), Vector3.new(half, half, half))
+		if removed == nil then
+			continue
+		end
+		if fragmentCount + #pieces > CFG.MaxFragments then
+			continue -- the match has cut enough: this part stays
+		end
+		for _, piece in pieces do
+			local frag = part:Clone()
+			if frag == nil then
+				continue
+			end
+			frag:ClearAllChildren()
+			frag.Size = piece.size
+			frag.CFrame = cf * CFrame.new(piece.center)
+			frag.Parent = part.Parent
+			fragments[frag] = true
+			fragmentCount += 1
+			addSolid(frag)
+		end
+		chunk(acc, cf * removed.center, removed.size, part)
+		takeOut(part)
+	end
+end
+
+-- A ragged hole of about `radius` at `pos`: one cube plus two smaller ones off its edge.
+local function carveAt(pos: Vector3, radius: number, acc: Acc)
+	local half = math.clamp(radius * 0.8, 1, CFG.CarveMaxHalf)
+	carveCube(pos, half, acc)
+	if half >= 2.5 then
+		for _ = 1, 2 do
+			local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1))
+			if dir.Magnitude > 0.05 then
+				carveCube(pos + dir.Unit * half * 0.75, half * 0.45, acc)
+			end
+		end
+	end
+end
+
+function DestructionService.fragmentCount(): number
+	return fragmentCount
+end
+
+-- Marks as broken every entry within `radius` of `pos` that `power` is strong enough for, and cuts
+-- a hole there in whatever else of the buildings is in reach.
+local collectEntries: (pos: Vector3, radius: number, power: number, acc: Acc) -> ()
 local function collect(pos: Vector3, radius: number, power: number, acc: Acc)
+	collectEntries(pos, radius, power, acc)
+	if power >= CFG.CarvePower then
+		carveAt(pos, radius, acc)
+	end
+end
+collectEntries = function(pos: Vector3, radius: number, power: number, acc: Acc)
 	local ax, az = cellOf(pos.X - radius, pos.Z - radius)
 	local bx, bz = cellOf(pos.X + radius, pos.Z + radius)
 	for cx = ax, bx do
@@ -218,7 +392,7 @@ local function collect(pos: Vector3, radius: number, power: number, acc: Acc)
 							if acc.headline == nil or e.kind ~= "StreetProp" then
 								acc.headline = e.label
 							end
-							if #acc.payload < 40 then
+							if #acc.payload < CFG.MaxPayload then
 								table.insert(acc.payload, { p = e.cf.Position, s = e.half * 2, c = e.color, k = e.kind })
 							end
 						end
@@ -301,6 +475,18 @@ end
 
 -- Puts every broken piece back (reverse order so nested props return into their parents).
 function DestructionService.resetAll(): number
+	for frag in fragments do
+		frag:Destroy()
+	end
+	table.clear(fragments)
+	fragmentCount = 0
+	-- the pieces' records drop out of the grid lazily (no parent); the originals go back in
+	for i = #carved, 1, -1 do
+		local rec = carved[i]
+		rec.part.Parent = rec.parent
+		addSolid(rec.part)
+	end
+	table.clear(carved)
 	local n = #broken
 	for i = n, 1, -1 do
 		local e = broken[i]
@@ -341,7 +527,9 @@ function DestructionService.start()
 	}
 	local city = Workspace:WaitForChild("City")
 	local count = DestructionService.index(city)
-	print(`[DestructionService] {count} breakable pieces indexed`)
+	local regions = city:FindFirstChild("Regions")
+	local solids = if regions then DestructionService.indexSolids(regions) else 0
+	print(`[DestructionService] {count} breakable pieces, {solids} carvable parts indexed`)
 	MatchService.onPhase(function(phase: string)
 		if phase == "Cleanup" then
 			DestructionService.resetAll()

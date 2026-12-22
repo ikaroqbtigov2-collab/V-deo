@@ -341,7 +341,8 @@ return function(t: any)
 		t.eq(CombatRules.smashPower(S.knockedSpeed + 1, true, false), S.power, "arremessado quebra")
 		t.eq(CombatRules.smashPower(S.knockedSpeed - 5, true, false), 0, "devagar não quebra")
 		t.eq(CombatRules.smashPower(CombatConfig.Fly.impulse, false, true), S.power, "Impulso atravessa")
-		t.eq(CombatRules.smashPower(CombatConfig.Fly.cruise, false, true), 0, "voo normal não quebra")
+		t.eq(CombatRules.smashPower(CombatConfig.Fly.cruise, false, true), S.power, "voando reto contra o prédio quebra")
+		t.eq(CombatRules.smashPower(CombatConfig.Fly.hoverSpeed - 1, false, true), 0, "levitando devagar não quebra")
 		t.eq(CombatRules.smashPower(200, false, false), 0, "correr não quebra")
 		t.ok(S.power >= 35, "força passa dos painéis (35)")
 		t.ok(CombatRules.m1Knock(4, "air", Vector3.new(0, 0, -1)).Magnitude >= S.knockedSpeed, "o soco final no ar arremessa rápido o bastante para quebrar")
@@ -359,5 +360,71 @@ return function(t: any)
 		local hud = (StarterPlayer.StarterPlayerScripts.Controllers:FindFirstChild("HudController") :: any).Source :: string
 		t.ok(string.find(hud, "function HudController.notice", 1, true) ~= nil, "HudController.notice")
 		t.ok(string.find(cs, "catchFalls", 1, true) ~= nil, "quem cai do mapa volta para a rua")
+	end)
+
+	t.test("buraco de verdade: corta só onde bate, maior com mais velocidade", function()
+		local Carve = t.fresh(Shared.City.Carve)
+		-- a 20 x 10 x 1 wall hit in the middle by a 2-stud cube: 4 pieces around a 4 x 4 hole
+		local pieces, removed = Carve.subtract(Vector3.new(20, 10, 1), Vector3.zero, Vector3.new(2, 2, 2))
+		t.ok(removed and (removed.size - Vector3.new(4, 4, 1)).Magnitude < 1e-6, "o buraco é a parte atingida")
+		t.eq(#pieces, 4, "sobram os quatro lados")
+		local volume = 0
+		for _, piece in pieces do
+			volume += piece.size.X * piece.size.Y * piece.size.Z
+		end
+		t.ok(math.abs(volume + 16 - 200) < 1e-6, "nada some além do buraco")
+		local edge = Carve.subtract(Vector3.new(20, 10, 1), Vector3.new(9.5, 0, 0), Vector3.new(2, 2, 2))
+		t.eq(#edge, 3, "na beirada sobram três pedaços")
+		local none, miss = Carve.subtract(Vector3.new(4, 4, 4), Vector3.new(20, 0, 0), Vector3.new(1, 1, 1))
+		t.ok(#none == 0 and miss == nil, "longe não corta")
+		t.ok(Carve.radiusFor(CombatConfig.Fly.impulse) > Carve.radiusFor(CombatConfig.Fly.cruise) + 3, "Impulso abre um buraco bem maior")
+		local city = Workspace:FindFirstChild("City")
+		local ground = city and city:FindFirstChild("Ground")
+		local grass = ground and ground:FindFirstChild("Grass")
+		t.ok(grass and not Carve.eligible(grass), "o chão não quebra")
+		local regions = city and city:FindFirstChild("Regions")
+		local solids, floors = 0, 0
+		for _, d in (regions :: Instance):GetDescendants() do
+			if d:IsA("BasePart") then
+				if Carve.eligible(d) then
+					solids += 1
+				elseif d.Position.Y < 1.5 then
+					floors += 1
+				end
+			end
+		end
+		t.ok(solids > 5000, `qualquer parte dos prédios quebra ({solids})`)
+		local ds = (ServerScriptService.Services.DestructionService :: any).Source :: string
+		t.ok(string.find(ds, "carveAt(pos, radius, acc)", 1, true) and string.find(ds, "fragments", 1, true), "DestructionService corta buracos e guarda para refazer")
+		local cs = (ServerScriptService.Services.CombatService :: any).Source :: string
+		t.ok(string.find(cs, "Carve.radiusFor(vel.Magnitude)", 1, true) ~= nil, "buraco do tamanho da velocidade")
+	end)
+
+	t.test("voo: deita e aponta para onde voa; de lado e para trás levita em pé", function()
+		local fc = (StarterPlayer.StarterPlayerScripts.Controllers:FindFirstChild("FlightController") :: any).Source :: string
+		t.ok(string.find(fc, "math.asin(math.clamp(dir.Y", 1, true) ~= nil, "o corpo inclina para cima e para baixo com o voo")
+		t.ok(string.find(fc, "cruising = (f > FLY.cruiseCone", 1, true) ~= nil, "só para a frente deita")
+		t.ok(string.find(fc, "math.min(speed, FLY.hoverSpeed)", 1, true) ~= nil, "levitando é mais devagar")
+		local ra = (Shared.Combat.RigAnimator :: any).Source :: string
+		t.ok(string.find(ra, "along > 0.6", 1, true) ~= nil, "pose deitada só quando aponta para onde voa")
+		t.ok(CombatConfig.Fly.hoverSpeed < CombatConfig.Fly.cruise, "levitar < cruzeiro")
+	end)
+
+	t.test("lobby limpo: corpo base sem fantasia, eliminado volta como jogador", function()
+		local starter = StarterPlayer:FindFirstChild("StarterCharacter")
+		t.ok(starter and starter:GetAttribute("StarterVersion") == CharacterBuilder.STARTER_VERSION, "corpo base novo")
+		local costume = 0
+		for _, d in (starter :: Instance):GetChildren() do
+			if d:IsA("BasePart") and d:GetAttribute("Costume") and d.Name ~= "EyeL" and d.Name ~= "EyeR" then
+				costume += 1
+			end
+		end
+		t.eq(costume, 0, "sem peças de herói no corpo base")
+		local head = (starter :: Instance):FindFirstChild("Head")
+		t.ok(head and head:FindFirstChild("HatAttachment") and (starter :: Instance):FindFirstChild("BodyFrontAttachment", true), "encaixes para acessórios do avatar")
+		local ms = (ServerScriptService.Services.MatchService :: any).Source :: string
+		t.ok(string.find(ms, 'character:SetAttribute("Team", "Lobby")', 1, true) ~= nil, "voltar ao lobby marca o corpo como lobby")
+		local cs = (ServerScriptService.Services.CharacterService :: any).Source :: string
+		t.ok(string.find(cs, 'if character:GetAttribute("Team") == "Lobby" then', 1, true) ~= nil, "corpo de lobby nunca veste o herói")
 	end)
 end

@@ -33,6 +33,10 @@ local CharacterService = {}
 export type Info = { team: string, kind: string, id: string }
 
 local function infoFor(player: Player, character: Model): Info
+	if character:GetAttribute("Team") == "Lobby" then
+		local equipped = player:GetAttribute("EquippedHero")
+		return { team = "Lobby", kind = "Hero", id = if type(equipped) == "string" and HeroData[equipped] then equipped else "Rookie" }
+	end
 	local team = character:GetAttribute("Team") or player:GetAttribute("Team")
 	local id = character:GetAttribute("CharacterId") or player:GetAttribute("CharacterId")
 	if player:GetAttribute("InMatch") and (team == "Hero" or team == "Variant") and type(id) == "string" then
@@ -51,7 +55,7 @@ end
 
 function CharacterService.ensureStarterCharacter(): Model
 	local existing = StarterPlayer:FindFirstChild("StarterCharacter")
-	if existing and existing:IsA("Model") and CharacterBuilder.isR6(existing) then
+	if existing and existing:IsA("Model") and CharacterBuilder.isR6(existing) and existing:GetAttribute("StarterVersion") == CharacterBuilder.STARTER_VERSION then
 		return existing
 	end
 	if existing then
@@ -86,17 +90,22 @@ local function forceR6(player: Player, character: Model): Model
 	return rig
 end
 
-local APPEARANCE = { "Accessory", "Shirt", "Pants", "ShirtGraphic", "BodyColors", "CharacterMesh", "Clothing" }
+local APPEARANCE = { "Accessory", "Shirt", "Pants", "ShirtGraphic", "BodyColors", "CharacterMesh", "Clothing", "HumanoidDescription" }
 
 -- Takes the Roblox avatar's look off a body (a match body is the hero, nothing else).
 local function stripAvatar(character: Model)
-	for _, child in character:GetChildren() do
+	for _, child in character:GetDescendants() do
 		for _, class in APPEARANCE do
 			if child:IsA(class) then
 				child:Destroy()
 				break
 			end
 		end
+	end
+	local head = character:FindFirstChild("Head")
+	local face = head and head:FindFirstChild("face")
+	if face and face:IsA("Decal") then
+		face:Destroy()
 	end
 end
 
@@ -113,9 +122,17 @@ local function wearAvatar(player: Player, character: Model)
 		if not ok or desc == nil or humanoid == nil or player.Character ~= character or character:GetAttribute("Team") ~= "Lobby" then
 			return
 		end
-		pcall(function()
+		local applied = pcall(function()
 			humanoid:ApplyDescription(desc)
 		end)
+		if applied then
+			-- the avatar has its own face: the plain body's drawn eyes go
+			for _, d in character:GetChildren() do
+				if d:IsA("BasePart") and d:GetAttribute("Costume") then
+					d:Destroy()
+				end
+			end
+		end
 	end)
 end
 
@@ -137,7 +154,9 @@ function CharacterService.prepare(player: Player, character: Model): Model
 	local lobby = info.team == "Lobby"
 	local flies = not lobby and (info.kind == "Variant" or (def and def.flies == true))
 	if lobby then
-		-- the lobby shows the player, not a hero
+		-- the lobby shows the player, not a hero: a plain body, then their own avatar on top
+		stripAvatar(character)
+		CharacterBuilder.plain(character)
 		wearAvatar(player, character)
 		character:SetAttribute("Skin", nil)
 	else

@@ -170,7 +170,14 @@ local function spawnAt(player: Player, cframe: CFrame, configure: ((Humanoid) ->
 end
 
 local function spawnInLobby(player: Player)
-	spawnAt(player, LobbyService.lobbySpawnCFrame(), nil)
+	-- an eliminated player still has InMatch set: the body is marked as a lobby body all the same,
+	-- so it is the player (their avatar) and not the hero
+	spawnAt(player, LobbyService.lobbySpawnCFrame(), function(humanoid: Humanoid)
+		local character = humanoid.Parent
+		if character then
+			character:SetAttribute("Team", "Lobby")
+		end
+	end)
 end
 
 local function configureFor(p: Participant): (Humanoid) -> ()

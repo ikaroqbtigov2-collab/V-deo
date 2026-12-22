@@ -176,8 +176,12 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	-- layer 1: locomotion
 	if flying then
 		local speed = vel.Magnitude
-		apply(target, Poses.Library[if speed > 120 then "FlyBoost" elseif speed > 16 then "FlyFast" else "FlyHover"])
-		if speed <= 16 then
+		-- lying down only when the body points along the flight (FlightController turns the root that
+		-- way when flying forward); sideways, backwards or slow it stands up and levitates
+		local along = if speed > 1 then vel.Unit:Dot(rig.root.CFrame.LookVector) else 0
+		local cruising = speed > 16 and along > 0.6
+		apply(target, Poses.Library[if cruising and speed > 120 then "FlyBoost" elseif cruising then "FlyFast" else "FlyHover"])
+		if not cruising then
 			local bob = math.sin(t * 2.4) * 4
 			target.rh = (target.rh or ZERO) + Vector3.new(bob, 0, 0)
 			target.lh = (target.lh or ZERO) - Vector3.new(bob, 0, 0)
