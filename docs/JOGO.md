@@ -600,6 +600,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 City 10, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 19, Emote 9, HeroKit 12, Lift 18, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
+- ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
+  só a ferramenta `delete_instances`. Rodar um grupo por vez e conferir a cena antes de salvar.
 - ⚠ `DebugSpec` leva ~17 s. Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação, bots andando e rede ficam para o teste manual.
 
