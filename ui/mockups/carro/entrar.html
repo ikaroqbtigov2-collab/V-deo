@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrando no carro: animação R6</title>
+<meta name="claude:search" content="Animação 3D de um boneco R6 entrando num sedã em blocos (voxel): chega, abre a porta, senta, recolhe a perna, fecha a porta, pega o volante e dá a partida. A pessoa toca, pausa, arrasta a linha do tempo, muda a velocidade, troca de câmera, gira livremente e tira o teto para ver por dentro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--enamel:#232d2a;--hi:#2f3c38;--lip:#131917;--well:#181f1d;--cream:#e6e0d2;--muted:#a3aba1;--amber:#ceaa60;--ink:#1c2220}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#a9b0b2;color:var(--cream);font:16px/1.4 "Roboto Condensed","Arial Narrow",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+.plate{background:var(--enamel);border-radius:2px;box-shadow:inset 0 -3px 0 var(--lip)}
+#top{position:fixed;left:12px;top:12px;padding:10px 16px 14px;max-width:min(330px,calc(100vw - 24px))}
+h1{margin:0;font-size:26px;line-height:1.1;font-weight:700}
+#top p{margin:4px 0 0;color:var(--muted);font-size:15px}
+#info{position:fixed;right:12px;top:12px;width:236px;padding:10px 16px 14px}
+#info h2{margin:0 0 4px;font-size:16px;font-weight:700}
+#rows div{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:3px 0;color:var(--muted)}
+#rows b{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
+#rows div:last-child{border-top:2px solid var(--lip);margin-top:4px;padding-top:6px;color:var(--cream)}
+#bar{position:fixed;left:12px;right:12px;bottom:12px;padding:10px 12px 14px;display:grid;gap:6px 24px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'v m' 'a c'}
+#views{grid-area:v}#acts{grid-area:a}#models{grid-area:m}#colors{grid-area:c}
+@media(max-width:1259px){#bar{grid-template-areas:'v v' 'a a' 'm c'}}
+.line{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.line::-webkit-scrollbar{display:none}
+.line>*{flex:none}
+button{all:unset;cursor:pointer;box-sizing:border-box;min-height:44px;min-width:44px;padding:0 14px 3px;border-radius:2px;background:var(--well);box-shadow:inset 0 -3px 0 var(--lip);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--cream);white-space:nowrap;user-select:none;-webkit-tap-highlight-color:transparent}
+button:hover{background:var(--hi)}
+button:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}
+button.on{background:var(--amber);color:var(--ink);box-shadow:inset 0 -3px 0 #8c713b}
+.sw{padding:0;width:44px;background:var(--c);box-shadow:inset 0 0 0 5px var(--enamel)}
+.sw:hover{background:var(--c)}
+.sw.on{background:var(--c);box-shadow:inset 0 0 0 2px var(--amber),inset 0 0 0 6px var(--enamel)}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;color:var(--ink);background:#a9b0b2}
+@media(max-width:760px),(max-height:520px){#info{display:none}#top{padding:7px 12px 10px}h1{font-size:20px}#top p{display:none}#bar{padding:8px 8px 11px;gap:6px}#bar button:not(.sw){padding:0 10px 3px}}
+@media(max-width:760px){#bar{grid-template-columns:minmax(0,1fr);grid-template-areas:'v' 'a' 'c' 'm'}}
+@media(max-height:520px){#bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'v a' 'm c';left:8px;right:8px;bottom:8px;gap:6px 14px}}
+
+#bar.anim{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'v o'}
+#time{grid-area:t;display:flex;align-items:center;gap:10px}#views{grid-area:v}#opts{grid-area:o}
+#track{flex:1;display:grid;gap:4px}#phases{display:flex;gap:2px}
+#phases span{font-size:14px;line-height:22px;padding:0 6px;background:var(--well);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:2px}
+#phases span.on{background:var(--cream);color:var(--ink);font-weight:700}
+#scrub{width:100%;margin:0;height:28px;accent-color:var(--amber)}
+#play{width:92px}
+@media(max-width:1000px){#bar.anim{grid-template-columns:minmax(0,1fr);grid-template-areas:'t' 'v' 'o'}}
+@media(max-width:760px){#phases{display:none}#play{width:84px}}
+@media(max-height:520px){#bar.anim{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'v o'}#phases{display:none}}
+</style>
+</head>
+<body>
+<div id="load">Montando a cena</div>
+<div id="stage"></div>
+<div id="top" class="plate">
+<h1>Entrando no carro</h1>
+<p id="now" aria-live="off"></p>
+</div>
+<div id="bar" class="plate anim">
+<div id="time"><button id="play">Pausar</button><div id="track"><div id="phases"></div><input id="scrub" type="range" min="0" step="0.5" value="0" aria-label="Momento da animação"></div></div>
+<div class="line" id="views" role="group" aria-label="Câmera"><button data-view="geral">Geral</button><button data-view="porta">Porta</button><button data-view="lado">Lado</button><button data-view="cima">De cima</button><button data-view="frente">Pela frente</button><button data-view="dentro">Por dentro</button></div>
+<div class="line" id="opts" role="group" aria-label="Opções"><button id="roof" aria-pressed="false">Sem teto</button><button data-speed=".25">0,25×</button><button data-speed=".5">0,5×</button><button data-speed="1">Normal</button><button data-speed="1.7">Ritmo de partida</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="boneco.js"></script>
+<script src="carro.js"></script>
+<script src="entrar.js"></script>
+<script>
+{
+const { renderer, scene, camera, lin, hemi, sun, fill, lamps, painted, taxiBits, car, light, old, roofG, taxi, doors, wheelSpin, street, beams, COLORS } = CARRO, { LEN, PHASES, solve } = ENTRAR;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = id => document.getElementById(id), clamp = (x, a = 0, z = 1) => Math.min(z, Math.max(a, x));
+const V = a => new THREE.Vector3(...a);
+light.visible = old.visible = taxi.visible = false; for (const g of taxiBits) g.visible = false;
+{ const c = lin(COLORS[4][1]), t = new THREE.Color(); for (const { m, base } of painted) { for (const [n, f] of base) m.setColorAt(n, t.copy(c).multiplyScalar(f)); m.instanceColor.needsUpdate = true; } }
+street.rotation.y = Math.PI;                                                                       // the driver's side faces the road
+sun.position.set(-14, 40, -30); fill.position.set(26, 16, 20); fill.intensity = .7; hemi.intensity = 1.25;
+scene.background = lin(0xaab3b8); scene.fog = new THREE.Fog(scene.background, 45, 130);
+
+// the R6 dummy
+const rig = {}, img = new Image(), tex = new THREE.Texture(img); img.onload = () => tex.needsUpdate = true; img.src = BONECO.tex; tex.encoding = THREE.sRGBEncoding; tex.flipY = false; tex.anisotropy = 8;
+const skin = new THREE.MeshStandardMaterial({ map:tex, roughness:.75, alphaTest:.1 });
+for (const n in BONECO.geo) {
+  const d = BONECO.geo[n], g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2)); g.setIndex(d.i);
+  const m = rig[n] = new THREE.Mesh(g, skin); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; car.add(m);
+}
+
+const VIEWS = {
+  geral:{ yaw:3.72, pitch:.27, dist:19, at:[.2, 2.5, -2.4] }, porta:{ yaw:3.95, pitch:.3, dist:11.5, at:[.3, 2.7, -3.2] }, lado:{ yaw:3.14, pitch:.1, dist:17, at:[.2, 2.6, -2] },
+  cima:{ yaw:3.3, pitch:1.2, dist:17, at:[.3, 2, -2.6], roof:true }, frente:{ yaw:2.0, pitch:.3, dist:12, at:[1, 2.9, -2] }, dentro:{ yaw:.06, pitch:.42, dist:5.2, at:[1.05, 3.35, -2.3], roof:true }
+};
+const orb = { yaw:0, pitch:0, dist:1, at:new THREE.Vector3() }, st = { f:0, play:!reduce, speed:1, roof:false, view:'geral' }; let goal = null;
+function view(n, jump) {
+  const v = VIEWS[n]; st.view = n; goal = { ...v, at:V(v.at) }; if (innerWidth < innerHeight) goal.dist *= 1.45;
+  goal.yaw += Math.round((orb.yaw - goal.yaw)/(2*Math.PI))*2*Math.PI; roof(!!v.roof); if (jump || reduce) { Object.assign(orb, goal); goal = null; }
+  document.querySelectorAll('[data-view]').forEach(e => { const on = e.dataset.view === n; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); });
+}
+function roof(off) { st.roof = off; roofG.visible = !off; $('roof').classList.toggle('on', off); $('roof').setAttribute('aria-pressed', off); }
+function speed(v) { st.speed = v; document.querySelectorAll('[data-speed]').forEach(e => { const on = +e.dataset.speed === v; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); }); }
+function play(on) { st.play = on; $('play').textContent = on ? 'Pausar' : 'Tocar'; }
+document.querySelectorAll('[data-view]').forEach(e => e.onclick = () => view(e.dataset.view));
+document.querySelectorAll('[data-speed]').forEach(e => e.onclick = () => speed(+e.dataset.speed));
+$('roof').onclick = () => roof(!st.roof); $('play').onclick = () => { if (st.f >= LEN) st.f = 0; play(!st.play); };
+$('scrub').max = LEN; $('scrub').oninput = () => { st.f = +$('scrub').value; play(false); };
+$('phases').innerHTML = PHASES.map(([a, z, n]) => `<span style="flex:${z - a} 1 0" title="${n}">${n}</span>`).join('');
+addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
+
+const pts = new Map(), cv = renderer.domElement, gap = () => { const [a, z] = [...pts.values()]; return Math.hypot(a[0] - z[0], a[1] - z[1]); };
+cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); goal = null; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return; const d0 = pts.size === 2 ? gap() : 0; pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { orb.dist = clamp(orb.dist*d0/Math.max(gap(), 1), 4, 60); return; }
+  orb.yaw -= (e.clientX - p[0])*.007; orb.pitch = clamp(orb.pitch + (e.clientY - p[1])*.006, -.2, 1.45);
+});
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => pts.delete(e.pointerId));
+cv.addEventListener('wheel', e => { e.preventDefault(); goal = null; orb.dist = clamp(orb.dist*(1 + Math.sign(e.deltaY)*.09), 4, 60); }, { passive:false });
+
+const bump = (f, a, len) => f > a && f < a + len ? Math.sin((f - a)/len*Math.PI) : 0;
+function pose(f) {
+  const p = solve(f);
+  for (const n in rig) rig[n].matrix.copy(p.parts[n]);
+  doors[0].g.rotation.y = -p.door; wheelSpin.rotation.x = p.wheel;
+  // the car answers: it sinks a little under the driver, rocks when the door shuts, shivers when the engine catches
+  const on = f > 262, sit = clamp((f - 128)/26); car.rotation.x = -.006*sit*sit*(3 - 2*sit) + .006*bump(f, 215, 10);
+  car.position.y = -.03*sit*sit*(3 - 2*sit) + (on ? .012*bump(f, 262, 12) + .0025*Math.sin(f*1.9) : 0);
+  for (const l of lamps) l.material.emissiveIntensity = on ? l.userData.on*.8 : l.userData.off; for (const b of beams) b.intensity = on ? .35 : 0;
+  const i = PHASES.findIndex(([a, z]) => f >= a && f < z), k = i < 0 ? PHASES.length - 1 : i;
+  $('now').textContent = PHASES[k][2]; [...$('phases').children].forEach((e, n) => e.classList.toggle('on', n === k)); $('scrub').value = f;
+}
+let wait = 0;
+function step(dt) {
+  if (st.play) { if (st.f < LEN) { st.f = Math.min(LEN, st.f + dt*60*st.speed); wait = 0; } else if ((wait += dt) > 1.1) st.f = 0; }
+  pose(st.f);
+  if (goal) { const k = 1 - Math.exp(-dt*5); for (const q of ['yaw', 'pitch', 'dist']) orb[q] += (goal[q] - orb[q])*k; orb.at.lerp(goal.at, k); if (Math.abs(goal.dist - orb.dist) + Math.abs(goal.yaw - orb.yaw) + orb.at.distanceTo(goal.at) < .01) goal = null; }
+  const c = Math.cos(orb.pitch); camera.position.set(orb.at.x + Math.sin(orb.yaw)*c*orb.dist, Math.max(.25, orb.at.y + Math.sin(orb.pitch)*orb.dist), orb.at.z + Math.cos(orb.yaw)*c*orb.dist); camera.lookAt(orb.at);
+}
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w/h; camera.setViewOffset(w, h, 0, $('bar').offsetHeight*.42, w, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', size); size(); view('geral', true); speed(1); play(st.play); if (reduce) st.f = 130;
+const hot = window.claude?.hot, back = d => { if (d && typeof d.f === 'number') { st.f = d.f; if (VIEWS[d.view]) view(d.view, true); if (d.speed) speed(d.speed); play(!!d.play); } };
+hot?.snapshot?.(() => ({ f:st.f, view:st.view, speed:st.speed, play:st.play })); if (hot?.ready) hot.ready(back); else back(hot?.data);
+window.__anim = { st, step, view, rig, roof, render:() => renderer.render(scene, camera) };
+let last = performance.now();
+function frame(t) { step(Math.min(.05, (t - last)/1000)); last = t; renderer.render(scene, camera); requestAnimationFrame(frame); }
+$('load').remove(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

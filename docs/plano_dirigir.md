@@ -108,3 +108,11 @@ jogadores e o toque no celular vão para a lista de teste manual.
 
 Conferido no modo edição, só leitura: o Rustudio tem `AssemblyAngularVelocity`, `ApplyAngularImpulse`, `RootPriority` e raio
 no asfalto (altura 0,4). Falta provar no jogo a troca de dono da física para o motorista.
+
+## Animação de entrar (feita em HTML)
+
+`ui/mockups/carro/entrar.html` (poses em `entrar.js`, carro em `carro.js`, boneco em `boneco.js`). 312 quadros a 60 por segundo, 5,2 s; em "Ritmo de partida" (1,7x) leva 3,1 s.
+
+- Marcas: porta abre 47 a 106, senta 134 a 150, porta fecha 188 a 216, mãos no volante 236, partida 262.
+- No carro: teto 0,4 mais alto, bancos 0,2 para o meio, volante em (1,66; 3,24; -1,25) com raio 0,52.
+- No jogo: o código leva o personagem pelo caminho `BODY`; as seis juntas são gravadas a partir de `ENTRAR.solve` e `ENTRAR.root`. A entrada em 0,6 s do plano precisa de uma versão curta (da mão na maçaneta até sentar) ou de deixar o jogador pular a cena.
