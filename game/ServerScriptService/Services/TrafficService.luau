@@ -122,6 +122,47 @@ function TrafficService.release(id: string)
 	cityState():SetAttribute(`Taken_{id}`, nil)
 end
 
+-- A fighter picks up the nearest car within `range` (a physics car lying around, or one still on its
+-- route). It stays a physics car while carried; keep() restarts its lifetime when it is let go.
+function TrafficService.grab(pos: Vector3, range: number): Model?
+	local now = Workspace:GetServerTimeNow()
+	local best: Physical? = nil
+	local bestDist = range
+	for _, ph in physical do
+		local chassis = ph.model.PrimaryPart
+		if chassis and not ph.model:GetAttribute("Carried") then
+			local d = (chassis.Position - pos).Magnitude
+			if d < bestDist then
+				best, bestDist = ph, d
+			end
+		end
+	end
+	local model: Model? = nil
+	if best then
+		model = best.model
+	else
+		local id = TrafficService.nearestVehicle(pos, range)
+		model = if id then TrafficService.take(id) else nil
+	end
+	if model == nil then
+		return nil
+	end
+	local id = model:GetAttribute("VehicleId")
+	local ph = if type(id) == "string" then physical[id] else nil
+	if ph then
+		ph.expires = now + 120 -- a carried car does not vanish from the hands
+	end
+	return model
+end
+
+function TrafficService.keep(model: Model)
+	local id = model:GetAttribute("VehicleId")
+	local ph = if type(id) == "string" then physical[id] else nil
+	if ph and ph.model == model then
+		ph.expires = Workspace:GetServerTimeNow() + CityConfig.Traffic.PhysicsLifetime
+	end
+end
+
 -- Strong impacts throw nearby cars: they become physics cars with an outward kick.
 function TrafficService.knock(pos: Vector3, radius: number, power: number)
 	if power < CityConfig.Traffic.KnockPower then
@@ -189,6 +230,9 @@ function TrafficService.start()
 			local now = Workspace:GetServerTimeNow()
 			local expired = {}
 			for id, ph in physical do
+				if ph.model:GetAttribute("Carried") then
+					continue -- in someone's hands: CombatService lets it go first
+				end
 				if now >= ph.expires or ph.model.Parent == nil or (ph.model.PrimaryPart and ph.model.PrimaryPart.Position.Y < -50) then
 					table.insert(expired, id)
 				end

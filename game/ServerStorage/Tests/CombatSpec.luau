@@ -317,4 +317,47 @@ return function(t: any)
 		local mc = (StarterPlayer.StarterPlayerScripts.Controllers:FindFirstChild("MovementController") :: any).Source :: string
 		t.ok(string.find(mc, "LeftShift", 1, true) and string.find(mc, "runMult", 1, true), "Shift trava; correr usa runMult")
 	end)
+
+	t.test("carros: pegar, segurar sobre a cabeça e arremessar", function()
+		local C = CombatConfig.Car
+		local v = CombatRules.carThrow(Vector3.new(0, 0, -1))
+		t.ok(v.Z < -C.throwSpeed * 0.95 and v.Y > 0, "arremesso para a frente e um pouco para cima")
+		t.ok(CombatRules.carThrow(Vector3.zero).Magnitude > 100, "direção vazia ainda arremessa")
+		t.ok(C.damage > M1.damage[1] * 2 and C.smashPower >= 35, "carro dói e quebra paredes")
+		t.ok(Poses.Library.Carry and Poses.Library.Carry.rs.X > 150, "pose de segurar o carro no alto")
+		local src = (ServerScriptService.Services.CombatService :: any).Source :: string
+		t.ok(string.find(src, '"Grab"', 1, true) and string.find(src, "releaseCar(c, CombatRules.carThrow", 1, true), "Grab pega e arremessa")
+		t.ok(string.find(src, "a hard hit makes you drop the car", 1, true) ~= nil, "apanhar forte larga o carro")
+		local traffic = (ServerScriptService.Services.TrafficService :: any).Source :: string
+		t.ok(string.find(traffic, "function TrafficService.grab", 1, true) and string.find(traffic, "Carried", 1, true), "TrafficService.grab")
+		local main = (ServerScriptService:FindFirstChild("Main") :: any).Source :: string
+		t.ok(string.find(main, "grabCar = TrafficService.grab", 1, true) and string.find(main, "sweep = DestructionService.sweep", 1, true), "Main liga os ganchos")
+		local touch = StarterGui:FindFirstChild("TouchControls")
+		t.ok(touch and touch:FindFirstChild("TouchGrab", true), "botão Pegar carro no celular")
+	end)
+
+	t.test("atravessar prédios: corpo arremessado e voo rápido quebram paredes", function()
+		local S = CombatConfig.Smash
+		t.eq(CombatRules.smashPower(S.knockedSpeed + 1, true, false), S.power, "arremessado quebra")
+		t.eq(CombatRules.smashPower(S.knockedSpeed - 5, true, false), 0, "devagar não quebra")
+		t.eq(CombatRules.smashPower(CombatConfig.Fly.impulse, false, true), S.power, "Impulso atravessa")
+		t.eq(CombatRules.smashPower(CombatConfig.Fly.cruise, false, true), 0, "voo normal não quebra")
+		t.eq(CombatRules.smashPower(200, false, false), 0, "correr não quebra")
+		t.ok(S.power >= 35, "força passa dos painéis (35)")
+		t.ok(CombatRules.m1Knock(4, "air", Vector3.new(0, 0, -1)).Magnitude >= S.knockedSpeed, "o soco final no ar arremessa rápido o bastante para quebrar")
+		t.ok(CombatRules.m1Knock(4, "ground", Vector3.new(0, 0, -1)).Magnitude >= S.knockedSpeed, "o soco final no chão também")
+	end)
+
+	t.test("lobby: o jogador normal, sem voo e sem habilidades", function()
+		local cs = (ServerScriptService.Services.CharacterService :: any).Source :: string
+		t.ok(string.find(cs, "wearAvatar(player, character)", 1, true) and string.find(cs, "GetHumanoidDescriptionFromUserId", 1, true), "lobby veste o avatar")
+		t.ok(string.find(cs, "local flies = not lobby", 1, true) ~= nil, "lobby não voa")
+		t.ok(string.find(cs, "if lobby or def == nil then {}", 1, true) ~= nil, "lobby sem habilidades")
+		t.ok(string.find(cs, "stripAvatar(character)", 1, true) ~= nil, "a partida tira o avatar e põe o herói")
+		local fc = (StarterPlayer.StarterPlayerScripts.Controllers:FindFirstChild("FlightController") :: any).Source :: string
+		t.ok(string.find(fc, "Só dá para voar durante a partida", 1, true) ~= nil, "aviso ao tentar voar no lobby")
+		local hud = (StarterPlayer.StarterPlayerScripts.Controllers:FindFirstChild("HudController") :: any).Source :: string
+		t.ok(string.find(hud, "function HudController.notice", 1, true) ~= nil, "HudController.notice")
+		t.ok(string.find(cs, "catchFalls", 1, true) ~= nil, "quem cai do mapa volta para a rua")
+	end)
 end

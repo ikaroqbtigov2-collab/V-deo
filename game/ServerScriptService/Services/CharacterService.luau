@@ -1,5 +1,8 @@
 --!strict
 -- Forces R6 and dresses every character.
+--   * Lobby: the player is themself (their Roblox avatar's clothes, accessories and colours on the
+--     R6 body), cannot fly and has no abilities; the training dummies still take punches.
+--   * Match: the hero / variant (with the equipped skin) replaces the avatar.
 --   * At start it makes sure StarterPlayer.StarterCharacter exists (an R6 rig from
 --     CharacterBuilder), so every LoadCharacter gives an R6 body whatever the avatar settings say.
 --   * prepare(player, character) runs after each spawn (MatchService calls it): if the body is not
@@ -10,6 +13,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -19,7 +23,9 @@ local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatC
 local HeroData = require(Config:WaitForChild("HeroData"))
 local SkinData = require(Config:WaitForChild("SkinData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
+local CityLayout = require(Shared:WaitForChild("City"):WaitForChild("CityLayout"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
+local LobbyService = require(script.Parent:WaitForChild("LobbyService"))
 
 local CharacterService = {}
 
@@ -80,6 +86,39 @@ local function forceR6(player: Player, character: Model): Model
 	return rig
 end
 
+local APPEARANCE = { "Accessory", "Shirt", "Pants", "ShirtGraphic", "BodyColors", "CharacterMesh", "Clothing" }
+
+-- Takes the Roblox avatar's look off a body (a match body is the hero, nothing else).
+local function stripAvatar(character: Model)
+	for _, child in character:GetChildren() do
+		for _, class in APPEARANCE do
+			if child:IsA(class) then
+				child:Destroy()
+				break
+			end
+		end
+	end
+end
+
+-- Puts the player's own avatar look on a lobby body (async: the description is fetched).
+local function wearAvatar(player: Player, character: Model)
+	if player.UserId <= 0 then
+		return -- test players have no avatar
+	end
+	task.spawn(function()
+		local ok, desc = pcall(function()
+			return Players:GetHumanoidDescriptionFromUserId(player.UserId)
+		end)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if not ok or desc == nil or humanoid == nil or player.Character ~= character or character:GetAttribute("Team") ~= "Lobby" then
+			return
+		end
+		pcall(function()
+			humanoid:ApplyDescription(desc)
+		end)
+	end)
+end
+
 -- Runs after every spawn. Returns the (possibly replaced) character.
 function CharacterService.prepare(player: Player, character: Model): Model
 	character = forceR6(player, character)
@@ -95,17 +134,25 @@ function CharacterService.prepare(player: Player, character: Model): Model
 			regen:Destroy() -- no passive regeneration in a match
 		end
 	end
-	local flies = info.kind == "Variant" or (def and def.flies == true)
-	-- the player's equipped skin for this character (lobby and match alike): its colours and pieces
-	local skinId = player:GetAttribute(`Skin_{info.id}`)
-	local skin = if type(skinId) == "string" then SkinData.ById[skinId] else nil
-	if skin and skin.owner ~= info.id then
-		skin = nil
+	local lobby = info.team == "Lobby"
+	local flies = not lobby and (info.kind == "Variant" or (def and def.flies == true))
+	if lobby then
+		-- the lobby shows the player, not a hero
+		wearAvatar(player, character)
+		character:SetAttribute("Skin", nil)
+	else
+		stripAvatar(character)
+		-- the player's equipped skin for this character: its colours and pieces
+		local skinId = player:GetAttribute(`Skin_{info.id}`)
+		local skin = if type(skinId) == "string" then SkinData.ById[skinId] else nil
+		if skin and skin.owner ~= info.id then
+			skin = nil
+		end
+		if def then
+			CharacterBuilder.dress(character, if skin then skin.palette else def.palette, flies, if skin then skin.look else nil)
+		end
+		character:SetAttribute("Skin", if skin then skin.id else "Default")
 	end
-	if def then
-		CharacterBuilder.dress(character, if skin then skin.palette else def.palette, flies, if skin then skin.look else nil)
-	end
-	character:SetAttribute("Skin", if skin then skin.id else "Default")
 	character:SetAttribute("Team", info.team)
 	character:SetAttribute("Kind", info.kind)
 	character:SetAttribute("CharacterId", info.id)
@@ -113,46 +160,67 @@ function CharacterService.prepare(player: Player, character: Model): Model
 	character:SetAttribute("Flying", false)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		if info.team == "Lobby" and def then
-			humanoid.MaxHealth = def.health
-			humanoid.Health = def.health
+		if lobby then
+			humanoid.MaxHealth = 100
+			humanoid.Health = 100
 		end
 		humanoid.UseJumpPower = true
 		humanoid.JumpPower = CombatConfig.JumpPower
 		humanoid.WalkSpeed = (CombatConfig.Speed :: any)[info.team] or CombatConfig.Speed.Lobby
 		humanoid.BreakJointsOnDeath = false
 	end
-	player:SetAttribute("CharacterName", if def then def.name else "")
+	player:SetAttribute("CharacterName", if lobby then player.DisplayName elseif def then def.name else "")
 	CombatService.register(character, {
 		player = player,
 		team = info.team,
 		kind = info.kind,
 		id = info.id,
-		abilities = if def then def.abilities else {},
+		abilities = if lobby or def == nil then {} else def.abilities, -- the lobby has punches only
 	})
 	return character
 end
 
--- In the lobby, a new equipped hero or skin is put on at once (no respawn).
-local function onEquipChanged(player: Player, name: string)
-	if name ~= "EquippedHero" and string.sub(name, 1, 5) ~= "Skin_" then
+-- Safety net: whoever falls under the world is put back on the nearest street (match) or on a lobby
+-- spawn, never left to the void.
+local FALL_Y = -40
+function CharacterService.rescuePoint(team: any, pos: Vector3): CFrame
+	if team == "Lobby" or team == nil then
+		return LobbyService.lobbySpawnCFrame()
+	end
+	local B, N = CityLayout.BLOCK, CityLayout.N
+	local function street(v: number): number
+		local k = math.clamp(math.floor(v / B), -N - 1, N)
+		return CityLayout.streetCoord(k)
+	end
+	local x = math.clamp(pos.X, -CityLayout.EXTENT + 20, CityLayout.EXTENT - 20)
+	local z = math.clamp(pos.Z, -CityLayout.EXTENT + 20, CityLayout.EXTENT - 20)
+	-- the closer of the two streets (north-south through x, east-west through z)
+	local sx, sz = street(x), street(z)
+	if math.abs(sx - x) < math.abs(sz - z) then
+		return CFrame.new(sx, 6, z)
+	end
+	return CFrame.new(x, 6, sz)
+end
+
+local lastFallCheck = 0
+local function catchFalls(dt: number)
+	lastFallCheck += dt
+	if lastFallCheck < 0.5 then
 		return
 	end
-	if player:GetAttribute("InMatch") then
-		return
-	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if character and humanoid and humanoid.Health > 0 and character:GetAttribute("Team") == "Lobby" then
-		task.defer(function()
-			if player.Character == character then
-				CharacterService.prepare(player, character)
-			end
-		end)
+	lastFallCheck = 0
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if character and root and root.Position.Y < FALL_Y then
+			character:PivotTo(CharacterService.rescuePoint(character:GetAttribute("Team"), root.Position))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
 	end
 end
 
 function CharacterService.start()
+	RunService.Heartbeat:Connect(catchFalls)
 	CharacterService.ensureStarterCharacter()
 	pcall(function()
 		StarterPlayer.DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
@@ -160,9 +228,6 @@ function CharacterService.start()
 	local function watch(player: Player)
 		pcall(function()
 			(player :: any).DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
-		end)
-		player.AttributeChanged:Connect(function(name)
-			onEquipChanged(player, name)
 		end)
 	end
 	for _, player in Players:GetPlayers() do

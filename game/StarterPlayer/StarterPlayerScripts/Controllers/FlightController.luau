@@ -110,6 +110,14 @@ function FlightController.takeOff()
 	if flying or character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 		return
 	end
+	if not player:GetAttribute("InMatch") or character:GetAttribute("Team") == "Lobby" then
+		-- the lobby is the player, not the hero: no flight, and say so
+		local hud = script.Parent:FindFirstChild("HudController")
+		if hud and hud:IsA("ModuleScript") then
+			(require(hud) :: any).notice("Só dá para voar durante a partida")
+		end
+		return
+	end
 	if character:GetAttribute("CanFly") ~= true or stunned(character) then
 		return
 	end

@@ -9,6 +9,7 @@
 --   "Dash", dir: "F" | "B" | "L" | "R"
 --   "Ability", slot: "Q" | "E" | "R" | "G", aim: Vector3
 --   "Fly", on: boolean
+--   "Grab", aim: Vector3?  (pick up the nearest street car; with one in the hands, throw it along aim)
 -- CombatFx(kind, payload) to every client: Swing, Hit, Ability, Dash, Impulse, Fly, Knock (victim
 -- only: { vel, ragdoll, hold = point in front of the attacker, face = attacker position, seconds,
 -- air = hang without gravity }).
@@ -17,7 +18,12 @@
 -- Being hit never ends a flight: a flier who is thrown tumbles and then flies on. Training dummies
 -- are moved by the server (held, thrown, fall) and walk back to their stand after a while.
 --
--- Character attributes it keeps: StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
+-- Cars: a fighter in a match picks up a car (TrafficService.grab), holds it over the head (welded,
+-- massless) and throws it: for Car.flySeconds it hurts whoever it meets and breaks walls on the way.
+-- Walls: a thrown body (KnockUntil) or a fast flier breaks the glass and panels it passes through
+-- (DestructionService.sweep); a thrown victim that breaks a wall takes Smash.slamDamage once.
+--
+-- Character attributes it keeps: Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
 -- BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
 
 local Players = game:GetService("Players")
@@ -35,6 +41,8 @@ local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimite
 
 local M1 = CombatConfig.M1
 local FLY = CombatConfig.Fly
+local CAR = CombatConfig.Car
+local SMASH = CombatConfig.Smash
 
 local CombatService = {}
 
@@ -53,6 +61,10 @@ export type Combatant = {
 	fastSince: number, -- flight speed check
 	impulseReadyAt: number,
 	home: CFrame?, -- dummies: where they stand
+	carrying: { model: Model, weld: Weld }?,
+	lastHitBy: Combatant?, -- who threw this body (wall breaks are theirs)
+	smashFrom: Vector3?, -- position at the last wall check
+	slammed: boolean, -- the wall damage of this throw was already dealt
 	connections: { RBXScriptConnection },
 }
 
@@ -61,7 +73,11 @@ local byPlayer: { [Player]: Combatant } = {}
 local fx: RemoteEvent
 local combatLimiter = RateLimiter.new(CombatConfig.Rates.combat[1], CombatConfig.Rates.combat[2])
 local flyLimiter = RateLimiter.new(CombatConfig.Rates.fly[1], CombatConfig.Rates.fly[2])
-local hooks: { [string]: any } = {} -- phase(), reportHit(a, v), impact(pos, r, power, player), news(pos)
+-- phase(), reportHit(a, v), impact(pos, r, power, player), sweep(from, to, r, power, player),
+-- grabCar(pos, range) -> Model?, keepCar(model), news(pos)
+local hooks: { [string]: any } = {}
+local releaseCar: (c: any, vel: Vector3?) -> () -- defined with the car code below
+local onGrab: (c: any, aim: any) -> () -- same
 local effectsFolder: Folder
 
 local function now(): number
@@ -77,6 +93,9 @@ local function unregister(character: Model)
 	end
 	for _, conn in c.connections do
 		conn:Disconnect()
+	end
+	if c.carrying then
+		releaseCar(c, nil)
 	end
 	combatants[character] = nil
 	if c.player and byPlayer[c.player] == c then
@@ -113,10 +132,15 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		fastSince = 0,
 		impulseReadyAt = 0,
 		home = if info.team == "Dummy" then root.CFrame else nil,
+		carrying = nil,
+		lastHitBy = nil,
+		smashFrom = nil,
+		slammed = false,
 		connections = {},
 	}
 	combatants[character] = c
 	character:SetAttribute("WalkBase", c.baseSpeed)
+	character:SetAttribute("Carrying", nil)
 	if info.player then
 		byPlayer[info.player] = c
 		for _, slot in { "Q", "E", "R" } do
@@ -298,6 +322,12 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		local ragdoll = o.ragdoll == true and not flying
 		if knock and knock.Magnitude > 40 then
 			v.character:SetAttribute("KnockUntil", t + (if flying then CombatConfig.Knock.tumbleSeconds else CombatConfig.Knock.ragdollSeconds))
+			v.lastHitBy = a
+			v.slammed = false
+			v.smashFrom = v.root.Position
+			if v.carrying then
+				releaseCar(v, nil) -- a hard hit makes you drop the car
+			end
 		end
 		local payload = {
 			vel = knock or Vector3.zero,
@@ -333,6 +363,10 @@ end
 -- M1 -------------------------------------------------------------------------------------------
 
 local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
+	if c.carrying then
+		releaseCar(c, CombatRules.carThrow(c.root.CFrame.LookVector))
+		return
+	end
 	local t = now()
 	local step = CombatRules.m1(c.state, t, M1.timingSlack)
 	if step == nil then
@@ -712,7 +746,7 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	end
 	local t = now()
 	local s = c.state
-	if not CombatRules.canAct(s, t) or s.blocking then
+	if not CombatRules.canAct(s, t) or s.blocking or c.carrying then
 		return
 	end
 	if slot == "G" then
@@ -765,7 +799,7 @@ local function onBlock(c: Combatant, on: any)
 	if type(on) ~= "boolean" then
 		return
 	end
-	if on and not CombatRules.setBlocking(c.state, true, now()) then
+	if on and (c.carrying or not CombatRules.setBlocking(c.state, true, now())) then
 		return
 	end
 	if not on then
@@ -850,6 +884,8 @@ function CombatService.act(character: Model, action: string, a: any, b: any, d: 
 		onAbility(c, a, b)
 	elseif action == "Fly" then
 		onFly(c, a)
+	elseif action == "Grab" then
+		onGrab(c, a)
 	end
 end
 
@@ -943,6 +979,187 @@ local function stepDummies(dt: number)
 	end
 end
 
+-- Cars ------------------------------------------------------------------------------------------
+
+type Thrown = { by: Combatant, startT: number, untilT: number, last: Vector3, hit: { [Combatant]: boolean } }
+local thrown: { [Model]: Thrown } = {}
+
+local function setCarBody(model: Model, held: boolean)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanCollide = not held
+			p.CanQuery = not held
+			p.Massless = held
+		end
+	end
+end
+
+-- Lets the car go: thrown with `vel`, or just dropped (vel nil) in front of the body.
+releaseCar = function(c: Combatant, vel: Vector3?)
+	local carry = c.carrying
+	if carry == nil then
+		return
+	end
+	c.carrying = nil
+	if c.character.Parent then
+		c.character:SetAttribute("Carrying", nil)
+	end
+	carry.weld:Destroy()
+	local model = carry.model
+	local chassis = model.PrimaryPart
+	if model.Parent == nil or chassis == nil then
+		return
+	end
+	model:SetAttribute("Carried", nil)
+	local look = flat(c.root.CFrame.LookVector)
+	local at = c.root.Position + Vector3.new(0, CAR.carryHeight, 0) + look * (if vel then 4 else 6)
+	chassis.CFrame = CFrame.lookAt(at, at + Vector3.new(look.Z, 0, -look.X)) -- crosswise, as it was held
+	setCarBody(model, false)
+	pcall(function()
+		chassis:SetNetworkOwner(nil)
+	end)
+	chassis.AssemblyLinearVelocity = vel or (look * 8)
+	chassis.AssemblyAngularVelocity = if vel then Vector3.new(math.random() * 4 - 2, math.random() * 6 - 3, math.random() * 4 - 2) else Vector3.zero
+	if hooks.keepCar then
+		hooks.keepCar(model)
+	end
+	if vel then
+		local t = now()
+		thrown[model] = { by = c, startT = t, untilT = t + CAR.flySeconds, last = chassis.Position, hit = {} }
+		fx:FireAllClients("CarThrow", { who = c.character, car = model })
+	end
+end
+
+local function grabCar(c: Combatant)
+	local t = now()
+	if not inMatch() or (c.team ~= "Hero" and c.team ~= "Variant") or hooks.grabCar == nil then
+		return
+	end
+	if not CombatRules.canAct(c.state, t) or c.state.blocking then
+		return
+	end
+	local model = hooks.grabCar(c.root.Position, CAR.grabRange) :: Model?
+	local chassis = model and model.PrimaryPart
+	if model == nil or chassis == nil then
+		return
+	end
+	thrown[model] = nil
+	model:SetAttribute("Carried", true)
+	setCarBody(model, true)
+	pcall(function()
+		chassis:SetNetworkOwnershipAuto()
+	end)
+	chassis.AssemblyLinearVelocity = Vector3.zero
+	chassis.AssemblyAngularVelocity = Vector3.zero
+	local weld = Instance.new("Weld")
+	weld.Name = "CarryWeld"
+	weld.Part0 = c.root
+	weld.Part1 = chassis
+	weld.C0 = CFrame.new(0, CAR.carryHeight, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	weld.Parent = chassis
+	c.carrying = { model = model, weld = weld }
+	c.character:SetAttribute("Carrying", true)
+	c.state.busyUntil = math.max(c.state.busyUntil, t + 0.25)
+	fx:FireAllClients("CarGrab", { who = c.character, car = model })
+end
+
+onGrab = function(c: Combatant, aim: any)
+	if c.carrying then
+		local dir = validUnit(aim) or c.root.CFrame.LookVector
+		releaseCar(c, CombatRules.carThrow(dir))
+	else
+		grabCar(c)
+	end
+end
+
+-- Thrown cars hurt whoever they meet and break the walls on their way.
+local function stepThrown(t: number)
+	for model, th in thrown do
+		local chassis = model.PrimaryPart
+		if chassis == nil or model.Parent == nil or t > th.untilT then
+			thrown[model] = nil
+			continue
+		end
+		local pos = chassis.Position
+		local vel = chassis.AssemblyLinearVelocity
+		local speed = vel.Magnitude
+		if speed < 12 and t > th.startT + 0.3 then
+			thrown[model] = nil
+			continue
+		end
+		if inMatch() and hooks.sweep and speed > 25 then
+			hooks.sweep(th.last, pos + vel * SMASH.lookAhead, CAR.smashRadius, CAR.smashPower, th.by.player)
+		end
+		th.last = pos
+		local push = if speed > 1 then vel.Unit else flat(th.by.root.CFrame.LookVector)
+		for _, v in inRadius(pos, CAR.hitRadius, th.by.character) do
+			if not th.hit[v] then
+				th.hit[v] = true
+				CombatService.hit(th.by, v, {
+					amount = CAR.damage,
+					stun = CAR.stun,
+					knock = push * CAR.knock + Vector3.new(0, 30, 0),
+					guardCost = CAR.guardCost,
+					heavy = true,
+					ragdoll = true,
+					source = "car",
+				})
+			end
+		end
+	end
+end
+
+-- Thrown bodies and fast fliers go through glass and panels.
+local function stepSmash(t: number)
+	if not inMatch() or hooks.sweep == nil then
+		for _, c in combatants do
+			c.smashFrom = nil
+		end
+		return
+	end
+	for _, c in combatants do
+		if not alive(c) then
+			continue
+		end
+		local pos = c.root.Position
+		local knocked = (c.character:GetAttribute("KnockUntil") or 0) > t
+		local flying = c.character:GetAttribute("Flying") == true
+		local motion = dummyMotion[c]
+		local vel = if c.home then (if motion then motion.vel else Vector3.zero) else c.root.AssemblyLinearVelocity
+		local power = CombatRules.smashPower(vel.Magnitude, knocked, flying)
+		if power > 0 then
+			local from = c.smashFrom or pos
+			local by = if knocked and c.lastHitBy then c.lastHitBy else c
+			local n = hooks.sweep(from, pos + vel * SMASH.lookAhead, SMASH.radius, power, by.player)
+			if n > 0 and knocked and not c.slammed and c.lastHitBy and CombatService.canDamage(c.lastHitBy, c) then
+				c.slammed = true
+				c.humanoid:TakeDamage(SMASH.slamDamage)
+				fx:FireAllClients("Hit", { victim = c.character, attacker = c.lastHitBy.character, pos = pos, heavy = true, color = c.lastHitBy.color })
+			end
+		end
+		c.smashFrom = pos
+	end
+end
+
+local lastWorld = 0
+local function stepWorld(dt: number)
+	lastWorld += dt
+	if lastWorld < 0.05 then
+		return
+	end
+	lastWorld = 0
+	local t = now()
+	stepThrown(t)
+	stepSmash(t)
+	for _, c in combatants do
+		local carry = c.carrying
+		if carry and (carry.model.Parent == nil or carry.weld.Parent == nil) then
+			c.carrying = nil
+			c.character:SetAttribute("Carrying", nil)
+		end
+	end
+end
+
 
 local function registerDummy(model: Instance)
 	if model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
@@ -960,6 +1177,9 @@ end
 -- Ends a match cleanly: everyone stops flying, blocking and loses the charge.
 function CombatService.resetAll()
 	for _, c in combatants do
+		if c.carrying then
+			releaseCar(c, nil)
+		end
 		c.state = CombatRules.newState()
 		publishCharge(c)
 		if c.character.Parent then
@@ -988,6 +1208,7 @@ function CombatService.start()
 	end)
 	RunService.Heartbeat:Connect(upkeep)
 	RunService.Heartbeat:Connect(stepDummies)
+	RunService.Heartbeat:Connect(stepWorld)
 	local lobby = Workspace:FindFirstChild("Lobby")
 	local dummies = lobby and lobby:FindFirstChild("Dummies", true)
 	if dummies then

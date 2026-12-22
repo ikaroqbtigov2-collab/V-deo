@@ -19,6 +19,8 @@ STATUS
   Slice 3 part 2: shift lock (engine icon), run forward / walk sideways, faster flight with Impulso,
   barrel roll, banking, speed lines, air aim help + marker, JJS combo hold (in the air too, flight
   survives hits), moving training dummies, skins as rigs (pieces) in lobby, match and shop. 85/85 tests.
+  Slice 3 part 3: void holes fixed (parts > 2048 studs were clamped), cars (pick up / throw), bodies and
+  fast fliers break through walls, lobby = the player's own avatar (no flight, warning, no abilities). 89/89.
 
 HARD RULES
   - Never start Play/Run (no play tool, no ui_action test/play/run, no run_luau server/client, no send_input).
@@ -214,6 +216,19 @@ FIGHT (Slice 3)
                       C goes down (Shift is shift lock); hold / knock (tumble) / override from the fight.
   Combo hold (server): M1 steps 1..3 send hold = attacker + dir * holdDistance (dir 3D in the air); step 4
     while flying = mode "air", thrown along the punch; a flier keeps flying (KnockUntil = tumble time).
+  Cars: "Grab" (V / DPadUp / touch "Pegar carro", which shows only near a car): TrafficService.grab
+    takes the nearest car (physics or still on its route), CombatService welds it over the head
+    (massless, no collision, attribute Carrying -> pose Carry). V again or M1 throws it along the camera
+    (air aim target if any): Car.damage + knock to whoever it meets for Car.flySeconds, walls on the way
+    break (sweep). A hard hit (knock > 40) drops it. Match only, heroes and variants.
+  Walls: CombatService.stepSmash sweeps every thrown body (KnockUntil) and every flier faster than
+    Smash.flySpeed with DestructionService.sweep(from, to + vel * lookAhead): glass and panels break; a
+    thrown victim takes Smash.slamDamage once. The client makes Breakable parts just ahead non-colliding
+    for itself (CombatController.passThrough) so the body goes through instead of bouncing.
+  Lobby: CharacterService wears the player's avatar (GetHumanoidDescriptionFromUserId + ApplyDescription
+    on the R6 body), CanFly false, no abilities (punches only, for the dummies). A double jump there shows
+    HudController.notice("Só dá para voar durante a partida"). Match bodies strip the avatar and wear the
+    hero / variant with the equipped skin. catchFalls puts anyone under Y -40 back on a street / lobby spawn.
   Training dummies: anchored root moved by CombatService (moveDummy / stepDummies): held, thrown with
     gravity and drag, back home after Dummy.returnAfter. Their Stand is a sibling part, not jointed.
   Skins as rigs: SkinData LOOKS gives each skin 2+ CharacterBuilder.PIECES (Cap, Hood, Helmet, Crown,
@@ -242,6 +257,8 @@ RUSTUDIO NOTES
   - Motor6D.Transform does not move parts in edit mode; C0 does. Edit-mode require caches modules by
     instance, also the ones a fresh test clone requires: after pushing, run the scratch freshen script
     (replace every leaf ModuleScript with a :Clone()) before the tests.
+  - Parts are clamped to 2048 studs per side: CityKit.part splits longer ones (the old roads and the
+    Baseplate ended at +-1024 and left holes to the void). CityWorldSpec rays the whole map for holes.
   - rbxasset://textures/ui/mouseLock_off.png / mouseLock_on.png / MouseLockedCursor.png render here.
   - Probed OK: Spherecast, GetPartBoundsInBox, LinearVelocity, Highlight, Trail, ChangeState, Humanoid:Move,
     ColorCorrectionEffect, LocalTransparencyModifier.

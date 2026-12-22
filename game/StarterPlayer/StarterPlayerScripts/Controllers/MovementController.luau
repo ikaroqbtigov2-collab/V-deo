@@ -80,10 +80,10 @@ local function place()
 		frame.Position = UDim2.new(1, -8, 0, 64)
 		scale.Scale = math.clamp(math.min(size.Y / 390, size.X / 600), 0.6, 1.5)
 	else
-		-- same scale as the HUD; sits just above the key hints (160 px tall, 20 px from the bottom)
+		-- same scale as the HUD; sits just above the key hints (184 px tall, 20 px from the bottom)
 		local s = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.7, 1.35)
 		frame.AnchorPoint = Vector2.new(1, 1)
-		frame.Position = UDim2.new(1, -18, 1, -math.floor(20 + 160 * s + 10))
+		frame.Position = UDim2.new(1, -18, 1, -math.floor(20 + 184 * s + 10))
 		scale.Scale = s
 	end
 end

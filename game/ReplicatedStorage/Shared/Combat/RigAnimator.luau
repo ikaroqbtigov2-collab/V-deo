@@ -170,6 +170,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	local stunned = (model:GetAttribute("StunUntil") or 0) > st
 	local knocked = (model:GetAttribute("KnockUntil") or 0) > st
 	local blocking = model:GetAttribute("Blocking") == true
+	local carrying = model:GetAttribute("Carrying") == true
 	local acting = t < rig.actionEnd
 
 	-- layer 1: locomotion
@@ -227,6 +228,8 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		apply(target, Poses.Library.Knocked)
 	elseif stunned then
 		apply(target, Poses.Library.Hurt)
+	elseif carrying then
+		apply(target, Poses.Library.Carry)
 	elseif blocking then
 		apply(target, Poses.Library.Block)
 	end

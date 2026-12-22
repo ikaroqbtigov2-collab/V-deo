@@ -51,7 +51,25 @@ export type Opts = {
 	breakKind: string?, -- "Glass" | "Panel" | "Prop": adds the Breakable tag
 }
 
+-- The engine clamps every side of a part to MAX_SIDE studs (a longer road silently became a shorter
+-- one and left holes to the void). Longer parts are split into equal pieces along that side.
+local MAX_SIDE = 2048
+
 function Kit.part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, role: string, opts: Opts?): BasePart
+	local longest = math.max(size.X, size.Y, size.Z)
+	if longest > MAX_SIDE then
+		local n = math.ceil(longest / MAX_SIDE)
+		local axis = if size.X == longest then Vector3.xAxis elseif size.Y == longest then Vector3.yAxis else Vector3.zAxis
+		local piece = longest / n
+		local pieceSize = size - axis * (longest - piece)
+		local first: BasePart? = nil
+		for i = 1, n do
+			local offset = axis * ((i - (n + 1) / 2) * piece)
+			local p = Kit.part(parent, name, pieceSize, cf * CFrame.new(offset), color, role, opts)
+			first = first or p
+		end
+		return first :: BasePart
+	end
 	local o: Opts = opts or {}
 	local p: BasePart = if o.wedge then Instance.new("WedgePart") else Instance.new("Part")
 	p.Name = name

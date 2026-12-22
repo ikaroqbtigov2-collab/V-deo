@@ -667,15 +667,12 @@ function CityBuilder.buildGround(): number
 		old:Destroy()
 	end
 	local g = sub(city, "Ground")
-	local base = Workspace:FindFirstChild("Baseplate") :: BasePart?
+	-- one grass floor under the whole map, in pieces (a single part stops at 2048 studs)
+	local base = Workspace:FindFirstChild("Baseplate")
 	if base then
-		base.Size = Vector3.new(3600, 16, 3600)
-		base.CFrame = CFrame.new(-300, -8, 0)
-		base.Color = GRASS
-		base.Material = Enum.Material.Plastic
-		base.TopSurface = Enum.SurfaceType.Studs
-		base.Transparency = 0
+		base:Destroy()
 	end
+	Kit.part(g, "Grass", Vector3.new(3600, 16, 3600), CFrame.new(-300, -8, 0), GRASS, "base", { top = "floor" })
 	local ext = CityLayout.EXTENT
 	Kit.part(g, "SeaFloor", Vector3.new(900, 1, 3600), CFrame.new(ext + 460, -6, 0), rgb(24, 32, 38), "plain")
 	Kit.part(g, "Sea", Vector3.new(900, 1, 3600), CFrame.new(ext + 460, -0.6, 0), rgb(46, 64, 74), "plain", { transparency = 0.15, collide = false, reflectance = 0.2 })

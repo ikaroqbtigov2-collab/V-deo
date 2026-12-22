@@ -80,10 +80,14 @@ end
 local MatchService = require(Services:WaitForChild("MatchService")) :: any
 local DestructionService = require(Services:WaitForChild("DestructionService")) :: any
 local NewsService = require(Services:WaitForChild("NewsService")) :: any
+local TrafficService = require(Services:WaitForChild("TrafficService")) :: any
 require(Services:WaitForChild("CombatService")).setHooks({
 	phase = MatchService.getPhase,
 	reportHit = MatchService.reportHit,
 	impact = DestructionService.impact,
+	sweep = DestructionService.sweep,
+	grabCar = TrafficService.grab,
+	keepCar = TrafficService.keep,
 	news = function(pos: Vector3)
 		NewsService.report("Fight", pos)
 	end,

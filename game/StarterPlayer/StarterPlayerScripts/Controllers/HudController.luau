@@ -196,6 +196,17 @@ local function showToast(text: string, color: Color3?)
 	end)
 end
 
+-- A short notice from another controller (e.g. "Só dá para voar na partida"). Same look as a toast.
+local lastNotice, lastNoticeText = -math.huge, ""
+function HudController.notice(text: string)
+	local t = os.clock()
+	if text == lastNoticeText and t - lastNotice < 2.5 then
+		return -- pressing again does not stack copies
+	end
+	lastNotice, lastNoticeText = t, text
+	showToast(text, C.amber)
+end
+
 local function showWarning(text: string)
 	warningToken += 1
 	local token = warningToken

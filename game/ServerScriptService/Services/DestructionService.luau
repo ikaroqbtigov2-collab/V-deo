@@ -6,6 +6,7 @@
 -- DebrisController spawns pooled pieces (max CityConfig.Destruction.MaxDebris).
 --
 -- API: impact(pos, radius, power, attacker?) -> number broken
+--      sweep(from, to, radius, power, attacker?) -> number broken along a path (bodies, cars)
 --      panic(pos, radius)  (pedestrians flee; also used by combat for fights)
 --      resetAll(), index(root), brokenCount()
 
@@ -191,39 +192,34 @@ function DestructionService.panic(pos: Vector3, radius: number)
 	end
 end
 
--- Breaks everything breakable within `radius` of `pos` that `power` is strong enough for.
-function DestructionService.impact(pos: Vector3, radius: number, power: number, attacker: Player?): number
-	if typeof(pos) ~= "Vector3" or type(radius) ~= "number" or type(power) ~= "number" then
-		return 0
-	end
-	if pos ~= pos or radius ~= radius or power ~= power then
-		return 0 -- NaN guard
-	end
-	radius = math.clamp(radius, 0, 80)
+type Acc = { seen: { [Entry]: boolean }, payload: { any }, points: number, headline: string? }
+
+local function newAcc(): Acc
+	return { seen = {}, payload = {}, points = 0, headline = nil }
+end
+
+-- Marks as broken every entry within `radius` of `pos` that `power` is strong enough for.
+local function collect(pos: Vector3, radius: number, power: number, acc: Acc)
 	local ax, az = cellOf(pos.X - radius, pos.Z - radius)
 	local bx, bz = cellOf(pos.X + radius, pos.Z + radius)
-	local seen: { [Entry]: boolean } = {}
-	local payload = {}
-	local points = 0
-	local headline: string? = nil
 	for cx = ax, bx do
 		for cz = az, bz do
 			local list = cells[key(cx, cz)]
 			if list then
 				for _, e in list do
-					if not seen[e] and not e.broken then
-						seen[e] = true
+					if not acc.seen[e] and not e.broken then
 						if power >= threshold(e.kind) and distanceTo(e, pos) <= radius then
+							acc.seen[e] = true
 							e.broken = true
 							e.parent = e.inst.Parent
 							e.inst.Parent = nil
 							table.insert(broken, e)
-							points += (CFG.PointsPerBreak :: any)[e.kind] or 1
-							if headline == nil or e.kind ~= "StreetProp" then
-								headline = e.label
+							acc.points += (CFG.PointsPerBreak :: any)[e.kind] or 1
+							if acc.headline == nil or e.kind ~= "StreetProp" then
+								acc.headline = e.label
 							end
-							if #payload < 40 then
-								table.insert(payload, { p = e.cf.Position, s = e.half * 2, c = e.color, k = e.kind })
+							if #acc.payload < 40 then
+								table.insert(acc.payload, { p = e.cf.Position, s = e.half * 2, c = e.color, k = e.kind })
 							end
 						end
 					end
@@ -231,23 +227,68 @@ function DestructionService.impact(pos: Vector3, radius: number, power: number, 
 			end
 		end
 	end
+end
+
+-- Sends the debris, scares people, pays the variant and tells the news.
+local function finish(pos: Vector3, radius: number, power: number, attacker: Player?, acc: Acc): number
 	if hooks.knock then
 		hooks.knock(pos, radius, power)
 	end
-	if #payload > 0 then
+	if #acc.payload > 0 then
 		if hooks.send then
-			hooks.send("Breaks", { from = pos, power = power, list = payload })
+			hooks.send("Breaks", { from = pos, power = power, list = acc.payload })
 		end
 		lastPanic = -math.huge
 		DestructionService.panic(pos, math.max(60, radius * 2))
 		if attacker and attacker:GetAttribute("Team") == "Variant" and hooks.reward then
-			hooks.reward(attacker, points)
+			hooks.reward(attacker, acc.points)
 		end
-		if hooks.news and headline then
-			hooks.news(pos, headline)
+		if hooks.news and acc.headline then
+			hooks.news(pos, acc.headline)
 		end
 	end
-	return #payload
+	return #acc.payload
+end
+
+local function bad(v: any): boolean
+	return typeof(v) ~= "Vector3" or v ~= v or v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z
+end
+
+-- Breaks everything breakable within `radius` of `pos` that `power` is strong enough for.
+function DestructionService.impact(pos: Vector3, radius: number, power: number, attacker: Player?): number
+	if bad(pos) or type(radius) ~= "number" or type(power) ~= "number" then
+		return 0
+	end
+	if radius ~= radius or power ~= power then
+		return 0 -- NaN guard
+	end
+	radius = math.clamp(radius, 0, 80)
+	local acc = newAcc()
+	collect(pos, radius, power, acc)
+	return finish(pos, radius, power, attacker, acc)
+end
+
+-- Breaks what a moving thing (a thrown body, a fast flier, a thrown car) passes through on the way
+-- from `from` to `to`: a capsule of `radius`. Returns how many pieces broke.
+function DestructionService.sweep(from: Vector3, to: Vector3, radius: number, power: number, attacker: Player?): number
+	if bad(from) or bad(to) or type(radius) ~= "number" or type(power) ~= "number" or radius ~= radius or power ~= power then
+		return 0
+	end
+	radius = math.clamp(radius, 0.5, 20)
+	local d = to - from
+	local len = d.Magnitude
+	if len > 400 then
+		from, d, len = to, Vector3.zero, 0 -- a teleport is not a path
+	end
+	local steps = math.clamp(math.ceil(len / (radius * 0.8)), 1, 60)
+	local acc = newAcc()
+	for i = 0, steps do
+		collect(from + d * (i / steps), radius, power, acc)
+	end
+	if #acc.payload == 0 then
+		return 0 -- nothing broke: no news, no panic, no traffic knock every frame
+	end
+	return finish(to, radius, power, attacker, acc)
 end
 
 function DestructionService.brokenCount(): number

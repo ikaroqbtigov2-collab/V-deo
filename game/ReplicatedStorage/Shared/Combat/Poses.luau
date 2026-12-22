@@ -42,6 +42,7 @@ Poses.Library = {
 
 	-- defence and reactions
 	Block = { root = v(-6, 0, 0), neck = v(-10, 0, 0), rs = v(98, 0, -56), ls = v(98, 0, 56) },
+	Carry = { neck = v(-10, 0, 0), rs = v(170, 0, -14), ls = v(170, 0, 14) }, -- a car over the head
 	Hurt = { root = v(14, 0, 0), neck = v(16, 0, 0), rs = v(28, 0, 36), ls = v(28, 0, -36) },
 	GuardBroken = { root = v(20, 0, 0), neck = v(22, 0, 0), rs = v(120, 0, 70), ls = v(120, 0, -70) },
 	Knocked = { root = v(24, 0, 0), neck = v(20, 0, 0), rs = v(12, 0, 72), ls = v(12, 0, -72), rh = v(24, 0, 6), lh = v(-12, 0, -6) },

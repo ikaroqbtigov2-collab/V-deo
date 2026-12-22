@@ -115,6 +115,30 @@ local CombatConfig = {
 		speedLines = 80, -- speed lines from this speed
 	},
 
+	Car = { -- pick up a street car (V / Carro) and throw it (V again or M1)
+		grabRange = 16, -- from the body to the car
+		carryHeight = 4, -- car centre above the root: the chassis rests on the raised hands
+		throwSpeed = 150,
+		throwLift = 14,
+		flySeconds = 3, -- a thrown car hurts and breaks walls this long
+		hitRadius = 7,
+		damage = 26,
+		stun = 0.8,
+		knock = 95,
+		guardCost = 60,
+		smashPower = 60, -- breaks glass, panels and street props
+		smashRadius = 6,
+	},
+
+	Smash = { -- bodies that go through buildings
+		knockedSpeed = 30, -- a thrown body faster than this breaks what it hits
+		flySpeed = 70, -- a flier faster than this (Impulso) breaks through too
+		power = 45, -- glass and panels (DestructionService thresholds 10 / 35)
+		radius = 3.6,
+		slamDamage = 8, -- extra damage once per throw when the body breaks a wall
+		lookAhead = 0.1, -- seconds of velocity checked ahead, so the wall breaks before the body stops
+	},
+
 	Rates = { -- remote limits per player (burst, per second)
 		combat = { 14, 9 },
 		fly = { 6, 2 },

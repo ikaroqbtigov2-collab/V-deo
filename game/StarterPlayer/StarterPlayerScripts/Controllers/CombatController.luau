@@ -15,6 +15,7 @@
 -- Combo hits hold the victim in front of the attacker (the server sends the point; this client
 -- keeps its own body there for the stun, hanging in the air when it was hit in the air).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -39,6 +40,7 @@ local TouchController = require(script.Parent:WaitForChild("TouchController"))
 
 local M1 = CombatConfig.M1
 local DASH = CombatConfig.Dash
+local CAR = CombatConfig.Car
 local player = Players.LocalPlayer
 
 local CombatController = {}
@@ -199,9 +201,116 @@ end
 
 -- Actions -----------------------------------------------------------------------------------------
 
+-- Cars ----------------------------------------------------------------------------------------------
+
+-- Is a car (a passing one or one lying around) close enough to pick up?
+local function nearCar(root: BasePart): boolean
+	for _, name in { "ClientTraffic", "CityDynamic" } do
+		local folder = Workspace:FindFirstChild(name)
+		if folder then
+			for _, m in folder:GetChildren() do
+				if m:IsA("Model") and not m:GetAttribute("Carried") then
+					local pp = m.PrimaryPart
+					local pos = if pp then pp.Position else m:GetPivot().Position
+					if (pos - root.Position).Magnitude <= CAR.grabRange - 1 then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- "hidden" | "grab" | "throw": what the car button offers now.
+local function carState(character: Model, root: BasePart): string
+	if character:GetAttribute("Carrying") then
+		return "throw"
+	end
+	local team = character:GetAttribute("Team")
+	if not player:GetAttribute("InMatch") or (team ~= "Hero" and team ~= "Variant") then
+		return "hidden"
+	end
+	return if nearCar(root) then "grab" else "hidden"
+end
+
+local function doGrab()
+	local character, humanoid, root = me()
+	if character == nil or humanoid == nil or root == nil or myStunned(character) then
+		return
+	end
+	if character:GetAttribute("Carrying") then
+		local camera = Workspace.CurrentCamera
+		local aim = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
+		local target = if inAir(humanoid) then pickAirTarget(character, root) else nil
+		local targetRoot = target and target:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if targetRoot then
+			aim = (targetRoot.Position - root.Position).Unit -- air aim help: the car goes for the target
+		elseif not inAir(humanoid) then
+			aim = Vector3.new(aim.X, math.max(aim.Y, -0.05), aim.Z) -- never straight into the floor
+		end
+		local f = flat(aim)
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + f)
+		RigAnimator.play(character, "Hook3Wind", "Hook3", 0.08, 0.3)
+		remote:FireServer("Grab", aim)
+	elseif carState(character, root) == "grab" then
+		remote:FireServer("Grab")
+	elseif not player:GetAttribute("InMatch") then
+		local hud = script.Parent:FindFirstChild("HudController")
+		if hud and hud:IsA("ModuleScript") then
+			(require(hud) :: any).notice("Carros só na partida")
+		end
+	end
+end
+
+-- Thrown, or flying very fast: the glass and panels just ahead stop colliding for this body (the
+-- server breaks them a moment later), so it goes through the wall instead of bouncing off it.
+local ghosted: { [BasePart]: number } = {}
+local function passThrough(character: Model, root: BasePart)
+	local t = os.clock()
+	for part, untilT in ghosted do
+		if t > untilT or part.Parent == nil then
+			if part.Parent then
+				part.CanCollide = true
+			end
+			ghosted[part] = nil
+		end
+	end
+	if not player:GetAttribute("InMatch") then
+		return
+	end
+	local vel = root.AssemblyLinearVelocity
+	local knocked = (character:GetAttribute("KnockUntil") or 0) > serverNow()
+	if CombatRules.smashPower(vel.Magnitude, knocked, FlightController.isFlying()) <= 0 then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip: { Instance } = { character }
+	local reach = vel.Unit * (vel.Magnitude * 0.15 + 5)
+	for _ = 1, 4 do
+		params.FilterDescendantsInstances = skip
+		local hit = Workspace:Raycast(root.Position, reach, params)
+		if hit == nil then
+			break
+		end
+		local part = hit.Instance
+		if not (CollectionService:HasTag(part, "Breakable") or (part.Parent and CollectionService:HasTag(part.Parent, "Breakable"))) then
+			break -- a pier or a floor slab: that one stops you
+		end
+		part.CanCollide = false
+		ghosted[part] = t + 1.2
+		table.insert(skip, part)
+	end
+end
+
 local function doM1()
 	local character, humanoid, root = me()
 	if character == nil or humanoid == nil or root == nil or myStunned(character) then
+		return
+	end
+	if character:GetAttribute("Carrying") then
+		doGrab() -- with a car in the hands the punch throws it
 		return
 	end
 	local step = CombatRules.m1(predicted, os.clock())
@@ -293,6 +402,9 @@ local function doAbility(slot: string)
 	local character, humanoid, root = me()
 	if character == nil or humanoid == nil or root == nil or myStunned(character) or predicted.blocking then
 		return
+	end
+	if not player:GetAttribute("InMatch") or character:GetAttribute("Carrying") then
+		return -- the lobby has punches only; a car in the hands takes both of them
 	end
 	local def = myDef()
 	local ability = def and def.abilities[slot]
@@ -561,6 +673,7 @@ end
 
 local lastTrack = 0
 local lastMarker = 0
+local lastCarScan = 0
 local function onHeartbeat(dt: number)
 	local t = os.clock()
 	local character, humanoid, root = me()
@@ -586,6 +699,13 @@ local function onHeartbeat(dt: number)
 	if t - lastMarker > 0.08 then
 		lastMarker = t
 		updateMarker(character, humanoid, root)
+	end
+	if character and root then
+		passThrough(character, root)
+		if t - lastCarScan > 0.2 then
+			lastCarScan = t
+			TouchController.setGrab(carState(character, root))
+		end
 	end
 	if drive and root then
 		if t < drive.untilT then
@@ -640,6 +760,8 @@ local function onInputBegan(input: InputObject, processed: boolean)
 		setBlock(true)
 	elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.RightControl or key == Enum.KeyCode.ButtonB then
 		doDash()
+	elseif key == Enum.KeyCode.V or key == Enum.KeyCode.DPadUp then
+		doGrab()
 	elseif KEY_ABILITY[key] then
 		doAbility(KEY_ABILITY[key])
 	end
@@ -659,6 +781,8 @@ local function onTouchAction(name: string, down: boolean)
 		setBlock(down)
 	elseif name == "Dash" and down then
 		doDash()
+	elseif name == "Grab" and down then
+		doGrab()
 	elseif (name == "Q" or name == "E" or name == "R" or name == "G") and down then
 		doAbility(name)
 	end

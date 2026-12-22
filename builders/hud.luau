@@ -358,8 +358,8 @@ end
 
 -- Match: PC control hints (bottom right) ---------------------------------------------------------
 
-local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(204, 160))
-local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 160)
+local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(204, 184))
+local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 184)
 for i, pair in {
 	{ "M1", "Golpe" },
 	{ "F", "Bloquear" },
@@ -367,6 +367,7 @@ for i, pair in {
 	{ "Shift", "Travar câmera" },
 	{ "2× Espaço", "Voar" },
 	{ "C", "Descer voando" },
+	{ "V", "Pegar e jogar carro" },
 } do
 	local row = box(cpan, `Hint{i}`, UDim2.fromOffset(10, 10 + (i - 1) * 24), UDim2.fromOffset(184, 21))
 	local chip = box(row, "Chip", UDim2.fromOffset(0, 0), UDim2.fromOffset(62, 21), C.well)
@@ -628,6 +629,15 @@ hint.TextWrapped = true
 hint.TextYAlignment = Enum.TextYAlignment.Bottom
 hint.TextStrokeColor3 = C.lip
 hint.TextStrokeTransparency = 0.5
+-- context button: shows up near a car (Pegar carro) and while holding one (Arremessar); it sits
+-- right above the stick (TouchController keeps it there at every scale)
+local grabGroup = touchGroup("GrabGroup", Vector2.new(0, 1), UDim2.new(0, 16, 1, -152), UDim2.fromOffset(124, 56))
+grabGroup.Visible = false
+local grab = button(grabGroup, "TouchGrab", UDim2.fromOffset(0, 0), UDim2.fromOffset(124, 56), 56, C.amber)
+grab.BackgroundTransparency = 0.08
+local grabFace = box(grab, "Face", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream, 1)
+corner(grabFace, Theme.radius)
+text(grab, "Title", "Pegar carro", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.body, C.ink, CENTER, W.label))
 touch.Parent = StarterGui
 
 -- ShiftLock: one square button with the engine's shift lock icon (MovementController places and

@@ -253,4 +253,24 @@ return function(t: any)
 			end
 		end
 	end)
+
+	t.test("sem buracos para o void: chão em todo o mapa", function()
+		for _, p in Workspace:GetDescendants() do
+			if p:IsA("BasePart") and p.Parent and p.Parent.Name ~= "Terrain" then
+				t.ok(math.max(p.Size.X, p.Size.Y, p.Size.Z) < 2048, `{p:GetFullName()}: maior que o limite do motor (vira buraco)`)
+			end
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { Workspace:FindFirstChild("Lobby") or Instance.new("Folder") }
+		local holes = 0
+		for z = -1600, 1600, 40 do
+			for x = -1600, 1600, 40 do
+				if Workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -460, 0), params) == nil then
+					holes += 1
+				end
+			end
+		end
+		t.eq(holes, 0, "pontos sem chão")
+	end)
 end

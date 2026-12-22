@@ -92,6 +92,22 @@ function TouchController.setFlightMode(on: boolean)
 	dash.BackgroundTransparency = if on then 0.08 else 0.2
 end
 
+-- The car button: hidden, "grab" (a car is close) or "throw" (one is in the hands).
+function TouchController.setGrab(state: string)
+	if gui == nil then
+		return
+	end
+	local group = find("GrabGroup") :: Frame?
+	local title = group and group:FindFirstChild("Title", true) :: TextLabel?
+	if group == nil then
+		return
+	end
+	group.Visible = state ~= "hidden"
+	if title then
+		title.Text = if state == "throw" then "Arremessar" else "Pegar carro"
+	end
+end
+
 local function wantActive(): boolean
 	if mode == "On" then
 		return true
@@ -120,6 +136,11 @@ local function fit()
 		if d:IsA("UIScale") and d.Name == "TouchFit" then
 			d.Scale = scale
 		end
+	end
+	-- the car button stays just above the stick (whose ring starts 142 design px over the bottom)
+	local grab = find("GrabGroup") :: Frame?
+	if grab then
+		grab.Position = UDim2.new(0, math.floor(16 * scale), 1, -math.floor(152 * scale))
 	end
 end
 
@@ -190,9 +211,17 @@ local function refreshLabels()
 			nameLabel.Text = if ability then ability.name else ""
 		end
 	end
-	local g = find("TouchG") :: TextButton?
-	if g then
-		g.BackgroundTransparency = if player:GetAttribute("InMatch") then 0.2 else 0.6
+	-- the lobby is the player, not the hero: no abilities and no flight there
+	local inMatch = player:GetAttribute("InMatch") == true
+	for _, slot in { "Q", "E", "R", "G" } do
+		local button = find(`Touch{slot}`) :: GuiButton?
+		if button then
+			button.Visible = inMatch
+		end
+	end
+	local hint = find("HintGroup") :: Frame?
+	if hint then
+		hint.Visible = inMatch
 	end
 end
 
@@ -310,7 +339,7 @@ end
 function TouchController.start()
 	gui = player:WaitForChild("PlayerGui"):WaitForChild("TouchControls") :: ScreenGui
 	gui.Enabled = false
-	for _, name in { "M1", "Block", "Dash", "Jump", "Q", "E", "R", "G" } do
+	for _, name in { "M1", "Block", "Dash", "Jump", "Q", "E", "R", "G", "Grab" } do
 		local button = find(`Touch{name}`) :: GuiButton?
 		if button then
 			bindButton(button, name)

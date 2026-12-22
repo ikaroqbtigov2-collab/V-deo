@@ -348,4 +348,23 @@ function CombatRules.validMeleeTarget(attackerPos: Vector3, look: Vector3, targe
 	return CombatRules.inFront(attackerPos, look, targetPos, -0.35)
 end
 
+-- How hard a moving body hits a wall: 0 = it does not break anything.
+function CombatRules.smashPower(speed: number, knocked: boolean, flying: boolean): number
+	local S = CombatConfig.Smash
+	if knocked and speed >= S.knockedSpeed then
+		return S.power
+	end
+	if flying and speed >= S.flySpeed then
+		return S.power
+	end
+	return 0
+end
+
+-- Velocity of a thrown car along `dir` (any length; flat fallback when zero).
+function CombatRules.carThrow(dir: Vector3): Vector3
+	local C = CombatConfig.Car
+	local d = if dir.Magnitude > 1e-3 then dir.Unit else Vector3.new(0, 0, -1)
+	return d * C.throwSpeed + Vector3.new(0, C.throwLift, 0)
+end
+
 return CombatRules
