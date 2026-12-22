@@ -355,8 +355,8 @@ local function enterResult(winner: Team?, reason: string?)
 		local tag = if row.team == "Hero" then "[H]" else "[V]"
 		table.insert(lastResultLines, `{tag} {row.name} — {row.character} — +{row.earned}`)
 	end
-	LobbyService.setScoreboard("ÚLTIMA PARTIDA", lastResultLines)
-	LobbyService.setNews(if winner then `{teamName} venceram a última partida!` else "A última partida terminou sem vencedor.")
+	LobbyService.setScoreboard("Última partida", lastResultLines)
+	LobbyService.setNews(if winner then `{teamName} venceram a última partida.` else "A última partida terminou sem vencedor.")
 end
 
 local function cleanupMatch()
@@ -384,7 +384,7 @@ end
 
 local function enterMatch()
 	setPhase("Match", MatchConfig.MatchSeconds, "As variantes chegaram à cidade.")
-	LobbyService.setNews("URGENTE: variantes atacam a cidade. Heróis convocados.")
+	LobbyService.setNews("Cidade: variantes à solta. Heróis a caminho.")
 	local variantParts = spawnParts("Variant")
 	local shuffled = TeamDraft.selectParticipants(variantParts, #variantParts, rng)
 	local index = 0
@@ -421,7 +421,7 @@ local function enterDraft(perTeam: number): boolean
 	local variantPlayers, heroPlayers = TeamDraft.draft(candidates, perTeam, MatchConfig.RepeatVariantWeight, rng)
 	local variantIds = VariantPicker.pick(sortedVariantIds, #variantPlayers, rng)
 
-	setPhase("Draft", MatchConfig.DraftSeconds, "Sorteando os times...")
+	setPhase("Draft", MatchConfig.DraftSeconds, "Sorteio dos times")
 	-- The lobby train arrives now; clients animate it from this server time (TrainTimeline).
 	state:SetAttribute("TrainArriveAt", now())
 	local heroNames, variantNames = {}, {}
@@ -502,7 +502,7 @@ end
 
 enterIntermission = function()
 	waitingSince = now()
-	setPhase("Intermission", MatchConfig.FullWaitSeconds, "Próxima partida em breve")
+	setPhase("Intermission", MatchConfig.FullWaitSeconds, "Próximo trem em instantes")
 end
 
 local function tick()
@@ -511,7 +511,7 @@ local function tick()
 		local eligible = #eligiblePlayers()
 		if t < phaseEndsAt then
 			if eligible < MatchConfig.MinPlayers then
-				setStatus(`Aguardando jogadores ({eligible}/{MatchConfig.MinPlayers})`)
+				setStatus(`Esperando mais gente ({eligible}/{MatchConfig.MinPlayers})`)
 			else
 				setStatus(`{eligible} jogadores prontos`)
 			end
@@ -527,7 +527,7 @@ local function tick()
 		phaseEndsAt = t + extra
 		state:SetAttribute("PhaseEndsAt", phaseEndsAt)
 		if eligible < MatchConfig.MinPlayers then
-			setStatus(`Aguardando jogadores ({eligible}/{MatchConfig.MinPlayers})`)
+			setStatus(`Esperando mais gente ({eligible}/{MatchConfig.MinPlayers})`)
 		else
 			setStatus(`Esperando mais jogadores ({eligible}/{MatchConfig.MaxPlayers})`)
 		end

@@ -7,7 +7,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -18,6 +17,8 @@ local SkinData = require(Config:WaitForChild("SkinData"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RigPreview = require(Shared:WaitForChild("Lobby"):WaitForChild("RigPreview"))
+local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
+local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 
 local player = Players.LocalPlayer
 
@@ -31,24 +32,22 @@ type Snapshot = {
 	equippedSkins: { [string]: string },
 }
 
+local T = Theme.color
 local C = {
-	text = Color3.fromRGB(236, 234, 228),
-	muted = Color3.fromRGB(154, 156, 162),
-	bronze = Color3.fromRGB(196, 176, 124),
-	blueText = Color3.fromRGB(143, 176, 216),
-	redText = Color3.fromRGB(214, 120, 116),
-	ink = Color3.fromRGB(21, 22, 26),
-	aside = Color3.fromRGB(27, 29, 35),
-	off = Color3.fromRGB(58, 60, 66),
+	text = T.cream,
+	muted = T.muted,
+	amber = T.amber,
+	ink = T.ink,
+	off = T.enamel,
 }
 
 local KINDS: { [string]: { label: string, text: string } } = {
-	dash = { label = "AVANÇO", text = "Avança rápido para fechar a distância ou escapar." },
-	area = { label = "ÁREA", text = "Acerta todos que estiverem perto de você." },
-	projectile = { label = "PROJÉTIL", text = "Ataque à distância na direção da mira." },
-	pull = { label = "PUXÃO", text = "Puxa o alvo para perto e abre a defesa dele." },
-	shield = { label = "DEFESA", text = "Segura o dano por um instante." },
-	status = { label = "EFEITO", text = "Muda o ritmo da luta por alguns segundos." },
+	dash = { label = "Avanço", text = "Avança rápido para fechar a distância ou escapar." },
+	area = { label = "Área", text = "Acerta todos que estiverem perto de você." },
+	projectile = { label = "Disparo", text = "Ataque à distância na direção da mira." },
+	pull = { label = "Puxão", text = "Puxa o alvo para perto e abre a defesa dele." },
+	shield = { label = "Defesa", text = "Segura o dano por um instante." },
+	status = { label = "Efeito", text = "Muda o ritmo da luta por alguns segundos." },
 }
 local SLOT_KEYS = { "Q", "E", "R", "G" }
 
@@ -59,8 +58,6 @@ local tab: "Hero" | "Variant" = "Hero"
 local view: "list" | "details" | "skins" = "list"
 local selected: string? = nil
 local selectedSkin: string? = nil -- a SkinDef id, or "Default"
-local yaw = math.rad(-20)
-local dragging = false
 local toastToken = 0
 local confirmAction: (() -> ())? = nil
 
@@ -138,27 +135,35 @@ local function toast(text: string)
 	local t = el("ShopToast") :: TextButton
 	(el("ToastText") :: TextLabel).Text = text
 	t.Visible = true
+	t.Position = UDim2.new(0.5, 0, 0, 36)
+	Motion.to(t, Theme.motion.toastIn, { Position = UDim2.new(0.5, 0, 0, 56) }, Enum.EasingStyle.Quint)
 	task.delay(3, function()
 		if token == toastToken then
-			t.Visible = false
+			Motion.to(t, Theme.motion.toastOut, { Position = UDim2.new(0.5, 0, 0, 36) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, function()
+				if token == toastToken then
+					t.Visible = false
+				end
+			end)
 		end
 	end)
 end
 
-local function paintFigure(preview: Instance, palette: any)
-	local fig = preview:FindFirstChild("Figure")
-	if fig == nil or palette == nil then
+-- hover colours by button kind (the builder stores the kind as an attribute)
+local function hoverColors(b: GuiButton): { idle: Color3, hover: Color3 }
+	local kind = b:GetAttribute("Kind")
+	if kind == "primary" then
+		return { idle = T.amber, hover = T.amberHi }
+	elseif kind == "plain" then
+		return { idle = T.enamel, hover = T.enamelHi }
+	end
+	return { idle = T.well, hover = T.enamelHi }
+end
+
+local function paintFigure(view: Instance?, palette: any)
+	if view == nil or palette == nil or not view:IsA("ViewportFrame") then
 		return
 	end
-	for _, b in fig:GetChildren() do
-		if b:IsA("Frame") then
-			b.BackgroundColor3 = if b.Name == "Head"
-				then Color3.fromRGB(196, 172, 146)
-				elseif b.Name == "Band" or b.Name == "Belt" then palette.accent
-				elseif b.Name == "Legs" then palette.secondary
-				else palette.primary
-		end
-	end
+	RigPreview.show(view, palette)
 end
 
 local function setButton(button: TextButton, enabled: boolean)
@@ -192,18 +197,18 @@ local function statusFor(def: any): (string, Color3, boolean)
 	-- returns status text, colour, show coin
 	if not isHero(def.id) then
 		if mode == "Shop" then
-			return "Só no sorteio", C.muted, false
+			return "Vem no sorteio", C.muted, false
 		end
 		local n = #skinsFor(def.id)
 		return if n == 1 then "1 skin" else `{n} skins`, C.muted, false
 	end
 	if owned(def.id) then
 		if snapshot.equippedHero == def.id then
-			return "Equipado", C.bronze, false
+			return "Equipado", C.text, false
 		end
 		return if mode == "Shop" then "Comprado" else "Equipar", C.text, false
 	end
-	return Format.number(def.price), if snapshot.credits >= def.price then C.text else C.muted, true
+	return Format.number(def.price), if snapshot.credits >= def.price then C.amber else C.muted, true
 end
 
 local function renderCards()
@@ -219,32 +224,30 @@ local function renderCards()
 		card.Name = `Card_{def.id}`
 		card.LayoutOrder = i
 		card.Visible = true;
-		(card:FindFirstChild("CardName") :: TextLabel).Text = string.upper(def.name);
+		(card:FindFirstChild("CardName") :: TextLabel).Text = def.name;
 		(card:FindFirstChild("CardTag") :: TextLabel).Text = if isHero(def.id)
-			then `{def.health} de vida · {if def.flies then "Voa" else "No chão"}`
+			then `{if def.flies then "Voa" else "Anda no chão"}, {def.health} de vida`
 			else def.style
-		local text, color, showCoin = statusFor(def)
+		local text, color, isPrice = statusFor(def)
 		local status = card:FindFirstChild("CardStatus") :: TextLabel
-		status.Text = text
+		status.Text = if isPrice then `{text} créditos` else text
 		status.TextColor3 = color
-		status.Position = UDim2.fromOffset(if showCoin then 30 else 10, 142);
-		(card:FindFirstChild("Coin") :: Frame).Visible = showCoin
 		local skin = equippedSkinOf(def.id)
-		paintFigure(card:FindFirstChild("Preview") :: Frame, if skin then skin.palette else def.palette)
 		local stroke = card:FindFirstChild("Stroke") :: UIStroke
-		stroke.Color = if def.id == selected then C.bronze else Color3.new(1, 1, 1)
-		stroke.Transparency = if def.id == selected then 0.2 else 0.9
+		stroke.Transparency = if def.id == selected then 0 else 1
+		Motion.button(card, nil, { idle = T.well, hover = T.enamelHi })
 		card.Activated:Connect(function()
 			selected = def.id
 			selectedSkin = nil
 			render()
 		end)
 		card.Parent = cards
+		paintFigure(card:FindFirstChild("CardView"), if skin then skin.palette else def.palette)
 	end
 end
 
 local function renderDetails(def: any)
-	(el("DetailsTitle") :: TextLabel).Text = `GOLPES DE {string.upper(def.name)}`;
+	(el("DetailsTitle") :: TextLabel).Text = `Golpes de {def.name}`;
 	(el("HealthValue") :: TextLabel).Text = tostring(def.health)
 	local moves = el("Moves") :: Frame
 	local template = el("MoveTemplate") :: Frame
@@ -262,33 +265,32 @@ local function renderDetails(def: any)
 		row.Name = `Move{i}`
 		row.LayoutOrder = i
 		row.Visible = true
-		local info = KINDS[ability.kind] or { label = string.upper(ability.kind), text = "" };
-		(row:FindFirstChild("MoveNum", true) :: TextLabel).Text = tostring(i);
+		local info = KINDS[ability.kind] or { label = ability.kind, text = "" };
 		(row:FindFirstChild("MoveKey", true) :: TextLabel).Text = key
 		local name = row:FindFirstChild("MoveName") :: TextLabel
 		name.Text = ability.name;
 		(row:FindFirstChild("KindLabel", true) :: TextLabel).Text = info.label
 		local kind = row:FindFirstChild("MoveKind") :: Frame
-		kind.Position = UDim2.fromOffset(96 + math.min(name.TextBounds.X, 300) + 12, 20)
+		kind.Position = UDim2.fromOffset(82 + math.min(name.TextBounds.X, 300) + 12, 18)
 		local text = info.text
 		if key == "G" then
 			text ..= " Golpe especial: precisa da carga cheia."
 		end
 		(row:FindFirstChild("MoveText") :: TextLabel).Text = text
 		if key == "G" then
-			local box = row:FindFirstChild("SlotBox") :: Frame;
-			(box:FindFirstChild("Stroke") :: UIStroke).Color = C.bronze;
-			(box:FindFirstChild("MoveNum") :: TextLabel).TextColor3 = C.bronze
+			local box = row:FindFirstChild("SlotBox") :: Frame
+			box.BackgroundColor3 = T.amber;
+			(box:FindFirstChild("MoveKey") :: TextLabel).TextColor3 = C.ink
 		end
 		row.Parent = moves
 		task.defer(function()
-			kind.Position = UDim2.fromOffset(96 + math.min(name.TextBounds.X, 300) + 12, 20)
+			kind.Position = UDim2.fromOffset(82 + math.min(name.TextBounds.X, 300) + 12, 18)
 		end)
 	end
 end
 
 local function renderSkins(def: any)
-	(el("SkinsTitle") :: TextLabel).Text = `SKINS DE {string.upper(def.name)}`
+	(el("SkinsTitle") :: TextLabel).Text = `Skins de {def.name}`
 	local list = skinsFor(def.id)
 	local total = #SkinData.forOwner(def.id)
 	;(el("SkinCount") :: TextLabel).Text = if mode == "Shop" then `{total} disponíveis` else `{#list} de {total}`
@@ -312,32 +314,30 @@ local function renderSkins(def: any)
 		card.Name = `Skin_{skin.id}`
 		card.LayoutOrder = i
 		card.Visible = true;
-		(card:FindFirstChild("Rarity") :: TextLabel).Text = if skin.rarity then string.upper(SkinData.RarityName[skin.rarity] or skin.rarity) else "PADRÃO"
-		;(card:FindFirstChild("Rarity") :: TextLabel).TextColor3 = if skin.rarity == "Legendary" then C.bronze else C.muted;
+		(card:FindFirstChild("Rarity") :: TextLabel).Text = if skin.rarity then (SkinData.RarityName[skin.rarity] or skin.rarity) else "Padrão"
+		;(card:FindFirstChild("Rarity") :: TextLabel).TextColor3 = if skin.rarity == "Legendary" then C.amber else C.muted;
 		(card:FindFirstChild("SkinName") :: TextLabel).Text = skin.name;
 		(card:FindFirstChild("SkinTheme") :: TextLabel).Text = skin.theme or ""
 		local status = card:FindFirstChild("SkinStatus") :: TextLabel
-		local coinFrame = card:FindFirstChild("Coin") :: Frame
 		local have = skin.id == "Default" or snapshot.ownedSkins[skin.id] == true
 		if equippedId == skin.id then
-			status.Text, status.TextColor3, coinFrame.Visible = "Equipada", C.bronze, false
+			status.Text, status.TextColor3 = "Equipada", C.text
 		elseif have then
-			status.Text, status.TextColor3, coinFrame.Visible = if mode == "Shop" then "Comprada" else "Equipar", C.text, false
+			status.Text, status.TextColor3 = if mode == "Shop" then "Comprada" else "Equipar", C.text
 		elseif isHero(def.id) and not owned(def.id) then
-			status.Text, status.TextColor3, coinFrame.Visible = `{Format.number(skin.price)} · precisa do herói`, C.muted, true
+			status.Text, status.TextColor3 = `{Format.number(skin.price)}, precisa do herói`, C.muted
 		else
-			status.Text, status.TextColor3, coinFrame.Visible = Format.number(skin.price), C.text, true
+			status.Text, status.TextColor3 = `{Format.number(skin.price)} créditos`, C.amber
 		end
-		status.Position = UDim2.fromOffset(if coinFrame.Visible then 30 else 10, 186)
-		paintFigure(card:FindFirstChild("Preview") :: Frame, skin.palette)
 		local stroke = card:FindFirstChild("Stroke") :: UIStroke
-		stroke.Color = if skin.id == selectedSkin then C.bronze else Color3.new(1, 1, 1)
-		stroke.Transparency = if skin.id == selectedSkin then 0.2 else 0.9
+		stroke.Transparency = if skin.id == selectedSkin then 0 else 1
+		Motion.button(card, nil, { idle = T.well, hover = T.enamelHi })
 		card.Activated:Connect(function()
 			selectedSkin = skin.id
 			render()
 		end)
 		card.Parent = grid
+		paintFigure(card:FindFirstChild("CardView"), skin.palette)
 	end
 	local empty = el("EmptyNote") :: Frame
 	empty.Visible = mode == "Inventory" and #list == 0
@@ -349,9 +349,11 @@ local function ask(what: string, title: string, price: number, onYes: () -> ())
 	(el("ConfirmWhat") :: TextLabel).Text = what;
 	(el("ConfirmTitle") :: TextLabel).Text = title;
 	(el("ConfirmPrice") :: TextLabel).Text = Format.number(price);
-	(el("ConfirmLeft") :: TextLabel).Text = `Saldo depois: {Format.number(snapshot.credits - price)}`
+	(el("ConfirmLeft") :: TextLabel).Text = `Sobram {Format.number(snapshot.credits - price)}`
 	confirmAction = onYes;
 	(el("Confirm") :: Frame).Visible = true
+	local box = el("ConfirmBox") :: Frame
+	Motion.open(box, UDim2.fromScale(0.5, 0.5))
 end
 
 local function send(action: string, kind: string, id: string)
@@ -370,9 +372,9 @@ local function renderAction(def: any)
 		local skin = SkinData.ById[skinId]
 		local equippedId = snapshot.equippedSkins[def.id] or "Default"
 		if skinId == equippedId then
-			label.Text, sub.Text, enabled = "EQUIPADA", "Você usa este visual", false
+			label.Text, sub.Text, enabled = "Equipada", "É o visual que você usa agora", false
 		elseif skinId == "Default" or snapshot.ownedSkins[skinId] == true then
-			label.Text, sub.Text = "EQUIPAR SKIN", if isHero(def.id) then "Vale a partir da próxima partida" else "Vale quando cair com esta variante"
+			label.Text, sub.Text = "Equipar skin", if isHero(def.id) then "Vale a partir da próxima partida" else "Vale quando você cair com esta variante"
 			onClick = function()
 				if skinId == "Default" then
 					send("Equip", "SkinDefault", def.id)
@@ -381,14 +383,14 @@ local function renderAction(def: any)
 				end
 			end
 		elseif skin and isHero(def.id) and not owned(def.id) then
-			label.Text, sub.Text, enabled = "COMPRE O HERÓI ANTES", `Skin de {def.name}: só depois do herói`, false
+			label.Text, sub.Text, enabled = "Compre o herói antes", `Esta skin só vende para quem tem {def.name}`, false
 		elseif skin then
 			local short = skin.price - snapshot.credits
-			label.Text = "COMPRAR SKIN"
-			sub.Text = if short > 0 then `Faltam {Format.number(short)} créditos` else `{Format.number(skin.price)} créditos`
+			label.Text = `Comprar por {Format.number(skin.price)}`
+			sub.Text = if short > 0 then `Faltam {Format.number(short)} créditos` else `Você tem {Format.number(snapshot.credits)}`
 			enabled = short <= 0
 			onClick = function()
-				ask("COMPRAR SKIN", skin.name, skin.price, function()
+				ask("Comprar skin", skin.name, skin.price, function()
 					send("Buy", "Skin", skin.id)
 				end)
 			end
@@ -396,30 +398,31 @@ local function renderAction(def: any)
 	elseif isHero(def.id) then
 		if not owned(def.id) then
 			local short = def.price - snapshot.credits
-			label.Text = "COMPRAR"
-			sub.Text = if short > 0 then `Faltam {Format.number(short)} créditos` else `{Format.number(def.price)} créditos`
+			label.Text = `Comprar por {Format.number(def.price)}`
+			sub.Text = if short > 0 then `Faltam {Format.number(short)} créditos` else `Você tem {Format.number(snapshot.credits)}`
 			enabled = short <= 0
 			onClick = function()
-				ask("COMPRAR HERÓI", def.name, def.price, function()
+				ask("Comprar herói", def.name, def.price, function()
 					send("Buy", "Hero", def.id)
 				end)
 			end
 		elseif snapshot.equippedHero == def.id then
-			label.Text, sub.Text, enabled = "EQUIPADO", "Você entra na partida com este herói", false
+			label.Text, sub.Text, enabled = "Equipado", "Você entra na próxima partida com ele", false
 		else
-			label.Text, sub.Text = "EQUIPAR", "Vale a partir da próxima partida"
+			label.Text, sub.Text = "Equipar", "Vale a partir da próxima partida"
 			onClick = function()
 				send("Equip", "Hero", def.id)
 			end
 		end
 	else
-		label.Text, sub.Text, enabled, primary = "SÓ NO SORTEIO", "Variantes não são compradas: compre skins para elas", false, false
+		label.Text, sub.Text, enabled, primary = "Vem no sorteio", "Variante não se compra. Skins para ela, sim.", false, false
 	end
 
 	button.Active = enabled
-	button.BackgroundColor3 = if enabled and primary then C.bronze else C.off
+	button.BackgroundColor3 = if enabled and primary then T.amber else T.enamel
+	button:SetAttribute("Kind", if enabled and primary then "primary" else "plain")
 	label.TextColor3 = if enabled and primary then C.ink else C.muted
-	sub.TextColor3 = if enabled and primary then Color3.fromRGB(60, 54, 40) else C.muted
+	sub.TextColor3 = if enabled and primary then C.ink else C.muted
 	button:SetAttribute("Enabled", enabled)
 	ShopController._action = onClick
 end
@@ -427,35 +430,42 @@ end
 local function renderAside(def: any)
 	local team = el("TeamLine") :: TextLabel
 	if isHero(def.id) then
-		team.Text = if def.flies then "HERÓI · VOA" else "HERÓI · NO CHÃO"
-		team.TextColor3 = C.blueText
+		team.Text = if def.flies then "Herói que voa" else "Herói de chão"
+		team.BackgroundColor3 = T.hero
 	else
-		team.Text = `VARIANTE · {string.upper(def.style)}`
-		team.TextColor3 = C.redText
+		team.Text = `Variante, {string.lower(def.style)}`
+		team.BackgroundColor3 = T.variant
 	end
-	(el("AsideName") :: TextLabel).Text = string.upper(def.name);
+	(el("AsideName") :: TextLabel).Text = def.name;
 	(el("AsideDesc") :: TextLabel).Text = def.description or ""
 	local skin = equippedSkinOf(def.id)
-	;(el("SkinLine") :: TextLabel).Text = if skin then `Visual: {skin.name}` else ""
+	;(el("SkinLine") :: TextLabel).Text = if skin then `Usando a skin {skin.name}` else ""
 	local previewSkin = if view == "skins" and selectedSkin and selectedSkin ~= "Default" then SkinData.ById[selectedSkin :: string] else nil
 	local palette = if previewSkin then previewSkin.palette
 		elseif view == "skins" and selectedSkin == "Default" then def.palette
 		elseif skin then skin.palette
 		else def.palette
-	RigPreview.show(el("RigView") :: ViewportFrame, palette, yaw)
+	RigPreview.show(el("RigView") :: ViewportFrame, palette)
 	setButton(el("DetailsButton"), view ~= "details")
 	setButton(el("SkinsButton"), view ~= "skins")
 	renderAction(def)
 end
 
 render = function()
-	(el("Title") :: TextLabel).Text = if mode == "Shop" then "LOJA" else "INVENTÁRIO";
-	(el("OtherButton"):FindFirstChild("Label") :: TextLabel).Text = if mode == "Shop" then "INVENTÁRIO" else "LOJA";
+	(el("Title") :: TextLabel).Text = if mode == "Shop" then "Loja" else "Inventário";
+	(el("OtherButton"):FindFirstChild("Label") :: TextLabel).Text = if mode == "Shop" then "Inventário" else "Loja";
 	(el("ShopCredits") :: TextLabel).Text = Format.number(snapshot.credits)
 	for name, active in { TabHeroes = tab == "Hero", TabVariants = tab == "Variant" } do
 		local t = el(name) :: TextButton;
-		(t:FindFirstChild("Underline") :: Frame).Visible = active;
 		(t:FindFirstChild("Label") :: TextLabel).TextColor3 = if active then C.text else C.muted
+		if active then
+			-- the marker slides under the active tab
+			local marker = el("TabMarker") :: Frame
+			Motion.to(marker, 0.18, {
+				Position = UDim2.fromOffset(t.Position.X.Offset, 56),
+				Size = UDim2.fromOffset(t.Size.X.Offset, 3),
+			}, Enum.EasingStyle.Quint)
+		end
 	end
 
 	local entries = listed()
@@ -516,17 +526,33 @@ function ShopController.open(which: string?)
 	mode = if which == "Inventory" then "Inventory" else "Shop"
 	view = "list"
 	selectedSkin = nil
+	local wasOpen = gui.Enabled
 	gui.Enabled = true
 	fit()
 	render()
+	if not wasOpen then
+		local scrim = el("Scrim") :: Frame
+		scrim.BackgroundTransparency = 1
+		Motion.to(scrim, Theme.motion.open, { BackgroundTransparency = 0.3 })
+		Motion.open(el("Window") :: Frame, UDim2.fromScale(0.5, 0.5))
+	end
 	Net.get("ShopAction"):FireServer("Sync")
 end
 
+local closing = 0
 function ShopController.close()
-	if gui then
-		gui.Enabled = false;
-		(el("Confirm") :: Frame).Visible = false
+	if gui == nil or not gui.Enabled then
+		return
 	end
+	closing += 1
+	local token = closing;
+	(el("Confirm") :: Frame).Visible = false
+	Motion.to(el("Scrim") :: Frame, Theme.motion.close, { BackgroundTransparency = 1 })
+	Motion.close(el("Window") :: Frame, UDim2.fromScale(0.5, 0.5), function()
+		if token == closing then
+			gui.Enabled = false
+		end
+	end)
 end
 
 local function onState(data: any, result: any)
@@ -622,35 +648,18 @@ function ShopController.start()
 	on("ShopToast", function()
 		(el("ShopToast") :: TextButton).Visible = false
 	end)
-	local function turn(by: number)
-		yaw += by
-		local rig = (el("RigView") :: ViewportFrame):FindFirstChild("PreviewRig") :: Model?
-		if rig then
-			rig:PivotTo(CFrame.Angles(0, yaw, 0))
+	for _, d in gui:GetDescendants() do
+		if d:IsA("TextButton") and d.Name ~= "CardTemplate" and d.Name ~= "SkinCardTemplate" and d.Name ~= "ShopToast" then
+			local b = d :: TextButton
+			if b.BackgroundTransparency < 1 then
+				Motion.button(b, nil, function()
+					return hoverColors(b)
+				end)
+			else
+				Motion.button(b, nil, nil)
+			end
 		end
 	end
-	on("RotateLeft", function()
-		turn(-math.rad(45))
-	end)
-	on("RotateRight", function()
-		turn(math.rad(45))
-	end)
-	local preview = el("RigView") :: ViewportFrame
-	preview.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input: InputObject)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-			turn(input.Delta.X * 0.012)
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = false
-		end
-	end)
 	player:GetAttributeChangedSignal("InMatch"):Connect(function()
 		if player:GetAttribute("InMatch") == true and mode == "Shop" then
 			ShopController.close()

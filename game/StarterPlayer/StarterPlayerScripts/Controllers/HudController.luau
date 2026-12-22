@@ -22,6 +22,8 @@ local VariantData = require(Config:WaitForChild("VariantData"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Maid = require(Shared:WaitForChild("Util"):WaitForChild("Maid"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
+local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 
 local player = Players.LocalPlayer
 
@@ -37,19 +39,24 @@ local warningToken = 0
 local phaseStartedAt = 0
 local characterMaid = Maid.new()
 local health = { now = 0, max = 0 }
+local cooldownTotal: { [string]: number } = {} -- seconds each running cooldown started with
+local shownCredits: number? = nil
+local stopCount: () -> () = function() end
+local ultPulse: Tween? = nil
 
 local MAX_TOASTS = 4
-local FAST = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SLOT_KEYS = { "Q", "E", "R", "G" }
 
+local T = Theme.color
 local C = {
-	text = Color3.fromRGB(236, 234, 228),
-	muted = Color3.fromRGB(154, 156, 162),
-	dim = Color3.fromRGB(106, 108, 114),
-	faded = Color3.fromRGB(138, 140, 146),
-	bronze = Color3.fromRGB(196, 176, 124),
-	blueText = Color3.fromRGB(143, 176, 216),
-	redText = Color3.fromRGB(214, 120, 116),
+	text = T.cream,
+	muted = T.muted,
+	dim = T.muted,
+	faded = T.muted,
+	amber = T.amber,
+	ink = T.ink,
+	blueText = T.heroText,
+	redText = T.variantText,
 }
 
 local function find(name: string): any
@@ -98,13 +105,19 @@ local function showBanner(title: string, subtitle: string, color: Color3?, secon
 	local subLabel = find("BannerSub") :: TextLabel
 	titleLabel.Text = title
 	subLabel.Text = subtitle
-	titleLabel.TextColor3 = color or C.text
+	local rule = banner:FindFirstChild("Rule", true) :: Frame?
+	if rule then
+		rule.BackgroundColor3 = color or C.amber
+	end
 	local pop = banner:FindFirstChild("Pop", true) :: UIScale?
+	local panel = banner:FindFirstChild("Panel") :: Frame
 	banner.Visible = true
 	if pop then
-		pop.Scale = 0.85
-		TweenService:Create(pop, FAST, { Scale = 1 }):Play()
+		pop.Scale = 0.92
+		Motion.to(pop, Theme.motion.open, { Scale = 1 }, Enum.EasingStyle.Quint)
 	end
+	panel.Position = UDim2.fromOffset(0, -18)
+	Motion.to(panel, Theme.motion.open, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
 	task.delay(seconds, function()
 		if token == bannerToken then
 			banner.Visible = false
@@ -124,19 +137,24 @@ local function showToast(text: string, color: Color3?)
 	toast.Name = "Toast"
 	toast.Visible = true
 	toast.LayoutOrder = os.clock() * 1000 // 1
-	local label = toast:FindFirstChild("Text") :: TextLabel
+	local label = toast:FindFirstChild("Text", true) :: TextLabel
 	label.Text = text
-	local stripe = toast:FindFirstChild("Stripe") :: Frame?
+	local stripe = toast:FindFirstChild("Stripe", true) :: Frame?
 	if stripe then
-		stripe.BackgroundColor3 = color or C.bronze
+		stripe.BackgroundColor3 = color or C.amber
 	end
+	local plate = toast:FindFirstChild("Plate") :: Frame
+	plate.Position = UDim2.fromOffset(300, 0)
 	toast.Parent = list
 	activeToasts += 1
+	Motion.to(plate, Theme.motion.toastIn, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
 	task.delay(4, function()
-		toast.Visible = false
-		toast.Parent = nil
-		activeToasts -= 1
-		table.insert(toastPool, toast)
+		Motion.to(plate, Theme.motion.toastOut, { Position = UDim2.fromOffset(300, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, function()
+			toast.Visible = false
+			toast.Parent = nil
+			activeToasts -= 1
+			table.insert(toastPool, toast)
+		end)
 	end)
 end
 
@@ -170,11 +188,14 @@ local function playRoulette(reel: { string }, result: string, resultId: string?)
 			if token ~= rouletteToken then
 				return
 			end
-			nameLabel.Text = string.upper(name)
+			nameLabel.Text = name
+			nameLabel.Position = UDim2.fromOffset(32, 44)
+			Motion.to(nameLabel, 0.05, { Position = UDim2.fromOffset(32, 36) })
 			task.wait(0.06 + (i / #reel) ^ 3 * 0.35) -- slows down near the end
 		end
-		nameLabel.Text = string.upper(result)
+		nameLabel.Text = result
 		nameLabel.TextColor3 = C.redText
+		nameLabel.Position = UDim2.fromOffset(32, 36)
 		local def = resultId and (VariantData :: any)[resultId]
 		styleLabel.Text = if def then def.style else ""
 		task.wait(2.5)
@@ -204,7 +225,7 @@ end
 local function placeRole()
 	local nameLabel = find("CharName") :: TextLabel
 	local role = find("CharRole") :: TextLabel
-	role.Position = UDim2.fromOffset(nameLabel.TextBounds.X + ((role:GetAttribute("Gap") :: number?) or 10), 4)
+	role.Position = UDim2.fromOffset(nameLabel.TextBounds.X + ((role:GetAttribute("Gap") :: number?) or 10), 5)
 end
 
 local function refreshCharacter()
@@ -212,16 +233,16 @@ local function refreshCharacter()
 	local matchMode = team ~= nil
 	local nameLabel = find("CharName") :: TextLabel
 	local role = find("CharRole") :: TextLabel
-	nameLabel.Text = string.upper(if def then def.name else "")
+	nameLabel.Text = if def then def.name else ""
 	if team == "Hero" then
-		role.Text = "HERÓI"
-		role.TextColor3 = C.blueText
+		role.Text = "Herói"
+		role.BackgroundColor3 = T.hero
 	elseif team == "Variant" then
-		role.Text = `VARIANTE · {string.upper(def and def.style or "")}`
-		role.TextColor3 = C.redText
+		role.Text = if def and def.style then `Variante, {string.lower(def.style)}` else "Variante"
+		role.BackgroundColor3 = T.variant
 	else
-		role.Text = "TREINO LIVRE · USE OS BONECOS"
-		role.TextColor3 = C.muted
+		role.Text = "Treino livre"
+		role.BackgroundColor3 = T.well
 	end
 	task.defer(placeRole)
 
@@ -233,7 +254,7 @@ local function refreshCharacter()
 		local note = slot:FindFirstChild("Note") :: TextLabel?
 		if note then
 			note.Visible = not matchMode
-			nm.Position = UDim2.fromOffset(6, if matchMode then 50 else 36)
+			nm.Position = UDim2.fromOffset(10, if matchMode then 44 else 28)
 		end
 	end
 
@@ -263,9 +284,22 @@ end
 local function refreshHealth()
 	local fill = find("HealthFill") :: Frame
 	local label = find("HealthText") :: TextLabel
+	local ghost = find("HealthGhost") :: Frame
 	local frac = if health.max > 0 then math.clamp(health.now / health.max, 0, 1) else 0
+	local before = fill.Size.X.Scale
 	fill.Size = UDim2.fromScale(frac, 1)
 	label.Text = tostring(math.ceil(health.now))
+	if frac < before then
+		local token = os.clock()
+		ghost:SetAttribute("Token", token)
+		task.delay(Theme.motion.ghostDelay, function()
+			if ghost:GetAttribute("Token") == token then
+				Motion.to(ghost, Theme.motion.ghost, { Size = UDim2.fromScale(frac, 1) })
+			end
+		end)
+	else
+		ghost.Size = UDim2.fromScale(frac, 1)
+	end
 end
 
 local function bindCharacter(character: Model)
@@ -296,15 +330,21 @@ local function refreshSlots()
 	local t = now()
 	for i = 1, 3 do
 		local slot = find(`Slot{i}`) :: Frame
-		local readyAt = player:GetAttribute(`Cooldown_{SLOT_KEYS[i]}`)
+		local key = SLOT_KEYS[i]
+		local readyAt = player:GetAttribute(`Cooldown_{key}`)
 		local left = if type(readyAt) == "number" then readyAt - t else 0
 		local cooling = left > 0
+		if cooling and (cooldownTotal[key] == nil or left > cooldownTotal[key]) then
+			cooldownTotal[key] = left
+		elseif not cooling then
+			cooldownTotal[key] = nil
+		end
 		local shade = slot:FindFirstChild("Cooldown") :: Frame
-		shade.Size = UDim2.fromScale(1, if cooling then 0.58 else 0)
+		shade.Size = UDim2.fromScale(1, if cooling then math.clamp(left / (cooldownTotal[key] or left), 0, 1) else 0)
 		local cdText = slot:FindFirstChild("CooldownText") :: TextLabel
 		cdText.Visible = cooling
 		cdText.Text = if left >= 10 then tostring(math.ceil(left)) else string.format("%.1f", left)
-		local num = slot:FindFirstChild("Num") :: TextLabel
+		local num = slot:FindFirstChild("Num", true) :: TextLabel
 		num.TextColor3 = if cooling then C.dim else C.text
 		local nm = slot:FindFirstChild("AbilityName") :: TextLabel
 		nm.TextColor3 = if cooling then C.faded else C.text
@@ -313,8 +353,18 @@ local function refreshSlots()
 	local frac = if type(charge) == "number" then math.clamp(charge, 0, 1) else 0
 	local ult = find("Slot4") :: Frame
 	(ult:FindFirstChild("Cooldown") :: Frame).Size = UDim2.fromScale(1, frac)
-	local stroke = ult:FindFirstChild("Stroke") :: UIStroke
-	stroke.Transparency = if frac >= 1 then 0.05 else 0.45
+	-- the one idle loop on the HUD: the special's key badge breathes while it is ready
+	local keyBadge = ult:FindFirstChild("KeyBadge") :: Frame
+	local ready = frac >= 1
+	if ready and ultPulse == nil and not Motion.reduced() then
+		local scale = Motion.scaleOf(keyBadge)
+		ultPulse = TweenService:Create(scale, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.15 })
+		;(ultPulse :: Tween):Play()
+	elseif not ready and ultPulse then
+		(ultPulse :: Tween):Cancel()
+		ultPulse = nil
+		Motion.scaleOf(keyBadge).Scale = 1
+	end
 	local fill = find("ChargeFill") :: Frame
 	fill.Size = UDim2.fromScale(frac, 1)
 	local chargeText = find("ChargeText") :: TextLabel
@@ -333,21 +383,35 @@ end
 
 -- Lobby status / match top ---------------------------------------------------------------------
 
-local function teamValue(alive: any, total: any): string
-	return `{tonumber(alive) or 0} <font size="13" color="#9A9CA2">/ {tonumber(total) or 0}</font>`
-end
-
 local function refreshCounts()
-	local elHeroesValue = find("HeroesValue") :: TextLabel
-	elHeroesValue.Text = teamValue(state:GetAttribute("HeroesAlive"), state:GetAttribute("HeroesTotal"))
-	local elVariantsValue = find("VariantsValue") :: TextLabel
-	elVariantsValue.Text = teamValue(state:GetAttribute("VariantsAlive"), state:GetAttribute("VariantsTotal"))
+	for _, side in { "Heroes", "Variants" } do
+		local value = find(`{side}Value`) :: TextLabel
+		local alive = tonumber(state:GetAttribute(`{side}Alive`)) or 0
+		if value.Text ~= tostring(alive) then
+			value.Text = tostring(alive)
+			local scale = Motion.scaleOf(value)
+			scale.Scale = 1.3
+			Motion.to(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Quint)
+		end
+		local total = find(`{side}Total`) :: TextLabel
+		total.Text = `de {tonumber(state:GetAttribute(`{side}Total`)) or 0}`
+	end
 end
 
 local function refreshCredits()
 	local credits = player:GetAttribute("Credits")
 	local elCreditsValue = find("CreditsValue") :: TextLabel
-	elCreditsValue.Text = if type(credits) == "number" then Format.number(credits) else "..."
+	if type(credits) ~= "number" then
+		elCreditsValue.Text = "..."
+		return
+	end
+	stopCount()
+	local from = shownCredits or credits
+	shownCredits = credits
+	-- the number rolls to its new value (the server already decided it)
+	stopCount = Motion.count(from, credits, Theme.motion.count, function(v: number)
+		elCreditsValue.Text = Format.number(math.round(v))
+	end)
 end
 
 local function refreshStatus()
@@ -355,7 +419,6 @@ local function refreshStatus()
 	local statusText = (state:GetAttribute("StatusText") :: string?) or ""
 	local endsAt = state:GetAttribute("PhaseEndsAt")
 	local t = now()
-	local kicker = find("StatusKicker") :: TextLabel
 	local hint = find("StatusHint") :: TextLabel
 	local label = find("StatusLabel") :: TextLabel
 	local count = find("StatusCount") :: TextLabel
@@ -366,31 +429,33 @@ local function refreshStatus()
 	if type(endsAt) == "number" and endsAt > phaseStartedAt then
 		progress = math.clamp((t - phaseStartedAt) / (endsAt - phaseStartedAt), 0, 1)
 	end
-	hint.Text = `Mínimo {MatchConfig.MinPlayers} jogadores`
+	hint.Text = `A partida sai com {MatchConfig.MinPlayers} jogadores`
 	if phase == "Draft" then
-		kicker.Text = "SORTEIO"
-		label.Text = statusText
+		label.Text = "Embarque: o trem está na plataforma"
+		hint.Text = statusText
 		count.Text = clock
 		fill.Size = UDim2.fromScale(progress, 1)
 	elseif phase == "Match" then
-		kicker.Text = "PARTIDA EM ANDAMENTO"
-		label.Text = `Heróis {state:GetAttribute("HeroesAlive") or 0} · Variantes {state:GetAttribute("VariantsAlive") or 0}`
+		label.Text = "Partida na cidade"
+		hint.Text = `{state:GetAttribute("HeroesAlive") or 0} heróis contra {state:GetAttribute("VariantsAlive") or 0} variantes`
 		count.Text = clock
 		fill.Size = UDim2.fromScale(progress, 1)
 	elseif phase == "Result" then
-		kicker.Text = "RESULTADO"
 		label.Text = statusText
+		hint.Text = "O trem volta em instantes"
 		count.Text = clock
 		fill.Size = UDim2.fromScale(progress, 1)
 	else
-		kicker.Text = "LOBBY"
-		-- "Aguardando jogadores (1/2)" -> label + "1 / 2" and a bar of players
+		-- "Esperando mais gente (1/2)" -> label + "1/2" and a bar of players
 		local a, b = string.match(statusText, "%((%d+)/(%d+)%)")
 		local plain = string.gsub(statusText, "%s*%(%d+/%d+%)", "")
-		label.Text = if plain ~= "" then plain else "Próxima partida em breve"
+		label.Text = if plain ~= "" then plain else "Próximo trem em instantes"
 		if a and b then
 			count.Text = `{a} / {b}`
-			fill.Size = UDim2.fromScale(math.clamp(tonumber(a) :: number / math.max(1, tonumber(b) :: number), 0, 1), 1)
+			local goal = UDim2.fromScale(math.clamp(tonumber(a) :: number / math.max(1, tonumber(b) :: number), 0, 1), 1)
+			if fill.Size ~= goal then
+				Motion.to(fill, 0.3, { Size = goal })
+			end
 		else
 			count.Text = clock
 			fill.Size = UDim2.fromScale(progress, 1)
@@ -406,7 +471,7 @@ local function refreshClock()
 	if type(endsAt) == "number" and endsAt > 0 then
 		local left = endsAt - t
 		timer.Text = Format.clock(left)
-		timer.TextColor3 = if phase == "Match" and left <= 60 then C.redText else C.text
+		timer.TextColor3 = if phase == "Match" and left <= 60 then C.redText else C.amber
 	else
 		timer.Text = "--:--"
 	end
@@ -426,7 +491,7 @@ local function refreshPhase()
 	local phase = state:GetAttribute("Phase")
 	local name = if type(phase) == "string" then (MatchConfig.PhaseNames :: any)[phase] else nil
 	local elPhaseLabel = find("PhaseLabel") :: TextLabel
-	elPhaseLabel.Text = string.upper(name or "Partida")
+	elPhaseLabel.Text = name or "Partida"
 	if phase ~= "Result" then
 		local elResultPanel = find("ResultPanel") :: Frame
 		elResultPanel.Visible = false
@@ -458,15 +523,15 @@ end
 local function showResult(payload: any)
 	local winner = payload.winner
 	local reason = payload.reason
-	local title = if winner == "Hero" then "HERÓIS VENCERAM" elseif winner == "Variant" then "VARIANTES VENCERAM" else "FIM DE PARTIDA"
+	local title = if winner == "Hero" then "Heróis venceram" elseif winner == "Variant" then "Variantes venceram" else "Fim de partida"
 	local reasonText = if reason == "AllVariantsDown"
 		then "Todas as variantes foram derrotadas."
 		elseif reason == "AllHeroesOut" then "Os heróis ficaram sem vidas."
 		elseif reason == "TimeUp" then "O tempo acabou com variantes de pé."
 		else "A partida foi encerrada."
-	local color = if winner == "Hero" then C.blueText elseif winner == "Variant" then C.redText else C.text
+	local color = C.text
 	local rule = find("ResultRule") :: Frame
-	rule.BackgroundColor3 = if winner then (MatchConfig.TeamColors :: any)[winner] else C.bronze
+	rule.BackgroundColor3 = if winner == "Hero" then T.hero elseif winner == "Variant" then T.variant else T.amber
 	local elResultTitle = find("ResultTitle") :: TextLabel
 	elResultTitle.Text = title
 	elResultTitle.TextColor3 = color
@@ -495,11 +560,26 @@ local function showResult(payload: any)
 				row.Name = `Row{i}`
 				row.LayoutOrder = i
 				row.Visible = true;
-				(row:FindFirstChild("Team") :: Frame).BackgroundColor3 = (MatchConfig.TeamColors :: any)[r.team] or C.bronze;
+				(row:FindFirstChild("Team") :: Frame).BackgroundColor3 = if r.team == "Variant" then T.variant else T.hero;
 				(row:FindFirstChild("RowName") :: TextLabel).Text = tostring(r.name or "");
-				(row:FindFirstChild("RowChar") :: TextLabel).Text = tostring(r.character or "") .. (if r.left then " · saiu" else "");
+				(row:FindFirstChild("RowChar") :: TextLabel).Text = tostring(r.character or "") .. (if r.left then " (saiu)" else "");
 				(row:FindFirstChild("RowEarned") :: TextLabel).Text = `+{Format.number(tonumber(r.earned) or 0)}`
 				row.Parent = rows
+				-- rows arrive one after another, after the title
+				row.BackgroundTransparency = 1
+				for _, d in row:GetDescendants() do
+					if d:IsA("TextLabel") then
+						d.TextTransparency = 1
+					end
+				end
+				task.delay(0.25 + i * 0.05, function()
+					Motion.to(row, 0.18, { BackgroundTransparency = 0 })
+					for _, d in row:GetDescendants() do
+						if d:IsA("TextLabel") then
+							Motion.to(d, 0.18, { TextTransparency = 0 })
+						end
+					end
+				end)
 			end
 		end
 	end
@@ -507,6 +587,13 @@ local function showResult(payload: any)
 	elResultEarned.Text = if played then `Você ganhou +{Format.number(earned)} créditos` else "Você assistiu desta vez."
 	local elResultPanel = find("ResultPanel") :: Frame
 	elResultPanel.Visible = true
+	local resultPlate = elResultPanel:FindFirstChild("Panel") :: Frame
+	resultPlate.Position = UDim2.fromOffset(0, 20)
+	Motion.to(resultPlate, 0.3, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
+	local lastTeam = find("LastMatch"):FindFirstChild("Team", true) :: Frame?
+	if lastTeam then
+		lastTeam.BackgroundColor3 = if winner == "Variant" then T.variant else T.hero
+	end
 
 	local elLastMatchText = find("LastMatchText") :: TextLabel
 	elLastMatchText.Text = if winner == "Hero" then "Heróis venceram" elseif winner == "Variant" then "Variantes venceram" else "Sem vencedor"
@@ -526,19 +613,19 @@ local function onMatchEvent(kind: string, payload: any)
 		if phase == "Match" then
 			local team = player:GetAttribute("Team")
 			if team == "Variant" then
-				showBanner("DESTRUA A CIDADE", "Sobreviva até o tempo acabar.", C.redText, 3)
+				showBanner("Destrua a cidade", "Resista até o fim do tempo.", T.variant, 3)
 			elseif team == "Hero" then
-				showBanner("PROTEJA A CIDADE", "Elimine todas as variantes.", C.blueText, 3)
+				showBanner("Proteja a cidade", "Derrube todas as variantes antes do fim do tempo.", T.hero, 3)
 			else
-				showBanner("PARTIDA COMEÇOU", "Acompanhe pelo telão do lobby.", nil, 3)
+				showBanner("Partida em andamento", "Acompanhe pelo telão do saguão.", nil, 3)
 			end
 		end
 	elseif kind == "Draft" then
 		local team = player:GetAttribute("Team")
 		if team == "Hero" then
-			showBanner("VOCÊ É HERÓI", `Com {player:GetAttribute("CharacterName") or "seu herói"}. Vá para o trem.`, C.blueText, 4)
+			showBanner(`Herói: {player:GetAttribute("CharacterName") or "sorteado"}`, "Embarque no trem.", T.hero, 4)
 		elseif team ~= "Variant" then
-			showBanner("SORTEIO", "Você assiste desta vez.", nil, 3)
+			showBanner("Partida completa", "Você assiste a esta rodada.", nil, 3)
 		end
 	elseif kind == "Roulette" then
 		if type(payload.reel) == "table" and type(payload.result) == "string" then
@@ -556,7 +643,7 @@ local function onNotify(kind: string, text: string)
 	if kind == "Warning" then
 		showWarning(text)
 	elseif kind == "Elimination" then
-		showToast(text, MatchConfig.TeamColors.Variant)
+		showToast(text, T.variant)
 	else
 		showToast(text, nil)
 	end
@@ -584,6 +671,12 @@ function HudController.start()
 		local elWarning = find("Warning") :: Frame
 		elWarning.Visible = false
 	end)
+	for _, name in { "ShopButton", "InventoryButton", "SettingsButton" } do
+		local b = find(name) :: TextButton
+		b.BackgroundTransparency = 0
+		Motion.button(b, nil, { idle = T.enamel, hover = T.enamelHi })
+	end
+	Motion.button(find("WarningClose") :: TextButton, nil, { idle = T.well, hover = T.enamelHi })
 	local elShopButton = find("ShopButton") :: TextButton
 	elShopButton.Activated:Connect(function()
 		openMenu("ShopController", "Shop")

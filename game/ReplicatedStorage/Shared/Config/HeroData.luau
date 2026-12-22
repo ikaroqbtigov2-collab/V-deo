@@ -15,7 +15,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 0,
 		health = 650,
 		order = 1,
-		description = "Recém-chegado à cidade, voa rápido e não desiste nunca.",
+		description = "Voa rápido e entra soqueando. Bom para aprender: tem guarda e aguenta bem.",
 		abilities = {
 			Q = { id = "RookieForwardPunch", name = "Soco avante", kind = "dash" },
 			E = { id = "RookieQuickRise", name = "Subida rápida", kind = "dash" },
@@ -31,7 +31,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 0,
 		health = 600,
 		order = 2,
-		description = "A pessoa mais rápida do bairro. Corre pelas paredes atrás de quem voa.",
+		description = "Não voa, mas corre e dá rasteira. Pega quem foge pelo chão.",
 		abilities = {
 			Q = { id = "DashSprint", name = "Corrida", kind = "dash" },
 			E = { id = "DashSlide", name = "Rasteira", kind = "dash" },
@@ -47,7 +47,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 1500,
 		health = 580,
 		order = 3,
-		description = "Domina o vento entre os prédios e ataca de cima.",
+		description = "Mergulha de cima e empurra com rajadas de vento. Frágil se for pego.",
 		abilities = {
 			Q = { id = "SkylarkDive", name = "Mergulho", kind = "dash" },
 			E = { id = "SkylarkWindGust", name = "Rajada de vento", kind = "projectile" },
@@ -63,7 +63,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 2000,
 		health = 620,
 		order = 4,
-		description = "Atravessa a cidade pendurado em cabos de aço.",
+		description = "Prende o cabo nos prédios para se mover e puxa a variante para perto.",
 		abilities = {
 			Q = { id = "HookGrapple", name = "Gancho", kind = "projectile" },
 			E = { id = "HookYank", name = "Puxar inimigo", kind = "pull" },
@@ -79,7 +79,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 3500,
 		health = 850,
 		order = 5,
-		description = "Escudo vivo do time. Segura a variante enquanto os outros batem.",
+		description = "Segura o dano com escudo e chama a variante para cima dele.",
 		abilities = {
 			Q = { id = "BastionShield", name = "Escudo", kind = "shield" },
 			E = { id = "BastionShove", name = "Empurrão", kind = "area" },
@@ -95,7 +95,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 4500,
 		health = 600,
 		order = 6,
-		description = "Carrega a energia da rede elétrica da cidade.",
+		description = "Dispara raios de longe e salta curto pelo ar. Bate em área no especial.",
 		abilities = {
 			Q = { id = "VoltBolt", name = "Raio", kind = "projectile" },
 			E = { id = "VoltBlink", name = "Teleporte curto", kind = "dash" },
@@ -111,7 +111,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 5000,
 		health = 600,
 		order = 7,
-		description = "Socorrista voadora. Mantém o time de pé.",
+		description = "Cura os aliados e põe barreira. Quase não bate.",
 		abilities = {
 			Q = { id = "MedicHeal", name = "Cura em alvo", kind = "status" },
 			E = { id = "MedicBarrier", name = "Barreira", kind = "shield" },
@@ -127,7 +127,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		price = 7500,
 		health = 900,
 		order = 8,
-		description = "Força bruta a favor da cidade. Ergue o que estiver na frente.",
+		description = "Lento, mas arremessa o que achar e abre o chão com o pisão.",
 		abilities = {
 			Q = { id = "TitanLeap", name = "Salto enorme", kind = "dash" },
 			E = { id = "TitanLift", name = "Erguer objeto", kind = "projectile" },

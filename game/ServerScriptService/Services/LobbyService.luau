@@ -92,7 +92,7 @@ function LobbyService.start()
 	assert(boardGui and scoreGui, "Lobby board or scoreboard missing")
 	local state = ReplicatedStorage:WaitForChild("MatchState")
 	LobbyService.clearPodiums()
-	LobbyService.setScoreboard("PLACAR", { "Nenhuma partida ainda.", "Aguardando a primeira partida." })
+	LobbyService.setScoreboard("Placar", { "Nenhuma partida ainda.", "O primeiro trem sai quando chegar gente." })
 	task.spawn(function()
 		while true do
 			refreshBoard(state)

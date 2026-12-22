@@ -19,23 +19,39 @@ NewsRules.At = {
 	Cemiterio = "no Cemitério",
 } :: { [string]: string }
 
+-- Region id -> the short place name that opens a notice ("Centro: ...").
+NewsRules.Place = {
+	Praca = "Praça da Prefeitura",
+	Centro = "Centro",
+	Comercial = "Zona comercial",
+	Hoteis = "Avenida dos hotéis",
+	Hospital = "Hospital",
+	Escola = "Escola",
+	Parque = "Parque do Lago",
+	Casas = "Bairro Residencial",
+	Industrial = "Zona industrial",
+	Porto = "Porto",
+	Cemiterio = "Cemitério",
+} :: { [string]: string }
+
 -- Priority decides which queued item goes out first.
 NewsRules.Priority = { Danger = 5, Reveal = 4, Fight = 3, Destruction = 2, Rescue = 1 } :: { [string]: number }
 
+-- A service notice: "<place>: <what is happening>." Short, no shouting, no exclamation marks.
 function NewsRules.message(kind: string, region: string, detail: string?): string
-	local at = NewsRules.At[region] or "na cidade"
+	local place = NewsRules.Place[region] or "Cidade"
 	if kind == "Destruction" then
-		return `URGENTE: variante atacando {detail or "um prédio"} {at}!`
+		return `{place}: variante destruindo {detail or "um prédio"}.`
 	elseif kind == "Fight" then
-		return `URGENTE: luta entre heróis e variantes {at}!`
+		return `{place}: heróis e variantes em luta.`
 	elseif kind == "Danger" then
-		return `URGENTE: civil em perigo {at}! Heróis, ajudem!`
+		return `{place}: civil preso, precisa de resgate.`
 	elseif kind == "Reveal" then
-		return `ALERTA: uma variante foi vista {at}.`
+		return `{place}: variante avistada.`
 	elseif kind == "Rescue" then
-		return `{detail or "Um herói"} salvou um civil {at}!`
+		return `{place}: {detail or "um herói"} tirou um civil do perigo.`
 	end
-	return `Notícia {at}.`
+	return `{place}: movimento estranho.`
 end
 
 export type Item = { kind: string, region: string, text: string, at: number }

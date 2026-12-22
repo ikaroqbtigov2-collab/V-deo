@@ -9,7 +9,10 @@ STATUS
   buildings you can cross, lobby moved off the map, sober HUD, MinPlayers 2. Waiting for "próximo". Runtime behaviour (traffic motion, pedestrians, debris, news) needs the user's
   manual test: Play is forbidden here.
   Lobby train + boarding shot + new UI (lobby/match HUD, Loja/Inventário, Ajustes, result, transition):
-  built and checked in edit mode (69/69 tests). Slice 3 not started.
+  built and checked in edit mode. Slice 3 not started.
+  UI redesign (after "design meio slop" and "ficou infantil"): station enamel signs, no
+  Builder Sans; Theme + Motion modules; still, whole 3D figures in the shop; copy without shouting
+  (no URGENTE/ALERTA, no all-caps labels). 70/70 tests. Critique: docs/critica_16_anos.md.
 
 HARD RULES
   - Never start Play/Run (no play tool, no ui_action test/play/run, no run_luau server/client, no send_input).
@@ -36,11 +39,17 @@ STRUCTURE
   StarterPlayerScripts.ClientMain             entry: Hud -> Spectate -> CityHud -> Night -> Traffic ->
                                               Pedestrian -> Debris controllers -> ClientReady
   StarterGui.HUD + StarterGui.Transition      built by builders/hud.luau (1280x720 offsets, UIScale "Fit"
-                                              per group, Oswald/Montserrat); groups LobbyStatus, MatchTop,
+                                              per group); groups LobbyStatus, MatchTop,
                                               NewsBanner, CreditsPanel, Nav (LOJA/INVENTÁRIO/AJUSTES), Character
                                               (name, health, lives, charge, Slot1..4), Controls, LastMatch,
                                               Minimap, Toasts, Banner, Roulette, ResultPanel, Warning, Respawn,
-                                              Spectate. Transition = boarding black + "PARTIDA" card.
+                                              Spectate. Transition = boarding black + "Partida" card.
+  ReplicatedStorage.Shared.Ui.Theme           UI tokens: enamel / lip / well / cream / muted / brass ("amber")
+                                              / hero / variant; Roboto Condensed; radius 2; lip gradient.
+                                              Both UI builders require it (clone), so it restyles everything.
+  ReplicatedStorage.Shared.Ui.Motion          tweens with reduced-motion support: to, button (press/hover),
+                                              open/close windows, count (number roll). One idle loop only:
+                                              the special's key badge while charged.
   StarterGui.Shop + StarterGui.Settings       built by builders/menus.luau: one window for Loja and
                                               Inventário (list / details / skins views, RigView 3D preview,
                                               confirm, toast) and the AJUSTES window (Row_<settingKey>).
@@ -158,7 +167,11 @@ RUSTUDIO NOTES
   - save_place only writes under /sdcard/Download.
   - Screenshots are tiny (viewport 249x163). StarterGui is not drawn in edit screenshots: HUD is previewed by
     projecting a clone on a temporary SurfaceGui panel (SizingMode PixelsPerStud; FixedSize did not draw),
-    shot in 4 quadrants and stitched. ViewportFrames do not show in that preview.
+    shot in 4 quadrants and stitched (scratchpad hud/shotN.sh does N x N tiles). ViewportFrames do not
+    show in that preview: RigPreview is checked by building the rig in the world with the same camera fit.
+  - Model:PivotTo pivots about the PrimaryPart here (WorldPivot is ignored): place parts with final CFrames.
+  - Builder Sans turns "1/2" into a fraction glyph; Titillium Web and Sarpanch render badly. Roboto
+    Condensed renders well in every weight tried.
   - Train animation is checked in edit mode by posing the cars with TrainTimeline values, then posing back
     to rest (dx 0, doors 0) before saving.
   - Probed OK: GetServerTimeNow, Random, HttpService GUID/JSON, DataStoreService:GetDataStore (edit),

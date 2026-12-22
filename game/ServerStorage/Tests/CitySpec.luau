@@ -119,10 +119,12 @@ return function(t: any)
 
 	t.test("notícia nomeia a região, não o lugar exato", function()
 		local text = NewsRules.message("Destruction", "Centro", "um prédio comercial")
-		t.eq(text, "URGENTE: variante atacando um prédio comercial no Centro!", "texto")
-		t.ok(string.find(NewsRules.message("Reveal", "Porto"), "no Porto", 1, true), "revelação")
+		t.eq(text, "Centro: variante destruindo um prédio comercial.", "texto")
+		t.eq(NewsRules.message("Reveal", "Porto"), "Porto: variante avistada.", "revelação")
 		for id in CityLayout.Regions do
 			t.ok(NewsRules.At[id], `região sem nome na notícia: {id}`)
+			t.ok(NewsRules.Place[id], `região sem nome curto: {id}`)
+			t.ok(not string.find(NewsRules.message("Danger", id), "!", 1, true), "notícia sem grito")
 		end
 	end)
 

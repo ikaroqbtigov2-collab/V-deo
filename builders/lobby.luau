@@ -404,7 +404,7 @@ local function buildFixtures(): number
 		local timer = textLabel(bg, "Timer", "--:--", UDim2.fromScale(0.56, 0.25), UDim2.fromScale(0.4, 0.26), C.amber, 220, true)
 		timer.TextXAlignment = Enum.TextXAlignment.Right
 		timer.Font = Enum.Font.Code
-		textLabel(bg, "Status", "Aguardando jogadores", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.6, 0.1), rgb(170, 168, 160), 70, false).TextXAlignment = Enum.TextXAlignment.Left
+		textLabel(bg, "Status", "Esperando mais gente", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.6, 0.1), rgb(170, 168, 160), 70, false).TextXAlignment = Enum.TextXAlignment.Left
 		local newsBar = Instance.new("Frame")
 		newsBar.Name = "NewsBar"
 		newsBar.Position = UDim2.fromScale(0, 0.72)
@@ -413,7 +413,7 @@ local function buildFixtures(): number
 		newsBar.BorderSizePixel = 0
 		newsBar.Parent = bg
 		textLabel(newsBar, "NewsTag", "AVISO", UDim2.fromScale(0.04, 0.15), UDim2.fromScale(0.12, 0.7), C.amber, 64, true).TextXAlignment = Enum.TextXAlignment.Left
-		textLabel(newsBar, "News", "Aguardando a próxima partida.", UDim2.fromScale(0.17, 0.15), UDim2.fromScale(0.79, 0.7), C.white, 64, false).TextXAlignment = Enum.TextXAlignment.Left
+		textLabel(newsBar, "News", "Próximo trem em instantes.", UDim2.fromScale(0.17, 0.15), UDim2.fromScale(0.79, 0.7), C.white, 64, false).TextXAlignment = Enum.TextXAlignment.Left
 	end
 
 	-- Team banners hanging beside the board.
@@ -526,7 +526,7 @@ local function buildFixtures(): number
 		bg.BackgroundColor3 = rgb(14, 16, 18)
 		bg.BorderSizePixel = 0
 		bg.Parent = g
-		textLabel(bg, "Title", "PLACAR", UDim2.fromScale(0.05, 0.05), UDim2.fromScale(0.9, 0.15), C.amber, 80, true).TextXAlignment = Enum.TextXAlignment.Left
+		textLabel(bg, "Title", "Placar", UDim2.fromScale(0.05, 0.05), UDim2.fromScale(0.9, 0.15), C.amber, 80, true).TextXAlignment = Enum.TextXAlignment.Left
 		local lines = textLabel(bg, "Lines", "", UDim2.fromScale(0.05, 0.27), UDim2.fromScale(0.9, 0.68), C.white, 36, false)
 		lines.TextXAlignment = Enum.TextXAlignment.Left
 		lines.TextYAlignment = Enum.TextYAlignment.Top

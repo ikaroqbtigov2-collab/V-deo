@@ -14,7 +14,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 1000,
 		style = "Equilibrado",
 		order = 1,
-		description = "Quer a cidade de joelhos. Bom em tudo.",
+		description = "Voa, agarra e arremessa. Sem ponto fraco claro e sem ponto forte também.",
 		abilities = {
 			Q = { id = "TyrantFlyingCharge", name = "Investida voadora", kind = "dash" },
 			E = { id = "TyrantGrabThrow", name = "Agarrar e arremessar", kind = "pull" },
@@ -29,7 +29,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 1150,
 		style = "Lento e pesado",
 		order = 2,
-		description = "Cada soco derruba uma parede.",
+		description = "Muita vida, anda devagar. Joga carros e derruba prédios inteiros.",
 		abilities = {
 			Q = { id = "ButcherChargedPunch", name = "Soco carregado", kind = "dash" },
 			E = { id = "ButcherCarThrow", name = "Arremessar carro", kind = "projectile" },
@@ -44,7 +44,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 800,
 		style = "Muito rápido",
 		order = 3,
-		description = "Some e aparece do outro lado da cidade.",
+		description = "O mais rápido da cidade. Bate em sequência e foge antes da resposta.",
 		abilities = {
 			Q = { id = "CometStrafe", name = "Rasante", kind = "dash" },
 			E = { id = "CometBarrage", name = "Golpes em sequência", kind = "area" },
@@ -59,7 +59,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 900,
 		style = "Controle",
 		order = 4,
-		description = "Apaga a luz e puxa quem estiver perto.",
+		description = "Deixa os heróis lentos e puxa quem chega perto. O especial apaga a tela deles.",
 		abilities = {
 			Q = { id = "EclipseDarkPulse", name = "Pulso sombrio", kind = "projectile" },
 			E = { id = "EclipsePull", name = "Puxão", kind = "pull" },
@@ -74,7 +74,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 900,
 		style = "Área",
 		order = 5,
-		description = "Deixa a rua quente por onde passa.",
+		description = "Atira raio pelos olhos e deixa um rastro que queima quem pisa.",
 		abilities = {
 			Q = { id = "EmberEyeBeam", name = "Raio dos olhos", kind = "projectile" },
 			E = { id = "EmberBurst", name = "Explosão curta", kind = "area" },
@@ -89,7 +89,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 1100,
 		style = "Defesa",
 		order = 6,
-		description = "Prende heróis em correntes e muralhas.",
+		description = "Puxa com corrente e levanta muralha no caminho. Devolve quem ataca de frente.",
 		abilities = {
 			Q = { id = "WardenChain", name = "Corrente", kind = "pull" },
 			E = { id = "WardenWall", name = "Muralha", kind = "shield" },
@@ -104,7 +104,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 850,
 		style = "Som",
 		order = 7,
-		description = "Um grito dele estoura todas as vidraças da rua.",
+		description = "Grita em cone e estoura vidros. Bom para destruir rápido.",
 		abilities = {
 			Q = { id = "HowlConeScream", name = "Grito em cone", kind = "area" },
 			E = { id = "HowlEcho", name = "Eco", kind = "projectile" },
@@ -119,7 +119,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 850,
 		style = "Engano",
 		order = 8,
-		description = "Nunca se sabe qual é o verdadeiro.",
+		description = "Cria cópias falsas e troca de lugar com elas. Confunde o time inteiro.",
 		abilities = {
 			Q = { id = "MirrorFakeCopy", name = "Cópia falsa", kind = "status" },
 			E = { id = "MirrorSwap", name = "Troca de lugar", kind = "dash" },

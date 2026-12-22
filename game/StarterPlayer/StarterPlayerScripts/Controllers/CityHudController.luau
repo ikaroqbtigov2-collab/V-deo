@@ -1,5 +1,5 @@
 --!strict
--- City part of the HUD: the news banner ("URGENTE: ..."), the minimap with the 11 regions
+-- City part of the HUD: the news notice ("Centro: ..."), the minimap with the 11 regions
 -- (tap to enlarge; the alerted region blinks) and hero-only rescue prompts.
 -- News comes from CityState attributes set by the server's NewsService. Variants do not get the
 -- banner (the news is for heroes and spectators), but everyone sees the minimap.
@@ -52,10 +52,12 @@ local function showNews()
 	local label = find("NewsText") :: TextLabel
 	local kicker = find("NewsKicker") :: TextLabel
 	local kind = state:GetAttribute("NewsKind")
-	-- "URGENTE: x" -> kicker "URGENTE", text "x"
-	local head, rest = string.match(text, "^(%u+): (.+)$")
-	kicker.Text = head or (if kind == "Rescue" then "AGORA" else "NOTÍCIA")
-	label.Text = rest or text
+	-- "Centro: x" -> kicker "Centro" (the place), text "x"; the edge says whose news it is
+	local head, rest = string.match(text, "^([^:]+): (.+)$")
+	kicker.Text = head or "Cidade"
+	label.Text = if rest then (string.upper(string.sub(rest, 1, 1)) .. string.sub(rest, 2)) else text
+	local edge = find("NewsKickerBox") :: Frame
+	edge.BackgroundColor3 = if kind == "Rescue" then Color3.fromRGB(52, 104, 170) else Color3.fromRGB(172, 44, 48)
 	banner.Visible = true
 	banner.Position = UDim2.new(0.5, 0, 0, 62)
 	TweenService:Create(banner, FAST, { Position = UDim2.new(0.5, 0, 0, 76) }):Play()

@@ -1,5 +1,5 @@
 --!strict
--- The AJUSTES window (StarterGui.Settings, built by builders/menus.luau).
+-- The Ajustes window (StarterGui.Settings, built by builders/menus.luau).
 -- Starts from the profile's settings (MatchEvent "Profile"), changes them locally and asks the
 -- server to save each one (SetSetting; ProfileService validates the key, type and range).
 -- Other client code reads values with SettingsController.get(key) and .changed.
@@ -9,7 +9,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserGameSettings = nil :: any
 local Workspace = game:GetService("Workspace")
 
-local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Util"):WaitForChild("Net"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
+local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 
 local player = Players.LocalPlayer
 
@@ -32,7 +35,7 @@ local STEPS: { [string]: { min: number, max: number, step: number, show: (number
 	sensitivity = { min = 0.2, max = 3, step = 0.1, show = function(v) return string.format("%.1fx", v) end },
 }
 local QUALITY = { "Auto", "Low", "High" }
-local QUALITY_NAME = { Auto = "AUTOMÁTICA", Low = "BAIXA", High = "ALTA" }
+local QUALITY_NAME = { Auto = "Automático", Low = "Leve", High = "Bonito" }
 
 local gui: ScreenGui
 local changedEvent = Instance.new("BindableEvent")
@@ -54,9 +57,9 @@ local function render()
 		(row:FindFirstChild("Value") :: TextLabel).Text = spec.show(values[key])
 	end
 	local q = (sel("Row_quality") :: Frame):FindFirstChild("Toggle") :: TextButton;
-	(q:FindFirstChild("Label") :: TextLabel).Text = QUALITY_NAME[values.quality] or "AUTOMÁTICA"
+	(q:FindFirstChild("Label") :: TextLabel).Text = QUALITY_NAME[values.quality] or "Automático"
 	local f = (sel("Row_reduceFlashes") :: Frame):FindFirstChild("Toggle") :: TextButton;
-	(f:FindFirstChild("Label") :: TextLabel).Text = if values.reduceFlashes then "LIGADO" else "DESLIGADO"
+	(f:FindFirstChild("Label") :: TextLabel).Text = if values.reduceFlashes then "Ligado" else "Desligado"
 end
 
 local function set(key: string, value: any)
@@ -88,15 +91,27 @@ function SettingsController.open()
 	if gui == nil then
 		return
 	end
+	local wasOpen = gui.Enabled
 	gui.Enabled = true
 	fit()
 	render()
+	if not wasOpen then
+		Motion.open(sel("SettingsWindow") :: Frame, UDim2.fromScale(0.5, 0.5))
+	end
 end
 
+local closing = 0
 function SettingsController.close()
-	if gui then
-		gui.Enabled = false
+	if gui == nil or not gui.Enabled then
+		return
 	end
+	closing += 1
+	local token = closing
+	Motion.close(sel("SettingsWindow") :: Frame, UDim2.fromScale(0.5, 0.5), function()
+		if token == closing then
+			gui.Enabled = false
+		end
+	end)
 end
 
 function SettingsController.start()
@@ -106,6 +121,13 @@ function SettingsController.start()
 		UserGameSettings = (UserSettings() :: any):GetService("UserGameSettings")
 	end)
 	;(sel("SettingsClose") :: TextButton).Activated:Connect(SettingsController.close)
+	for _, d in gui:GetDescendants() do
+		if d:IsA("TextButton") then
+			local kind = d:GetAttribute("Kind")
+			local idle = if kind == "plain" then Theme.color.enamel else Theme.color.well
+			Motion.button(d, nil, { idle = idle, hover = Theme.color.enamelHi })
+		end
+	end
 	for key, spec in STEPS do
 		local row = sel(`Row_{key}`) :: Frame
 		local function step(dir: number)

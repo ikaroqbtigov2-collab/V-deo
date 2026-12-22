@@ -66,4 +66,39 @@ return function(t: any)
 		t.eq(#snap.ownedHeroes, 2, "heróis em lista")
 		t.eq(snap.equippedSkins.Rookie, "RookieNightShift", "skin equipada")
 	end)
+
+	t.test("prévia 3D: boneco inteiro no quadro e parado", function()
+		local RigPreview = t.fresh(ReplicatedStorage.Shared.Lobby.RigPreview)
+		local palette = HeroData.Rookie.palette
+		local rig = RigPreview.build(palette, CFrame.Angles(0, RigPreview.YAW, 0))
+		local cf, size = rig:GetBoundingBox()
+		t.ok(size.Y > 5, "altura do boneco")
+		local aspect = 374 / 240
+		local cam = RigPreview.fit(cf.Position, size, aspect, RigPreview.FOV)
+		local tanV = math.tan(math.rad(RigPreview.FOV) / 2)
+		local inside = true
+		for _, p in rig:GetChildren() do
+			if p:IsA("BasePart") then
+				for _, sx in { -1, 1 } do
+					for _, sy in { -1, 1 } do
+						for _, sz in { -1, 1 } do
+							local corner = p.CFrame * Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, sz * p.Size.Z / 2)
+							local v = cam:PointToObjectSpace(corner)
+							local depth = -v.Z
+							if depth <= 0 or math.abs(v.Y) > depth * tanV or math.abs(v.X) > depth * tanV * aspect then
+								inside = false
+							end
+						end
+					end
+				end
+			end
+		end
+		t.ok(inside, "todas as peças dentro do quadro")
+		local legs = rig:FindFirstChild("LegL") :: BasePart
+		t.ok(legs.Position.Y > 0 and legs.Position.Y < 2, "pernas no chão (o modelo não gira em volta do tronco)")
+		rig:Destroy()
+		local src = ReplicatedStorage.Shared.Lobby.RigPreview :: ModuleScript
+		t.ok(not string.find(src.Source, ":PivotTo(", 1, true), "sem PivotTo na prévia")
+	end)
+
 end

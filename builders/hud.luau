@@ -1,36 +1,23 @@
 --!strict
--- Builds StarterGui.HUD and StarterGui.Transition, following ui/mockups (Main, Partida, Variante).
+-- Builds StarterGui.HUD and StarterGui.Transition.
 -- HudController / CityHudController / SpectateController / TrainController bind to these names.
--- Style: dark translucent panels (#0F1116 ~80%), hairline strokes, 3 px corners, Oswald for titles
--- and numbers, Montserrat for text, bronze #C4B07C as the one accent, team colours as thin rules.
+-- Look: station enamel signs (see ReplicatedStorage.Shared.Ui.Theme). Opaque green-black plates
+-- with a darker bottom lip, cream sentence-case lettering, amber only for live numbers (like the
+-- departures board), hero blue / variant red as solid "line badges". One family: Builder Sans.
 -- Laid out in 1280x720 offsets; every top-level group has a UIScale named "Fit" that HudController
 -- sets from the screen size. Mobile: ScreenInsets = CoreUISafeInsets, every button >= 44 px.
 -- Run in edit mode (run_luau); it replaces any HUD / Transition already in StarterGui.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
-local function rgb(r: number, g: number, b: number): Color3
-	return Color3.fromRGB(r, g, b)
-end
-
-local C = {
-	panel = rgb(15, 17, 22),
-	text = rgb(236, 234, 228),
-	muted = rgb(154, 156, 162),
-	soft = rgb(184, 186, 192),
-	dim = rgb(106, 108, 114),
-	bronze = rgb(196, 176, 124),
-	blue = rgb(70, 120, 180),
-	blueText = rgb(143, 176, 216),
-	red = rgb(170, 40, 45),
-	redText = rgb(214, 120, 116),
-	bar = rgb(216, 212, 200),
-	ink = rgb(21, 23, 28),
-	well = rgb(30, 32, 36),
-}
-
-local OSWALD = "rbxasset://fonts/families/Oswald.json"
-local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
+-- a clone, so an edited Theme is read fresh (edit-mode require caches modules)
+local themeModule = (ReplicatedStorage :: any).Shared.Ui.Theme:Clone()
+local Theme = require(themeModule) :: any
+themeModule:Destroy()
+local C = Theme.color
+local SZ = Theme.size
+local W = Theme.weight
 
 for _, n in { "HUD", "Transition" } do
 	local old = StarterGui:FindFirstChild(n)
@@ -51,20 +38,12 @@ end)
 
 -- Kit -------------------------------------------------------------------------------------------
 
+local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+
 local function corner(parent: Instance, px: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, px)
 	c.Parent = parent
-end
-
-local function stroke(parent: Instance, color: Color3, transparency: number, thickness: number?)
-	local s = Instance.new("UIStroke")
-	s.Name = "Stroke"
-	s.Color = color
-	s.Transparency = transparency
-	s.Thickness = thickness or 1
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
 end
 
 local function box(parent: Instance, name: string, pos: UDim2, size: UDim2, color: Color3?, alpha: number?): Frame
@@ -83,12 +62,26 @@ local function box(parent: Instance, name: string, pos: UDim2, size: UDim2, colo
 	return f
 end
 
--- dark panel with hairline stroke
-local function panel(parent: Instance, name: string, pos: UDim2, size: UDim2, alpha: number?): Frame
-	local f = box(parent, name, pos, size, C.panel, alpha or 0.2)
-	corner(f, 3)
-	stroke(f, Color3.new(1, 1, 1), 0.88)
+-- the darker bottom lip of a plate `h` px tall (multiplies the plate colour)
+local function lip(f: GuiObject, h: number)
+	local g = Instance.new("UIGradient")
+	g.Name = "Lip"
+	g.Rotation = 90
+	g.Color = Theme.lipSequence(h)
+	g.Parent = f
+end
+
+-- an enamel sign plate
+local function plate(parent: Instance, name: string, pos: UDim2, size: UDim2, h: number, color: Color3?): Frame
+	local f = box(parent, name, pos, size, color or C.enamel)
+	corner(f, Theme.radius)
+	lip(f, h)
 	return f
+end
+
+-- a solid square mark (team, key, category)
+local function badge(parent: Instance, name: string, pos: UDim2, px: number, color: Color3): Frame
+	return box(parent, name, pos, UDim2.fromOffset(px, px), color)
 end
 
 -- top-level group, anchored to a screen edge, with its own "Fit" scale
@@ -101,15 +94,7 @@ local function group(name: string, anchor: Vector2, pos: UDim2, size: UDim2): Fr
 	return f
 end
 
-type TextOpts = {
-	font: string?,
-	weight: Enum.FontWeight?,
-	size: number?,
-	color: Color3?,
-	x: Enum.TextXAlignment?,
-	y: Enum.TextYAlignment?,
-	wrap: boolean?,
-}
+type TextOpts = { size: number?, color: Color3?, x: Enum.TextXAlignment?, weight: Enum.FontWeight?, wrap: boolean? }
 
 local function text(parent: Instance, name: string, value: string, pos: UDim2, size: UDim2, o: TextOpts): TextLabel
 	local l = Instance.new("TextLabel")
@@ -118,28 +103,22 @@ local function text(parent: Instance, name: string, value: string, pos: UDim2, s
 	l.Position = pos
 	l.Size = size
 	l.Text = value
-	l.FontFace = Font.new(o.font or MONTSERRAT, o.weight or Enum.FontWeight.Medium)
-	l.TextSize = o.size or 13
-	l.TextColor3 = o.color or C.text
-	l.TextXAlignment = o.x or Enum.TextXAlignment.Left
-	l.TextYAlignment = o.y or Enum.TextYAlignment.Center
+	l.FontFace = Font.new(Theme.font, o.weight or W.body)
+	l.TextSize = o.size or SZ.body
+	l.TextColor3 = o.color or C.cream
+	l.TextXAlignment = o.x or LEFT
+	l.TextYAlignment = Enum.TextYAlignment.Center
 	l.TextWrapped = o.wrap == true
 	l.TextTruncate = if o.wrap then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
 	l.Parent = parent
 	return l
 end
 
-local function oswald(size: number, color: Color3?, x: Enum.TextXAlignment?, weight: Enum.FontWeight?): TextOpts
-	return { font = OSWALD, weight = weight or Enum.FontWeight.Medium, size = size, color = color, x = x }
+local function t(size: number, color: Color3?, x: Enum.TextXAlignment?, weight: Enum.FontWeight?): TextOpts
+	return { size = size, color = color, x = x, weight = weight }
 end
 
-local function mont(size: number, color: Color3?, x: Enum.TextXAlignment?, weight: Enum.FontWeight?): TextOpts
-	return { font = MONTSERRAT, weight = weight or Enum.FontWeight.Medium, size = size, color = color, x = x }
-end
-
-local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
-
-local function button(parent: Instance, name: string, pos: UDim2, size: UDim2, accent: boolean?): TextButton
+local function button(parent: Instance, name: string, pos: UDim2, size: UDim2, h: number, color: Color3?): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.Position = pos
@@ -147,10 +126,9 @@ local function button(parent: Instance, name: string, pos: UDim2, size: UDim2, a
 	b.Text = ""
 	b.AutoButtonColor = false
 	b.BorderSizePixel = 0
-	b.BackgroundColor3 = C.panel
-	b.BackgroundTransparency = 0.18
-	corner(b, 3)
-	stroke(b, if accent then C.bronze else Color3.new(1, 1, 1), if accent then 0.3 else 0.88)
+	b.BackgroundColor3 = color or C.enamel
+	corner(b, Theme.radius)
+	lip(b, h)
 	b.Parent = parent
 	return b
 end
@@ -166,199 +144,257 @@ local function list(parent: Instance, dir: Enum.FillDirection, padding: number, 
 	return l
 end
 
-local function dotCircle(parent: Instance, name: string, pos: UDim2, px: number, color: Color3): Frame
-	local d = box(parent, name, pos, UDim2.fromOffset(px, px), color)
-	corner(d, px)
-	return d
+-- Pictograms, drawn with frames (no image uploads, no emoji) --------------------------------------
+
+local function outline(f: GuiObject, ink: Color3)
+	local st = Instance.new("UIStroke")
+	st.Color = ink
+	st.Thickness = 1.5
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = f
 end
 
-local function coin(parent: Instance, pos: UDim2, px: number)
-	local c = box(parent, "Coin", pos, UDim2.fromOffset(px, px))
-	corner(c, px)
-	stroke(c, C.bronze, 0, 1.5)
-	text(c, "Symbol", "C", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), oswald(math.floor(px * 0.55), C.bronze, CENTER))
+local function iconTicket(parent: Instance, ink: Color3)
+	local body = box(parent, "Ticket", UDim2.fromOffset(6, 11), UDim2.fromOffset(22, 13))
+	outline(body, ink)
+	box(body, "Perf", UDim2.fromOffset(14, 2), UDim2.fromOffset(1, 9), ink)
 end
 
--- Lobby: status (top centre) ---------------------------------------------------------------------
-
-local status = group("LobbyStatus", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 14), UDim2.fromOffset(380, 76))
-local sp = panel(status, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.22)
-text(sp, "StatusKicker", "LOBBY", UDim2.fromOffset(16, 9), UDim2.fromOffset(170, 16), oswald(13, C.bronze, LEFT))
-text(sp, "StatusHint", "Mínimo 2 jogadores", UDim2.fromOffset(186, 9), UDim2.fromOffset(178, 16), mont(12, C.muted, RIGHT))
-text(sp, "StatusLabel", "Aguardando jogadores", UDim2.fromOffset(16, 28), UDim2.fromOffset(260, 28), mont(16, C.text, LEFT, Enum.FontWeight.SemiBold))
-text(sp, "StatusCount", "1 / 2", UDim2.fromOffset(264, 26), UDim2.fromOffset(100, 30), oswald(24, C.text, RIGHT))
-local bar = box(sp, "StatusBar", UDim2.fromOffset(16, 62), UDim2.new(1, -32, 0, 3), Color3.new(1, 1, 1), 0.88)
-box(bar, "StatusFill", UDim2.fromScale(0, 0), UDim2.fromScale(0.5, 1), C.bronze)
-
--- Match: team counts + timer (top centre) --------------------------------------------------------
-
-local top = group("MatchTop", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.fromOffset(374, 54))
-local function teamBox(name: string, x: number, title: string, color: Color3, align: Enum.TextXAlignment, prefix: string)
-	local b = panel(top, name, UDim2.fromOffset(x, 0), UDim2.fromOffset(108, 54))
-	box(b, "Rule", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), color)
-	text(b, `{prefix}Label`, title, UDim2.fromOffset(10, 5), UDim2.fromOffset(88, 14), mont(10, C.muted, align))
-	local value = text(b, `{prefix}Value`, "0", UDim2.fromOffset(10, 19), UDim2.fromOffset(88, 28), oswald(24, C.text, align))
-	value.RichText = true
+local function iconLocker(parent: Instance, ink: Color3)
+	local door = box(parent, "Locker", UDim2.fromOffset(10, 7), UDim2.fromOffset(14, 20))
+	outline(door, ink)
+	for i = 1, 2 do
+		box(door, `Vent{i}`, UDim2.fromOffset(4, 3 + (i - 1) * 3), UDim2.fromOffset(6, 1), ink)
+	end
+	box(door, "Handle", UDim2.fromOffset(10, 11), UDim2.fromOffset(1, 4), ink)
 end
-teamBox("HeroCount", 0, "HERÓIS", C.blue, LEFT, "Heroes")
-local center = panel(top, "Center", UDim2.fromOffset(112, 0), UDim2.fromOffset(150, 54))
-text(center, "PhaseLabel", "PARTIDA", UDim2.fromOffset(0, 5), UDim2.new(1, 0, 0, 14), mont(10, C.bronze, CENTER))
-text(center, "TimerLabel", "--:--", UDim2.fromOffset(0, 18), UDim2.new(1, 0, 0, 30), oswald(26, C.text, CENTER, Enum.FontWeight.Regular))
-teamBox("VariantCount", 266, "VARIANTES", C.red, RIGHT, "Variants")
 
--- News (match, under the top bar; CityHudController) --------------------------------------------
+local function iconSliders(parent: Instance, ink: Color3)
+	for i, knobX in { 3, 12, 7 } do
+		local y = 9 + (i - 1) * 7
+		box(parent, `Rail{i}`, UDim2.fromOffset(6, y + 2), UDim2.fromOffset(22, 1), ink)
+		box(parent, `Knob{i}`, UDim2.fromOffset(6 + knobX, y), UDim2.fromOffset(3, 5), ink)
+	end
+end
 
-local news = group("NewsBanner", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 76), UDim2.fromOffset(520, 32))
-local np = panel(news, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
+-- Lobby: departures board (top centre) ------------------------------------------------------------
+
+local status = group("LobbyStatus", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 14), UDim2.fromOffset(400, 72))
+local sp = plate(status, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 72)
+local led = box(sp, "Board", UDim2.fromOffset(8, 8), UDim2.fromOffset(84, 53), C.well)
+corner(led, Theme.radius - 1)
+text(led, "StatusCount", "1/2", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.number, C.amber, CENTER, W.number))
+text(sp, "StatusLabel", "Esperando mais gente", UDim2.fromOffset(106, 11), UDim2.fromOffset(282, 24), t(SZ.title, C.cream, LEFT, W.label))
+text(sp, "StatusHint", "A partida sai com 2 jogadores", UDim2.fromOffset(106, 35), UDim2.fromOffset(282, 18), t(SZ.caption, C.muted, LEFT))
+local bar = box(sp, "StatusBar", UDim2.fromOffset(106, 57), UDim2.fromOffset(282, 4), C.well)
+box(bar, "StatusFill", UDim2.fromScale(0, 0), UDim2.fromScale(0.5, 1), C.amber)
+
+-- Match: scoreboard (top centre) -------------------------------------------------------------------
+
+local top = group("MatchTop", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.fromOffset(392, 56))
+local board = plate(top, "Board", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 56)
+local function teamSide(prefix: string, color: Color3, title: string, right: boolean)
+	local x = if right then 392 - 48 - 6 else 6
+	local b = badge(board, `{prefix}Badge`, UDim2.fromOffset(x, 4), 45, color)
+	text(b, `{prefix}Value`, "0", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.number, C.cream, CENTER, W.number))
+	local lx = if right then 392 - 60 - 92 else 60
+	local align = if right then RIGHT else LEFT
+	text(board, `{prefix}Label`, title, UDim2.fromOffset(lx, 9), UDim2.fromOffset(92, 18), t(SZ.body, C.cream, align, W.label))
+	text(board, `{prefix}Total`, "de 0", UDim2.fromOffset(lx, 27), UDim2.fromOffset(92, 16), t(SZ.caption, C.muted, align))
+end
+teamSide("Heroes", C.hero, "Heróis", false)
+teamSide("Variants", C.variant, "Variantes", true)
+local center = box(board, "Center", UDim2.fromOffset(152, 0), UDim2.fromOffset(88, 53))
+text(center, "TimerLabel", "--:--", UDim2.fromOffset(0, 6), UDim2.new(1, 0, 0, 28), t(SZ.number, C.amber, CENTER, W.number))
+text(center, "PhaseLabel", "Partida", UDim2.fromOffset(0, 33), UDim2.new(1, 0, 0, 14), t(SZ.caption, C.muted, CENTER))
+
+-- News (match, under the scoreboard; CityHudController). A cream service notice. -------------------
+
+local news = group("NewsBanner", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 76), UDim2.fromOffset(540, 36))
+local np = box(news, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream)
+corner(np, Theme.radius)
 np.ClipsDescendants = true
-local kick = box(np, "NewsKickerBox", UDim2.fromScale(0, 0), UDim2.new(0, 86, 1, 0), C.red)
-text(kick, "NewsKicker", "URGENTE", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), oswald(13, C.text, CENTER))
-text(np, "NewsText", "", UDim2.fromOffset(98, 0), UDim2.new(1, -108, 1, 0), mont(13, C.text, LEFT))
+local kind = box(np, "NewsKickerBox", UDim2.fromScale(0, 0), UDim2.new(0, 8, 1, 0), C.variant)
+kind.BorderSizePixel = 0
+text(np, "NewsKicker", "Centro", UDim2.fromOffset(20, 0), UDim2.new(0, 110, 1, 0), t(SZ.caption, C.inkMuted, LEFT, W.label))
+text(np, "NewsText", "", UDim2.fromOffset(132, 0), UDim2.new(1, -144, 1, 0), t(SZ.body, C.ink, LEFT, W.label))
 news.Visible = false
 
 -- Credits (top right) ----------------------------------------------------------------------------
 
-local credits = group("CreditsPanel", Vector2.new(1, 0), UDim2.new(1, -16, 0, 14), UDim2.fromOffset(150, 46))
-local cp = panel(credits, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.22)
-coin(cp, UDim2.fromOffset(10, 10), 26)
-text(cp, "CreditsValue", "...", UDim2.fromOffset(46, 5), UDim2.fromOffset(96, 22), oswald(20, C.text, LEFT, Enum.FontWeight.Regular))
-text(cp, "CreditsLabel", "Créditos", UDim2.fromOffset(46, 26), UDim2.fromOffset(96, 14), mont(11, C.muted, LEFT))
+local credits = group("CreditsPanel", Vector2.new(1, 0), UDim2.new(1, -16, 0, 14), UDim2.fromOffset(148, 44))
+local cp = plate(credits, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 44)
+text(cp, "CreditsValue", "...", UDim2.fromOffset(12, 3), UDim2.new(1, -24, 0, 24), t(SZ.number - 2, C.amber, LEFT, W.number))
+text(cp, "CreditsLabel", "créditos", UDim2.fromOffset(12, 24), UDim2.new(1, -24, 0, 15), t(SZ.caption, C.muted, LEFT))
 
--- Lobby: menu buttons (left) -----------------------------------------------------------------------
+-- Lobby: wayfinding sign (left). One plate, three rows: Loja is the primary. ----------------------
 
-local nav = group("Nav", Vector2.new(0, 0.5), UDim2.new(0, 20, 0.44, 0), UDim2.fromOffset(232, 200))
-list(nav, Enum.FillDirection.Vertical, 10)
-local function navButton(name: string, order: number, title: string, sub: string?, accent: boolean): TextButton
-	local b = button(nav, name, UDim2.new(), UDim2.fromOffset(232, 60), accent)
-	b.LayoutOrder = order
-	b.BackgroundTransparency = if accent then 0.18 else 0.22
-	local mark = box(b, "Mark", UDim2.fromOffset(16, 22), UDim2.fromOffset(4, 16), if accent then C.bronze else C.dim)
-	corner(mark, 1)
-	if sub then
-		text(b, "Title", title, UDim2.fromOffset(32, 9), UDim2.fromOffset(160, 24), oswald(20, C.text, LEFT, Enum.FontWeight.Regular))
-		text(b, "Sub", sub, UDim2.fromOffset(32, 33), UDim2.fromOffset(180, 16), mont(11, C.muted, LEFT))
-	else
-		text(b, "Title", title, UDim2.fromOffset(32, 0), UDim2.new(0, 160, 1, 0), oswald(20, C.text, LEFT, Enum.FontWeight.Regular))
+local nav = group("Nav", Vector2.new(0, 0.5), UDim2.new(0, 20, 0.46, 0), UDim2.fromOffset(212, 3 * 56 + 2 * 2 + 3))
+local navPlate = plate(nav, "Sign", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 3 * 56 + 7)
+local function navRow(name: string, i: number, title: string, primary: boolean, draw: (Frame) -> ()): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.BorderSizePixel = 0
+	b.BackgroundColor3 = C.enamel
+	b.BackgroundTransparency = 1
+	b.Position = UDim2.fromOffset(0, (i - 1) * 58)
+	b.Size = UDim2.fromOffset(212, 56)
+	corner(b, Theme.radius)
+	b.Parent = navPlate
+	local mark = box(b, "Mark", UDim2.fromOffset(12, 10), UDim2.fromOffset(34, 36))
+	draw(mark)
+	text(b, "Title", title, UDim2.fromOffset(58, 0), UDim2.new(1, -66, 1, 0), t(SZ.title, if primary then C.cream else C.muted, LEFT, W.label))
+	if i > 1 then
+		box(navPlate, `Divider{i}`, UDim2.fromOffset(10, (i - 1) * 58 - 2), UDim2.fromOffset(192, 2), C.lip)
 	end
 	return b
 end
-local shop = navButton("ShopButton", 1, "LOJA", "Heróis e visuais", true)
-text(shop, "Tag", "NOVO", UDim2.new(1, -60, 0, 0), UDim2.new(0, 46, 1, 0), mont(11, C.bronze, RIGHT, Enum.FontWeight.SemiBold))
-navButton("InventoryButton", 2, "INVENTÁRIO", "Equipar heróis e visuais", false)
-navButton("SettingsButton", 3, "AJUSTES", nil, false)
+navRow("ShopButton", 1, "Loja", true, function(m)
+	iconTicket(m, C.amber)
+end)
+navRow("InventoryButton", 2, "Inventário", false, function(m)
+	iconLocker(m, C.muted)
+end)
+navRow("SettingsButton", 3, "Ajustes", false, function(m)
+	iconSliders(m, C.muted)
+end)
 
 -- Character: name, health, charge, 4 ability slots (bottom centre) --------------------------------
 
-local char = group("Character", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(472, 176))
+local SLOT_W, SLOT_H, SLOT_GAP = 110, 90, 8
+local CHAR_W = 4 * SLOT_W + 3 * SLOT_GAP
+local char = group("Character", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(CHAR_W, 178))
 list(char, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Bottom)
 
-local nameRow = box(char, "NameRow", UDim2.new(), UDim2.fromOffset(472, 34))
+local nameRow = box(char, "NameRow", UDim2.new(), UDim2.fromOffset(CHAR_W, 30))
 nameRow.LayoutOrder = 1
-local charName = text(nameRow, "CharName", "DISPARO", UDim2.fromOffset(0, 0), UDim2.fromOffset(300, 34), oswald(26, C.text, LEFT))
+local charName = text(nameRow, "CharName", "Disparo", UDim2.fromOffset(0, 0), UDim2.fromOffset(300, 30), t(SZ.number - 2, C.cream, LEFT, W.number))
+charName.TextStrokeColor3 = C.lip
+charName.TextStrokeTransparency = 0.55
 charName.AutomaticSize = Enum.AutomaticSize.X
-charName.Size = UDim2.fromOffset(0, 34)
-local role = text(nameRow, "CharRole", "HERÓI", UDim2.fromOffset(0, 4), UDim2.fromOffset(260, 30), mont(11, C.blueText, LEFT, Enum.FontWeight.SemiBold))
+charName.Size = UDim2.fromOffset(0, 30)
+-- the role is a small line badge after the name (HudController moves it and sets its colour)
+local role = text(nameRow, "CharRole", "Herói", UDim2.fromOffset(0, 5), UDim2.fromOffset(60, 22), t(SZ.caption, C.cream, CENTER, W.label))
+role.BackgroundTransparency = 0
+role.BackgroundColor3 = C.hero
+role.AutomaticSize = Enum.AutomaticSize.X
+local rolePad = Instance.new("UIPadding")
+rolePad.PaddingLeft = UDim.new(0, 8)
+rolePad.PaddingRight = UDim.new(0, 8)
+rolePad.Parent = role
+corner(role, 1)
 role:SetAttribute("Gap", 10) -- HudController places it after CharName
-local livesRow = box(nameRow, "LivesRow", UDim2.new(1, -120, 0, 0), UDim2.fromOffset(120, 34))
-text(livesRow, "LivesLabel", "VIDAS", UDim2.fromOffset(0, 0), UDim2.fromOffset(60, 34), mont(11, C.muted, RIGHT))
+local livesRow = box(nameRow, "LivesRow", UDim2.new(1, -110, 0, 0), UDim2.fromOffset(110, 30))
+local livesLabel = text(livesRow, "LivesLabel", "Vidas", UDim2.fromOffset(0, 0), UDim2.fromOffset(50, 30), t(SZ.caption, C.cream, RIGHT, W.label))
+livesLabel.TextStrokeColor3 = C.lip
+livesLabel.TextStrokeTransparency = 0.55
 for i = 1, 3 do
-	local heart = dotCircle(livesRow, `Heart{i}`, UDim2.fromOffset(66 + (i - 1) * 16, 12), 10, C.text)
-	stroke(heart, C.dim, 1, 1.5)
+	local heart = badge(livesRow, `Heart{i}`, UDim2.fromOffset(58 + (i - 1) * 18, 8), 14, C.cream)
+	local s = Instance.new("UIStroke")
+	s.Name = "Stroke"
+	s.Color = C.cream
+	s.Thickness = 2
+	s.Transparency = 1
+	s.Parent = heart
 end
 livesRow.Visible = false
 
-local health = box(char, "HealthBar", UDim2.new(), UDim2.fromOffset(472, 16), C.panel, 0.15)
+local health = box(char, "HealthBar", UDim2.new(), UDim2.fromOffset(CHAR_W, 16), C.well)
 health.LayoutOrder = 2
 corner(health, 2)
-stroke(health, Color3.new(1, 1, 1), 0.82)
-box(health, "HealthFill", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.bar)
-text(health, "HealthText", "", UDim2.fromOffset(6, 0), UDim2.new(0, 80, 1, 0), oswald(12, C.ink, LEFT))
+-- the ghost shows the size of a hit, then drains (HudController)
+local ghost = box(health, "HealthGhost", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.variantText)
+corner(ghost, 2)
+local fill = box(health, "HealthFill", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream)
+corner(fill, 2)
+text(health, "HealthText", "", UDim2.fromOffset(8, 0), UDim2.new(0, 80, 1, 0), t(SZ.caption, C.ink, LEFT, W.number))
 health.Visible = false
 
-local reveal = box(char, "RevealRow", UDim2.new(), UDim2.fromOffset(472, 16))
+local reveal = box(char, "RevealRow", UDim2.new(), UDim2.fromOffset(CHAR_W, 18))
 reveal.LayoutOrder = 3
-text(reveal, "RevealLabel", "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), mont(11, C.redText, LEFT, Enum.FontWeight.SemiBold))
+text(reveal, "RevealLabel", "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.caption, C.variantText, LEFT, W.label))
 reveal.Visible = false
 
-local charge = box(char, "ChargeRow", UDim2.new(), UDim2.fromOffset(472, 14))
+local charge = box(char, "ChargeRow", UDim2.new(), UDim2.fromOffset(CHAR_W, 16))
 charge.LayoutOrder = 4
-text(charge, "ChargeLabel", "CARGA", UDim2.fromOffset(0, 0), UDim2.fromOffset(46, 14), mont(10, C.bronze, LEFT, Enum.FontWeight.SemiBold))
-local track = box(charge, "ChargeTrack", UDim2.fromOffset(54, 5), UDim2.new(1, -100, 0, 4), Color3.new(1, 1, 1), 0.88)
-box(track, "ChargeFill", UDim2.fromScale(0, 0), UDim2.fromScale(0, 1), C.bronze)
-text(charge, "ChargeText", "0%", UDim2.new(1, -40, 0, 0), UDim2.fromOffset(40, 14), oswald(12, C.bronze, RIGHT))
+local chargeLabel = text(charge, "ChargeLabel", "Carga do especial", UDim2.fromOffset(0, 0), UDim2.fromOffset(130, 16), t(SZ.caption, C.cream, LEFT, W.label))
+chargeLabel.TextStrokeColor3 = C.lip
+chargeLabel.TextStrokeTransparency = 0.55
+local track = box(charge, "ChargeTrack", UDim2.fromOffset(136, 5), UDim2.new(1, -186, 0, 6), C.well)
+corner(track, 1)
+box(track, "ChargeFill", UDim2.fromScale(0, 0), UDim2.fromScale(0, 1), C.amber)
+local chargeText = text(charge, "ChargeText", "0%", UDim2.new(1, -44, 0, 0), UDim2.fromOffset(44, 16), t(SZ.caption, C.amber, RIGHT, W.number))
+chargeText.TextStrokeColor3 = C.lip
+chargeText.TextStrokeTransparency = 0.55
 charge.Visible = false
 
-local slots = box(char, "Slots", UDim2.new(), UDim2.fromOffset(472, 92))
+local slots = box(char, "Slots", UDim2.new(), UDim2.fromOffset(CHAR_W, SLOT_H))
 slots.LayoutOrder = 5
-list(slots, Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Center)
+list(slots, Enum.FillDirection.Horizontal, SLOT_GAP, Enum.HorizontalAlignment.Center)
 for i, key in { "Q", "E", "R", "G" } do
-	local s = panel(slots, `Slot{i}`, UDim2.new(), UDim2.fromOffset(112, 92))
+	local ult = i == 4
+	local s = plate(slots, `Slot{i}`, UDim2.new(), UDim2.fromOffset(SLOT_W, SLOT_H), SLOT_H)
 	s.LayoutOrder = i
 	s.ClipsDescendants = true
-	s.BackgroundTransparency = 0.2
-	local st = s:FindFirstChild("Stroke") :: UIStroke
-	st.Transparency = 0.86
-	if i == 4 then
-		st.Color = C.bronze
-		st.Transparency = 0.45
-	end
-	-- cooldown shade rises from the bottom (HudController sets its height); ultimate charge in bronze
-	local cd = box(s, "Cooldown", UDim2.fromScale(0, 1), UDim2.fromScale(1, 0), if i == 4 then C.bronze else Color3.new(0, 0, 0), if i == 4 then 0.84 else 0.45)
-	cd.AnchorPoint = Vector2.new(0, 1)
-	text(s, "Num", tostring(i), UDim2.fromOffset(8, 4), UDim2.fromOffset(30, 28), oswald(24, if i == 4 then C.bronze else C.text, LEFT, Enum.FontWeight.Regular))
-	text(s, "Key", key, UDim2.new(1, -38, 0, 8), UDim2.fromOffset(30, 16), mont(11, C.muted, RIGHT))
-	local cdt = text(s, "CooldownText", "", UDim2.fromOffset(0, 30), UDim2.new(1, 0, 0, 26), oswald(22, C.text, CENTER, Enum.FontWeight.Regular))
+	-- cooldown shade drops from the top (HudController sets its height); the special fills amber
+	local cd = box(s, "Cooldown", UDim2.fromScale(0, if ult then 1 else 0), UDim2.fromScale(1, 0), if ult then C.amber else C.scrim, if ult then 0.8 else 0.35)
+	cd.AnchorPoint = Vector2.new(0, if ult then 1 else 0)
+	local keyBadge = box(s, "KeyBadge", UDim2.fromOffset(8, 8), UDim2.fromOffset(24, 22), C.well)
+	text(keyBadge, "Num", key, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.caption, if ult then C.amber else C.muted, CENTER, W.label))
+	local cdt = text(s, "CooldownText", "", UDim2.new(1, -60, 0, 6), UDim2.fromOffset(52, 30), t(SZ.number, C.amber, RIGHT, W.number))
 	cdt.Visible = false
-	-- name sits low; HudController lifts it (y 40) when the "SÓ NA PARTIDA" note shows
-	local nm = text(s, "AbilityName", "", UDim2.fromOffset(6, 50), UDim2.new(1, -12, 0, 34), mont(14, C.text, CENTER, Enum.FontWeight.SemiBold))
+	-- name sits low; HudController lifts it when the "Só na partida" note shows
+	local nm = text(s, "AbilityName", "", UDim2.fromOffset(10, 44), UDim2.new(1, -20, 0, 38), t(SZ.body, C.cream, LEFT, W.label))
 	nm.TextWrapped = true
 	nm.TextTruncate = Enum.TextTruncate.None
-	if i == 4 then
-		local note = text(s, "Note", "SÓ NA PARTIDA", UDim2.new(0, 0, 1, -16), UDim2.new(1, 0, 0, 12), mont(10, C.bronze, CENTER, Enum.FontWeight.SemiBold))
+	nm.TextYAlignment = Enum.TextYAlignment.Bottom
+	if ult then
+		local note = text(s, "Note", "Só na partida", UDim2.new(0, 10, 1, -21), UDim2.new(1, -20, 0, 14), t(SZ.caption, C.muted, LEFT))
 		note.Visible = false
 	end
 end
 
 -- Match: PC control hints (bottom right) ---------------------------------------------------------
 
-local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(136, 86))
-local cpan = panel(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.3)
-for i, pair in { { "M1", "Golpe" }, { "F", "Bloquear" }, { "CTRL", "Esquiva" } } do
-	local row = box(cpan, `Hint{i}`, UDim2.fromOffset(10, 10 + (i - 1) * 24), UDim2.fromOffset(116, 18))
-	local chip = box(row, "Chip", UDim2.fromOffset(0, 0), UDim2.fromOffset(40, 18))
+local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(150, 92))
+local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 92)
+for i, pair in { { "M1", "Golpe" }, { "F", "Bloquear" }, { "Ctrl", "Esquivar" } } do
+	local row = box(cpan, `Hint{i}`, UDim2.fromOffset(10, 10 + (i - 1) * 25), UDim2.fromOffset(130, 21))
+	local chip = box(row, "Chip", UDim2.fromOffset(0, 0), UDim2.fromOffset(42, 21), C.well)
 	corner(chip, 2)
-	stroke(chip, Color3.new(1, 1, 1), 0.7)
-	text(chip, "Key", pair[1], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), oswald(12, C.text, CENTER))
-	text(row, "Action", pair[2], UDim2.fromOffset(50, 0), UDim2.fromOffset(66, 18), mont(12, C.soft, LEFT))
+	text(chip, "Key", pair[1], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.caption, C.cream, CENTER, W.label))
+	text(row, "Action", pair[2], UDim2.fromOffset(52, 0), UDim2.fromOffset(78, 21), t(SZ.caption, C.cream, LEFT))
 end
 controls.Visible = false
 
--- Lobby: last match card (bottom right) ------------------------------------------------------------
+-- Lobby: last match (bottom right) -----------------------------------------------------------------
 
-local last = group("LastMatch", Vector2.new(1, 1), UDim2.new(1, -20, 1, -24), UDim2.fromOffset(250, 70))
-local lp = panel(last, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.22)
-text(lp, "LastMatchTitle", "ÚLTIMA PARTIDA", UDim2.fromOffset(14, 10), UDim2.fromOffset(222, 16), oswald(13, C.muted, LEFT))
-text(lp, "LastMatchText", "", UDim2.fromOffset(14, 28), UDim2.fromOffset(222, 18), mont(15, C.text, LEFT, Enum.FontWeight.SemiBold))
-text(lp, "LastMatchSub", "", UDim2.fromOffset(14, 47), UDim2.fromOffset(222, 14), mont(12, C.muted, LEFT))
+local last = group("LastMatch", Vector2.new(1, 1), UDim2.new(1, -20, 1, -24), UDim2.fromOffset(250, 66))
+local lp = plate(last, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 66)
+box(lp, "Team", UDim2.fromOffset(0, 0), UDim2.new(0, 6, 1, 0), C.hero)
+text(lp, "LastMatchTitle", "Última partida", UDim2.fromOffset(18, 8), UDim2.fromOffset(220, 16), t(SZ.caption, C.muted, LEFT))
+text(lp, "LastMatchText", "", UDim2.fromOffset(18, 24), UDim2.fromOffset(220, 20), t(SZ.title, C.cream, LEFT, W.label))
+text(lp, "LastMatchSub", "", UDim2.fromOffset(18, 44), UDim2.fromOffset(220, 16), t(SZ.caption, C.amber, LEFT, W.label))
 last.Visible = false
 
 -- Minimap (match, left; CityHudController builds the cells and tweens the size) -------------------
 
 local minimap = group("Minimap", Vector2.zero, UDim2.fromOffset(12, 58), UDim2.fromOffset(160, 176))
 local mm = minimap
-mm.BackgroundColor3 = C.panel
-mm.BackgroundTransparency = 0.2
-corner(mm, 3)
-stroke(mm, Color3.new(1, 1, 1), 0.88)
-text(mm, "MapTitle", "Centro", UDim2.fromOffset(7, 4), UDim2.new(1, -14, 0, 16), mont(11, C.text, LEFT))
-local cells = box(mm, "MapCells", UDim2.fromOffset(7, 23), UDim2.new(1, -14, 1, -30), C.well)
+mm.BackgroundColor3 = C.enamel
+mm.BackgroundTransparency = 0
+corner(mm, Theme.radius)
+lip(mm, 176)
+text(mm, "MapTitle", "Centro", UDim2.fromOffset(8, 3), UDim2.new(1, -16, 0, 18), t(SZ.caption, C.cream, LEFT, W.label))
+local cells = box(mm, "MapCells", UDim2.fromOffset(7, 23), UDim2.new(1, -14, 1, -31), C.well)
 local aspect = Instance.new("UIAspectRatioConstraint")
 aspect.AspectRatio = 1
 aspect.Parent = cells
-local dot = dotCircle(cells, "MapPlayerDot", UDim2.fromScale(0.5, 0.5), 8, C.text)
+local dot = badge(cells, "MapPlayerDot", UDim2.fromScale(0.5, 0.5), 8, C.amber)
 dot.AnchorPoint = Vector2.new(0.5, 0.5)
 dot.ZIndex = 4
-stroke(dot, C.ink, 0, 1.5)
 local mapButton = Instance.new("TextButton")
 mapButton.Name = "MapButton"
 mapButton.BackgroundTransparency = 1
@@ -368,97 +404,97 @@ mapButton.ZIndex = 5
 mapButton.Parent = mm
 minimap.Visible = false
 
--- Toasts (right) ---------------------------------------------------------------------------------
+-- Toasts (right; they slide in from the edge) -----------------------------------------------------
 
-local toasts = group("Toasts", Vector2.new(1, 0), UDim2.new(1, -16, 0, 140), UDim2.fromOffset(240, 220))
+local toasts = group("Toasts", Vector2.new(1, 0), UDim2.new(1, -16, 0, 140), UDim2.fromOffset(260, 230))
 list(toasts, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right)
-local toast = panel(toasts, "ToastTemplate", UDim2.new(), UDim2.fromOffset(240, 34), 0.18)
-box(toast, "Stripe", UDim2.fromScale(0, 0), UDim2.new(0, 3, 1, 0), C.bronze)
-text(toast, "Text", "", UDim2.fromOffset(13, 0), UDim2.new(1, -20, 1, 0), mont(13, C.text, LEFT))
-toast.Visible = false
+local toastSlot = box(toasts, "ToastTemplate", UDim2.new(), UDim2.fromOffset(260, 36))
+toastSlot.ClipsDescendants = false
+local toast = plate(toastSlot, "Plate", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 36)
+box(toast, "Stripe", UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.amber)
+text(toast, "Text", "", UDim2.fromOffset(18, 0), UDim2.new(1, -26, 1, 0), t(SZ.body, C.cream, LEFT, W.label))
+toastSlot.Visible = false
 
--- Phase banner (centre) --------------------------------------------------------------------------
+-- Phase banner (centre): a cream sign that drops in -------------------------------------------------
 
-local banner = group("Banner", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.42), UDim2.fromOffset(520, 92))
-local pop = Instance.new("UIScale") -- HudController pops this one; "Fit" stays for the screen size
+local banner = group("Banner", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.4), UDim2.fromOffset(520, 94))
+local pop = Instance.new("UIScale") -- HudController animates this one; "Fit" stays for the screen size
 pop.Name = "Pop"
-local bp = panel(banner, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.15)
+local bp = plate(banner, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 94)
 pop.Parent = bp
-box(bp, "Rule", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), C.bronze)
-text(bp, "BannerText", "INTERVALO", UDim2.fromOffset(20, 10), UDim2.new(1, -40, 0, 46), oswald(36, C.text, CENTER))
-text(bp, "BannerSub", "", UDim2.fromOffset(20, 56), UDim2.new(1, -40, 0, 22), mont(14, C.soft, CENTER))
+box(bp, "Rule", UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.amber)
+text(bp, "BannerText", "Intervalo", UDim2.fromOffset(28, 14), UDim2.new(1, -52, 0, 40), t(SZ.display, C.cream, LEFT, W.number))
+text(bp, "BannerSub", "", UDim2.fromOffset(28, 54), UDim2.new(1, -52, 0, 22), t(SZ.body, C.muted, LEFT))
 banner.Visible = false
 
 -- Variant roulette (centre) ----------------------------------------------------------------------
 
-local roulette = group("Roulette", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(380, 132))
-local rp = panel(roulette, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.12)
-box(rp, "Rule", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), C.red)
-text(rp, "RouletteTitle", "SUA VARIANTE", UDim2.fromOffset(20, 14), UDim2.new(1, -40, 0, 18), mont(11, C.muted, CENTER, Enum.FontWeight.SemiBold))
-text(rp, "RouletteName", "???", UDim2.fromOffset(20, 40), UDim2.new(1, -40, 0, 50), oswald(38, C.text, CENTER))
-text(rp, "RouletteStyle", "", UDim2.fromOffset(20, 92), UDim2.new(1, -40, 0, 20), mont(12, C.soft, CENTER))
+local roulette = group("Roulette", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(400, 128))
+local rp = plate(roulette, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 128)
+box(rp, "Rule", UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.variant)
+text(rp, "RouletteTitle", "Sua variante", UDim2.fromOffset(32, 14), UDim2.new(1, -56, 0, 18), t(SZ.body, C.muted, LEFT, W.label))
+local rname = text(rp, "RouletteName", "...", UDim2.fromOffset(32, 36), UDim2.new(1, -56, 0, 46), t(SZ.display + 4, C.cream, LEFT, W.number))
+rname.ClipsDescendants = true
+text(rp, "RouletteStyle", "", UDim2.fromOffset(32, 86), UDim2.new(1, -56, 0, 22), t(SZ.body, C.cream, LEFT))
 roulette.Visible = false
 
 -- Result (centre, Result phase) ------------------------------------------------------------------
 
-local result = group("ResultPanel", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(520, 380))
-local rs = panel(result, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.08)
-local resultRule = box(rs, "ResultRule", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 3), C.bronze)
-resultRule.BorderSizePixel = 0
-text(rs, "ResultKicker", "RESULTADO", UDim2.fromOffset(24, 16), UDim2.fromOffset(300, 16), mont(11, C.muted, LEFT, Enum.FontWeight.SemiBold))
-text(rs, "ResultTitle", "HERÓIS VENCERAM", UDim2.fromOffset(24, 32), UDim2.new(1, -48, 0, 40), oswald(32, C.text, LEFT))
-text(rs, "ResultReason", "", UDim2.fromOffset(24, 72), UDim2.new(1, -48, 0, 18), mont(13, C.soft, LEFT))
-text(rs, "ResultEarned", "", UDim2.fromOffset(24, 96), UDim2.new(1, -48, 0, 20), oswald(16, C.bronze, LEFT, Enum.FontWeight.Regular))
-local header = box(rs, "ResultHeader", UDim2.fromOffset(24, 126), UDim2.new(1, -48, 0, 16))
-text(header, "H1", "JOGADOR", UDim2.fromOffset(14, 0), UDim2.fromOffset(180, 16), mont(10, C.muted, LEFT, Enum.FontWeight.SemiBold))
-text(header, "H2", "PERSONAGEM", UDim2.fromOffset(200, 0), UDim2.fromOffset(150, 16), mont(10, C.muted, LEFT, Enum.FontWeight.SemiBold))
-text(header, "H3", "CRÉDITOS", UDim2.new(1, -90, 0, 0), UDim2.fromOffset(90, 16), mont(10, C.muted, RIGHT, Enum.FontWeight.SemiBold))
-local rows = box(rs, "ResultRows", UDim2.fromOffset(24, 146), UDim2.new(1, -48, 1, -164))
+local result = group("ResultPanel", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(540, 384))
+local rs = plate(result, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 384)
+box(rs, "ResultRule", UDim2.fromOffset(0, 0), UDim2.new(0, 6, 1, 0), C.amber)
+text(rs, "ResultTitle", "Heróis venceram", UDim2.fromOffset(34, 18), UDim2.new(1, -58, 0, 40), t(SZ.display, C.cream, LEFT, W.number))
+text(rs, "ResultReason", "", UDim2.fromOffset(34, 58), UDim2.new(1, -58, 0, 20), t(SZ.body, C.muted, LEFT))
+text(rs, "ResultEarned", "", UDim2.fromOffset(34, 84), UDim2.new(1, -58, 0, 24), t(SZ.title, C.amber, LEFT, W.number))
+local header = box(rs, "ResultHeader", UDim2.fromOffset(34, 122), UDim2.new(1, -58, 0, 18))
+text(header, "H1", "Jogador", UDim2.fromOffset(16, 0), UDim2.fromOffset(180, 18), t(SZ.caption, C.muted, LEFT))
+text(header, "H2", "Personagem", UDim2.fromOffset(204, 0), UDim2.fromOffset(150, 18), t(SZ.caption, C.muted, LEFT))
+text(header, "H3", "Créditos", UDim2.new(1, -100, 0, 0), UDim2.fromOffset(92, 18), t(SZ.caption, C.muted, RIGHT))
+local rows = box(rs, "ResultRows", UDim2.fromOffset(34, 144), UDim2.new(1, -58, 1, -162))
 rows.ClipsDescendants = true
 list(rows, Enum.FillDirection.Vertical, 4)
-local row = box(rows, "ResultRowTemplate", UDim2.new(), UDim2.new(1, 0, 0, 24), Color3.new(1, 1, 1), 0.96)
+local row = box(rows, "ResultRowTemplate", UDim2.new(), UDim2.new(1, 0, 0, 26), C.well)
 corner(row, 2)
-box(row, "Team", UDim2.fromScale(0, 0), UDim2.new(0, 3, 1, 0), C.blue)
-text(row, "RowName", "", UDim2.fromOffset(14, 0), UDim2.fromOffset(180, 24), mont(13, C.text, LEFT, Enum.FontWeight.SemiBold))
-text(row, "RowChar", "", UDim2.fromOffset(200, 0), UDim2.fromOffset(150, 24), mont(12, C.soft, LEFT))
-text(row, "RowEarned", "", UDim2.new(1, -90, 0, 0), UDim2.fromOffset(84, 24), oswald(14, C.bronze, RIGHT, Enum.FontWeight.Regular))
+box(row, "Team", UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.hero)
+text(row, "RowName", "", UDim2.fromOffset(16, 0), UDim2.fromOffset(180, 26), t(SZ.body, C.cream, LEFT, W.label))
+text(row, "RowChar", "", UDim2.fromOffset(204, 0), UDim2.fromOffset(150, 26), t(SZ.caption, C.muted, LEFT))
+text(row, "RowEarned", "", UDim2.new(1, -100, 0, 0), UDim2.fromOffset(92, 26), t(SZ.body, C.amber, RIGHT, W.number))
 row.Visible = false
 result.Visible = false
 
 -- Profile / server warning (top centre, under the status) ----------------------------------------
 
-local warning = group("Warning", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 100), UDim2.fromOffset(520, 52))
-local wp = panel(warning, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.1)
-box(wp, "Stripe", UDim2.fromScale(0, 0), UDim2.new(0, 3, 1, 0), C.bronze)
-local wt = text(wp, "WarningText", "", UDim2.fromOffset(16, 4), UDim2.new(1, -76, 1, -8), mont(13, C.text, LEFT))
+local warning = group("Warning", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 96), UDim2.fromOffset(520, 54))
+local wp = plate(warning, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 54)
+box(wp, "Stripe", UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.amber)
+local wt = text(wp, "WarningText", "", UDim2.fromOffset(18, 4), UDim2.new(1, -78, 1, -8), t(SZ.body, C.cream, LEFT))
 wt.TextWrapped = true
 wt.TextTruncate = Enum.TextTruncate.None
-local close = button(wp, "WarningClose", UDim2.new(1, -48, 0.5, -22), UDim2.fromOffset(44, 44))
-text(close, "X", "X", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), oswald(18, C.text, CENTER))
+local close = button(wp, "WarningClose", UDim2.new(1, -50, 0.5, -22), UDim2.fromOffset(44, 44), 44, C.well)
+text(close, "X", "X", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.title, C.cream, CENTER, W.label))
 warning.Visible = false
 
 -- Respawn countdown --------------------------------------------------------------------------------
 
 local respawnGroup = group("Respawn", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.36), UDim2.fromOffset(420, 40))
-text(respawnGroup, "RespawnLabel", "Você volta em 15s", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), oswald(26, C.text, CENTER))
-local respawnLabel = respawnGroup:FindFirstChild("RespawnLabel") :: TextLabel
+local respawnLabel = text(respawnGroup, "RespawnLabel", "Você volta em 15s", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.number + 2, C.cream, CENTER, W.number))
 respawnLabel.Visible = false
 local rstroke = Instance.new("UIStroke")
-rstroke.Color = C.ink
-rstroke.Transparency = 0.3
-rstroke.Thickness = 1.5
+rstroke.Color = C.lip
+rstroke.Transparency = 0.2
+rstroke.Thickness = 2
 rstroke.Parent = respawnLabel
 
 -- Spectate bar (eliminated players, bottom centre) -------------------------------------------------
 
-local spectate = group("Spectate", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -124), UDim2.fromOffset(440, 52))
-local spp = panel(spectate, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.15)
-local prev = button(spp, "PrevButton", UDim2.fromOffset(4, 4), UDim2.fromOffset(48, 44))
-text(prev, "Arrow", "<", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), oswald(20, C.text, CENTER))
-local tl = text(spp, "TargetLabel", "Assistindo", UDim2.fromOffset(60, 6), UDim2.new(1, -120, 1, -12), mont(14, C.text, CENTER, Enum.FontWeight.SemiBold))
+local spectate = group("Spectate", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -124), UDim2.fromOffset(440, 54))
+local spp = plate(spectate, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 54)
+local prev = button(spp, "PrevButton", UDim2.fromOffset(5, 5), UDim2.fromOffset(48, 44), 44, C.well)
+text(prev, "Arrow", "<", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.title, C.cream, CENTER, W.label))
+local tl = text(spp, "TargetLabel", "Assistindo", UDim2.fromOffset(60, 6), UDim2.new(1, -120, 1, -12), t(SZ.body, C.cream, CENTER, W.label))
 tl.TextWrapped = true
-local nextB = button(spp, "NextButton", UDim2.new(1, -52, 0, 4), UDim2.fromOffset(48, 44))
-text(nextB, "Arrow", ">", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), oswald(20, C.text, CENTER))
+local nextB = button(spp, "NextButton", UDim2.new(1, -53, 0, 5), UDim2.fromOffset(48, 44), 44, C.well)
+text(nextB, "Arrow", ">", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.title, C.cream, CENTER, W.label))
 spectate.Visible = false
 
 gui.Parent = StarterGui
@@ -472,17 +508,17 @@ tr.IgnoreGuiInset = true
 tr.DisplayOrder = 50
 tr.Enabled = false
 tr.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-local black = box(tr, "Black", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), rgb(6, 7, 9), 1)
+local black = box(tr, "Black", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.fromRGB(5, 7, 6), 1)
 local card = box(black, "Card", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(520, 120))
 card.AnchorPoint = Vector2.new(0.5, 0.5)
 local fit = Instance.new("UIScale")
 fit.Name = "Fit"
 fit.Parent = card
-local title = text(card, "Title", "PARTIDA", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 64), oswald(54, C.text, CENTER))
+local title = text(card, "Title", "Partida", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 64), t(54, C.cream, CENTER, W.number))
 title.TextTransparency = 1
-local cardRule = box(card, "Rule", UDim2.new(0.5, -40, 0, 70), UDim2.fromOffset(80, 2), C.bronze, 1)
+local cardRule = box(card, "Rule", UDim2.new(0.5, -40, 0, 70), UDim2.fromOffset(80, 4), C.amber, 1)
 cardRule.BorderSizePixel = 0
-local sub = text(card, "Sub", "HERÓI", UDim2.fromOffset(0, 80), UDim2.new(1, 0, 0, 22), mont(13, C.soft, CENTER, Enum.FontWeight.SemiBold))
+local sub = text(card, "Sub", "Herói", UDim2.fromOffset(0, 82), UDim2.new(1, 0, 0, 22), t(SZ.title, C.muted, CENTER, W.label))
 sub.TextTransparency = 1
 tr.Parent = StarterGui
 

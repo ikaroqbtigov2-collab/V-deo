@@ -3,7 +3,7 @@
 -- MatchState.TrainArriveAt (server time) with TrainTimeline, so it is smooth and costs no network.
 -- Participants also get the boarding shot: one straight camera move into their door
 -- (player attribute TrainDoor, set by MatchService), the screen darkens as the camera goes in,
--- a "PARTIDA" card holds over the black while the server teleports them, then it fades back in.
+-- a "Partida" card holds over the black while the server teleports them, then it fades back in.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -220,12 +220,13 @@ local function setTitle()
 	local sub = (transition :: ScreenGui):FindFirstChild("Sub", true) :: TextLabel?
 	local rule = (transition :: ScreenGui):FindFirstChild("Rule", true) :: Frame?
 	if sub then
+		local who = player:GetAttribute("CharacterName")
 		sub.Text = if team == "Variant"
-			then `VARIANTE · {player:GetAttribute("CharacterName") or ""}`
-			else `HERÓI · {player:GetAttribute("CharacterName") or ""}`
+			then (if who then `Variante: {who}` else "Variante")
+			else (if who then `Herói: {who}` else "Herói")
 	end
 	if rule then
-		rule.BackgroundColor3 = (MatchConfig.TeamColors :: any)[team] or Color3.fromRGB(196, 176, 124)
+		rule.BackgroundColor3 = (MatchConfig.TeamColors :: any)[team] or Color3.fromRGB(238, 186, 84)
 	end
 end
 
