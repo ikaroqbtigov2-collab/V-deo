@@ -396,6 +396,7 @@ function ACTIONS.Car(player)
 		return false, "Nenhum carro livre na rua."
 	end
 	MatchService.markTest()
+	model:SetAttribute("DriverAt", nil) -- comes empty
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis

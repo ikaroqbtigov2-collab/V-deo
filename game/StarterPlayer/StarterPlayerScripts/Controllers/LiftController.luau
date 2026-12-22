@@ -38,6 +38,8 @@ local TEXT = {
 	accept = { "T", "Aceitar carona" },
 	ask = { "T", "Pedir carona" },
 	drop = { "T", "Soltar e saltar" },
+	enter = { "T", "Entrar no carro" },
+	steal = { "T", "Roubar o carro" },
 } :: { [string]: { string } }
 
 local function hud(): any

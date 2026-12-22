@@ -168,7 +168,10 @@ CITY (Slice 2)
     power >= 10 glass, >= 15 props, >= 35 panels; >= 30 also knocks cars. panic(pos, r) for fights.
   - News: NewsService.report(kind, pos, detail) kinds Destruction|Fight|Danger|Reveal|Rescue; min 12 s apart;
     variant still for 45 s -> Reveal. Slice 3 combat should call report("Fight", pos) on hero-vs-variant hits.
-  - Pedestrians are client-only (40 PC / 18 mobile). Civilians in danger are server NPCs on rooftops
+  - TrafficRules.all = the vehicles on their routes + parked(): 585 empty cars at the kerb of lanes no route uses.
+    A taken car that had a driver carries DriverAt; PedestrianController.driverOut lets them out on each client.
+  - PedHits (pure) turns a variant's CombatFx events into zones that strike pedestrians; heroes never do.
+  - Pedestrians are client-only (90 PC / 36 mobile). Civilians in danger are server NPCs on rooftops
     (RescueService), prompt only for heroes, reward SavePedestrian.
   - Lighting: LightingService draws Day/Sunset/Night at "Match"; NightController lights windows and lamps.
 

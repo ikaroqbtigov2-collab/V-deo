@@ -3,6 +3,8 @@
 -- The client moves them with BulkMoveTo every frame; the server uses the same figure for the
 -- "civilian in danger" NPC. Figure root = torso centre; feet at root.Y - 3.
 
+local ClipPlayer = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("ClipPlayer"))
+
 local PedKit = {}
 
 PedKit.Skins = {
@@ -51,6 +53,36 @@ function PedKit.randomLook(rng: Random): Look
 	return { skin = pick(PedKit.Skins), shirt = pick(PedKit.Shirts), pants = pick(PedKit.Pants), hair = pick(PedKit.Hair) }
 end
 
+-- The same person every time for the same id (the driver of a car).
+function PedKit.lookOf(id: string): Look
+	local seed = 7
+	for i = 1, #id do
+		seed = (seed * 31 + id:byte(i)) % 1000003
+	end
+	return PedKit.randomLook(Random.new(seed))
+end
+
+local function colorOf(name: string, look: Look): Color3
+	if name == "Head" or name == "LeftArm" or name == "RightArm" then
+		return look.skin
+	elseif name == "Torso" then
+		return look.shirt
+	elseif name == "Hair" then
+		return look.hair
+	elseif name == "Phone" then
+		return Color3.fromRGB(30, 30, 35)
+	end
+	return look.pants
+end
+
+-- Turns a figure into another person.
+function PedKit.dress(parts: { BasePart }, look: Look)
+	for i, part in parts do
+		local name = PedKit.ORDER[i]
+		part.Color = colorOf(name, look)
+	end
+end
+
 -- Builds the figure; returns the model and its parts in PedKit.ORDER.
 function PedKit.build(look: Look): (Model, { BasePart })
 	local model = Instance.new("Model")
@@ -69,19 +101,11 @@ function PedKit.build(look: Look): (Model, { BasePart })
 		p.Material = Enum.Material.SmoothPlastic
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
-		if name == "Head" or name == "LeftArm" or name == "RightArm" then
-			p.Color = look.skin
-		elseif name == "Torso" then
-			p.Color = look.shirt
-			p.TopSurface = Enum.SurfaceType.Studs
-		elseif name == "Hair" then
-			p.Color = look.hair
+		p.Color = colorOf(name, look)
+		if name == "Torso" or name == "Hair" then
 			p.TopSurface = Enum.SurfaceType.Studs
 		elseif name == "Phone" then
-			p.Color = Color3.fromRGB(30, 30, 35)
 			p.Transparency = 1
-		else
-			p.Color = look.pants
 		end
 		p.Parent = model
 		table.insert(parts, p)
@@ -133,6 +157,57 @@ function PedKit.pose(root: CFrame, kind: string, t: number, out: { CFrame })
 	out[6] = limb("LeftLeg", -swing)
 	out[7] = limb("RightLeg", swing)
 	out[8] = root * CFrame.new(LAYOUT.Phone.at) * CFrame.Angles(-0.4, 0, 0)
+end
+
+-- A fighter's pose (ClipPlayer.Pose: DrivePose.seated, for example) on this figure.
+function PedKit.fromPose(root: CFrame, pose: ClipPlayer.Pose, out: { CFrame })
+	local function at(joint: CFrame, part: string): CFrame
+		return joint * CFrame.new(-ClipPlayer.PIVOT[part])
+	end
+	local torso = root * pose.T
+	local neck = torso * pose.H
+	out[1] = torso
+	out[2] = neck * CFrame.new(0, 0.6, 0)
+	out[3] = neck * CFrame.new(0, 1.25, 0.05)
+	out[4] = at(torso * pose.LA, "LA")
+	out[5] = at(torso * pose.RA, "RA")
+	out[6] = at(root * pose.LL, "LL")
+	out[7] = at(root * pose.RL, "RL")
+	out[8] = torso
+end
+
+-- Struck down: thrown back off the feet, lands lying, slides to a stop. The same curve as the page's
+-- (ui/mockups/carro/pedestre.js, HIT).
+PedKit.HIT = { up = 15, back = 24, gravity = 62 }
+PedKit.AIR = 2 * PedKit.HIT.up / PedKit.HIT.gravity + 0.23
+
+-- How far back the body is after `t` seconds.
+function PedKit.thrown(t: number): number
+	local s = math.max(t - PedKit.AIR, 0)
+	return PedKit.HIT.back * math.min(t, PedKit.AIR) + PedKit.HIT.back * 0.55 * 0.28 * (1 - math.exp(-s / 0.28))
+end
+
+-- `root`: where they stood, facing the blow. `far`: 1 = the full throw, less when a wall is in the way.
+function PedKit.hit(root: CFrame, t: number, far: number, out: { CFrame })
+	local H, air = PedKit.HIT, PedKit.AIR
+	local a, s = math.clamp(t / air, 0, 1), math.max(t - air, 0)
+	local settle = math.clamp(s / 0.35, 0, 1)
+	settle = settle * settle * (3 - 2 * settle)
+	local up = if t < air then 2.95 + H.up * t - H.gravity * t * t / 2 else 0
+	local turn = math.rad(92) * (1 - (1 - a) ^ 1.5)
+	local drag = math.sin(math.pi * math.clamp(t / (air * 1.25), 0, 1)) -- arms and legs stay behind while the body leaves
+	local body = root * CFrame.new(0, math.max(up, 0.56) - PedKit.FEET, PedKit.thrown(t) * far) * CFrame.Angles(turn, 0, 0)
+	local function put(x: number, y: number, ax: number, az: number, down: number): CFrame
+		return body * CFrame.new(x, y, 0) * CFrame.Angles(math.rad(ax), 0, math.rad(az)) * CFrame.new(0, down, 0)
+	end
+	out[1] = body
+	out[2] = put(0, 1, 24 * drag, 9 * settle, 0.6)
+	out[3] = out[2] * CFrame.new(0, 0.65, 0.05)
+	out[4] = put(-1.5, 0.5, 70 * drag, -10 - 28 * settle, -0.5)
+	out[5] = put(1.5, 0.5, 84 * drag, 12 + 56 * settle, -0.5)
+	out[6] = put(-0.5, -1, 30 * drag, -2 - 5 * settle, -1)
+	out[7] = put(0.5, -1, 46 * drag, 3 + 11 * settle, -1)
+	out[8] = body
 end
 
 return PedKit

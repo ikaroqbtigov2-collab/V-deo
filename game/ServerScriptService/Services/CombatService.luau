@@ -712,7 +712,7 @@ local function doProjectile(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
 		elseif spec.destroy and inMatch() and hooks.impact then
 			hooks.impact(at, size * 2, spec.destroy, c.player)
 		end
-		fx:FireAllClients("Impact", { pos = at, color = c.color, size = math.max(size, spec.explode or 0) })
+		fx:FireAllClients("Impact", { who = c.character, pos = at, color = c.color, size = math.max(size, spec.explode or 0) })
 	end
 	conn = RunService.Heartbeat:Connect(function(dt)
 		local stepLen = math.min(speed * dt, range - travelled)

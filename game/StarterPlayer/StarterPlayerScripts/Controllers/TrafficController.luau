@@ -4,6 +4,8 @@
 -- model (cars and taxis from CarController, more detailed the closer they are); all are moved with one
 -- BulkMoveTo per frame. Vehicles the server took over (grabbed or
 -- hit: CityState Taken_<id>) are hidden while their physics copy exists.
+-- Close cars have someone at the wheel (PedKit); the parked ones are empty, stand still and are looked
+-- after a few per frame.
 -- Also colours the traffic lights (tag TrafficLight) from the shared light cycle.
 
 local CollectionService = game:GetService("CollectionService")
@@ -17,13 +19,18 @@ local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfi
 local TrafficRules = require(City:WaitForChild("TrafficRules"))
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
 local CarVisual = require(City:WaitForChild("CarVisual"))
+local PedKit = require(City:WaitForChild("PedKit"))
+local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
+local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
 local CarController = require(script.Parent:WaitForChild("CarController"))
 
 local TrafficController = {}
 
 type Slot = { model: Model, parts: { BasePart }, offsets: { CFrame }, pivotY: number, kind: string }
-type Car = { v: CarVisual.Visual, pose: CarVisual.Pose, last: Vector3, look: Vector3 }
+-- seat: the driver's parts from the chassis, for the steering angle `hand`
+type Driver = { model: Model, parts: { BasePart }, seat: { CFrame }, hand: number }
+type Car = { v: CarVisual.Visual, pose: CarVisual.Pose, last: Vector3, look: Vector3, driver: Driver?, driven: boolean }
 
 local LIGHT_COLORS = {
 	Green = Color3.fromRGB(60, 220, 90),
@@ -33,6 +40,10 @@ local LIGHT_COLORS = {
 
 local timelines = TrafficRules.allTimelines()
 local vehicles = TrafficRules.vehicles(timelines)
+local parked = TrafficRules.parked()
+local PARKED_RANGE = if VfxKit.mobile then CityConfig.Traffic.ParkedDistance.phone else CityConfig.Traffic.ParkedDistance.other
+local PARKED_SHARE = 24 -- all of them are looked at once every this many frames
+local drivers: { Driver } = {} -- free ones
 local pool: { [string]: { Slot } } = {}
 local active: { [string]: Slot } = {}
 local cars: { [string]: Car } = {}
@@ -74,10 +85,20 @@ local function acquire(v: TrafficRules.Vehicle): Slot
 	return slot
 end
 
+local function dismiss(car: Car)
+	local driver = car.driver
+	if driver then
+		car.driver = nil
+		driver.model.Parent = nil
+		table.insert(drivers, driver)
+	end
+end
+
 local function release(id: string)
 	local car = cars[id]
 	if car then
 		cars[id] = nil
+		dismiss(car)
 		CarController.giveBack(car.v)
 	end
 	local slot = active[id]
@@ -100,13 +121,49 @@ local moveCFrames: { CFrame } = {}
 local SPIN = math.pi * 2
 local CAR_Y = VehicleKit.Specs.car.pivotY
 
--- One car or taxi on its route: the right model for the distance, wheels that roll and turn.
+-- Both hands on the wheel, which turns with the front wheels.
+local function drive(id: string, car: Car, root: CFrame)
+	local driver = car.driver
+	if driver == nil then
+		local free = table.remove(drivers)
+		if free == nil then
+			local model, parts = PedKit.build(PedKit.lookOf(id))
+			for _ = 1, 3 do -- no phone at the wheel, and the legs are never seen
+				table.remove(parts):Destroy()
+			end
+			free = { model = model, parts = parts, seat = {}, hand = math.huge }
+		else
+			PedKit.dress(free.parts, PedKit.lookOf(id))
+		end
+		local new = free :: Driver
+		new.model.Parent = folder
+		car.driver = new
+		driver = new
+	end
+	local d = driver :: Driver
+	local hand = math.clamp((car.pose.steer or 0) * 3, -DrivePose.MAX_HAND, DrivePose.MAX_HAND)
+	if math.abs(hand - d.hand) > 0.03 then
+		d.hand = hand
+		PedKit.fromPose(DrivePose.SEAT, DrivePose.seated({ hand = hand, look = hand * 0.5 }), d.seat)
+	end
+	car.pose.hand = d.hand
+	for k, p in d.parts do
+		table.insert(moveParts, p)
+		table.insert(moveCFrames, root * d.seat[k])
+	end
+end
+
+-- One car or taxi, on its route or parked: the right model for the distance, wheels that roll and turn.
 local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, distance: number)
 	local at = pos + Vector3.new(0, CAR_Y, 0)
 	local car = cars[v.id]
 	if car == nil then
-		car = { v = CarController.borrow(v.kind, v.colorIndex, CarController.levelAt(distance), true), pose = { spin = 0, steer = 0 }, last = at, look = dir }
-		cars[v.id] = car
+		local new: Car = {
+			v = CarController.borrow(v.kind, v.colorIndex, CarController.levelAt(distance), true), pose = { spin = 0, steer = 0 },
+			last = at, look = dir, driver = nil, driven = TrafficRules.driven(v),
+		}
+		cars[v.id] = new
+		car = new
 	else
 		local level = CarController.levelAt(distance, car.v.level)
 		local better = CarController.swap(car.v, level, true)
@@ -116,7 +173,14 @@ local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, dist
 			CarController.giveBack(old)
 		end
 	end
-	if car.v.level == "detail" or car.v.level == "near" then
+	local root = CFrame.lookAt(at, at + dir)
+	local close = car.v.level == "detail" or car.v.level == "near"
+	if close and car.driven then
+		drive(v.id, car, root)
+	else
+		dismiss(car)
+	end
+	if close and car.driven then
 		local rolled = (at - car.last):Dot(dir)
 		car.pose.spin = ((car.pose.spin or 0) + rolled / 1.3) % SPIN
 		local turn = if rolled > 0.02 then math.atan(car.look:Cross(dir).Y / rolled * -10) else 0
@@ -124,7 +188,22 @@ local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, dist
 		CarVisual.setLights(car.v, CarController.isNight(), rolled < 0.02, false)
 	end
 	car.last, car.look = at, dir
-	CarVisual.frames(car.v, CFrame.lookAt(at, at + dir), car.pose, moveParts, moveCFrames)
+	CarVisual.frames(car.v, root, car.pose, moveParts, moveCFrames)
+end
+
+-- The parked ones this frame has to look at.
+local turn = 0
+local function stepParked(camPos: Vector3)
+	turn = turn % PARKED_SHARE + 1
+	for i = turn, #parked, PARKED_SHARE do
+		local v = parked[i]
+		local spot = v.spot :: { pos: Vector3, dir: Vector3 }
+		if (spot.pos - camPos).Magnitude < PARKED_RANGE and not taken[v.id] then
+			moveCar(v, spot.pos, spot.dir, CarController.distanceTo(spot.pos))
+		elseif cars[v.id] then
+			release(v.id)
+		end
+	end
 end
 
 local function step()
@@ -159,19 +238,23 @@ local function step()
 			release(v.id)
 		end
 	end
+	stepParked(camPos)
 	CarVisual.move(moveParts, moveCFrames)
 end
 
--- Where every car drawn on its route is (the car button looks for the closest one).
+-- How far the closest car drawn here is (for the car button), and whether someone drives it.
 -- `wanted` (by kind): only those that can be driven, for example.
-function TrafficController.nearestCar(pos: Vector3, wanted: ((kind: string) -> boolean)?): number
-	local best = math.huge
+function TrafficController.nearestCar(pos: Vector3, wanted: ((kind: string) -> boolean)?): (number, boolean)
+	local best, driven = math.huge, false
 	for _, car in cars do
 		if wanted == nil or wanted(car.v.kind) then
-			best = math.min(best, (car.last - pos).Magnitude)
+			local d = (car.last - pos).Magnitude
+			if d < best then
+				best, driven = d, car.driven
+			end
 		end
 	end
-	return best
+	return best, driven
 end
 
 -- Traffic lights -----------------------------------------------------------------------------
@@ -210,6 +293,9 @@ function TrafficController.start()
 		if string.sub(name, 1, 6) == "Taken_" then
 			local id = string.sub(name, 7)
 			taken[id] = state:GetAttribute(name) == true
+			if taken[id] then
+				release(id) -- at once: a parked one would wait for its turn
+			end
 		end
 	end
 	for name in state:GetAttributes() do
@@ -230,5 +316,15 @@ function TrafficController.start()
 		end
 	end)
 end
+
+-- For edit-mode checks.
+TrafficController.test = {
+	begin = function(parent: Folder)
+		folder = parent
+	end,
+	step = step,
+	cars = cars,
+	drivers = drivers,
+}
 
 return TrafficController

@@ -7,11 +7,14 @@ local CityConfig = {
 		LightsRefresh = 0.25, -- seconds between traffic light colour checks
 		PhysicsLifetime = 25, -- a grabbed or knocked car stays a physics car this long
 		KnockPower = 30, -- impact power that turns a passing car into a physics car
-		MaxPhysical = 8,
+		MaxPhysical = 12,
+		ParkedDistance = { other = 320, phone = 200 }, -- parked cars are drawn up to here
 	},
 	Pedestrians = {
-		MaxPC = 40,
-		MaxMobile = 18,
+		MaxPC = 90,
+		MaxMobile = 36,
+		FullRange = 130, -- studs from the camera: beyond it, or behind it, they move in fewer steps
+		BirthRange = 90, -- a new one never appears closer than this
 		SpawnRadius = 240, -- spawned on sidewalk nodes within this distance of the camera
 		DespawnRadius = 330,
 		WalkSpeed = 5.5,
@@ -20,6 +23,8 @@ local CityConfig = {
 		FleeSeconds = 6,
 		PauseChance = 0.35, -- chance to stop (phone / chat / look) on reaching a corner
 		PauseSeconds = { 2, 6 },
+		LieSeconds = 2.5, -- one a variant struck down fades after this
+		DriverLines = { "Meu carro!", "Ei! Sai daí!", "Leva, leva!", "Socorro!" },
 		ScreamLines = { "Socorro!", "Corre!", "Aaaah!", "Uma variante!", "Fujam!" },
 	},
 	Destruction = {

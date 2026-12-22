@@ -467,6 +467,33 @@ return function(t: any)
 		end)
 	end)
 
+	t.test("carro do trânsito tem motorista, carro parado está vazio", function()
+		lab(function(l)
+			local rules = (require :: any)(ReplicatedStorage.Shared.City.TrafficRules)
+			local moving, still = nil :: string?, nil :: string?
+			for _, v in l.Traffic.vehicles() do
+				if v.spot then
+					still = still or v.id
+				elseif rules.driven(v) then
+					moving = moving or v.id
+				end
+			end
+			t.ok(moving and still, "os dois existem")
+			local car = l.Traffic.take(moving)
+			t.eq(typeof(car:GetAttribute("DriverAt")), "CFrame", "alguém desce dele")
+			t.eq(type(car:GetAttribute("TakenAt")), "number", "quando")
+			local empty = l.Traffic.take(still)
+			t.eq(empty:GetAttribute("DriverAt"), nil, "vazio")
+			t.ok(empty.PrimaryPart.AssemblyLinearVelocity.Magnitude < 0.1, "e parado")
+			local pos = l.Traffic.positionOf(still)
+			l.Traffic.reset()
+			local me = l.body("Flare", "Hero", Vector3.new(-6, 3, 0))
+			me.root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+			l.Combat.act(me.character, "Drive")
+			t.ok(me.driving and me.driving:GetAttribute("VehicleId") == still, "entra no que está estacionado")
+		end)
+	end)
+
 	t.test("quem levanta carro arranca o inimigo do volante", function()
 		lab(function(l)
 			local me = l.body("Flare", "Hero", Vector3.new(6, 3, 0))

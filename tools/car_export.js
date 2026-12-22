@@ -1,7 +1,7 @@
 // Turns the voxel car of ui/mockups/carro/carro.js into game/ReplicatedStorage/Shared/City/CarModel.luau.
 //   detail  the car up close: same blocks as the page, joined where two of the same colour touch, without the
 //           engine, the boot and the pieces too small to see from the street
-//   near    the same car without its inside and its small pieces: what the traffic looks like next to the player
+//   near    the same car with a plain inside and without its small pieces: what the traffic looks like next to the player
 //   mid     the page's light model
 // Usage: THREE_JS=<three r128 three.min.js> node tools/car_export.js [--min <area>]
 // Game space: faces -Z, X right, origin at the chassis centre (PIVOT over the road).
@@ -99,8 +99,9 @@ const MIN = +(process.argv[process.argv.indexOf('--min') + 1] || 0) || .12;     
     (groups.detail[g] ||= []).push({ c:'g', q:[0, 0, 0, 1], ...o });
     groups.near.body.push({ c:'g', q:[0, 0, 0, 1], ...o, p:o.p.map((v, i) => v + (hinges[g] ? hinges[g][i] : 0)) });
   };
-  // near has no inside: something dark behind the windows
-  groups.near.body.push({ p:[0, 1.45, .95], s:[5.5, 1, 6.7], q:[0, 0, 0, 1], c:'14181a', fill:true }, { p:[0, 2.35, 1], s:[5.1, .8, 5.1], q:[0, 0, 0, 1], c:'14181a', fill:true });
+  // near has a plain inside, seen through the windows with the driver in it: floor, dashboard, seat backs
+  for (const [p, s, c] of [[[0, .7, .95], [5.5, .7, 6.7], '14181a'], [[0, 1.1, -2.05], [5.1, .4, .9], '1c1f21'], [[-1.25, 1.45, .3], [1.7, 1.5, .45], '2b2c2d'], [[1.25, 1.45, .3], [1.7, 1.5, .45], '2b2c2d'], [[0, 1.4, 3.15], [4.7, 1.3, .5], '2b2c2d']])
+    groups.near.body.push({ p, s, q:[0, 0, 0, 1], c, fill:true });
   {
     const BELT = 3.3, ROOF = 5.35, tumble = y => 3.27 - (y - BELT)*.22, y0 = BELT + .06, y1 = ROOF - .02, ym = (y0 + y1)/2 - PIVOT, h = y1 - y0;
     const slope = .71, len = h*Math.hypot(1, slope), a = Math.atan(slope), width = 2*(tumble((y0 + y1)/2) - .28);

@@ -266,9 +266,18 @@ local function readPose(e: Entry, dt: number): (boolean, boolean)
 	return driven and math.abs(v.X) > FEEL.slideAt * 0.8, false
 end
 
+-- The door somebody dragged into this uses: not the one the new driver comes in by. -1 left, 1 right.
+function CarController.wayOut(model: Model): number
+	return if model:GetAttribute("Driven") and model:GetAttribute("DoorSide") == -1 then 1 else -1
+end
+
 local function doors(e: Entry, now: number)
 	local at = e.model:GetAttribute("DoorAt")
 	e.pose.doors = nil
+	local taken = e.model:GetAttribute("TakenAt")
+	if e.model:GetAttribute("DriverAt") and type(taken) == "number" and now - taken < DrivePose.LEAP_DOOR then
+		e.pose.doors = { [if CarController.wayOut(e.model) == 1 then "frontRight" else "frontLeft"] = DrivePose.doorLeap(math.max(now - taken, 0)) }
+	end
 	if type(at) == "number" then
 		local t = now - at
 		local out = e.model:GetAttribute("DoorOut")
@@ -280,7 +289,9 @@ local function doors(e: Entry, now: number)
 		end
 		if t >= 0 and t < seconds then
 			local side = if e.model:GetAttribute("DoorSide") == 1 then "frontRight" else "frontLeft"
-			e.pose.doors = { [side] = swing(t) }
+			local open: { [string]: number } = e.pose.doors or {}
+			open[side] = swing(t)
+			e.pose.doors = open
 		end
 	end
 end

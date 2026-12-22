@@ -188,12 +188,12 @@ function placeCar()
 end
 
 local CAR_TEXT = {
-	grab = "Pegar carro", throw = "Arremessar", enter = "Entrar no carro", exit = "Sair do carro",
+	grab = "Pegar carro", throw = "Arremessar", enter = "Entrar no carro", steal = "Roubar o carro", exit = "Sair do carro",
 	offer = "Dar carona", cancel = "Recolher a mão", release = "Soltar carona", accept = "Aceitar carona", ask = "Pedir carona", drop = "Soltar e saltar",
 } :: { [string]: string }
 
 -- lift: "hidden" | "grab" (a car is close) | "throw" (one is in the hands), flying on a car "offer" | "cancel" | "release";
--- seat: "hidden" | "enter" | "exit", with a flying hero "accept" | "ask" | "drop".
+-- seat: "hidden" | "enter" | "steal" | "exit", with a flying hero "accept" | "ask" | "drop".
 function TouchController.setCar(lift: string, seat: string)
 	if gui == nil then
 		return

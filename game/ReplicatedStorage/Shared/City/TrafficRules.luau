@@ -160,7 +160,8 @@ function TrafficRules.sample(tl: Timeline, u: number): (Vector3, Vector3)
 end
 
 -- Vehicles: each route gets a few vehicles spaced whole cycles apart (never queue on each other).
-export type Vehicle = { id: string, route: number, offset: number, kind: string, colorIndex: number }
+-- `spot` = a parked one: it stays there, empty, and has no route.
+export type Vehicle = { id: string, route: number, offset: number, kind: string, colorIndex: number, spot: { pos: Vector3, dir: Vector3 }? }
 
 function TrafficRules.vehicles(timelines: { Timeline }): { Vehicle }
 	local out = {}
@@ -193,7 +194,70 @@ function TrafficRules.allTimelines(): { Timeline }
 	return out
 end
 
+-- Lanes no route uses have cars parked at the kerb: anyone can take one. The same ones on every machine.
+local KERB = CityLayout.STREET / 2 - 3.2 -- the centre of a parked car, from the middle of the street
+local PLACES = { -74, -52, -30, 30, 52, 74 } -- along the block, away from the corners and the crosswalks
+
+function TrafficRules.parked(): { Vehicle }
+	local busy: { [string]: boolean } = {}
+	for _, r in CityLayout.Routes do
+		local east = if r.cw then 1 else -1 -- the way the north side is driven; the other sides follow
+		for x = r.x1 + 1, r.x2 do
+			busy[`x{x},{r.z1},{east}`], busy[`x{x},{r.z2},{-east}`] = true, true
+		end
+		for z = r.z1 + 1, r.z2 do
+			busy[`z{r.x2},{z},{east}`], busy[`z{r.x1},{z},{-east}`] = true, true
+		end
+	end
+	local out: { Vehicle } = {}
+	local y = Vector3.new(0, CityLayout.ROAD_TOP, 0)
+	-- street k, along block b: `x` = the street runs east-west, `z` = north-south
+	for _, axis in { "x", "z" } do
+		for k = -CityLayout.N, CityLayout.N - 1 do -- not the streets at the edge of the city
+			for b = -CityLayout.N, CityLayout.N do
+				local rng = Random.new(CityLayout.seed(b, k) + (if axis == "x" then 1 else 2))
+				local along = if axis == "x" then Vector3.xAxis else Vector3.zAxis
+				local mid = if axis == "x" then Vector3.new(b * CityLayout.BLOCK, 0, CityLayout.streetCoord(k)) else Vector3.new(CityLayout.streetCoord(k), 0, b * CityLayout.BLOCK)
+				for n, place in PLACES do
+					for _, sign in { 1, -1 } do
+						local dir = along * sign
+						local lane = if axis == "x" then `x{b},{k},{sign}` else `z{k},{b},{sign}`
+						if rng:NextNumber() < 0.3 and not busy[lane] then
+							table.insert(out, {
+								id = `P{axis}{k}_{b}_{n}{if sign == 1 then "a" else "b"}`,
+								route = 0,
+								offset = 0,
+								kind = "car",
+								colorIndex = rng:NextInteger(1, 8),
+								spot = { pos = mid + along * (place + rng:NextNumber(-2, 2)) + rightOf(dir) * KERB + y, dir = dir },
+							})
+						end
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Everything on the streets: the vehicles on their routes, then the parked ones.
+function TrafficRules.all(timelines: { Timeline }): { Vehicle }
+	local out = TrafficRules.vehicles(timelines)
+	for _, v in TrafficRules.parked() do
+		table.insert(out, v)
+	end
+	return out
+end
+
+-- Someone sits at the wheel of every car on a route (buses and vans keep theirs out of sight).
+function TrafficRules.driven(v: Vehicle): boolean
+	return v.spot == nil and (v.kind == "car" or v.kind == "taxi")
+end
+
 function TrafficRules.vehicleAt(v: Vehicle, timelines: { Timeline }, now: number): (Vector3, Vector3)
+	if v.spot then
+		return v.spot.pos, v.spot.dir
+	end
 	local tl = timelines[v.route]
 	local u = (now - v.offset) % tl.period
 	return TrafficRules.sample(tl, u)

@@ -3,6 +3,8 @@
 -- (same clock on every machine). The server only knows where they are (same math) and swaps a
 -- vehicle for a physics copy when it is grabbed or hit; the client hides the visual while
 -- CityState has the attribute Taken_<id> = true.
+-- Attributes on the copy: VehicleId, TakenAt (server time) and, when somebody sat at the wheel, DriverAt (the car's
+-- place then). They get out by themselves and run: PedestrianController draws that, CarController their door.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -16,7 +18,7 @@ local VehicleKit = require(City:WaitForChild("VehicleKit"))
 local TrafficService = {}
 
 local timelines = TrafficRules.allTimelines()
-local vehicles = TrafficRules.vehicles(timelines)
+local vehicles = TrafficRules.all(timelines) -- the parked ones too
 local byId: { [string]: TrafficRules.Vehicle } = {}
 for _, v in vehicles do
 	byId[v.id] = v
@@ -98,6 +100,10 @@ function TrafficService.take(id: string): Model?
 	local at = pos + Vector3.new(0, spec.pivotY + 0.05, 0)
 	model:PivotTo(CFrame.lookAt(at, at + dir))
 	model:SetAttribute("VehicleId", id)
+	model:SetAttribute("TakenAt", now)
+	if TrafficRules.driven(v) then
+		model:SetAttribute("DriverAt", model:GetPivot())
+	end
 	model.Parent = dynamicFolder()
 	local chassis = model.PrimaryPart
 	if chassis then
@@ -106,7 +112,7 @@ function TrafficService.take(id: string): Model?
 		end)
 		-- keep its momentum along the lane
 		local speed = (TrafficRules.SPEED :: any)[v.kind] or TrafficRules.SPEED.car
-		chassis.AssemblyLinearVelocity = dir * speed * 0.6
+		chassis.AssemblyLinearVelocity = if v.spot then Vector3.zero else dir * speed * 0.6
 	end
 	physical[id] = { model = model, id = id, expires = now + CityConfig.Traffic.PhysicsLifetime }
 	cityState():SetAttribute(`Taken_{id}`, true)

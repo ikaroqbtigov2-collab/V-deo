@@ -2,8 +2,8 @@
 -- What a car looks like: blocks from CarModel, drawn by each client on its own (no collisions) around a
 -- chassis position. The server only has the collision shell (VehicleKit.build).
 --
--- Four levels: "far" (14 blocks), "mid" (the light model), "near" (the detailed body and turning wheels, without
--- its inside) and "detail" (doors that open, seats, steering wheel). The blocks of a group are welded to its first one, the only anchored one:
+-- Four levels: "far" (14 blocks), "mid" (the light model), "near" (the detailed body and turning wheels, with
+-- a plain inside) and "detail" (doors that open, seats, steering wheel). The blocks of a group are welded to its first one, the only anchored one:
 -- CarVisual.frames adds just that block to two lists for one BulkMoveTo per frame.
 -- Models are reused (CarController): CarVisual.dress turns one into any car or taxi.
 

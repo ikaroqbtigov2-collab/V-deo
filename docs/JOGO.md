@@ -118,7 +118,11 @@ menu de teste com bots, aberto a todos no beta.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
-e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja.
+e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
+sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres).
+
+**Esperando o ok dele** (página https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ): modelo novo dos pedestres e animação de roubar o carro. As mecânicas
+já estão no jogo com o visual antigo; depois do ok, levar os dois para o jogo (`ui/mockups/carro/pedestre.js`, `roubar.js`).
 
 **Falta (fatia 4, só quando ele pedir):**
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
@@ -205,7 +209,7 @@ Rig original: "magnet". Código: `Abilities/MagnetKit`. Sem carro por perto (65 
 |---|---|---|---|
 | Q (segurar) | Arremesso de Carro | puxa o carro mais perto e lança na mira | vel. 175; sucata 4 × 8; recarga 4 s |
 | E (segurar) | Esfera de Sucata | bola de carros e sucata que cresce | 26 a 48, raio 3,5 a 7,5, estouro +11, recarga 10 s |
-| R | Montaria de Aço | voa em cima de um carro até 14 s (22 s se levar alguém) | V dá carona (seção 10); R de novo arremessa o carro; pulo duplo desce; recarga 12 s |
+| R | Montaria de Aço | voa em cima de um carro **sem limite de tempo** (pega carro a até 90 studs) | V dá carona (seção 10); R de novo arremessa o carro; pulo duplo desce; recarga 12 s |
 | G (especial) | Queda dos Prédios | arranca até 2 prédios e derruba no lugar marcado | 70 por prédio, raio 30, alcance 190, impacto em 2,7 s |
 
 ---
@@ -292,6 +296,8 @@ Quem voa precisa pousar antes. Com um carro nas mãos não entra em outro.
 Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveConfig`; contas puras em `City/DriveRules`.
 - Máxima **78**, ré 24, calçada e grama 70%. Para comparar: correr a pé 28, trânsito 46.
 - Freio de mão derrapa. Curva fechada devagar, aberta rápido. Carroceria inclina sem mola.
+- **Roubar ou achar vazio:** todo carro e táxi do trânsito tem motorista; os do meio-fio estão vazios. O mesmo botão (T) entra nos dois e muda de texto
+  ("Roubar o carro" / "Entrar no carro"; no PC a tecla aparece a menos de 9 studs). No roubo o motorista desce pela porta que o ladrão não usa e foge para a calçada (seção 13).
 - Entrar: .62 s até responder. Sair: T, após .9 s. Um motorista, sem passageiro.
   - **Devagar** (menos de 12 studs/s): abre a porta, põe o pé fora, levanta e fecha (1,25 s). Com .62 s já está de pé e pode andar (a porta
     fecha sozinha). **Andando:** abre e salta pela porta, cai agachado; ele e o carro guardam 70% da velocidade (`DriveConfig.Leave`).
@@ -301,7 +307,7 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
   - ⚠ Para a física o corpo na tela é de verdade: sólido e pesado dentro do carro por .6 s, ele era cuspido e tombava como num nocaute. Por isso
     `DriveController` (`leaving`) segura a raiz em pé, deixa o corpo sem colisão e sem peso e desliga os estados de tombar até ele estar fora.
 - **Fulgor: Q atira ao volante; R ejeta** para cima (`AbilityKit.atWheel`). Os golpes dos outros não funcionam no carro e os botões somem. E, G, soco, bloqueio e esquiva ficam desligados.
-- Atropelar: `(vel − 25) × .6`, no máximo 34, a cada 1,2 s por inimigo. Pedestre foge, ninguém é atropelado.
+- Atropelar: `(vel − 25) × .6`, no máximo 34, a cada 1,2 s por inimigo. Pedestre foge; só variante atropela (seção 13).
 - **Lataria 320:** absorve 70% do dano no motorista; fumaça em 35%; em zero explode, joga para fora com 40 de dano e 4 s sem entrar em outro.
   **Batida própria nunca baixa a lataria de 25%**: só inimigo destrói.
 - Parede: precisa de 70 de velocidade (força = metade); fica 66% da velocidade.
@@ -319,10 +325,12 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
 
 ### Carona no voo (Ímã leva quem não voa)
 Números em `Config/LiftConfig`, regras puras em `Combat/LiftRules`, servidor em `LiftService`, cliente em `LiftController`.
-- **Oferecer:** Ímã na Montaria, em **carro ou táxi** (sucata, van e ônibus não), a até 15 studs do chão, com um herói livre a até 16: V. O aliado recebe um aviso.
-  A oferta dura 6 s; V de novo recolhe. **Aceitar:** T do aliado.
-- O aliado corre até o lado do carro (.14 a .5 s), é puxado (1,25 s) e fica atrás do Ímã com a mão nas costas dele. O carro espera baixo e parado enquanto isso.
-- **Tempo:** o voo inteiro vai a **22 s** (contados desde que montou); a segunda carona do mesmo voo não soma nada.
+- **Oferecer:** Ímã na Montaria, em **carro ou táxi** (sucata, van e ônibus não; a Montaria prefere carro e táxi), com um aliado a até 140 studs: V. A mão
+  **fica estendida** até alguém pegar ou ele recolher (V). O aliado recebe um aviso.
+- **Aceitar:** T a até **42 studs**, com o carro de 6 abaixo a 45 acima dele e sem parede no meio. Do chão ele é puxado para o alto.
+- **Pedir:** T perto de um Ímã voando (até 160) sem mão estendida. O pedido vale 12 s: V do Ímã pega quem pediu, e com a mão já estendida basta chegar perto, sem apertar de novo.
+- O aliado corre até o lado do carro (.14 a .85 s), é puxado (1,25 s) e fica atrás do Ímã com a mão nas costas dele. O carro espera parado enquanto isso.
+- **Tempo:** sem limite, com ou sem carona.
 - **Passageiro:** Q e E funcionam (`AbilityKit.onLift`), R do Fulgor salta para cima (58). Soco, bloqueio, esquiva, G, shift lock e emote não.
 - **Soltar:** T ou pular (passageiro) ou V (piloto): aceno, passo até a beira e salto para fora (.5 s). Na hora, sem salto: golpe com empurrão > 40 no passageiro,
   piloto atordoado, sem carro, morto, ou R arremessando o carro (o passageiro sai antes).
@@ -338,7 +346,7 @@ Números em `Config/LiftConfig`, regras puras em `Combat/LiftRules`, servidor em
 |---|---|---|
 | far | 14 | longe |
 | mid | ~60 | até 170 studs |
-| near | ~310 | perto, sem interior |
+| near | ~310 | perto; interior simples (painel, bancos), para se ver o motorista |
 | detail | ~670 | perto no "Máximo", e sempre em carro dirigido ou erguido |
 
 ---
@@ -388,9 +396,19 @@ Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, 
 ## 13. Trânsito, pedestres, resgate, notícias
 
 **Trânsito:** 12 rotas fechadas de carros, táxis, vans e ônibus. A posição vem do relógio do servidor (`TrafficRules`), então não gasta rede. O cliente só desenha a até 700 studs.
-Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou batido, o servidor troca por um carro físico (`take`), no máximo 8, por 25 s; quem está em uso não é reciclado.
+Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou batido, o servidor troca por um carro físico (`take`), no máximo 12, por 25 s; quem está em uso não é reciclado.
 
-**Pedestres:** só no cliente, 40 no PC e 18 no celular. Andam na calçada, param, atravessam no sinal e fogem gritando ("Socorro!", "Corre!") de lutas.
+**Carros vazios:** 585 parados no meio-fio (`TrafficRules.parked`), sempre os mesmos em toda máquina, só nas faixas que nenhuma rota usa, longe das esquinas. Não são peças do mapa: o
+cliente desenha os que estão a até 320 studs (200 no celular), um pouco por quadro. Pegar, erguer, bater e dirigir funcionam igual aos do trânsito.
+
+**Motoristas:** desenhados pelo cliente nos carros próximos (níveis near e detail), com as mãos no volante. São os mesmos para o mesmo carro. Quando o servidor tira o carro do
+trânsito (roubo, erguer, batida, explosão), o carro leva `DriverAt` e `TakenAt`, e o cliente faz o motorista descer, reclamar e correr até a calçada.
+
+**Pedestres:** só no cliente, **90 no PC e 36 no celular** (os distantes ou fora da vista se mexem em menos quadros). Andam na calçada, param, atravessam no sinal e fogem gritando ("Socorro!", "Corre!") de lutas.
+- **Variantes podem matá-los; heróis nunca.** `PedHits` transforma os avisos de golpe que o servidor manda a todos (CombatFx) em áreas: soco, golpe em área, investida, puxão, tiro
+  onde chega, carro arremessado; voar baixo a mais de 55 ou atropelar a mais de 18 também. A vítima é atirada, cai, some em ~3 s e outra pessoa nasce longe. Sem sangue e sem créditos.
+- Cada jogador vê os **próprios** pedestres (não são iguais nas duas telas): por isso não valem ponto nem passam pelo servidor.
+- O civil do telhado (resgate) não pode ser morto.
 
 **Resgate:** civil preso num telhado a cada 45 a 75 s, no máximo 2, some em 60 s. Herói segura o botão 1 s a até 10 studs: **+10 créditos**.
 
@@ -534,7 +552,7 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 | Entrar e sair do carro | T | D-pad direita | botão que só aparece perto |
 | Erguer e arremessar carro | V | D-pad cima | botão que só aparece perto |
 | Carona: oferecer, recolher, soltar (Ímã voando) | V | D-pad cima | o mesmo botão, na beira de cima |
-| Carona: aceitar, soltar | T (soltar: também Espaço) | D-pad direita (também A) | o mesmo botão de entrar no carro (também Soltar) |
+| Carona: pedir, aceitar, soltar | T (soltar: também Espaço) | D-pad direita (também A) | o mesmo botão de entrar no carro (também Soltar) |
 | Dirigir | WASD ou setas, Espaço = freio de mão | R2/L2, analógico, A | direcional, Freio de mão |
 | Assistir | Q / E | L1 / R1 | setas |
 | Roleta de emotes | B (ou segurar B, apontar e soltar) | D-pad esquerda | botão ao lado do shift lock |
@@ -573,7 +591,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | MatchEvent | S→C | Phase, Draft, Roulette, Result, Profile |
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Panic, Reset |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
-| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftOn, LiftExit |
+| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste; pronto |
@@ -581,7 +599,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 
 **Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, EmoteWheel (ids separados por vírgula).
 **Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
-**Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step" ou "leap"). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
+**Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step" ou "leap"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
 Horas em `Workspace:GetServerTimeNow()`.
@@ -598,8 +616,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 193 testes, todos passando em 22/12/2026.
-City 10, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 19, Emote 9, HeroKit 12, Lift 18, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 200 testes, todos passando em 22/12/2026.
+City 14, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -650,7 +668,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Soco, bloqueio, esquiva, voo, calor, erguer carro | `Combat/CombatConfig` |
 | Dirigir, lataria, câmera do carro | `Config/DriveConfig` |
 | Carona no voo (distâncias, tempos, saltos) | `Config/LiftConfig`; gestos: `ui/mockups/carro/carona.js` → `tools/lift_pose_export.js` |
-| Destruição, fogo, trânsito, pedestres, luz | `Config/CityConfig` |
+| Destruição, fogo, trânsito, pedestres (quantos, falas), luz | `Config/CityConfig` |
+| Onde ficam os carros vazios | `City/TrafficRules.parked` |
+| O que derruba pedestre | `City/PedHits`; a queda: `PedKit.hit` |
 | Prêmios, créditos do menu de teste | `Config/EconomyConfig` |
 | Quem usa o menu de teste | `Rules/AdminRules` (`OpenToAll`) |
 | Cores e fonte da interface | `Ui/Theme`, depois os builders |
@@ -709,6 +729,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 20. Carona no jogo ("Coloca tudo no jogo"): Ímã oferece com V, o aliado aceita com T, com a animação da página dos dois lados do carro; bots servem para testar sozinho.
 21. Reclamou que o personagem teleporta ao sair do carro: animação de sair na mesma página da de entrar (botão Entrar / Sair); depois do ok, no jogo, com salto quando o carro está andando.
 22. Ao sair do carro caía no chão bugado: o corpo batia no próprio carro por dentro. Corrigido (seção de dirigir) e com teste fixo.
+23. Montaria do Ímã sem limite de tempo; carona refeita para ser fácil (alcance 42, mão que fica estendida, pedir carona com T).
+24. Cidade viva: 90 pedestres, motoristas nos carros, 585 carros vazios no meio-fio, roubar com T, variantes derrubam pedestres. Modelo novo dos pedestres e animação de roubar em HTML, esperando o ok.
 
 `git log` tem um commit por etapa.
 
@@ -718,6 +740,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_cidade_viva.rbxl`: antes do voo sem limite, da carona fácil e da cidade viva.
 - `Herois_vs_Variantes_antes_queda_ao_sair.rbxl`: com a animação de sair, antes de corrigir a queda.
 - `Herois_vs_Variantes_antes_sair_carro.rbxl`: com a carona, antes da animação de sair do carro.
 - `Herois_vs_Variantes_antes_carona.rbxl`: antes da carona no voo.
@@ -728,5 +751,6 @@ No celular dele, em `/sdcard/Download/`:
 
 Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, entrar e sair do carro https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
 emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`),
-carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`).
+carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
+pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

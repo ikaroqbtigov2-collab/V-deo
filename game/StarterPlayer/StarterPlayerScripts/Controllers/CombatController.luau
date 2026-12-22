@@ -227,12 +227,13 @@ local function drives(): boolean
 	return def ~= nil and def.car == "drive"
 end
 
--- Is a car (a passing one or one lying around) close enough to pick up, or (`seat`) to get into?
-local function nearCar(root: BasePart, seat: boolean): boolean
+local CAR_HINT = 9 -- studs from a car's centre: right beside it
+
+-- Is a car (a passing one, a parked one or one lying around) close enough to pick up, or (`seat`) to get into?
+-- And whether the closest has someone at the wheel, and how far it is.
+local function nearCar(root: BasePart, seat: boolean): (boolean, boolean, number)
 	local range = (if seat then DriveConfig.Enter.range else CAR.grabRange) - 1
-	if TrafficController.nearestCar(root.Position, if seat then VehicleKit.voxel else nil) <= range then
-		return true
-	end
+	local best, driven = TrafficController.nearestCar(root.Position, if seat then VehicleKit.voxel else nil)
 	for _, name in { "ClientTraffic", "CityDynamic" } do
 		local folder = Workspace:FindFirstChild(name)
 		if folder then
@@ -242,18 +243,19 @@ local function nearCar(root: BasePart, seat: boolean): boolean
 				if m:IsA("Model") and not m:GetAttribute("Carried") and usable then
 					local pp = m.PrimaryPart
 					local pos = if pp then pp.Position else m:GetPivot().Position
-					if (pos - root.Position).Magnitude <= range then
-						return true
+					local d = (pos - root.Position).Magnitude
+					if d <= range and (d < best or name == "CityDynamic") then -- the server, too, takes one lying around first
+						best, driven = math.min(d, best), false
 					end
 				end
 			end
 		end
 	end
-	return false
+	return best <= range, driven, best
 end
 
 -- What the two car buttons offer now: lift "hidden" | "grab" | "throw" | "offer" | "cancel" | "release",
--- seat "hidden" | "enter" | "exit" | "accept" | "ask" | "drop".
+-- seat "hidden" | "enter" | "steal" | "exit" | "accept" | "ask" | "drop".
 local function carState(character: Model, root: BasePart): (string, string)
 	local key, ride = nil :: string?, nil :: string?
 	if player:GetAttribute("InMatch") then
@@ -262,21 +264,29 @@ local function carState(character: Model, root: BasePart): (string, string)
 			ride = nil -- a car right here comes first
 		end
 	end
-	LiftController.show(key, ride)
+	local team = character:GetAttribute("Team")
+	local hands = not character:GetAttribute("Carrying") and not driving() and player:GetAttribute("InMatch") and (team == "Hero" or team == "Variant")
+	local seat = "hidden"
+	local hint: string? = nil -- the key, on a keyboard
+	if hands and not key and not ride and not FlightController.isFlying() then
+		local near, driven, distance = nearCar(root, true)
+		if near then
+			seat = if driven then "steal" else "enter"
+			hint = if distance < CAR_HINT then seat else nil
+		end
+	end
+	LiftController.show(key, ride or hint)
 	if character:GetAttribute("Carrying") then
 		return "throw", "hidden"
 	elseif driving() then
 		return "hidden", "exit"
-	end
-	local team = character:GetAttribute("Team")
-	if not player:GetAttribute("InMatch") or (team ~= "Hero" and team ~= "Variant") then
+	elseif not hands then
 		return "hidden", "hidden"
 	end
 	if key or ride or character:GetAttribute("Channel") == "Ride" then
 		return key or "hidden", ride or "hidden"
 	end
-	return if not drives() and nearCar(root, false) then "grab" else "hidden",
-		if not FlightController.isFlying() and nearCar(root, true) then "enter" else "hidden"
+	return if not drives() and nearCar(root, false) then "grab" else "hidden", seat
 end
 
 local function say(text: string)
