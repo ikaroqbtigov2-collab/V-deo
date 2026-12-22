@@ -58,7 +58,8 @@ local BASE: { [string]: Spec } = {
 		hold = true, grab = 65, minTime = 0.9, maxTime = 2.6, radiusMin = 3.5, radiusMax = 7.5, speed = 115, gravity = 38, range = 320,
 		damage = 26, damageMax = 48, blast = 11, stun = 1, knock = 78, lift = 34, carvePower = 60, speedMult = 0.4, windup = 0.1,
 	},
-	metalRide = { grab = 65, maxTime = 14, launchSpeed = 175, windup = 0.1, pose = "Yank" },
+	metalRide = { grab = 90, maxTime = math.huge, -- flies until they jump off, or something strong brings them down
+		 launchSpeed = 175, windup = 0.1, pose = "Yank" },
 	skyfall = {
 		buildings = 2, grab = 170, rise = 0.55, impactAt = 2.7, gap = 0.4, damage = 60, radius = 26, range = 170, stun = 1.2, knock = 50,
 		lift = 30, carvePower = 80, speedMult = 0.15, windup = 0, contact = 2.7, pose = "TearDown",

@@ -1,18 +1,20 @@
 --!strict
 -- The lift, server side. A hero who flies standing on a real car (Ímã's Montaria de Aço) offers a hand to an ally who
--- does not fly; the ally accepts, is pulled up and flies along, holding on, free to shoot.
+-- does not fly; the ally accepts, is pulled up (from up to LiftConfig.OfferRange away) and flies along, holding on, free
+-- to shoot. The hand stays out until it is taken. The ally may also ask first: then the pilot's key takes them at once.
 --
 -- While they ride, the passenger's root is welded to the pilot's: massless and without collisions, so the pilot's own
 -- machine flies both (FlightController) and nothing pulls on the flight. The bodies on screen come from LiftPose.
 --
--- The channel "Ride" of the pilot is the ride itself: when it closes (time, a stun, the car thrown or lost), the
--- passenger is off (endLift). The first lift of a ride gives it LiftConfig.FlySeconds in all; later ones add nothing.
+-- The channel "Ride" of the pilot is the ride itself: when it closes (a stun, the car thrown or lost), the passenger is
+-- off (endLift). It has no time limit.
 --
 -- Attributes. Pilot: LiftMode ("offer" | "mate"), RideCar (set by MagnetKit). Passenger: Lifted. Both: LiftWith (the
 -- other's name), LiftAt (server time of the offer, or of the acceptance), LiftSide (1 right, -1 left), LiftRun (seconds
 -- of the run to the car), LiftOff (server time the leap began); passenger: LiftFrom (their root in the pilot's
--- root space when they accepted), LiftEnd (when they came off). Event (CombatFx): LiftExit to the passenger.
--- CombatService calls in through its hooks (liftKey, acceptLift, leaveLift, endLift).
+-- root space when they accepted), LiftEnd (when they came off). Events (CombatFx): LiftExit to the passenger,
+-- LiftOffer and LiftAsk to everyone.
+-- CombatService calls in through its hooks (liftKey, acceptLift, askLift, leaveLift, endLift).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -45,6 +47,7 @@ local CHECK_EVERY = 0.05
 local LEAP_ROOM = Vector3.new(2.4, 4, 2.4)
 
 local offers: { [Combatant]: Offer } = {}
+local asks: { [Combatant]: number } = {} -- when they asked, by who asked
 local lifts: { [Combatant]: Lift } = {} -- by passenger
 local readyAt: { [Combatant]: number } = setmetatable({}, { __mode = "k" }) :: any
 local fx: any = nil
@@ -81,27 +84,31 @@ local function carriable(pilot: Combatant, c: Combatant): boolean
 		and now() >= (readyAt[c] or 0)
 end
 
-local function groundUnder(c: Combatant): number?
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
+-- Can `pilot` pull `mate` up from where both are now?
+local function reaches(pilot: Combatant, mate: Combatant): boolean
+	if not LiftRules.inReach(pilot.root.Position, mate.root.Position, LiftConfig.OfferRange) or pilot.root.AssemblyLinearVelocity.Magnitude > LiftConfig.SlowTo then
+		return false
+	end
 	local ignore: { Instance } = {}
 	for _, v in CombatService.everyone() do
 		table.insert(ignore, v.character)
 	end
-	local ride = c.channel
+	local ride = pilot.channel
 	if ride and ride.car then
 		table.insert(ignore, ride.car)
 	end
-	params.FilterDescendantsInstances = ignore
-	local hit = Workspace:Raycast(c.root.Position, Vector3.new(0, -LiftConfig.Low - 1, 0), params)
-	return if hit then hit.Distance else nil
+	local dynamic = Workspace:FindFirstChild("CityDynamic")
+	if dynamic then
+		table.insert(ignore, dynamic)
+	end
+	return LiftRules.clear(pilot.root.Position, mate.root.Position, ignore)
 end
 
--- The closest ally `pilot` could take.
+-- The closest ally `pilot` could take, `range` studs away at most.
 local function nearestMate(pilot: Combatant, range: number): Combatant?
-	local best, bestDist = nil :: Combatant?, math.huge
+	local best, bestDist = nil :: Combatant?, range
 	for _, c in CombatService.everyone() do
-		if carriable(pilot, c) and LiftRules.inReach(pilot.root.Position, c.root.Position, range) then
+		if carriable(pilot, c) then
 			local d = (c.root.Position - pilot.root.Position).Magnitude
 			if d < bestDist then
 				best, bestDist = c, d
@@ -109,6 +116,17 @@ local function nearestMate(pilot: Combatant, range: number): Combatant?
 		end
 	end
 	return best
+end
+
+-- Whoever asked for a lift a moment ago and can be reached.
+local function asking(pilot: Combatant): Combatant?
+	local t = now()
+	for c, at in asks do
+		if t <= at + LiftConfig.AskSeconds and carriable(pilot, c) and reaches(pilot, c) then
+			return c
+		end
+	end
+	return nil
 end
 
 function LiftService.of(c: Combatant): Lift?
@@ -136,12 +154,19 @@ local function clearOffer(pilot: Combatant)
 	end
 end
 
+local takeUp: (pilot: Combatant, mate: Combatant) -> ()
+
 function LiftService.offer(pilot: Combatant): boolean
 	local t = now()
-	if offers[pilot] or pilot.mate or not flies(pilot) or t < (readyAt[pilot] or 0) or not LiftRules.isLow(groundUnder(pilot)) then
+	if offers[pilot] or pilot.mate or not flies(pilot) or t < (readyAt[pilot] or 0) then
 		return false
 	end
-	local mate = nearestMate(pilot, LiftConfig.OfferRange)
+	local waiting = asking(pilot)
+	if waiting then
+		takeUp(pilot, waiting)
+		return true
+	end
+	local mate = nearestMate(pilot, LiftConfig.NearRange)
 	if mate == nil then
 		return false
 	end
@@ -165,7 +190,6 @@ local function fasten(l: Lift)
 end
 
 function LiftService.accept(mate: Combatant): boolean
-	local t = now()
 	local pilot: Combatant? = nil
 	local best = math.huge
 	for p in offers do
@@ -174,9 +198,7 @@ function LiftService.accept(mate: Combatant): boolean
 			d < best
 			and flies(p)
 			and carriable(p, mate)
-			and LiftRules.inReach(p.root.Position, mate.root.Position, LiftConfig.OfferRange)
-			and p.root.AssemblyLinearVelocity.Magnitude <= LiftConfig.SlowTo
-			and LiftRules.isLow(groundUnder(p))
+			and reaches(p, mate)
 		then
 			pilot, best = p, d
 		end
@@ -184,10 +206,17 @@ function LiftService.accept(mate: Combatant): boolean
 	if pilot == nil then
 		return false
 	end
+	takeUp(pilot, mate)
+	return true
+end
+
+takeUp = function(pilot: Combatant, mate: Combatant)
+	local t = now()
 	clearOffer(pilot)
+	asks[mate] = nil
 	local side = LiftRules.side(pilot.root.CFrame, mate.root.Position)
 	local from = pilot.root.CFrame:ToObjectSpace(mate.root.CFrame)
-	local run = LiftRules.runSeconds(Vector3.new(from.X - LiftPose.START.X * side, 0, from.Z - LiftPose.START.Z).Magnitude)
+	local run = LiftRules.runSeconds((from.Position - LiftPose.foot(side)).Magnitude)
 	local parts: { [BasePart]: { massless: boolean, collide: boolean } } = {}
 	for _, p in mate.character:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -207,15 +236,32 @@ function LiftService.accept(mate: Combatant): boolean
 	lifts[mate] = l
 	mate.lifted, pilot.mate = pilot, mate
 	mate.liftReady = t + run + LiftPose.BOARD
-	local ride = pilot.channel
-	if ride then
-		ride.maxTime = math.max(ride.maxTime, LiftConfig.FlySeconds) -- once: counted from the start of the ride
-	end
 	mark(mate, {
 		LiftWith = pilot.character.Name, LiftAt = t, LiftSide = side, LiftRun = run, LiftOff = 0, LiftFrom = from, LiftEnd = 0, Lifted = true,
 	})
 	mark(pilot, { LiftWith = mate.character.Name, LiftAt = t, LiftSide = side, LiftRun = run, LiftOff = 0, LiftMode = "mate" })
 	fx:FireAllClients("LiftOn", { pilot = pilot.character, mate = mate.character })
+end
+
+-- The ally's key with no hand out: the pilots around hear of it, and the first one who holds a hand out takes them.
+function LiftService.ask(mate: Combatant): boolean
+	local t = now()
+	if t < (asks[mate] or -math.huge) + LiftConfig.AskAgain then
+		return false
+	end
+	local pilot: Combatant? = nil
+	local best = LiftConfig.AskRange
+	for _, p in CombatService.everyone() do
+		local d = (p.root.Position - mate.root.Position).Magnitude
+		if d < best and p.mate == nil and flies(p) and carriable(p, mate) then
+			pilot, best = p, d
+		end
+	end
+	if pilot == nil then
+		return false
+	end
+	asks[mate] = t
+	fx:FireAllClients("LiftAsk", { pilot = pilot.character, from = mate.character })
 	return true
 end
 
@@ -330,8 +376,18 @@ end
 function LiftService.check()
 	local t = now()
 	for pilot, o in offers do
-		if not flies(pilot) or t > o.since + LiftConfig.OfferSeconds or nearestMate(pilot, LiftConfig.KeepRange) == nil then
+		if not flies(pilot) then
 			clearOffer(pilot)
+		elseif t > o.since + LiftPose.OFFER then
+			local waiting = asking(pilot) -- asked before, and now close enough
+			if waiting then
+				takeUp(pilot, waiting)
+			end
+		end
+	end
+	for c, at in asks do
+		if t > at + LiftConfig.AskSeconds or not alive(c) then
+			asks[c] = nil
 		end
 	end
 	for mate, l in lifts do
@@ -354,6 +410,7 @@ function LiftService.prepare(events: any, time: (() -> number)?)
 	CombatService.setHooks({
 		liftKey = LiftService.key,
 		acceptLift = LiftService.accept,
+		askLift = LiftService.ask,
 		leaveLift = LiftService.leave,
 		endLift = LiftService.finish,
 	})

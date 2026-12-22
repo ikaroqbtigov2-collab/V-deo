@@ -12,9 +12,13 @@ function LiftRules.inReach(pilot: Vector3, ally: Vector3, range: number): boolea
 	return Vector3.new(to.X, 0, to.Z).Magnitude <= range and -to.Y >= LiftConfig.Above and -to.Y <= LiftConfig.Below
 end
 
--- `ground` = distance from the pilot's root to the ground, nil when there is none.
-function LiftRules.isLow(ground: number?): boolean
-	return ground ~= nil and ground <= LiftConfig.Low
+-- Nothing solid between the two: nobody is pulled through a wall. `ignore` = every body and car around.
+function LiftRules.clear(pilot: Vector3, ally: Vector3, ignore: { Instance }): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	return workspace:Raycast(ally, pilot - ally, params) == nil
 end
 
 -- The side of the car they get on from: 1 right, -1 left.

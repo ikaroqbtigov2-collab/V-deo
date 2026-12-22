@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Combat = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat")
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
+local VehicleKit = require(Combat.Parent:WaitForChild("City"):WaitForChild("VehicleKit"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 
 local MagnetKit = {}
@@ -212,7 +213,7 @@ local function roofHeight(car: Model, chassis: BasePart): number
 end
 
 local function metalRide(ctx: any, c: any, spec: any)
-	local car = ctx.takeCar(c, spec.grab) :: Model?
+	local car = ctx.takeCar(c, spec.grab, VehicleKit.voxel) :: Model? -- a car or a taxi if there is one: those carry a passenger
 	local weld: Weld? = nil
 	local mounted = false
 	local throwOnEnd = false

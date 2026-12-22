@@ -253,11 +253,14 @@ local function nearCar(root: BasePart, seat: boolean): boolean
 end
 
 -- What the two car buttons offer now: lift "hidden" | "grab" | "throw" | "offer" | "cancel" | "release",
--- seat "hidden" | "enter" | "exit" | "accept" | "drop".
+-- seat "hidden" | "enter" | "exit" | "accept" | "ask" | "drop".
 local function carState(character: Model, root: BasePart): (string, string)
 	local key, ride = nil :: string?, nil :: string?
 	if player:GetAttribute("InMatch") then
 		key, ride = LiftController.state(character, root)
+		if ride == "ask" and nearCar(root, true) then
+			ride = nil -- a car right here comes first
+		end
 	end
 	LiftController.show(key, ride)
 	if character:GetAttribute("Carrying") then
@@ -295,8 +298,8 @@ local function doDrive()
 	end
 	if not player:GetAttribute("InMatch") then
 		say("Carros só na partida")
-	elseif select(2, LiftController.state(character, root)) == "accept" then
-		remote:FireServer("Drive")
+	elseif select(2, LiftController.state(character, root)) then
+		remote:FireServer("Drive") -- takes the hand, or asks for it (the server tries a car first)
 	elseif FlightController.isFlying() then
 		if character:GetAttribute("Channel") ~= "Ride" and nearCar(root, true) then
 			say("Pouse para entrar no carro")
@@ -319,7 +322,7 @@ local function doGrab()
 		if LiftController.state(character, root) then
 			remote:FireServer("Grab") -- a hand out, back in, or the passenger off
 		elseif player:GetAttribute("InMatch") then
-			say(if character:GetAttribute("RideCar") then "Desça perto de um aliado para oferecer carona" else "Só dá para dar carona em cima de um carro comum")
+			say(if character:GetAttribute("RideCar") then "Nenhum aliado a pé por perto" else "Só dá para dar carona em cima de um carro comum")
 		end
 		return
 	end

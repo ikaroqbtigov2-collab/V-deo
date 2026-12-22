@@ -122,7 +122,7 @@ local flyLimiter = RateLimiter.new(CombatConfig.Rates.fly[1], CombatConfig.Rates
 local aimLimiter = RateLimiter.new(CombatConfig.Rates.aim[1], CombatConfig.Rates.aim[2])
 -- phase(), reportHit(a, v), impact(pos, r, power, player), sweep(from, to, r, power, player),
 -- grabCar(pos, range) -> Model?, keepCar(model), news(pos), and DriveService's (enterCar, leaveCar...) and
--- LiftService's (liftKey, acceptLift, leaveLift, endLift), pickBuildings(pos, range, count) -> { any },
+-- LiftService's (liftKey, acceptLift, askLift, leaveLift, endLift), pickBuildings(pos, range, count) -> { any },
 -- uproot(model, target, seconds, player) -> { Color3 }, heap(pos, radius, colors)
 local hooks: { [string]: any } = {}
 local releaseCar: (c: any, vel: Vector3?) -> () -- defined with the car code below
@@ -1352,11 +1352,12 @@ local function letCar(c: Combatant, model: Model, vel: Vector3?, armed: boolean)
 end
 
 -- Takes the nearest free car within `range` out of the street: weightless, no collisions, the server's.
-local function takeCar(c: Combatant, range: number): Model?
+-- `wanted` (kind, model): only those, if there is one.
+local function takeCar(c: Combatant, range: number, wanted: ((string, Model?) -> boolean)?): Model?
 	if not inMatch() or hooks.grabCar == nil then
 		return nil
 	end
-	local model = hooks.grabCar(c.root.Position, range) :: Model?
+	local model = (if wanted then hooks.grabCar(c.root.Position, range, wanted) else nil) or hooks.grabCar(c.root.Position, range) :: Model?
 	local chassis = model and model.PrimaryPart
 	if model == nil or chassis == nil then
 		return nil
@@ -1398,11 +1399,13 @@ local function handsFree(c: Combatant): boolean
 	return (c.team == "Hero" or c.team == "Variant") and c.channel == nil and not c.state.blocking and CombatRules.canAct(c.state, now())
 end
 
-local function getIn(c: Combatant)
+local function getIn(c: Combatant): boolean
 	if handsFree(c) and inMatch() and hooks.enterCar and hooks.enterCar(c) then
 		c.state.busyUntil = math.max(c.state.busyUntil, now() + 0.25)
 		refreshSpeed(c)
+		return true
 	end
+	return false
 end
 
 local function grabCar(c: Combatant)
@@ -1465,7 +1468,9 @@ onDrive = function(c: Combatant)
 			hooks.leaveLift(c, "left")
 		end
 	elseif not c.carrying and handsFree(c) and not (hooks.acceptLift and hooks.acceptLift(c)) then
-		getIn(c)
+		if not getIn(c) and hooks.askLift then
+			hooks.askLift(c)
+		end
 	end
 end
 

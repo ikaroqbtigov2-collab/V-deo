@@ -55,6 +55,11 @@ LiftPose.OFFER = clips.offer.seconds
 LiftPose.LAND = clips.land.seconds
 LiftPose.START = LiftFrames.start -- the passenger's body when the boarding begins
 
+-- Where the feet start climbing: the end of the run, on the street beside a car that waits low.
+function LiftPose.foot(side: number): Vector3
+	return Vector3.new(LiftFrames.start.X * side, LiftFrames.road + 3, LiftFrames.start.Z)
+end
+
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
@@ -201,6 +206,11 @@ local function running(from: CFrame, t: number, run: number): Pose
 	local step = ClipPlayer.info("correr")
 	local go = ClipPlayer.sample("correr", t * step.len / 0.55)
 	local p = ClipPlayer.lerp(ClipPlayer.sample("parado", 0), go, smooth(pace / run / 16))
+	-- from high above the magnet lifts them off the ground: the legs hang, they do not run on air
+	local air = math.clamp((LiftFrames.road + 3 - from.Y - 3) / 6, 0, 1) * smooth(s * 4)
+	if air > 0 then
+		p = ClipPlayer.lerp(p, sample("air", t), air)
+	end
 	local world = table.clone(p) :: Pose
 	world.T, world.RL, world.LL = root * p.T, root * p.RL, root * p.LL
 	return ClipPlayer.lerp(world, clips.boardMate.frames[1], smooth((s - 0.55) / 0.45))

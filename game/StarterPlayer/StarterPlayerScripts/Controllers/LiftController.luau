@@ -32,10 +32,11 @@ local ride: Ride? = nil
 local offUntil = 0 -- just put down: the attribute may still say Lifted
 
 local TEXT = {
-	offer = { "V", "Oferecer carona" },
+	offer = { "V", "Dar carona" },
 	cancel = { "V", "Recolher a mão" },
 	release = { "V", "Soltar carona" },
 	accept = { "T", "Aceitar carona" },
+	ask = { "T", "Pedir carona" },
 	drop = { "T", "Soltar e saltar" },
 } :: { [string]: { string } }
 
@@ -59,15 +60,23 @@ local function allies(character: Model): { Model }
 	return out
 end
 
-local function groundUnder(root: BasePart, ignore: { Instance }): number?
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore
-	local hit = Workspace:Raycast(root.Position, Vector3.new(0, -LiftConfig.Low - 1, 0), params)
-	return if hit then hit.Distance else nil
+local function around(): { Instance }
+	local list: { Instance } = {}
+	for model in RigAnimator.tracked() do
+		table.insert(list, model)
+	end
+	for _, name in { "CityDynamic", "ClientTraffic", "ClientCars" } do
+		local folder = Workspace:FindFirstChild(name)
+		if folder then
+			table.insert(list, folder)
+		end
+	end
+	return list
 end
 
--- What the two car keys do for the lift now: V "offer" | "cancel" | "release", T "accept" | "drop", or nil.
+local askedAt = -math.huge
+
+-- What the two car keys do for the lift now: V "offer" | "cancel" | "release", T "accept" | "ask" | "drop", or nil.
 function LiftController.state(character: Model, root: BasePart): (string?, string?)
 	if character:GetAttribute("Lifted") then
 		return nil, "drop"
@@ -82,26 +91,32 @@ function LiftController.state(character: Model, root: BasePart): (string?, strin
 		elseif not character:GetAttribute("RideCar") then
 			return nil, nil
 		end
-		local ignore: { Instance } = { character }
 		local near = false
 		for _, model in list do
-			table.insert(ignore, model)
 			local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local busy = model:GetAttribute("Lifted") or model:GetAttribute("Flying") or model:GetAttribute("Driving") or model:GetAttribute("CanFly")
-			near = near or (r ~= nil and not busy and LiftRules.inReach(root.Position, r.Position, LiftConfig.OfferRange))
+			near = near or (r ~= nil and not busy and (r.Position - root.Position).Magnitude < LiftConfig.NearRange)
 		end
-		return if near and LiftRules.isLow(groundUnder(root, ignore)) then "offer" else nil, nil
+		return if near then "offer" else nil, nil
 	end
 	if character:GetAttribute("CanFly") or character:GetAttribute("Driving") or character:GetAttribute("Carrying") then
 		return nil, nil
 	end
+	local ask = false
 	for _, model in list do
 		local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if r and model:GetAttribute("LiftMode") == "offer" and LiftRules.inReach(r.Position, root.Position, LiftConfig.OfferRange) then
-			return nil, "accept"
+		if r and model:GetAttribute("RideCar") and model:GetAttribute("LiftMode") ~= "mate" then
+			if
+				model:GetAttribute("LiftMode") == "offer"
+				and LiftRules.inReach(r.Position, root.Position, LiftConfig.OfferRange)
+				and LiftRules.clear(r.Position, root.Position, around())
+			then
+				return nil, "accept"
+			end
+			ask = ask or (r.Position - root.Position).Magnitude < LiftConfig.AskRange
 		end
 	end
-	return nil, nil
+	return nil, if ask and os.clock() > askedAt + LiftConfig.AskAgain then "ask" else nil
 end
 
 -- The passenger's body ----------------------------------------------------------------------------------
@@ -213,6 +228,17 @@ local function onFx(kind: string, p: any)
 			root.CFrame = p.at
 			root.AssemblyLinearVelocity = p.vel
 			root.AssemblyAngularVelocity = Vector3.zero
+		end
+	elseif kind == "LiftAsk" and character ~= nil then
+		local screen = hud()
+		if p.from == character then
+			askedAt = os.clock()
+			if screen then
+				screen.notice("Você pediu carona")
+			end
+		elseif p.pilot == character and screen then
+			local who = if typeof(p.from) == "Instance" then Players:GetPlayerFromCharacter(p.from) else nil
+			screen.notice(`{if who then who.DisplayName else "Um aliado"} quer carona. Chegue perto e estenda a mão`)
 		end
 	elseif kind == "LiftOffer" and p.to == character and character ~= nil then
 		local screen = hud()

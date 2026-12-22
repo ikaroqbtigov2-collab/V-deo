@@ -3,19 +3,20 @@
 
 return {
 	-- offering
-	OfferRange = 16, -- an ally this close, seen from above
-	KeepRange = 28, -- farther than this from every ally, the offer ends
-	OfferSeconds = 6,
-	Low = 15, -- the pilot's root over the ground: from here a hand reaches down (riding low is 9)
-	Above = 1, -- the pilot is at least this much over the ally...
-	Below = 15, -- ...and at most this much
+	OfferRange = 42, -- the magnet pulls an ally up from this far, seen from above
+	NearRange = 140, -- with an ally this close the hand may go out; it stays out until taken or drawn back
+	Above = -6, -- the pilot is at least this much over the ally (a little under is fine: a rooftop)...
+	Below = 45, -- ...and at most this much
+	-- asking for one: the ally presses the key first
+	AskRange = 160,
+	AskSeconds = 12, -- the pilot's hand within this time takes them at once
+	AskAgain = 2,
 	-- getting on
-	RunSpeed = 36, -- the steps to the side of the car
+	RunSpeed = 55, -- the way to the side of the car, on foot and through the air
 	RunMin = 0.14,
-	RunMax = 0.5,
-	SlowTo = 30, -- the pilot's speed at which someone may still grab the hand
+	RunMax = 0.85,
+	SlowTo = 95, -- the pilot's speed at which someone may still be taken: the car stops for them
 	-- in the air
-	FlySeconds = 22, -- the whole ride with someone on it (alone it is AbilityKit's metalRide.maxTime)
 	Settle = 0.4, -- after getting on, before the key lets go again
 	Cooldown = 0.8,
 	-- getting off
