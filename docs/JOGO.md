@@ -455,6 +455,9 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Camadas: base (parado, andar, correr, pulo, queda, levitar, voar) < estado (canal, erguer carro, bloqueio, golpeado, arremessado) < ação (socos, esquiva, golpes). Troca sempre por transição.
 - As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
+- **Emote de dança (só em HTML, ainda não está no jogo, esperando o ok dele):** `docs/animacoes/danca.html` + `danca.js`, 31,5 s, 160 batidas por minuto,
+  blocado a olho dos 356 desenhos do vídeo (12 por segundo; as chaves usam o número do desenho). Pé é ponto no chão, braço é cotovelo + mão, corpo gira 360° no fim para repetir.
+  O vídeo é de @tigerterritory: dar crédito, não vender a dança e não usar a música sem licença.
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`).
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
 
@@ -648,6 +651,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 11. Fatia 4 explicada e adiada. Menu de teste com bots.
 12. Carro voxel em HTML, plano de dirigir, animação de entrar, tudo no jogo.
 13. Queda do carro, detalhe configurável, cabeça redonda; depois carro que desliza ao raspar; depois times com qualquer número.
+14. Este documento. Emote de dança em HTML a partir de um vídeo dele.
 
 `git log` tem um commit por etapa.
 
@@ -659,5 +663,6 @@ No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
 - `HvV_backup_27_antes_dos_ajustes_do_carro.rbxl`, `HvV_backup_26_antes_do_carro.rbxl`, e os backups anteriores.
 
-Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, animação https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy.
+Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, animação https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
+emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby.
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.
