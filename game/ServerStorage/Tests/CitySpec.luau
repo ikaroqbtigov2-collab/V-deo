@@ -226,72 +226,255 @@ return function(t: any)
 		t.eq(PedHits.push(Vector3.new(5, 3, 0), Vector3.zero, Vector3.new(0, 0, -1), true), Vector3.xAxis, "explosão joga para fora")
 	end)
 
+	t.test("pedestre: dez pessoas, leves de longe, inteiras de perto", function()
+		local PedKit = t.fresh(City.PedKit)
+		for model = 1, 10 do
+			local near, far = PedKit.build({ model = model, paint = 1 }, "near"), PedKit.build({ model = model, paint = 2 }, "far")
+			t.ok(#near.parts >= 60 and #near.parts <= 80, `{model}: {#near.parts} peças de perto`)
+			t.ok(#far.parts >= 12 and #far.parts <= 20, `{model}: {#far.parts} de longe`)
+			t.ok(#near.roots == 6 and #far.roots == 6, "um corpo de seis blocos")
+			for _, p in near.parts do
+				t.ok(not p.CanCollide and not p.CanQuery and not p.CanTouch, "não atrapalha ninguém")
+			end
+			near.model:Destroy()
+			far.model:Destroy()
+		end
+		local driver = PedKit.build({ model = 4, paint = 3 }, "near", true)
+		t.ok(driver.roots[5] == nil and driver.roots[1] ~= nil, "motorista sem as pernas")
+		driver.model:Destroy()
+	end)
+
+	t.test("pedestre: o pé que apoia não escorrega e a sola não afunda", function()
+		local PedKit = t.fresh(City.PedKit)
+		for _, kind in { "walk", "run", "text" } do
+			local held: Vector3? = nil
+			for i = 0, 51 do
+				local studs = (i + 0.5) / 52 * (if kind == "run" then 16 * 0.52 else 5.2 * 0.86)
+				local leg = PedKit.step(kind, studs)[5]
+				local sole = leg * Vector3.new(0, -1, 0)
+				t.ok(sole.Y > -PedKit.FEET - 0.05, `{kind} afunda {sole.Y}`)
+				local at = Vector3.new(sole.X, 0, sole.Z - studs) -- on the ground, while the body goes on
+				if i / 52 < 0.3 and held then
+					t.ok((at - held).Magnitude < 0.35, `{kind} escorrega {(at - held).Magnitude}`)
+				end
+				held = at
+			end
+		end
+	end)
+
 	t.test("pedestre: sentado ao volante, atirado e caído", function()
 		local PedKit = t.fresh(City.PedKit)
 		local DrivePose = t.fresh(ReplicatedStorage.Shared.Combat.DrivePose)
-		local out: { CFrame } = {}
-		PedKit.fromPose(DrivePose.SEAT, DrivePose.seated({}), out)
-		t.ok(out[2].Y > out[1].Y + 1 and out[2].Y < 2.7, `cabeça embaixo do teto: {out[2].Y}`)
-		t.ok(out[1].X < -0.8, "no banco da esquerda")
-		local root = CFrame.new(0, 3, 0)
-		PedKit.hit(root, 0, 1, out)
-		t.ok((out[1].Position - root.Position).Magnitude < 0.1, "começa de pé")
-		local last = 0
+		local seat: { CFrame } = {}
+		PedKit.fromPose(DrivePose.SEAT, DrivePose.seated({}), seat)
+		t.ok(seat[2].Y > seat[1].Y + 1 and seat[2].Y < 2.7, `cabeça embaixo do teto: {seat[2].Y}`)
+		t.ok(seat[1].X < -0.8, "no banco da esquerda")
+		t.ok(PedKit.hit(0, 1, 0)[1].Position.Magnitude < 0.1, "começa de pé")
+		local last, out = 0, PedKit.hit(0, 1, 0)
 		for i = 1, 60 do
-			PedKit.hit(root, i / 30, 1, out)
+			out = PedKit.hit(i / 30, 1, 0)
 			t.ok(out[1].Z >= last - 1e-3, "sempre para trás")
-			t.ok(out[1].Y >= 0.5, "acima do chão")
+			t.ok(out[1].Y >= 0.5 - PedKit.FEET, "acima do chão")
 			last = out[1].Z
 		end
-		t.ok(math.abs(out[1].Y - 0.56) < 0.01 and out[1].UpVector.Y < 0.1, "termina deitado")
+		t.ok(math.abs(out[1].Y + PedKit.FEET - 0.56) < 0.01 and out[1].UpVector.Y < 0.1, "termina deitado")
 		t.ok(last > 15 and last < 26, `a {last} studs`)
-		PedKit.hit(root, 2, 0, out)
-		t.ok(math.abs(out[1].Z) < 0.01, "encostado na parede não atravessa")
+		t.ok(math.abs(PedKit.hit(2, 0, 0)[1].Z) < 0.01, "encostado na parede não atravessa")
+		local air = PedKit.air(80)
+		t.ok(air > 1.5 and air < 2.2, `do telhado cai por {air} s`)
+		t.ok(PedKit.hit(air * 0.5, 1, 80)[1].Y < 0 and PedKit.hit(air * 0.9, 1, 80)[1].Y > -80, "ainda no ar")
+		t.ok(math.abs(PedKit.hit(air + 1, 1, 80)[1].Y - (0.56 - 80 - PedKit.FEET)) < 0.01, "até a rua")
 		local a, b = PedKit.lookOf("Houses_3"), PedKit.lookOf("Houses_3")
-		t.ok(a.shirt == b.shirt and a.skin == b.skin, "o mesmo motorista sempre")
+		t.ok(a.model == b.model and a.paint == b.paint, "o mesmo motorista sempre")
 	end)
 
-	t.test("só a variante derruba pedestre; herói nunca; quem está perto foge", function()
-		local controller = t.fresh(game:GetService("StarterPlayer").StarterPlayerScripts.Controllers.PedestrianController)
-		local sim = controller.test
+	t.test("pedestres: os mesmos em toda máquina, na calçada, e só atravessam no vermelho", function()
+		local PedRules, Other = t.fresh(City.PedRules), t.fresh(City.PedRules)
+		local looks: { [number]: boolean } = {}
+		local crossed, bad = 0, 0
+		for n = 1, 28 do
+			local id = PedRules.idOf(1, -2, n)
+			local r = PedRules.route(id)
+			looks[r.look.model] = true
+			local before: Vector3? = nil
+			for i = 0, 1200 do
+				local now = 50000 + i * 0.25
+				local pos, _, mode = PedRules.where(id, nil, now)
+				if i % 60 == 0 then
+					local same = Other.where(id, nil, now)
+					t.ok((same - pos).Magnitude < 1e-6, "outra máquina vê no mesmo lugar")
+				end
+				if before then
+					t.ok((pos - before).Magnitude < 7 * 0.25 + 0.8, `{n} pula {(pos - before).Magnitude}`)
+				end
+				before = pos
+				t.ok(not CityLayout.inLot(pos), "fora dos lotes")
+				local i2, j2 = CityLayout.blockAt(pos)
+				local c = CityLayout.blockCenter(i2, j2)
+				local dx, dz = math.abs(pos.X - c.X), math.abs(pos.Z - c.Z)
+				if math.max(dx, dz) > 113 then -- on the carriageway
+					crossed += 1
+					local axis = if dx > dz then "NS" else "EW"
+					bad += if TrafficRules.light(axis, now) ~= "Red" then 1 else 0
+					t.ok(mode == "walk", "ninguém para no meio da rua")
+				end
+			end
+		end
+		t.ok(crossed > 50, `{crossed} travessias`)
+		t.eq(bad, 0, "travessia com o sinal aberto")
+		local kinds = 0
+		for _ in looks do
+			kinds += 1
+		end
+		t.ok(kinds >= 6, `{kinds} tipos de pessoa no quarteirão`)
+	end)
+
+	t.test("pedestres: quem foge vai para longe e volta ao passeio sem pular", function()
+		local PedRules = t.fresh(City.PedRules)
+		for n = 1, 28 do
+			local id = PedRules.idOf(0, 0, n)
+			local now = 70000 + n * 9
+			local at = PedRules.where(id, nil, now)
+			local danger = at + Vector3.new(6, 0, 4)
+			local st = PedRules.flee(id, nil, now, danger)
+			t.ok(st ~= nil, "foge")
+			t.eq(PedRules.flee(id, st, now + 1, danger), nil, "já está correndo")
+			local before = at
+			local far, last = 0, ""
+			for i = 1, 900 do
+				local t2 = now + i / 15
+				local pos, _, mode = PedRules.where(id, st, t2)
+				t.ok((pos - before).Magnitude < 17 / 15 + 0.9, `{n} pula {(pos - before).Magnitude} em {mode}`)
+				before = pos
+				far = math.max(far, (pos - danger).Magnitude)
+				if last == "run" and mode ~= "run" then
+					local i2, j2 = CityLayout.blockAt(pos)
+					local c = CityLayout.blockCenter(i2, j2)
+					t.ok(math.max(math.abs(pos.X - c.X), math.abs(pos.Z - c.Z)) < 112, "para na calçada, não na rua")
+				end
+				last = mode
+			end
+			t.ok(far > 40, `{n} só foi a {far}`)
+			local list = {}
+			PedRules.pack(id, st, list)
+			PedRules.unpack(list, function(id2, st2)
+				t.ok(id2 == id and st2.kind == "run" and st2.s == st.s and st2.shift == st.shift and st2.run == st.run, "chega igual do outro lado")
+			end)
+		end
+	end)
+
+	t.test("só a variante derruba; todos veem a mesma queda; quem chega depois também", function()
+		local controllerSource = game:GetService("StarterPlayer").StarterPlayerScripts.Controllers.PedestrianController
+		local one, two = t.fresh(controllerSource), t.fresh(controllerSource)
+		local PedRules = t.fresh(City.PedRules)
+		local service = t.fresh(ServerScriptService.Services.PedestrianService)
+		local time = 90000
+		local clock = function()
+			return time
+		end
 		local folder = Instance.new("Folder")
 		folder.Parent = workspace
+		local who = Instance.new("Model")
+		local root = Instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Anchored = true
+		root.Parent = who
+		Instance.new("Humanoid").Parent = who
+		who.Parent = folder
+		local fighting = {}
 		local ok, err = pcall(function()
-			sim.begin(folder, 40)
-			sim.update(1 / 60)
-			t.eq(controller.count(), 40, "a rua enche")
-			local who = Instance.new("Model")
-			local root = Instance.new("Part")
-			root.Name = "HumanoidRootPart"
-			root.Anchored = true
-			root.Parent = who
-			who.Parent = folder
-			local victim = sim.peds[1]
+			local asked = 0
+			service.connect({
+				send = function(kind: string, a: any, b: any)
+					one.test.event(kind, a, b)
+				end,
+				fighters = function()
+					return fighting
+				end,
+				civilians = function()
+					asked += 1
+					return if asked == 1 then { { pos = Vector3.new(0, 90, 0), look = { model = 3, paint = 1 } } } else {}
+				end,
+			}, clock)
+			one.test.begin(folder, 40, 4, clock)
+			two.test.begin(folder, 40, 4, clock)
+			one.test.fill()
+			t.eq(one.count(), 40, "a rua enche")
+			one.test.update()
+			local id
+			for k in one.test.drawn do
+				id = id or k
+			end
+			local pos, dir = PedRules.where(id, nil, time)
 			local function punch(team: string)
 				who:SetAttribute("Team", team)
-				root.CFrame = CFrame.lookAt(victim.pos - victim.dir * 3.5, victim.pos)
-				sim.fx("Swing", { who = who, step = 1 })
-				local from = os.clock()
-				while os.clock() - from < 0.2 and victim.state ~= "down" do
-					task.wait()
-					sim.update(1 / 600)
+				root.CFrame = CFrame.lookAt(pos - dir * 3.5, pos)
+				service.onFx("Swing", { who = who, step = 1 })
+				for _ = 1, 6 do
+					time += 1 / 30
+					service.step(time)
 				end
 			end
 			punch("Hero")
-			t.ok(victim.state ~= "down", "o soco do herói não pega")
+			t.eq(one.test.states[id], nil, "o soco do herói não pega")
+			t.eq(asked, 0, "nem no telhado")
+			pos, dir = PedRules.where(id, nil, time + 0.1)
 			punch("Variant")
-			t.eq(victim.state, "down", "o da variante derruba")
-			for _, p in sim.peds do
-				t.ok(p.state == "down" or p.state == "flee" or (p.pos - victim.pos).Magnitude > 40, "os outros correm")
+			t.eq(one.test.states[id] and one.test.states[id].kind, "down", "o da variante derruba")
+			local ran = 0
+			for _, st in one.test.states do
+				ran += if st.kind == "run" then 1 else 0
 			end
-			controller.driverOut("Houses_1", CFrame.new(workspace.CurrentCamera.CFrame.Position), 1)
-			local loose = 0
-			for _, p in sim.peds do
-				loose += if p.state == "loose" then 1 else 0
+			t.ok(ran >= 1, "os outros correm")
+			service.driverOut("Houses_1", CFrame.new(workspace.CurrentCamera.CFrame.Position), 1)
+			local extras = 0
+			for _, extra in one.test.extras do
+				extras += 1
+				t.ok(extra.down ~= nil or #extra.points == 4, "o civil cai do telhado e o motorista corre para a calçada")
 			end
-			t.eq(loose, 1, "o motorista desce e corre")
+			t.eq(extras, 2, "um civil e um motorista")
+			two.test.event("All", service.snapshot())
+			local a, _, modeA = PedRules.where(id, one.test.states[id], time + 0.2)
+			local b, _, modeB = PedRules.where(id, two.test.states[id], time + 0.2)
+			t.ok((a - b).Magnitude < 1e-6 and modeA == "down" and modeB == "down", "quem chega depois vê igual")
+			who:SetAttribute("Team", "Variant")
+			fighting[who] = true
+			root.CFrame = CFrame.new(5000, 5, 5000)
+			time += 60
+			service.step(time)
+			t.eq(one.test.states[id].kind, "back", "depois, com todos longe, outra pessoa toma o lugar")
+			service.reset()
+			t.eq(next(one.test.states), nil, "partida nova, rua inteira")
 		end)
 		folder:Destroy()
+		if not ok then
+			error(err, 0)
+		end
+	end)
+
+	t.test("civil do telhado: a variante alcança só quem está perto", function()
+		local rescue = t.fresh(ServerScriptService.Services.RescueService)
+		local hadCity = workspace:FindFirstChild("CityDynamic") ~= nil
+		local ok, err = pcall(function()
+			local model = rescue.spawnOne()
+			t.ok(model, "aparece no telhado")
+			local at = model:GetAttribute("At").Position
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { workspace.City }
+			local floor = workspace:Raycast(at, Vector3.new(0, -6, 0), params)
+			t.ok(floor and math.abs((at - floor.Position).Y - 3) < 0.1, "de pé em cima da laje")
+			t.eq(#rescue.strike(at + Vector3.new(30, 0, 0), 8), 0, "longe não")
+			local hit = rescue.strike(at + Vector3.new(4, 0, 0), 6)
+			t.eq(#hit, 1, "perto sim")
+			t.eq(model.Parent, nil, "sai do telhado, com o aviso e o botão")
+			t.eq(#rescue.strike(at, 6), 0, "uma vez só")
+		end)
+		rescue.clear()
+		local folder = workspace:FindFirstChild("CityDynamic")
+		if folder and not hadCity then
+			folder:Destroy()
+		end
 		if not ok then
 			error(err, 0)
 		end

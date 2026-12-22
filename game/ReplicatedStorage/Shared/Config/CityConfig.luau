@@ -11,19 +11,22 @@ local CityConfig = {
 		ParkedDistance = { other = 320, phone = 200 }, -- parked cars are drawn up to here
 	},
 	Pedestrians = {
-		MaxPC = 90,
+		PerBlock = 28, -- people who live on each block's sidewalks (the same ones for every player)
+		MaxPC = 90, -- drawn at once, the closest ones
 		MaxMobile = 36,
-		FullRange = 130, -- studs from the camera: beyond it, or behind it, they move in fewer steps
-		BirthRange = 90, -- a new one never appears closer than this
-		SpawnRadius = 240, -- spawned on sidewalk nodes within this distance of the camera
-		DespawnRadius = 330,
+		NearPC = 14, -- of those, how many with all the details
+		NearMobile = 5,
+		NearRange = 48, -- studs from the camera
+		FullRange = 130, -- beyond it, or behind the camera, they move in fewer steps
+		Range = 250,
 		WalkSpeed = 5.5,
 		RunSpeed = 17,
-		FleeRadius = 70, -- a variant or a fight closer than this makes them run
+		FleeRadius = 70, -- a variant closer than this makes them run
 		FleeSeconds = 6,
-		PauseChance = 0.35, -- chance to stop (phone / chat / look) on reaching a corner
 		PauseSeconds = { 2, 6 },
 		LieSeconds = 2.5, -- one a variant struck down fades after this
+		BackSeconds = 45, -- and then somebody else takes their place, when no player is this close:
+		BackRange = 110,
 		DriverLines = { "Meu carro!", "Ei! Sai daí!", "Leva, leva!", "Socorro!" },
 		ScreamLines = { "Socorro!", "Corre!", "Aaaah!", "Uma variante!", "Fujam!" },
 	},

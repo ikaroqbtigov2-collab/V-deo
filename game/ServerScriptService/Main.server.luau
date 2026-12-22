@@ -5,7 +5,7 @@
 --   3. ProfileService   (profiles load as players join)
 --   4. LobbyService     (telão, podiums, scoreboard), ShopService (loja / inventário)
 --   5. DummyService     (training dummies), CombatService (fights), CharacterService (R6 bodies)
---   6. City services    (lighting, traffic, news, destruction, rescue: hook MatchService phases)
+--   6. City services    (lighting, traffic, news, destruction, rescue, pedestrians: hook MatchService phases)
 --   7. BotService, MatchService (round loop; spawns players once their profile is ready)
 --   8. DriveService     (cars someone is driving), LiftService (a passenger on a flying hero's car), EmoteService, DebugService (the test menu)
 
@@ -68,6 +68,7 @@ local order = {
 	"NewsService",
 	"DestructionService",
 	"RescueService",
+	"PedestrianService",
 	"BotService",
 	"MatchService",
 	"DriveService",

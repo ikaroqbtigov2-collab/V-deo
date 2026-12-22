@@ -123,7 +123,8 @@ local aimLimiter = RateLimiter.new(CombatConfig.Rates.aim[1], CombatConfig.Rates
 -- phase(), reportHit(a, v), impact(pos, r, power, player), sweep(from, to, r, power, player),
 -- grabCar(pos, range) -> Model?, keepCar(model), news(pos), and DriveService's (enterCar, leaveCar...) and
 -- LiftService's (liftKey, acceptLift, askLift, leaveLift, endLift), pickBuildings(pos, range, count) -> { any },
--- uproot(model, target, seconds, player) -> { Color3 }, heap(pos, radius, colors)
+-- uproot(model, target, seconds, player) -> { Color3 }, heap(pos, radius, colors),
+-- seen(kind, payload): every effect sent to the players (PedestrianService)
 local hooks: { [string]: any } = {}
 local releaseCar: (c: any, vel: Vector3?) -> () -- defined with the car code below
 local onGrab: (c: any, aim: any) -> () -- same
@@ -1655,7 +1656,18 @@ function CombatService.prepare(events: any, time: (() -> number)?)
 end
 
 function CombatService.start()
-	CombatService.prepare(Net.get("CombatFx"))
+	local remote = Net.get("CombatFx")
+	CombatService.prepare({
+		FireAllClients = function(_, kind: string, payload: any)
+			remote:FireAllClients(kind, payload)
+			if hooks.seen then
+				hooks.seen(kind, payload)
+			end
+		end,
+		FireClient = function(_, player: Player, kind: string, payload: any)
+			remote:FireClient(player, kind, payload)
+		end,
+	})
 	Net.get("Combat").OnServerEvent:Connect(onCombat)
 	Players.PlayerRemoving:Connect(function(player)
 		combatLimiter:forget(player)

@@ -28,8 +28,8 @@ local CarController = require(script.Parent:WaitForChild("CarController"))
 local TrafficController = {}
 
 type Slot = { model: Model, parts: { BasePart }, offsets: { CFrame }, pivotY: number, kind: string }
--- seat: the driver's parts from the chassis, for the steering angle `hand`
-type Driver = { model: Model, parts: { BasePart }, seat: { CFrame }, hand: number }
+-- seat: the driver's limbs from the chassis, for the steering angle `hand`
+type Driver = { fig: PedKit.Figure, seat: PedKit.Frames, hand: number }
 type Car = { v: CarVisual.Visual, pose: CarVisual.Pose, last: Vector3, look: Vector3, driver: Driver?, driven: boolean }
 
 local LIGHT_COLORS = {
@@ -43,7 +43,7 @@ local vehicles = TrafficRules.vehicles(timelines)
 local parked = TrafficRules.parked()
 local PARKED_RANGE = if VfxKit.mobile then CityConfig.Traffic.ParkedDistance.phone else CityConfig.Traffic.ParkedDistance.other
 local PARKED_SHARE = 24 -- all of them are looked at once every this many frames
-local drivers: { Driver } = {} -- free ones
+local drivers: { [string]: { Driver } } = {} -- free ones, by look and level
 local pool: { [string]: { Slot } } = {}
 local active: { [string]: Slot } = {}
 local cars: { [string]: Car } = {}
@@ -89,8 +89,10 @@ local function dismiss(car: Car)
 	local driver = car.driver
 	if driver then
 		car.driver = nil
-		driver.model.Parent = nil
-		table.insert(drivers, driver)
+		driver.fig.model.Parent = nil
+		local key = `{driver.fig.look.model}{driver.fig.level}`
+		drivers[key] = drivers[key] or {}
+		table.insert(drivers[key], driver)
 	end
 end
 
@@ -123,20 +125,17 @@ local CAR_Y = VehicleKit.Specs.car.pivotY
 
 -- Both hands on the wheel, which turns with the front wheels.
 local function drive(id: string, car: Car, root: CFrame)
+	local level = if car.v.level == "detail" then "near" else "far"
+	if car.driver and car.driver.fig.level ~= level then
+		dismiss(car)
+	end
 	local driver = car.driver
 	if driver == nil then
-		local free = table.remove(drivers)
-		if free == nil then
-			local model, parts = PedKit.build(PedKit.lookOf(id))
-			for _ = 1, 3 do -- no phone at the wheel, and the legs are never seen
-				table.remove(parts):Destroy()
-			end
-			free = { model = model, parts = parts, seat = {}, hand = math.huge }
-		else
-			PedKit.dress(free.parts, PedKit.lookOf(id))
-		end
-		local new = free :: Driver
-		new.model.Parent = folder
+		local look = PedKit.lookOf(id)
+		local list = drivers[`{look.model}{level}`]
+		local new: Driver = (if list then table.remove(list) else nil) or { fig = PedKit.build(look, level, true), seat = {}, hand = math.huge }
+		PedKit.dress(new.fig, look.paint)
+		new.fig.model.Parent = folder
 		car.driver = new
 		driver = new
 	end
@@ -147,10 +146,7 @@ local function drive(id: string, car: Car, root: CFrame)
 		PedKit.fromPose(DrivePose.SEAT, DrivePose.seated({ hand = hand, look = hand * 0.5 }), d.seat)
 	end
 	car.pose.hand = d.hand
-	for k, p in d.parts do
-		table.insert(moveParts, p)
-		table.insert(moveCFrames, root * d.seat[k])
-	end
+	PedKit.move(d.fig, root, d.seat, moveParts, moveCFrames)
 end
 
 -- One car or taxi, on its route or parked: the right model for the distance, wheels that roll and turn.

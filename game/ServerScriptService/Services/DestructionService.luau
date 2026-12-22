@@ -78,6 +78,7 @@ type Hooks = {
 	knock: ((pos: Vector3, radius: number, power: number) -> ())?,
 	crush: ((min: Vector3, max: Vector3, by: Player?, amount: number) -> ())?,
 	evacuate: ((min: Vector3, max: Vector3) -> ())?,
+	panic: ((pos: Vector3, radius: number) -> ())?,
 }
 local hooks: Hooks = {}
 
@@ -621,8 +622,8 @@ function DestructionService.panic(pos: Vector3, radius: number)
 		return
 	end
 	lastPanic = now
-	if hooks.send then
-		hooks.send("Panic", { pos = pos, radius = radius })
+	if hooks.panic then
+		hooks.panic(pos, radius)
 	end
 end
 
@@ -1090,6 +1091,7 @@ function DestructionService.start()
 	local MatchService = require(Services:WaitForChild("MatchService")) :: any
 	local CombatService = require(Services:WaitForChild("CombatService")) :: any
 	local RescueService = require(Services:WaitForChild("RescueService")) :: any
+	local PedestrianService = require(Services:WaitForChild("PedestrianService")) :: any
 	local remote = Net.get("CityEvent")
 	DestructionService.connect({
 		send = function(kind: string, payload: any)
@@ -1102,6 +1104,7 @@ function DestructionService.start()
 		knock = TrafficService.knock,
 		crush = CombatService.crush,
 		evacuate = RescueService.evacuate,
+		panic = PedestrianService.panic,
 	})
 	local city = Workspace:WaitForChild("City")
 	eachUnit(city, function(node)

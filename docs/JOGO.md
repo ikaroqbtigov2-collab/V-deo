@@ -119,10 +119,10 @@ menu de teste com bots, aberto a todos no beta.
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
-sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres).
+sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto.
 
-**Esperando o ok dele** (página https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ): modelo novo dos pedestres e animação de roubar o carro. As mecânicas
-já estão no jogo com o visual antigo; depois do ok, levar os dois para o jogo (`ui/mockups/carro/pedestre.js`, `roubar.js`).
+**Esperando o ok dele** (página https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ): animação de roubar o carro. O roubo já funciona, com a animação de
+entrar; depois do ok, levar `ui/mockups/carro/roubar.js` para o jogo (exportar como `tools/drive_pose_export.js` faz). Os pedestres da mesma página já estão no jogo.
 
 **Falta (fatia 4, só quando ele pedir):**
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
@@ -402,15 +402,20 @@ Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou b
 cliente desenha os que estão a até 320 studs (200 no celular), um pouco por quadro. Pegar, erguer, bater e dirigir funcionam igual aos do trânsito.
 
 **Motoristas:** desenhados pelo cliente nos carros próximos (níveis near e detail), com as mãos no volante. São os mesmos para o mesmo carro. Quando o servidor tira o carro do
-trânsito (roubo, erguer, batida, explosão), o carro leva `DriverAt` e `TakenAt`, e o cliente faz o motorista descer, reclamar e correr até a calçada.
+trânsito (roubo, erguer, batida, explosão), o carro leva `DriverAt` e `TakenAt`, e o `PedestrianService` faz a mesma pessoa descer, reclamar e correr até a calçada; variante pode matá-la.
 
-**Pedestres:** só no cliente, **90 no PC e 36 no celular** (os distantes ou fora da vista se mexem em menos quadros). Andam na calçada, param, atravessam no sinal e fogem gritando ("Socorro!", "Corre!") de lutas.
-- **Variantes podem matá-los; heróis nunca.** `PedHits` transforma os avisos de golpe que o servidor manda a todos (CombatFx) em áreas: soco, golpe em área, investida, puxão, tiro
-  onde chega, carro arremessado; voar baixo a mais de 55 ou atropelar a mais de 18 também. A vítima é atirada, cai, some em ~3 s e outra pessoa nasce longe. Sem sangue e sem créditos.
-- Cada jogador vê os **próprios** pedestres (não são iguais nas duas telas): por isso não valem ponto nem passam pelo servidor.
-- O civil do telhado (resgate) não pode ser morto.
+**Pedestres:** 28 por quarteirão, **os mesmos na tela de todos**. Dez pessoas (`PedModel`, da página `pedestre.js`) em quatro conjuntos de cores.
+- **Onde estão** (`PedRules`, puro): cada um tem uma volta própria, com paradas (olhar o celular, esperar) e travessia só no vermelho dos carros; a posição sai do relógio do servidor, sem rede, como no trânsito.
+  Quem anda num sentido vai mais perto do prédio, para não atravessar quem vem.
+- **O que acontece com eles** (`PedestrianService`, servidor): fuga e queda. Vai para todos pelo remote `PedEvent`; quem entra no meio recebe tudo de uma vez. Partida nova = rua inteira.
+- **Desenho** (`PedestrianController`): os 90 mais próximos no PC e 36 no celular (o celular vê menos gente, nunca gente diferente). De perto (48 studs), até 14 (5 no celular) com 60 a 75 peças; os outros com 13 a 18.
+  Os distantes, parados ou fora da vista se mexem em menos quadros.
+- **Movimento** (`PedKit`): andar, correr, parado, celular e queda da página; o pé que apoia não escorrega. Troca de movimento em 0,24 s.
+- **Variantes podem matá-los; heróis nunca.** `PedHits` transforma os efeitos de golpe (CombatFx) em áreas: soco, golpe em área, investida, puxão, tiro
+  onde chega, carro arremessado; voar baixo a mais de 55 ou atropelar a mais de 18 também. A vítima é atirada, cai e some em ~3 s; depois de 45 s, sem jogador a 110 studs, outra pessoa toma o lugar. Sem sangue e sem créditos.
 
 **Resgate:** civil preso num telhado a cada 45 a 75 s, no máximo 2, some em 60 s. Herói segura o botão 1 s a até 10 studs: **+10 créditos**.
+Ele fica em cima da laje, acenando com os dois braços. **Variante pode matá-lo** (mesmos golpes dos pedestres): é atirado, cai até a rua se passar da borda, o botão some e ninguém ganha nada.
 
 **Notícias** (`NewsService`): avisos curtos com a **região**, nunca o ponto exato, no mínimo 12 s entre eles. Tipos: Destruction, Collapse, Fire, Fight, Danger, Reveal, Rescue. Faixa para heróis e espectadores, **não para variantes**. Variante parada 45 s tem a região revelada. Ex.: "Centro: variante destruindo um prédio."
 **Minimapa** com as 11 regiões, amplia ao toque, região em alerta pisca 20 s.
@@ -567,7 +572,7 @@ No toque, encostar na tela **não** é soco; só o botão.
 Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalScript, `.luau` = ModuleScript, pasta = Folder.
 
 - **`ReplicatedStorage/Shared`**: `Config` (dados), `Combat`, `City`, `Character`, `Lobby`, `Ui`, `Vfx`, `Util` (Net, RateLimiter, Maid, Format, DataValidator), `Types`.
-- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Bot, Match, Drive, Lift, Emote, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
+- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`** e `Services/Abilities` (LaserKit, MagnetKit, Projectiles).
 - **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
@@ -589,7 +594,8 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 |---|---|---|
 | Notify | S→C | tipo, texto (Warning, Elimination, Info) |
 | MatchEvent | S→C | Phase, Draft, Roulette, Result, Profile |
-| CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Panic, Reset |
+| CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Reset |
+| PedEvent | S→C | All (quem chega ou partida nova), State (quem fugiu, caiu ou voltou), Extra (motorista expulso, civil do telhado) |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
 | CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit |
 | Emote | C→S | Play (id), Stop |
@@ -616,8 +622,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 200 testes, todos passando em 22/12/2026.
-City 14, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 205 testes, todos passando em 22/12/2026.
+City 19, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -671,6 +677,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Destruição, fogo, trânsito, pedestres (quantos, falas), luz | `Config/CityConfig` |
 | Onde ficam os carros vazios | `City/TrafficRules.parked` |
 | O que derruba pedestre | `City/PedHits`; a queda: `PedKit.hit` |
+| Aparência dos pedestres | `ui/mockups/carro/pedestre.js` → `tools/ped_export.js` (cores extras no próprio exportador) |
+| Por onde andam, paradas, fuga | `City/PedRules` |
 | Prêmios, créditos do menu de teste | `Config/EconomyConfig` |
 | Quem usa o menu de teste | `Rules/AdminRules` (`OpenToAll`) |
 | Cores e fonte da interface | `Ui/Theme`, depois os builders |
@@ -730,7 +738,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 21. Reclamou que o personagem teleporta ao sair do carro: animação de sair na mesma página da de entrar (botão Entrar / Sair); depois do ok, no jogo, com salto quando o carro está andando.
 22. Ao sair do carro caía no chão bugado: o corpo batia no próprio carro por dentro. Corrigido (seção de dirigir) e com teste fixo.
 23. Montaria do Ímã sem limite de tempo; carona refeita para ser fácil (alcance 42, mão que fica estendida, pedir carona com T).
-24. Cidade viva: 90 pedestres, motoristas nos carros, 585 carros vazios no meio-fio, roubar com T, variantes derrubam pedestres. Modelo novo dos pedestres e animação de roubar em HTML, esperando o ok.
+24. Cidade viva: 90 pedestres, motoristas nos carros, 585 carros vazios no meio-fio, roubar com T, variantes derrubam pedestres. Modelo novo dos pedestres e animação de roubar em HTML.
+25. "Arrume as pendências e coloque os pedestres": modelo da página no jogo, os mesmos pedestres para todos (servidor decide fuga e queda), civil do telhado pode ser morto. Civis ficavam afundados na laje: corrigido.
 
 `git log` tem um commit por etapa.
 
@@ -740,6 +749,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_pedestres_novos.rbxl`: cidade viva com os pedestres antigos.
 - `Herois_vs_Variantes_antes_cidade_viva.rbxl`: antes do voo sem limite, da carona fácil e da cidade viva.
 - `Herois_vs_Variantes_antes_queda_ao_sair.rbxl`: com a animação de sair, antes de corrigir a queda.
 - `Herois_vs_Variantes_antes_sair_carro.rbxl`: com a carona, antes da animação de sair do carro.

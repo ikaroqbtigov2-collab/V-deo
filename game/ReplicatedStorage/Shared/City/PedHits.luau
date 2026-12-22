@@ -1,6 +1,6 @@
 --!strict
--- Where a variant's attack strikes people on the street. Pure: reads the same CombatFx events every client gets from
--- the server and answers with zones; PedestrianController tests its pedestrians against them. Only variants.
+-- Where a variant's attack strikes people. Pure: reads the CombatFx events the server sends and answers with zones;
+-- PedestrianService tests the pedestrians and the civilians against them. Only variants.
 
 local Combat = script.Parent.Parent:WaitForChild("Combat")
 local AbilityKit = require(Combat:WaitForChild("AbilityKit"))

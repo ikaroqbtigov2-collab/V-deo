@@ -4,7 +4,7 @@
 -- vehicle for a physics copy when it is grabbed or hit; the client hides the visual while
 -- CityState has the attribute Taken_<id> = true.
 -- Attributes on the copy: VehicleId, TakenAt (server time) and, when somebody sat at the wheel, DriverAt (the car's
--- place then). They get out by themselves and run: PedestrianController draws that, CarController their door.
+-- place then). They get out by themselves and run: PedestrianService decides that, CarController their door.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -71,6 +71,13 @@ function TrafficService.nearestVehicle(pos: Vector3, maxDist: number, wanted: ((
 	return bestId, bestPos
 end
 
+local taken: (model: Model) -> () = function() end
+
+-- Told about every car that leaves its lane (PedestrianService: somebody may be at the wheel).
+function TrafficService.onTaken(fn: (model: Model) -> ())
+	taken = fn
+end
+
 -- Replaces the route vehicle with a physics car at the same spot. Returns the physics model.
 function TrafficService.take(id: string): Model?
 	local v = byId[id]
@@ -116,6 +123,7 @@ function TrafficService.take(id: string): Model?
 	end
 	physical[id] = { model = model, id = id, expires = now + CityConfig.Traffic.PhysicsLifetime }
 	cityState():SetAttribute(`Taken_{id}`, true)
+	taken(model)
 	return model
 end
 

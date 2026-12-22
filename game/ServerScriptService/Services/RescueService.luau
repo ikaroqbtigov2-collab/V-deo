@@ -2,7 +2,8 @@
 -- "Civilian in danger" events, server controlled. During a match a civilian appears stuck on a
 -- rooftop (tag RescueSpot) and shouts for help; the news names the region. A hero who reaches them
 -- and holds the prompt saves them (+SavePedestrian credits). Unsaved civilians leave after a
--- timeout. Every trigger is re-checked on the server: phase, team, alive, distance, rate.
+-- timeout. Every trigger is re-checked on the server: phase, team, alive, distance, rate. A variant can kill them
+-- (`strike`, asked by PedestrianService); nobody gains anything for it.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -20,7 +21,7 @@ local CFG = CityConfig.Rescue
 
 local RescueService = {}
 
-type Civilian = { model: Model, expires: number, spot: Attachment, saved: boolean }
+type Civilian = { model: Model, at: Vector3, look: PedKit.Look, expires: number, spot: Attachment, saved: boolean }
 local active: { [Model]: Civilian } = {}
 local rng = Random.new()
 local limiter = RateLimiter.new(2, 0.5)
@@ -45,15 +46,17 @@ end
 
 -- Builds the civilian figure with a help bubble and the prompt (prompt wired by the caller).
 function RescueService.buildCivilian(at: Vector3, look: PedKit.Look): (Model, ProximityPrompt)
-	local model, parts = PedKit.build(look)
+	local fig = PedKit.build(look, "near")
+	local model = fig.model
 	model.Name = "Civilian"
-	local root = CFrame.new(at + Vector3.new(0, PedKit.FEET, 0))
-	local cfs = {}
-	PedKit.pose(root, "panic", 0, cfs)
+	model:SetAttribute("Look", look.model) -- each client moves the arms (PedestrianController)
+	model:SetAttribute("At", CFrame.new(at + Vector3.new(0, PedKit.FEET, 0)))
+	local parts, cfs = {}, {}
+	PedKit.move(fig, CFrame.new(at + Vector3.new(0, PedKit.FEET, 0)), PedKit.call(0), parts, cfs)
 	for k, p in parts do
 		p.CFrame = cfs[k]
 	end
-	local torso = parts[1]
+	local torso = fig.roots[1]
 	local bubble = Instance.new("BillboardGui")
 	bubble.Name = "HelpBubble"
 	bubble.Size = UDim2.fromScale(6, 2)
@@ -66,7 +69,7 @@ function RescueService.buildCivilian(at: Vector3, look: PedKit.Look): (Model, Pr
 	text.TextColor3 = Color3.fromRGB(220, 40, 45)
 	text.Font = Enum.Font.GothamBlack
 	text.TextScaled = true
-	text.Text = "SOCORRO!"
+	text.Text = "Socorro!"
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.3, 0)
 	corner.Parent = text
@@ -139,6 +142,16 @@ function RescueService.trySave(player: Player, model: Model): boolean
 	return true
 end
 
+-- The top of the roof at a spot (the spots lie under the cornice). nil when there is no roof left there.
+local roof = RaycastParams.new()
+roof.FilterType = Enum.RaycastFilterType.Include
+function RescueService.standing(spot: Attachment): Vector3?
+	local city = Workspace:FindFirstChild("City")
+	roof.FilterDescendantsInstances = if city then { city } else {}
+	local hit = Workspace:Raycast(spot.WorldPosition + Vector3.new(0, 6, 0), Vector3.new(0, -9, 0), roof)
+	return if hit then hit.Position else nil
+end
+
 function RescueService.spawnOne(): Model?
 	local spots = CollectionService:GetTagged("RescueSpot")
 	if #spots == 0 then
@@ -153,9 +166,11 @@ function RescueService.spawnOne(): Model?
 					taken = true
 				end
 			end
-			if not taken then
-				local model, prompt = RescueService.buildCivilian(spot.WorldPosition, PedKit.randomLook(rng))
-				local civ = { model = model, expires = os.clock() + CFG.TimeoutSeconds, spot = spot, saved = false }
+			local at = if taken then nil else RescueService.standing(spot)
+			if at then
+				local look = PedKit.randomLook(rng)
+				local model, prompt = RescueService.buildCivilian(at, look)
+				local civ = { model = model, at = at, look = look, expires = os.clock() + CFG.TimeoutSeconds, spot = spot, saved = false }
 				active[model] = civ
 				prompt.Triggered:Connect(function(player: Player)
 					RescueService.trySave(player, model)
@@ -169,6 +184,24 @@ function RescueService.spawnOne(): Model?
 		end
 	end
 	return nil
+end
+
+-- A variant's attack in a ball around `at`: whoever it reaches is gone from the rooftop. Returns where they stood
+-- (figure root) and who they were, for PedestrianService to show the fall.
+function RescueService.strike(at: Vector3, radius: number): { { pos: Vector3, look: PedKit.Look } }
+	local out = {}
+	local list = {}
+	for _, civ in active do
+		local pos = civ.at + Vector3.new(0, PedKit.FEET, 0)
+		if not civ.saved and (pos - at).Magnitude <= radius then
+			table.insert(list, civ)
+			table.insert(out, { pos = pos, look = civ.look })
+		end
+	end
+	for _, civ in list do
+		remove(civ)
+	end
+	return out
 end
 
 -- A building comes down: whoever waited there is gone from it (nobody is left standing on air).

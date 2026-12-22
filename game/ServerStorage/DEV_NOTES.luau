@@ -169,10 +169,12 @@ CITY (Slice 2)
   - News: NewsService.report(kind, pos, detail) kinds Destruction|Fight|Danger|Reveal|Rescue; min 12 s apart;
     variant still for 45 s -> Reveal. Slice 3 combat should call report("Fight", pos) on hero-vs-variant hits.
   - TrafficRules.all = the vehicles on their routes + parked(): 585 empty cars at the kerb of lanes no route uses.
-    A taken car that had a driver carries DriverAt; PedestrianController.driverOut lets them out on each client.
+    A taken car that had a driver carries DriverAt; PedestrianService.carTaken lets the same person out.
   - PedHits (pure) turns a variant's CombatFx events into zones that strike pedestrians; heroes never do.
-  - Pedestrians are client-only (90 PC / 36 mobile). Civilians in danger are server NPCs on rooftops
-    (RescueService), prompt only for heroes, reward SavePedestrian.
+  - Pedestrians: PedRules (pure) places everybody by the server clock; PedestrianService decides who flees and who
+    falls and sends it (PedEvent); PedestrianController draws the closest ones (90 PC / 36 mobile). Figures: PedKit +
+    PedModel (tools/ped_export.js). Civilians in danger are server NPCs on rooftops (RescueService), prompt only for
+    heroes, reward SavePedestrian; a variant's attack takes them off (RescueService.strike).
   - Lighting: LightingService draws Day/Sunset/Night at "Match"; NightController lights windows and lamps.
 
 FIGHT (Slice 3)
