@@ -1,4 +1,5 @@
-// R6 driver gets into the car: the keys and the pose solver. No scene, no DOM.
+// R6 driver gets into the car: the keys and the pose solver. No scene, no DOM. sair.js holds the way out and uses
+// the same solver (ENTRAR.make).
 //
 // Car space, in studs: X forward, Y up from the road, Z to the right. The driver's door is on the left (-Z).
 // Frames are 60 per second. R6 has six blocks and no elbow or knee: a limb turns and slides a short way out of
@@ -57,6 +58,9 @@ function pchip(keys, ch, f) {
 const reach = s => s*s*s*(s*(s*6 - 15) + 10);                                                    // how a hand really travels: rest to rest
 
 function wheelTurn(f) { return f < 284 ? 0 : 5*Math.sin((f - 284)/60*1.5)*clamp((f - 284)/30); }        // small corrections at the end
+
+// A set of keys becomes something that can be posed at any frame.
+function make({ LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, ARM_IN, HANDS, FEET, wheelTurn }) {
 const doorAngle = f => pchip(DOOR, 1, f);
 
 function solve(f) {
@@ -108,4 +112,6 @@ function solve(f) {
 // The seat moves the root in the game: joints relative to a root that follows BODY's place and heading.
 function root(f) { const h = pchip(BODY, 4, f)*D; return new THREE.Matrix4().makeBasis(V3(-Math.sin(h), 0, Math.cos(h)), V3(0, 1, 0), V3(-Math.cos(h), 0, -Math.sin(h))).setPosition(pchip(BODY, 1, f), pchip(BODY, 2, f), pchip(BODY, 3, f)); }
 return { LEN, PHASES, BODY, HANDS, FEET, ARM_IN, solve, root, doorAngle, wheelTurn };
+}
+return { ...make({ LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, ARM_IN, HANDS, FEET, wheelTurn }), make, REST };
 })();

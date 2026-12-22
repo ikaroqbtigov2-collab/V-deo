@@ -485,6 +485,8 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
   Blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; cala nos últimos 1,9 s até recomeçar.
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`).
+  **Sair:** a animação está pronta só na página (`ui/mockups/carro/sair.js`, mesmo cálculo de pose da entrada, 270 quadros). No jogo ele ainda
+  aparece do lado do carro de uma vez (`DriveService.leave` põe o corpo em `DriveConfig.Exits`); falta o ok do dono para levar.
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
 
 ---
@@ -697,6 +699,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 18. Botões do carro na beira de cima do celular e só com toque parado, porque ele os apertava virando a câmera.
 19. Carona no voo: plano e animação em HTML (Ímã puxa o Fulgor para o teto do carro).
 20. Carona no jogo ("Coloca tudo no jogo"): Ímã oferece com V, o aliado aceita com T, com a animação da página dos dois lados do carro; bots servem para testar sozinho.
+21. Reclamou que o personagem teleporta ao sair do carro: animação de sair na mesma página da de entrar (botão Entrar / Sair).
 
 `git log` tem um commit por etapa.
 
@@ -706,13 +709,14 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_sair_carro.rbxl`: com a carona, antes da animação de sair do carro.
 - `Herois_vs_Variantes_antes_carona.rbxl`: antes da carona no voo.
 - `Herois_vs_Variantes_antes_dirigir_todos.rbxl`: antes de todos dirigirem.
 - `Herois_vs_Variantes_antes_menu_beta.rbxl`: antes do menu aberto a todos.
 - `Herois_vs_Variantes_antes_emotes.rbxl`: antes dos emotes.
 - `HvV_backup_27_antes_dos_ajustes_do_carro.rbxl`, `HvV_backup_26_antes_do_carro.rbxl`, e os backups anteriores.
 
-Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, animação https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
+Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, entrar e sair do carro https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
 emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

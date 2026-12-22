@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entrando no carro: animação R6</title>
-<meta name="claude:search" content="Animação 3D de um boneco R6 entrando num sedã em blocos (voxel): chega, abre a porta, senta, recolhe a perna, fecha a porta, pega o volante e dá a partida. A pessoa toca, pausa, arrasta a linha do tempo, muda a velocidade, troca de câmera, gira livremente e tira o teto para ver por dentro.">
+<title>Entrar e sair do carro: animação R6</title>
+<meta name="claude:search" content="Animação 3D de um boneco R6 entrando e saindo de um sedã em blocos (voxel). Entrar: abre a porta, senta, fecha e dá a partida. Sair: desliga, abre a porta, põe o pé fora, levanta e fecha. A pessoa escolhe entrar ou sair, toca, pausa, arrasta a linha do tempo, muda a velocidade, troca de câmera, gira livremente e tira o teto para ver por dentro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -47,8 +47,10 @@ button.on{background:var(--amber);color:var(--ink);box-shadow:inset 0 -3px 0 #8c
 #phases span.on{background:var(--cream);color:var(--ink);font-weight:700}
 #scrub{width:100%;margin:0;height:28px;accent-color:var(--amber)}
 #play{width:92px}
+#modes{display:flex;gap:6px;margin-top:8px}#modes button{flex:1}
 @media(max-width:1000px){#bar.anim{grid-template-columns:minmax(0,1fr);grid-template-areas:'t' 'v' 'o'}}
 @media(max-width:760px){#phases{display:none}#play{width:84px}}
+@media(max-width:760px),(max-height:520px){#modes{margin-top:6px}}
 @media(max-height:520px){#bar.anim{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'v o'}#phases{display:none}}
 </style>
 </head>
@@ -56,8 +58,9 @@ button.on{background:var(--amber);color:var(--ink);box-shadow:inset 0 -3px 0 #8c
 <div id="load">Montando a cena</div>
 <div id="stage"></div>
 <div id="top" class="plate">
-<h1>Entrando no carro</h1>
+<h1>Entrar e sair do carro</h1>
 <p id="now" aria-live="off"></p>
+<div id="modes" role="group" aria-label="Animação"><button data-mode="entrar">Entrar</button><button data-mode="sair">Sair</button></div>
 </div>
 <div id="bar" class="plate anim">
 <div id="time"><button id="play">Pausar</button><div id="track"><div id="phases"></div><input id="scrub" type="range" min="0" step="0.5" value="0" aria-label="Momento da animação"></div></div>
@@ -68,9 +71,11 @@ button.on{background:var(--amber);color:var(--ink);box-shadow:inset 0 -3px 0 #8c
 <script src="boneco.js"></script>
 <script src="carro.js"></script>
 <script src="entrar.js"></script>
+<script src="sair.js"></script>
 <script>
 {
-const { renderer, scene, camera, lin, hemi, sun, fill, lamps, painted, taxiBits, car, light, old, roofG, taxi, doors, wheelSpin, street, beams, COLORS } = CARRO, { LEN, PHASES, solve } = ENTRAR;
+const { renderer, scene, camera, lin, hemi, sun, fill, lamps, painted, taxiBits, car, light, old, roofG, taxi, doors, wheelSpin, street, beams, COLORS } = CARRO;
+const MODES = { entrar:ENTRAR, sair:SAIR }; let { LEN, PHASES, solve } = SAIR;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = id => document.getElementById(id), clamp = (x, a = 0, z = 1) => Math.min(z, Math.max(a, x));
 const V = a => new THREE.Vector3(...a);
 light.visible = old.visible = taxi.visible = false; for (const g of taxiBits) g.visible = false;
@@ -92,7 +97,7 @@ const VIEWS = {
   geral:{ yaw:3.72, pitch:.27, dist:19, at:[.2, 2.5, -2.4] }, porta:{ yaw:3.95, pitch:.3, dist:11.5, at:[.3, 2.7, -3.2] }, lado:{ yaw:3.14, pitch:.1, dist:17, at:[.2, 2.6, -2] },
   cima:{ yaw:3.3, pitch:1.2, dist:17, at:[.3, 2, -2.6], roof:true }, frente:{ yaw:2.0, pitch:.3, dist:12, at:[1, 2.9, -2] }, dentro:{ yaw:.06, pitch:.42, dist:5.2, at:[1.05, 3.35, -2.3], roof:true }
 };
-const orb = { yaw:0, pitch:0, dist:1, at:new THREE.Vector3() }, st = { f:0, play:!reduce, speed:1, roof:false, view:'geral' }; let goal = null;
+const orb = { yaw:0, pitch:0, dist:1, at:new THREE.Vector3() }, st = { f:0, play:!reduce, speed:1, roof:false, view:'geral', mode:'sair' }; let goal = null;
 function view(n, jump) {
   const v = VIEWS[n]; st.view = n; goal = { ...v, at:V(v.at) }; if (innerWidth < innerHeight) goal.dist *= 1.45;
   goal.yaw += Math.round((orb.yaw - goal.yaw)/(2*Math.PI))*2*Math.PI; roof(!!v.roof); if (jump || reduce) { Object.assign(orb, goal); goal = null; }
@@ -104,8 +109,13 @@ function play(on) { st.play = on; $('play').textContent = on ? 'Pausar' : 'Tocar
 document.querySelectorAll('[data-view]').forEach(e => e.onclick = () => view(e.dataset.view));
 document.querySelectorAll('[data-speed]').forEach(e => e.onclick = () => speed(+e.dataset.speed));
 $('roof').onclick = () => roof(!st.roof); $('play').onclick = () => { if (st.f >= LEN) st.f = 0; play(!st.play); };
-$('scrub').max = LEN; $('scrub').oninput = () => { st.f = +$('scrub').value; play(false); };
-$('phases').innerHTML = PHASES.map(([a, z, n]) => `<span style="flex:${z - a} 1 0" title="${n}">${n}</span>`).join('');
+$('scrub').oninput = () => { st.f = +$('scrub').value; play(false); };
+function mode(n) {
+  st.mode = n; ({ LEN, PHASES, solve } = MODES[n]); st.f = 0; $('scrub').max = LEN;
+  $('phases').innerHTML = PHASES.map(([a, z, t]) => `<span style="flex:${z - a} 1 0" title="${t}">${t}</span>`).join('');
+  document.querySelectorAll('[data-mode]').forEach(e => { const on = e.dataset.mode === n; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); });
+}
+document.querySelectorAll('[data-mode]').forEach(e => e.onclick = () => { mode(e.dataset.mode); play(true); });
 addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
 
 const pts = new Map(), cv = renderer.domElement, gap = () => { const [a, z] = [...pts.values()]; return Math.hypot(a[0] - z[0], a[1] - z[1]); };
@@ -124,8 +134,10 @@ function pose(f) {
   for (const n in rig) rig[n].matrix.copy(p.parts[n]);
   doors[0].g.rotation.y = -p.door; wheelSpin.rotation.x = p.wheel;
   // the car answers: it sinks a little under the driver, rocks when the door shuts, shivers when the engine catches
-  const on = f > 262, sit = clamp((f - 128)/26); car.rotation.x = -.006*sit*sit*(3 - 2*sit) + .006*bump(f, 215, 10);
-  car.position.y = -.03*sit*sit*(3 - 2*sit) + (on ? .012*bump(f, 262, 12) + .0025*Math.sin(f*1.9) : 0);
+  // (getting out: the engine stops with a shiver, the car rises as the weight leaves, and rocks on the door again)
+  const out = st.mode === 'sair', on = out ? f < 28 : f > 262, sit = out ? 1 - clamp((f - 100)/30) : clamp((f - 128)/26), jolt = out ? 28 : 262;
+  car.rotation.x = -.006*sit*sit*(3 - 2*sit) + .006*bump(f, out ? 202 : 215, 10);
+  car.position.y = -.03*sit*sit*(3 - 2*sit) + .012*bump(f, jolt, 12) + (on ? .0025*Math.sin(f*1.9) : 0);
   for (const l of lamps) l.material.emissiveIntensity = on ? l.userData.on*.8 : l.userData.off; for (const b of beams) b.intensity = on ? .35 : 0;
   const i = PHASES.findIndex(([a, z]) => f >= a && f < z), k = i < 0 ? PHASES.length - 1 : i;
   $('now').textContent = PHASES[k][2]; [...$('phases').children].forEach((e, n) => e.classList.toggle('on', n === k)); $('scrub').value = f;
@@ -138,10 +150,10 @@ function step(dt) {
   const c = Math.cos(orb.pitch); camera.position.set(orb.at.x + Math.sin(orb.yaw)*c*orb.dist, Math.max(.25, orb.at.y + Math.sin(orb.pitch)*orb.dist), orb.at.z + Math.cos(orb.yaw)*c*orb.dist); camera.lookAt(orb.at);
 }
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w/h; camera.setViewOffset(w, h, 0, $('bar').offsetHeight*.42, w, h); camera.updateProjectionMatrix(); }
-addEventListener('resize', size); size(); view('geral', true); speed(1); play(st.play); if (reduce) st.f = 130;
-const hot = window.claude?.hot, back = d => { if (d && typeof d.f === 'number') { st.f = d.f; if (VIEWS[d.view]) view(d.view, true); if (d.speed) speed(d.speed); play(!!d.play); } };
-hot?.snapshot?.(() => ({ f:st.f, view:st.view, speed:st.speed, play:st.play })); if (hot?.ready) hot.ready(back); else back(hot?.data);
-window.__anim = { st, step, view, rig, roof, render:() => renderer.render(scene, camera) };
+addEventListener('resize', size); mode('sair'); size(); view('geral', true); speed(1); play(st.play); if (reduce) st.f = 130;
+const hot = window.claude?.hot, back = d => { if (d && typeof d.f === 'number') { if (MODES[d.mode]) mode(d.mode); st.f = d.f; if (VIEWS[d.view]) view(d.view, true); if (d.speed) speed(d.speed); play(!!d.play); } };
+hot?.snapshot?.(() => ({ f:st.f, mode:st.mode, view:st.view, speed:st.speed, play:st.play })); if (hot?.ready) hot.ready(back); else back(hot?.data);
+window.__anim = { st, step, view, mode, rig, roof, render:() => renderer.render(scene, camera) };
 let last = performance.now();
 function frame(t) { step(Math.min(.05, (t - last)/1000)); last = t; renderer.render(scene, camera); requestAnimationFrame(frame); }
 $('load').remove(); requestAnimationFrame(frame);
