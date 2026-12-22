@@ -263,5 +263,6 @@ function ClipPlayer.warmUp()
 end
 
 ClipPlayer.PIVOT = PIVOT
+ClipPlayer.flip = flip
 
 return ClipPlayer

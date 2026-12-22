@@ -19,6 +19,7 @@ local MagnetKit = {}
 local METAL = CombatConfig.Metal
 local FEET = 3 -- from the root down
 local MOUNT_AT = 7 -- studs: a car this close to the feet snaps under them
+local LOW_ROOF = 4.2 -- studs from the middle of the chassis to the roof
 local MOUNT_BY = 0.7 -- seconds: or after this long, wherever it is
 local BALL_CARS = 2
 local AIM_REACH = 260
@@ -223,13 +224,20 @@ local function metalRide(ctx: any, c: any, spec: any)
 			w.Name = "RideWeld"
 			w.Part0 = c.root
 			w.Part1 = chassis
-			w.C0 = CFrame.new(0, -FEET - roofHeight(car, chassis), 0)
+			local roof = roofHeight(car, chassis)
+			w.C0 = CFrame.new(0, -FEET - roof, 0)
 			chassis.AssemblyAngularVelocity = Vector3.zero
 			pcall(function()
 				(chassis :: any):SetNetworkOwnershipAuto() -- it moves with its rider
 			end)
 			w.Parent = chassis
 			weld = w
+			if c.channel and roof < LOW_ROOF then
+				c.channel.car = car -- a car, not a van: a hand reaches the street from its roof (LiftService)
+				c.character:SetAttribute("RideCar", true)
+			end
+			local _, size = car:GetBoundingBox()
+			c.character:SetAttribute("RideClear", FEET + math.max(size.Y, roof) + 0.25)
 		end
 		c.character:SetAttribute("CanFly", true)
 		ctx.setFlying(c, true)
@@ -262,6 +270,11 @@ local function metalRide(ctx: any, c: any, spec: any)
 		end,
 		stop = function()
 			ctx.cooldown(c, spec.slot, spec.cooldown)
+			if ctx.hooks.endLift then
+				ctx.hooks.endLift(c, if throwOnEnd then "throw" else "lost") -- whoever rides along is off before the car goes
+			end
+			c.character:SetAttribute("RideCar", nil)
+			c.character:SetAttribute("RideClear", nil)
 			c.character:SetAttribute("CanFly", false)
 			ctx.setFlying(c, false)
 			if weld then

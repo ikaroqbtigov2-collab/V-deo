@@ -408,6 +408,17 @@ CARS AND DRIVING
     reads the character attributes Driving, DriveAt, DriveSide.
   Test menu: "Trazer um carro" (Cidade). Tests: DriveSpec.
   Not tested in game: how it feels, network delay in crashes, phone steering.
+
+LIFT (a flying hero's car carries an ally)
+  LiftService (server) owns offer, acceptance, the weld (LiftWeld: pilot root -> passenger root, massless, no
+    collisions) and every way off; CombatService calls it through liftKey, acceptLift, leaveLift, endLift, and MagnetKit
+    tells it when the ride ends. Numbers in Config/LiftConfig, rules in Combat/LiftRules (server and buttons).
+  The pilot's machine moves both. LiftController: the passenger's body and camera, the key row (HudController.prompt),
+    the state of the two car buttons. FlightController holds the car low and still while someone gets on.
+  Poses: LiftPose + LiftFrames (tools/lift_pose_export.js, from carona.js). Both bodies are posed in the space of the
+    pilot's root and RigAnimator brings them to their own root, so late positions do not open the grip.
+  RideCar = the ride is on a car or taxi (a hand reaches the street); RideClear = height the ride keeps.
+  Tests: LiftSpec, and the two "carona sozinho" of DebugSpec. Not tested in game: two real players, delay, feel.
 ]]
 
 return {}

@@ -39,6 +39,7 @@ local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 
 local ChannelController = require(script.Parent:WaitForChild("ChannelController"))
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
+local LiftController = require(script.Parent:WaitForChild("LiftController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
 
@@ -214,6 +215,11 @@ local function driving(): boolean
 	return player:GetAttribute("AtWheel") == true
 end
 
+-- Someone else moves this body: at the wheel, or holding on to a flying hero.
+local function seated(): boolean
+	return driving() or player:GetAttribute("Lifted") == true
+end
+
 -- Does this character get into cars instead of lifting them?
 local function drives(): boolean
 	local def = myDef()
@@ -245,8 +251,14 @@ local function nearCar(root: BasePart, seat: boolean): boolean
 	return false
 end
 
--- What the two car buttons offer now: lift "hidden" | "grab" | "throw", seat "hidden" | "enter" | "exit".
+-- What the two car buttons offer now: lift "hidden" | "grab" | "throw" | "offer" | "cancel" | "release",
+-- seat "hidden" | "enter" | "exit" | "accept" | "drop".
 local function carState(character: Model, root: BasePart): (string, string)
+	local key, ride = nil :: string?, nil :: string?
+	if player:GetAttribute("InMatch") then
+		key, ride = LiftController.state(character, root)
+	end
+	LiftController.show(key, ride)
 	if character:GetAttribute("Carrying") then
 		return "throw", "hidden"
 	elseif driving() then
@@ -255,6 +267,9 @@ local function carState(character: Model, root: BasePart): (string, string)
 	local team = character:GetAttribute("Team")
 	if not player:GetAttribute("InMatch") or (team ~= "Hero" and team ~= "Variant") then
 		return "hidden", "hidden"
+	end
+	if key or ride or character:GetAttribute("Channel") == "Ride" then
+		return key or "hidden", ride or "hidden"
 	end
 	return if not drives() and nearCar(root, false) then "grab" else "hidden",
 		if not FlightController.isFlying() and nearCar(root, true) then "enter" else "hidden"
@@ -270,7 +285,7 @@ end
 -- Into the closest car, or out of the one we drive.
 local function doDrive()
 	local character, humanoid, root = me()
-	if character and driving() then
+	if character and seated() then
 		remote:FireServer("Drive")
 		return
 	end
@@ -279,8 +294,10 @@ local function doDrive()
 	end
 	if not player:GetAttribute("InMatch") then
 		say("Carros só na partida")
+	elseif select(2, LiftController.state(character, root)) == "accept" then
+		remote:FireServer("Drive")
 	elseif FlightController.isFlying() then
-		if nearCar(root, true) then
+		if character:GetAttribute("Channel") ~= "Ride" and nearCar(root, true) then
 			say("Pouse para entrar no carro")
 		end
 	elseif nearCar(root, true) then
@@ -294,7 +311,15 @@ local function doGrab()
 		remote:FireServer("Grab")
 		return
 	end
-	if character == nil or humanoid == nil or root == nil or myStunned(character) then
+	if character == nil or humanoid == nil or root == nil or myStunned(character) or seated() then
+		return
+	end
+	if character:GetAttribute("Channel") == "Ride" then
+		if LiftController.state(character, root) then
+			remote:FireServer("Grab") -- a hand out, back in, or the passenger off
+		elseif player:GetAttribute("InMatch") then
+			say(if character:GetAttribute("RideCar") then "Desça perto de um aliado para oferecer carona" else "Só dá para dar carona em cima de um carro comum")
+		end
 		return
 	end
 	if character:GetAttribute("Carrying") then
@@ -334,8 +359,8 @@ local function passThrough(character: Model, root: BasePart)
 			ghosted[part] = nil
 		end
 	end
-	if not player:GetAttribute("InMatch") or driving() then
-		return -- DriveController opens the way for a car
+	if not player:GetAttribute("InMatch") or seated() then
+		return -- DriveController opens the way for a car, the pilot for a passenger
 	end
 	local vel = root.AssemblyLinearVelocity
 	local knocked = (character:GetAttribute("KnockUntil") or 0) > serverNow()
@@ -365,7 +390,7 @@ end
 
 local function doM1()
 	local character, humanoid, root = me()
-	if driving() then
+	if seated() then
 		return
 	end
 	if character == nil or humanoid == nil or root == nil or myStunned(character) then
@@ -420,7 +445,7 @@ end
 
 local function setBlock(on: boolean)
 	local character = me()
-	if character == nil or (on and driving()) then
+	if character == nil or (on and seated()) then
 		return
 	end
 	if on and (myStunned(character) or os.clock() < predicted.swingUntil) then
@@ -432,7 +457,7 @@ end
 
 local function doDash()
 	local character, humanoid, root = me()
-	if driving() then
+	if seated() then
 		return
 	end
 	if character == nil or humanoid == nil or root == nil or myStunned(character) then
@@ -489,6 +514,8 @@ local function doAbility(slot: string)
 	local spec = AbilityKit.get(ability, slot)
 	if driving() and not AbilityKit.atWheel(spec.kind) then
 		return -- at the wheel: the quick shots, and out through the roof
+	elseif character:GetAttribute("Lifted") and not AbilityKit.onLift(spec.kind) then
+		return -- on someone's car: the shots, and off on the eye beams
 	end
 	if ChannelController.handles(spec.kind) then
 		ChannelController.press(slot, spec) -- the hero kits: held keys, live aim, own movement
@@ -609,7 +636,7 @@ local function onFx(kind: string, p: any)
 		end
 	elseif kind == "Knock" then
 		local _, humanoid, root = me()
-		if humanoid == nil or root == nil or typeof(p.vel) ~= "Vector3" or driving() then
+		if humanoid == nil or root == nil or typeof(p.vel) ~= "Vector3" or seated() then
 			return
 		end
 		local seconds = if type(p.seconds) == "number" then math.clamp(p.seconds, 0.1, 2) else 0.5
@@ -783,6 +810,8 @@ local function onHeartbeat(dt: number)
 			lastCarScan = t
 			TouchController.setCar(carState(character, root))
 		end
+	else
+		LiftController.show(nil, nil)
 	end
 	if drive and root then
 		if t < drive.untilT then

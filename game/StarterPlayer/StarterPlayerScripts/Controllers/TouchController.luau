@@ -41,6 +41,7 @@ local stickByMouse = false
 local stickCenter = Vector2.zero
 local fingers: { [InputObject]: boolean } = {} -- touches that began on a button
 local atWheel = false
+local lifted = false -- riding along on a flying hero's car
 local refreshLabels: () -> ()
 local placeCar: () -> ()
 local STICK_RADIUS = 52 -- design px (scaled by TouchFit)
@@ -112,6 +113,26 @@ function TouchController.setDriveMode(on: boolean)
 	refreshLabels()
 end
 
+-- Riding along on someone's car: only the shots and the way off stay (the jump button lets go).
+function TouchController.setLiftMode(on: boolean)
+	lifted = on
+	if gui == nil then
+		return
+	end
+	for _, name in { "TouchM1", "TouchBlock", "TouchDash" } do
+		local button = find(name) :: GuiButton?
+		if button then
+			button.Visible = not on
+		end
+	end
+	local jump = find("TouchJump") :: GuiButton?
+	local title = jump and jump:FindFirstChild("Title") :: TextLabel?
+	if title then
+		title.Text = if on then "Soltar" else "Pular"
+	end
+	refreshLabels()
+end
+
 -- While flying, Esquivar becomes Impulso (brass, like the primary button).
 function TouchController.setFlightMode(on: boolean)
 	if gui == nil then
@@ -166,9 +187,13 @@ function placeCar()
 	end
 end
 
-local CAR_TEXT = { grab = "Pegar carro", throw = "Arremessar", enter = "Entrar no carro", exit = "Sair do carro" } :: { [string]: string }
+local CAR_TEXT = {
+	grab = "Pegar carro", throw = "Arremessar", enter = "Entrar no carro", exit = "Sair do carro",
+	offer = "Oferecer carona", cancel = "Recolher a mão", release = "Soltar carona", accept = "Aceitar carona", drop = "Soltar e saltar",
+} :: { [string]: string }
 
--- lift: "hidden" | "grab" (a car is close) | "throw" (one is in the hands); seat: "hidden" | "enter" | "exit".
+-- lift: "hidden" | "grab" (a car is close) | "throw" (one is in the hands), flying on a car "offer" | "cancel" | "release";
+-- seat: "hidden" | "enter" | "exit", with a flying hero "accept" | "drop".
 function TouchController.setCar(lift: string, seat: string)
 	if gui == nil then
 		return
@@ -290,12 +315,13 @@ function refreshLabels()
 		local button = find(`Touch{slot}`) :: GuiButton?
 		if button then
 			local ability = def and def.abilities[slot]
-			button.Visible = inMatch and (not atWheel or (ability ~= nil and AbilityKit.atWheel(AbilityKit.get(ability, slot).kind)))
+			local kind = if ability then AbilityKit.get(ability, slot).kind else ""
+			button.Visible = inMatch and (not atWheel or AbilityKit.atWheel(kind)) and (not lifted or AbilityKit.onLift(kind))
 		end
 	end
 	local hint = find("HintGroup") :: Frame?
 	if hint then
-		hint.Visible = inMatch and not atWheel
+		hint.Visible = inMatch and not atWheel and not lifted
 	end
 end
 

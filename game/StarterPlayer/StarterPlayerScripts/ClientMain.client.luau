@@ -3,7 +3,7 @@
 -- (menus), TrainController (lobby train + boarding shot), SpectateController, the fight
 -- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
--- CarController = the cars on screen, DriveController = the own car,
+-- CarController = the cars on screen, DriveController = the own car, LiftController = riding along,
 -- CombatController = input + poses, EmoteController = the wheel + its music), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
@@ -28,6 +28,7 @@ for _, name in {
 	"ChannelController",
 	"CarController",
 	"DriveController",
+	"LiftController",
 	"CombatController",
 	"EmoteController",
 	"CityHudController",

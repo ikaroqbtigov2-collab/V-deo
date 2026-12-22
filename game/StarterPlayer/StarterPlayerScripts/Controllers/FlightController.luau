@@ -16,6 +16,8 @@
 --   * you fly where the camera looks; Space / held Pular goes up, C goes down
 --   * standing on a car (the Channel attribute is "Ride"): takeOff(true) starts it without a double jump,
 --     the body stays upright and turns with the flight, and it never touches the ground
+--   * with a passenger (the character attribute LiftMode is "mate"): the car waits, low and still, while they
+--     get on, and a sideways dash slides without the roll
 --   * a hit never ends the flight: a combo hit holds you in the air in front of the attacker, a
 --     finisher throws you (you tumble) and then you fly on
 --
@@ -33,6 +35,7 @@ local Combat = Shared:WaitForChild("Combat")
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
+local LiftPose = require(Combat:WaitForChild("LiftPose"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 
@@ -63,7 +66,7 @@ local override: { vel: Vector3, untilT: number }? = nil -- lunges and homing fro
 local tumble: { untilT: number }? = nil -- thrown by a finisher
 local held: { point: Vector3, face: Vector3, untilT: number }? = nil -- held by a combo
 local riding = false -- standing on a car moved by magnetism
-local RIDE_CLEAR = 9 -- studs from the root to the ground, car included
+local RIDE_CLEAR = 9 -- studs from the root to the ground, car included (the character attribute RideClear for a van or a bus)
 
 local function parts(): (Model?, Humanoid?, BasePart?)
 	local character = player.Character
@@ -181,14 +184,16 @@ end
 
 -- Sideways dash in the air: a barrel roll. `side` = 1 right, -1 left.
 function FlightController.roll(side: number)
-	local _, _, root = parts()
+	local character, _, root = parts()
 	if not flying or root == nil then
 		return
 	end
 	local camera = Workspace.CurrentCamera
 	local right = if camera then camera.CFrame.RightVector else root.CFrame.RightVector
 	velocity += flatUnit(right, Vector3.new(1, 0, 0)) * side * FLY.rollSpeed
-	spin = { untilT = os.clock() + FLY.rollSeconds, length = FLY.rollSeconds, sign = -side }
+	if character and character:GetAttribute("LiftMode") ~= "mate" then
+		spin = { untilT = os.clock() + FLY.rollSeconds, length = FLY.rollSeconds, sign = -side }
+	end
 	remote:FireServer("Dash", if side > 0 then "R" else "L")
 end
 
@@ -215,6 +220,9 @@ end
 function FlightController.jumpPressed()
 	if player:GetAttribute("AtWheel") then
 		return -- the handbrake
+	elseif player:GetAttribute("Lifted") then
+		remote:FireServer("Drive") -- lets go of whoever carries us
+		return
 	end
 	local t = os.clock()
 	if CombatRules.isDoubleTap(lastJumpPress, t) then
@@ -281,6 +289,28 @@ local function orient(root: BasePart, face: Vector3, dt: number, t: number)
 		extra = spin.sign * (1 - (spin.untilT - t) / spin.length) * math.pi * 2
 	end
 	root.CFrame = CFrame.new(root.Position) * attitude * CFrame.Angles(0, 0, extra)
+end
+
+-- The pilot, and whoever rides along: neither is ground.
+local function crew(character: Model): { Instance }
+	local list: { Instance } = { character }
+	if character:GetAttribute("LiftMode") == "mate" then
+		for model in RigAnimator.tracked() do
+			if model.Name == character:GetAttribute("LiftWith") then
+				table.insert(list, model)
+			end
+		end
+	end
+	return list
+end
+
+-- Someone is getting on.
+local function boarding(character: Model): boolean
+	if character:GetAttribute("LiftMode") ~= "mate" then
+		return false
+	end
+	local since = Workspace:GetServerTimeNow() - (character:GetAttribute("LiftAt") or 0)
+	return since < (character:GetAttribute("LiftRun") or 0) + LiftPose.BOARD
 end
 
 function FlightController.isCruising(): boolean
@@ -369,12 +399,20 @@ local function step(dt: number)
 
 	if riding then
 		-- the car under the feet keeps off the ground
+		local wait = boarding(character)
+		local clear: number = character:GetAttribute("RideClear") or RIDE_CLEAR
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { character }
-		local ground = Workspace:Raycast(root.Position, Vector3.new(0, -RIDE_CLEAR, 0), params)
-		if ground then
-			velocity = Vector3.new(velocity.X, math.max(velocity.Y, (RIDE_CLEAR - ground.Distance) * 6), velocity.Z)
+		params.FilterDescendantsInstances = crew(character)
+		local ground = Workspace:Raycast(root.Position, Vector3.new(0, -clear * (if wait then 2 else 1), 0), params)
+		local lift = if ground then (clear - ground.Distance) * 6 else 0
+		if wait then
+			-- still, facing the same way, and as low as it goes: the other one is climbing on
+			velocity = Vector3.new(0, lift, 0)
+			face = flatUnit(root.CFrame.LookVector, flatLook)
+			forwardSince, boostAt, impulseAt = t, -math.huge, -math.huge
+		elseif ground then
+			velocity = Vector3.new(velocity.X, math.max(velocity.Y, lift), velocity.Z)
 		end
 	end
 

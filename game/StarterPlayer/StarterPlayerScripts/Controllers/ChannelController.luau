@@ -60,8 +60,9 @@ local function me(): (Model?, Humanoid?, BasePart?)
 	return character, humanoid, root
 end
 
+-- Someone else moves this body: at the wheel, or holding on to a flying hero.
 local function driving(): boolean
-	return player:GetAttribute("AtWheel") == true
+	return player:GetAttribute("AtWheel") == true or player:GetAttribute("Lifted") == true
 end
 
 local function flat(v: Vector3): Vector3

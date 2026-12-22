@@ -1,6 +1,6 @@
 # Plano: carona no voo
 
-Estado: **animação em HTML pronta, esperando o dono ver.** Nada disto está no jogo ainda.
+Estado: **no jogo** (22/12/2026), conferido só no modo edição. O que vale hoje está em `docs/JOGO.md`, seção 10.
 Página: `ui/mockups/carro/carona.html` (a animação está em `carona.js`, sem cena nem tela).
 
 Pedido dele: "O player que voa como herói pode oferecer ajuda a um que não voa, assim o que não voa pode segurar nele

@@ -83,6 +83,7 @@ return function(t: any)
 			Bots = require(services.BotService),
 			Economy = require(services.EconomyService),
 			Debug = require(services.DebugService),
+			Lift = require(services.LiftService),
 			Shop = require(services.ShopService),
 			Profiles = require(services.ProfileService),
 			City = require(services.DestructionService),
@@ -401,6 +402,100 @@ return function(t: any)
 			t.ok(hero.Humanoid.Health < full, "sem a ajuda, dói")
 			t.eq((l.Debug.run(l.player, "Heal")), true, "curar")
 			t.eq(hero.Humanoid.Health, full, "vida cheia")
+		end)
+	end)
+
+	-- Player and bots on a floor of their own, a car at hand, and only the bots' brain running.
+	local function liftLab(run: (l: any, step: (seconds: number, done: () -> boolean) -> ()) -> ())
+		lab(function(l)
+			local Lift = l.Lift
+			local folder = Instance.new("Folder")
+			folder.Name = "LiftBotLab"
+			local floor = Instance.new("Part")
+			floor.Anchored = true
+			floor.Size = Vector3.new(300, 4, 300)
+			floor.Position = Vector3.new(7000, 195, 7000)
+			floor.Parent = folder
+			folder.Parent = Workspace
+			Lift.prepare({ FireAllClients = function() end, FireClient = function() end })
+			l.Combat.setHooks({
+				keepCar = function() end,
+				grabCar = function(pos: Vector3): Model
+					local car = Instance.new("Model")
+					local body = Instance.new("Part")
+					body.Size = Vector3.new(6, 3, 12)
+					body.Anchored = true
+					body.Position = pos - Vector3.new(0, 5, 0)
+					body.Parent = car
+					car.PrimaryPart = body
+					car.Parent = folder
+					return car
+				end,
+			})
+			local ok, err = pcall(run, l, function(seconds: number, done: () -> boolean)
+				local untilT = os.clock() + seconds
+				while os.clock() < untilT and not done() do
+					local dt = task.wait()
+					l.Bots.step(dt)
+					l.Combat.stepAbilities(dt)
+					Lift.check()
+				end
+			end)
+			folder:Destroy()
+			if not ok then
+				error(err, 0)
+			end
+		end)
+	end
+
+	t.test("carona sozinho: o bot aceita a mão do Ímã", function()
+		liftLab(function(l, step)
+			l.Debug.run(l.player, "Start", "Hero", "Magnet")
+			l.Debug.run(l.player, "BotMode", "Still")
+			t.eq((l.Debug.run(l.player, "AddBot", "Hero", "Flare")), true, "aliado")
+			local me = l.Combat.get(l.player.Character)
+			local bot = l.Combat.get(l.Bots.body(l.Bots.seats()[1]))
+			me.root.CFrame = CFrame.new(7000, 200, 7000)
+			bot.root.CFrame = CFrame.new(7009, 200, 7004)
+			l.Combat.act(me.character, "Ability", "R", Vector3.new(0, 0, -1))
+			step(2, function()
+				return me.character:GetAttribute("RideCar") == true
+			end)
+			me.root.CFrame = CFrame.new(7000, 206, 7000)
+			me.root.AssemblyLinearVelocity = Vector3.zero
+			l.Combat.act(me.character, "Grab")
+			t.eq(me.character:GetAttribute("LiftMode"), "offer", "ofereceu")
+			step(3, function()
+				return bot.lifted ~= nil
+			end)
+			t.ok(bot.lifted == me, "o bot subiu")
+		end)
+	end)
+
+	t.test("carona sozinho: o bot Ímã monta, oferece e leva o jogador", function()
+		liftLab(function(l, step)
+			l.Debug.run(l.player, "Start", "Hero", "Flare")
+			l.Debug.run(l.player, "BotMode", "Still")
+			t.eq((l.Debug.run(l.player, "AddBot", "Hero", "Magnet")), true, "aliado")
+			local me = l.Combat.get(l.player.Character)
+			local bot = l.Combat.get(l.Bots.body(l.Bots.seats()[1]))
+			bot.root.CFrame = CFrame.new(7000, 200, 7000)
+			me.root.CFrame = CFrame.new(7009, 200, 7004)
+			step(3, function()
+				return bot.character:GetAttribute("RideCar") == true
+			end)
+			bot.root.CFrame = CFrame.new(7000, 206, 7000) -- no physics here to lift it
+			step(3, function()
+				return bot.character:GetAttribute("LiftMode") == "offer"
+			end)
+			t.eq(bot.character:GetAttribute("LiftMode"), "offer", "ofereceu")
+			l.Combat.act(me.character, "Drive")
+			t.ok(me.lifted == bot, "o jogador subiu")
+			step(4.5, function()
+				return bot.root.AssemblyLinearVelocity.Y > 2
+			end)
+			t.ok(bot.root.AssemblyLinearVelocity.Y > 2, "e decola com ele")
+			t.ok(me.lifted == bot, "os dois juntos")
 		end)
 	end)
 

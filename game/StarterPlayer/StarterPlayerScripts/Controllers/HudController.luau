@@ -218,6 +218,28 @@ function HudController.notice(text: string)
 	showToast(text, C.amber)
 end
 
+-- The key for what can be done right here (LiftController); nil hides it. On a phone the button itself says so.
+local prompted: string? = nil
+function HudController.prompt(key: string?, text: string?)
+	prompted = text
+	local frame = find("KeyPrompt") :: Frame?
+	if frame == nil then
+		return
+	end
+	if key and text and player:GetAttribute("TouchControls") ~= true then
+		(find("PromptKey") :: TextLabel).Text = key;
+		(find("PromptText") :: TextLabel).Text = text
+		if not frame.Visible then
+			frame.Visible = true
+			local plate = find("PromptPlate") :: Frame
+			plate.Position = UDim2.fromOffset(0, 10)
+			Motion.to(plate, 0.18, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		end
+	else
+		frame.Visible = false
+	end
+end
+
 local function showWarning(text: string)
 	warningToken += 1
 	local token = warningToken
@@ -411,6 +433,9 @@ local function refreshSlots()
 		if player:GetAttribute("AtWheel") == true then
 			local ability = myAbility(key)
 			cooling = cooling or ability == nil or not AbilityKit.atWheel(AbilityKit.get(ability, key).kind) -- not from a car
+		elseif player:GetAttribute("Lifted") == true then
+			local ability = myAbility(key)
+			cooling = cooling or ability == nil or not AbilityKit.onLift(AbilityKit.get(ability, key).kind)
 		end
 		num.TextColor3 = if cooling then C.dim else C.text
 		local nm = slot:FindFirstChild("AbilityName") :: TextLabel
@@ -590,11 +615,18 @@ local function atWheel(): boolean
 	return player:GetAttribute("AtWheel") == true
 end
 
+-- Riding along on a flying hero's car.
+local function lifted(): boolean
+	return player:GetAttribute("Lifted") == true
+end
+
 local function refreshMode()
 	local match = inMatch()
+	local liftHints = find("LiftHints") :: Frame
+	liftHints.Visible = lifted()
 	local walkHints = find("WalkHints") :: Frame
 	local driveHints = find("DriveHints") :: Frame
-	walkHints.Visible = not atWheel()
+	walkHints.Visible = not atWheel() and not lifted()
 	driveHints.Visible = atWheel()
 	local carHint = find("CarHint") :: TextLabel
 	local def = HeroData[player:GetAttribute("CharacterId") or ""]
@@ -607,6 +639,12 @@ local function refreshMode()
 		local label = find(name) :: TextLabel
 		local hintRow = label.Parent :: Frame
 		hintRow.Visible = ability ~= nil and AbilityKit.atWheel(AbilityKit.get(ability, key).kind)
+	end
+	for name, key in { LiftShootHint = "Q", LiftBeamHint = "E", LiftJumpHint = "R" } do
+		local ability = myAbility(key)
+		local label = find(name) :: TextLabel
+		local hintRow = label.Parent :: Frame
+		hintRow.Visible = ability ~= nil and AbilityKit.onLift(AbilityKit.get(ability, key).kind)
 	end
 	local hasLast = (find("LastMatchText") :: TextLabel).Text ~= ""
 	for name, visible in {
@@ -805,13 +843,16 @@ function HudController.start()
 	end)
 	state:GetAttributeChangedSignal("StatusText"):Connect(refreshStatus)
 	player:GetAttributeChangedSignal("Credits"):Connect(refreshCredits)
-	for _, name in { "InMatch", "Team", "Eliminated", "AtWheel", "CharacterId" } do
+	for _, name in { "InMatch", "Team", "Eliminated", "AtWheel", "Lifted", "CharacterId" } do
 		player:GetAttributeChangedSignal(name):Connect(refreshMode)
 	end
 	for _, name in { "Lives", "CharacterName", "CharacterId", "EquippedHero" } do
 		player:GetAttributeChangedSignal(name):Connect(refreshCharacter)
 	end
 	player:GetAttributeChangedSignal("TouchControls"):Connect(function()
+		if prompted and player:GetAttribute("TouchControls") then
+			HudController.prompt(nil, nil)
+		end
 		fit()
 		touchLayout()
 		refreshMode()

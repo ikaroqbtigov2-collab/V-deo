@@ -161,7 +161,7 @@ end
 
 function EmoteController.open()
 	local shop = player:FindFirstChild("PlayerGui") and (player :: any).PlayerGui:FindFirstChild("Shop")
-	if open or player:GetAttribute("AtWheel") or (shop and shop.Enabled) then
+	if open or player:GetAttribute("AtWheel") or player:GetAttribute("Lifted") or (shop and shop.Enabled) then
 		return
 	end
 	open = true
@@ -312,10 +312,11 @@ function EmoteController.start()
 		local key = button:FindFirstChild("Key") :: TextLabel
 		local function showKey()
 			key.Visible = UserInputService.KeyboardEnabled and player:GetAttribute("TouchControls") ~= true
-			button.Visible = player:GetAttribute("AtWheel") ~= true
+			button.Visible = player:GetAttribute("AtWheel") ~= true and player:GetAttribute("Lifted") ~= true
 		end
 		player:GetAttributeChangedSignal("TouchControls"):Connect(showKey)
 		player:GetAttributeChangedSignal("AtWheel"):Connect(showKey)
+		player:GetAttributeChangedSignal("Lifted"):Connect(showKey)
 		showKey()
 	end
 
@@ -342,7 +343,7 @@ function EmoteController.start()
 			pick(over)
 		end
 	end)
-	for _, name in { "InMatch", "AtWheel" } do
+	for _, name in { "InMatch", "AtWheel", "Lifted" } do
 		player:GetAttributeChangedSignal(name):Connect(EmoteController.close)
 	end
 	player:GetAttributeChangedSignal("EmoteWheel"):Connect(function()

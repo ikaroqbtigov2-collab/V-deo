@@ -169,6 +169,12 @@ function AbilityKit.atWheel(kind: string): boolean
 	return AT_WHEEL[kind] == true
 end
 
+-- Riding along on someone's car: the shots, and the way off on the eye beams.
+local ON_LIFT: { [string]: boolean } = { bolts = true, beam = true, projectile = true, thrust = true }
+function AbilityKit.onLift(kind: string): boolean
+	return ON_LIFT[kind] == true
+end
+
 function AbilityKit.has(id: string): boolean
 	return OVERRIDES[id] ~= nil
 end

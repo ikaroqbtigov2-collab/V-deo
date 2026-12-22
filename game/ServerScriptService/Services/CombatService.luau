@@ -12,8 +12,8 @@
 --   "Aim", aim: Vector3   (where the player looks while such an ability runs; its own rate limit)
 --   "Fly", on: boolean
 --   "Grab", aim: Vector3?  (pick up the nearest street car; with one in the hands, throw it along aim; who cannot
---       lift gets in)
---   "Drive"  (anyone: get into the nearest car, or out of the one being driven)
+--       lift gets in; flying on a car: offer a lift, take the offer back, or let the passenger off)
+--   "Drive"  (anyone: accept the lift someone offers, or get off it; else get into the nearest car, or out of it)
 -- CombatFx(kind, payload) to every client: Swing, Hit, Ability, Dash, Impulse, Fly, Knock (victim
 -- only: { vel, ragdoll, hold = point in front of the attacker, face = attacker position, seconds,
 -- air = hang without gravity }).
@@ -48,6 +48,7 @@ local HeatRules = require(Combat:WaitForChild("HeatRules"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
+local LiftRules = require(Combat:WaitForChild("LiftRules"))
 
 local Abilities = script.Parent:WaitForChild("Abilities")
 local LaserKit = require(Abilities:WaitForChild("LaserKit"))
@@ -70,6 +71,7 @@ export type Channel = {
 	minTime: number?,
 	maxTime: number,
 	free: boolean?, -- dashes and flight stay allowed meanwhile
+	car: Model?, -- the real car under the feet (metalRide)
 	step: ((dt: number, t: number) -> ())?,
 	recast: (() -> ())?, -- the key pressed again
 	stop: ((reason: string) -> ())?,
@@ -97,6 +99,9 @@ export type Combatant = {
 	carrying: { model: Model, weld: Weld }?,
 	car: string, -- what it does with a car: "lift" | "drive"
 	driving: Model?, -- DriveService
+	lifted: Combatant?, -- LiftService: whose car this one rides on
+	mate: Combatant?, -- LiftService: who rides on this one's car
+	liftReady: number, -- when the hands of a passenger are free to shoot
 	lastHitBy: Combatant?, -- who threw this body (wall breaks are theirs)
 	smashFrom: Vector3?, -- position at the last wall check
 	slammed: boolean, -- the wall damage of this throw was already dealt
@@ -116,7 +121,8 @@ local combatLimiter = RateLimiter.new(CombatConfig.Rates.combat[1], CombatConfig
 local flyLimiter = RateLimiter.new(CombatConfig.Rates.fly[1], CombatConfig.Rates.fly[2])
 local aimLimiter = RateLimiter.new(CombatConfig.Rates.aim[1], CombatConfig.Rates.aim[2])
 -- phase(), reportHit(a, v), impact(pos, r, power, player), sweep(from, to, r, power, player),
--- grabCar(pos, range) -> Model?, keepCar(model), news(pos), and DriveService's (enterCar, leaveCar...), pickBuildings(pos, range, count) -> { any },
+-- grabCar(pos, range) -> Model?, keepCar(model), news(pos), and DriveService's (enterCar, leaveCar...) and
+-- LiftService's (liftKey, acceptLift, leaveLift, endLift), pickBuildings(pos, range, count) -> { any },
 -- uproot(model, target, seconds, player) -> { Color3 }, heap(pos, radius, colors)
 local hooks: { [string]: any } = {}
 local releaseCar: (c: any, vel: Vector3?) -> () -- defined with the car code below
@@ -146,6 +152,9 @@ local function unregister(character: Model)
 	end
 	if c.driving and hooks.leaveCar then
 		hooks.leaveCar(c, "down")
+	end
+	if c.lifted and hooks.leaveLift then
+		hooks.leaveLift(c, "down")
 	end
 	combatants[character] = nil
 	if c.player and byPlayer[c.player] == c then
@@ -189,6 +198,9 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		carrying = nil,
 		car = info.car or "lift",
 		driving = nil,
+		lifted = nil,
+		mate = nil,
+		liftReady = 0,
 		lastHitBy = nil,
 		smashFrom = nil,
 		slammed = false,
@@ -202,6 +214,9 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	character:SetAttribute("Carrying", nil)
 	character:SetAttribute("Driving", nil)
 	character:SetAttribute("Channel", nil)
+	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear" } do
+		character:SetAttribute(name, nil)
+	end
 	character:SetAttribute("Heat", if laser then 0 else nil)
 	if info.player then
 		byPlayer[info.player] = c
@@ -221,6 +236,10 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	return c
 end
 
+function CombatService.everyone(): { [Model]: Combatant }
+	return combatants
+end
+
 function CombatService.get(character: Model): Combatant?
 	return combatants[character]
 end
@@ -228,7 +247,7 @@ end
 -- Standing around: not hit, swinging, blocking, holding anything, flying or driving (EmoteService).
 function CombatService.free(character: Model): boolean
 	local c = combatants[character]
-	if c == nil or c.humanoid.Health <= 0 or c.channel or c.carrying or c.driving then
+	if c == nil or c.humanoid.Health <= 0 or c.channel or c.carrying or c.driving or c.lifted then
 		return false
 	end
 	local t = now()
@@ -413,6 +432,13 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 	local landedClean = not r.blocked and not r.guardBroken
 	local knock = if landedClean then o.knock else nil
 	local hold = if landedClean then o.hold else nil
+	if v.lifted then -- on someone's car: a strong hit tears them off, the rest they hold on through
+		if LiftRules.tearsOff(knock) and hooks.leaveLift then
+			hooks.leaveLift(v, "hit")
+		else
+			knock, hold = nil, nil
+		end
+	end
 	if (knock and knock.Magnitude > 0) or hold then
 		local flying = v.character:GetAttribute("Flying") == true
 		-- a flier is never laid down: it tumbles in the air and flies on
@@ -980,6 +1006,8 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind]
 	if c.driving and not AbilityKit.atWheel(spec.kind) then
 		return
+	elseif c.lifted and (t < c.liftReady or not AbilityKit.onLift(spec.kind)) then
+		return
 	end
 	if slot == "G" then
 		if not inMatch() or s.charge < 1 then
@@ -997,6 +1025,8 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	end
 	if c.driving and spec.kind == "thrust" and hooks.leaveCar then
 		hooks.leaveCar(c, "eject")
+	elseif c.lifted and spec.kind == "thrust" and hooks.leaveLift then
+		hooks.leaveLift(c, "eject")
 	end
 	local aim = validUnit(aimArg) or c.root.CFrame.LookVector
 	c.aim = aim
@@ -1115,13 +1145,13 @@ local function onCombat(player: Player, action: any, a: any, b: any, d: any)
 	CombatService.act(c.character, action, a, b, d)
 end
 
-local WALKING = { M1 = true, Block = true, Dash = true, Fly = true } -- not at the wheel
+local WALKING = { M1 = true, Block = true, Dash = true, Fly = true } -- not at the wheel, nor on someone's car
 
 -- Runs one action for a registered character, after the remote's checks (also used by tests and by
 -- BotService). Arguments are still validated by each handler.
 function CombatService.act(character: Model, action: string, a: any, b: any, d: any)
 	local c = combatants[character]
-	if c == nil or not alive(c) or (c.driving and WALKING[action]) then
+	if c == nil or not alive(c) or ((c.driving or c.lifted) and WALKING[action]) then
 		return
 	end
 	if action == "M1" then
@@ -1414,6 +1444,12 @@ onGrab = function(c: Combatant, aim: any)
 	elseif c.carrying then
 		local dir = validUnit(aim) or c.root.CFrame.LookVector
 		releaseCar(c, CombatRules.carThrow(dir))
+	elseif c.lifted then
+		return -- the hands hold on
+	elseif c.channel and c.channel.kind == "Ride" then
+		if hooks.liftKey then
+			hooks.liftKey(c)
+		end
 	else
 		grabCar(c) -- picks it up, or gets in
 	end
@@ -1424,7 +1460,11 @@ onDrive = function(c: Combatant)
 		if hooks.leaveCar then
 			hooks.leaveCar(c, "left")
 		end
-	elseif not c.carrying then
+	elseif c.lifted then
+		if hooks.leaveLift then
+			hooks.leaveLift(c, "left")
+		end
+	elseif not c.carrying and handsFree(c) and not (hooks.acceptLift and hooks.acceptLift(c)) then
 		getIn(c)
 	end
 end
@@ -1501,8 +1541,8 @@ local function stepSmash(t: number)
 		if not alive(c) then
 			continue
 		end
-		if c.driving then
-			c.smashFrom = nil -- DriveService looks after what the car breaks
+		if c.driving or c.lifted then
+			c.smashFrom = nil -- DriveService looks after what the car breaks, and the pilot opens the way
 			continue
 		end
 		local pos = c.root.Position
@@ -1569,6 +1609,9 @@ function CombatService.resetAll()
 		end
 		if c.driving and hooks.leaveCar then
 			hooks.leaveCar(c, "reset")
+		end
+		if c.lifted and hooks.leaveLift then
+			hooks.leaveLift(c, "reset")
 		end
 		if c.heat then
 			c.heat = HeatRules.new()

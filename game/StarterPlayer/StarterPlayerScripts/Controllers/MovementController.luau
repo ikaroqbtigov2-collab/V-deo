@@ -100,7 +100,7 @@ local function place()
 end
 
 function MovementController.setLocked(on: boolean)
-	on = on and not player:GetAttribute("AtWheel")
+	on = on and not player:GetAttribute("AtWheel") and not player:GetAttribute("Lifted")
 	locked = on
 	refreshButton()
 	local character = player.Character
@@ -122,7 +122,7 @@ local function onRender()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local camera = Workspace.CurrentCamera
-	if character == nil or humanoid == nil or root == nil or camera == nil or humanoid.Health <= 0 or player:GetAttribute("AtWheel") then
+	if character == nil or humanoid == nil or root == nil or camera == nil or humanoid.Health <= 0 or player:GetAttribute("AtWheel") or player:GetAttribute("Lifted") then
 		return
 	end
 	local look = camera.CFrame.LookVector

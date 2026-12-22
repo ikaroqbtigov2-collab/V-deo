@@ -6,7 +6,8 @@
 -- Layers: base (idle, walk <-> run, jump, fall, levitate, fly) < state (a running ability, carry, block, hit, thrown) <
 -- one-shot action (M1, dashes, abilities). An upper layer takes the torso, head and arms; the legs
 -- keep walking under it while the body moves, unless the move is full body (Poses.FULL_BODY). Someone in a
--- car (attribute Driving) only drives (DrivePose). An emote (attributes Emote, EmoteAt) is the weakest layer over
+-- car (attribute Driving) only drives (DrivePose), and someone carried on a flying hero's car (attribute Lifted) only
+-- holds on (LiftPose, in the space of the pilot's root, so the grip and the roof always meet). An emote (attributes Emote, EmoteAt) is the weakest layer over
 -- the ground and owns the whole body.
 -- Every change of layer cross-fades from the pose on screen, so nothing snaps.
 
@@ -16,6 +17,7 @@ local ClipPlayer = require(script.Parent.ClipPlayer)
 local DrivePose = require(script.Parent.DrivePose)
 local EmoteData = require(script.Parent.Parent.Config.EmoteData)
 local EmotePose = require(script.Parent.EmotePose)
+local LiftPose = require(script.Parent.LiftPose)
 local Poses = require(script.Parent.Poses)
 
 local RigAnimator = {}
@@ -34,6 +36,7 @@ type Action = {
 	loop: boolean,
 	full: boolean,
 }
+type Brace = { slow: Vector3, along: number, across: number, sink: number, wind: number, boost: number }
 type Rig = {
 	model: Model,
 	root: BasePart,
@@ -71,6 +74,11 @@ type Rig = {
 	jumpUntil: number, -- getting in and out moves the root at once; the body on screen follows
 	sway: DrivePose.Sway,
 	localSway: DrivePose.Sway?, -- own character: straight from the wheel
+	lifted: boolean, -- riding on someone's car
+	leapAt: number?, -- came off it, still in the air (then landAt)
+	landAt: number?,
+	brace: Brace, -- what the flight does to who stands on the car
+	partner: Rig?,
 }
 
 local FPS = 60
@@ -79,7 +87,7 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
+local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
 local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
@@ -160,6 +168,11 @@ function RigAnimator.track(model: Model): boolean
 		jumpUntil = 0,
 		sway = {},
 		localSway = nil,
+		lifted = false,
+		leapAt = nil,
+		landAt = nil,
+		brace = { slow = root.AssemblyLinearVelocity, along = 0, across = 0, sink = 0, wind = 0, boost = 0 },
+		partner = nil,
 	}
 	return true
 end
@@ -293,6 +306,109 @@ local function driverPose(rig: Rig, vel: Vector3, dt: number, st: number): Pose
 		return DrivePose.enter(math.max(since, 0), rig.model:GetAttribute("DriveSide") or -1, sway :: DrivePose.Sway)
 	end
 	return DrivePose.seated(sway :: DrivePose.Sway)
+end
+
+-- How far the body is on screen from the root (own camera while being pulled up).
+function RigAnimator.shownAt(model: Model): Vector3
+	local rig = rigs[model]
+	return if rig then rig.out.T.Position else Vector3.zero
+end
+
+-- The other one of a lift (attribute LiftWith is a character's name).
+local function partnerOf(rig: Rig): Rig?
+	local name = rig.model:GetAttribute("LiftWith")
+	local p = rig.partner
+	if p and rigs[p.model] == p and p.model.Name == name then
+		return p
+	end
+	rig.partner = nil
+	for model, other in rigs do
+		if model.Name == name and other ~= rig then
+			rig.partner = other
+			break
+		end
+	end
+	return rig.partner
+end
+
+-- The answer of a body on the roof to how the car really flies: an acceleration tips it, smoothed twice, so it
+-- arrives and stops and never swings back. The passenger (gain > 1, a lower rate) answers later and more.
+local function limited(x: number, most: number): number
+	return most * math.tanh(x / most)
+end
+local function braced(rig: Rig, root: BasePart, dt: number, rate: number, gain: number): LiftPose.Sway
+	local b = rig.brace
+	local vel = root.AssemblyLinearVelocity
+	b.slow = b.slow:Lerp(vel, 1 - math.exp(-dt * rate))
+	local a = root.CFrame:VectorToObjectSpace((vel - b.slow) * rate) * gain
+	b.along = towards(b.along, limited(-a.Z * 0.0022, 0.24), dt, rate)
+	b.across = towards(b.across, limited(a.X * 0.0016, 0.2), dt, rate)
+	b.sink = towards(b.sink, limited(a.Y * 0.002, 0.2), dt, rate)
+	b.wind = towards(b.wind, math.clamp(vel.Magnitude / 110, 0, 1), dt, 4)
+	b.boost = towards(b.boost, smooth((vel.Magnitude - 112) / 40), dt, 6)
+	return b
+end
+
+local function moved(p: Pose, by: CFrame): Pose
+	return { T = by * p.T, H = p.H, RA = p.RA, LA = p.LA, RL = by * p.RL, LL = by * p.LL }
+end
+
+local function passed(at: any, st: number): number?
+	return if type(at) == "number" and at > 0 then math.max(st - at, 0) else nil
+end
+
+-- Carried on someone's car. The pose is made in the pilot's root space and brought to ours.
+local function matePose(rig: Rig, dt: number, st: number, t: number): Pose
+	local model = rig.model
+	local side: number = model:GetAttribute("LiftSide") or 1
+	local pilot = partnerOf(rig)
+	local base = if pilot then pilot.root.CFrame else rig.root.CFrame * LiftPose.seat(side):Inverse()
+	local from = model:GetAttribute("LiftFrom")
+	local sway = braced(rig, if pilot then pilot.root else rig.root, dt, 5, 1.25)
+	local torso = if pilot then pilot.out.T else CFrame.new(0, -0.6, 0)
+	local p = LiftPose.mate(
+		passed(model:GetAttribute("LiftAt"), st) or 0,
+		model:GetAttribute("LiftRun") or 0.3,
+		passed(model:GetAttribute("LiftOff"), st),
+		if typeof(from) == "CFrame" then from else LiftPose.seat(side),
+		rig.brace.boost, side, sway, torso, t
+	)
+	return moved(p, rig.root.CFrame:Inverse() * base)
+end
+
+-- Standing on the own car with a hand out, with someone, or just after they left. nil: alone, the usual ride.
+local function pilotPose(rig: Rig, dt: number, st: number, t: number): (Pose?, string)
+	local model = rig.model
+	local lift = model:GetAttribute("LiftMode")
+	local side: number = model:GetAttribute("LiftSide") or 1
+	local sway = braced(rig, rig.root, dt, 7, 1)
+	local since = passed(model:GetAttribute("LiftAt"), st) or 0
+	if lift == "offer" then
+		return LiftPose.offer(since, side, sway, t), `offer{side}`
+	elseif lift == "mate" then
+		local off = passed(model:GetAttribute("LiftOff"), st)
+		return LiftPose.pilot(since, model:GetAttribute("LiftRun") or 0.3, off, rig.brace.boost, side, sway, t), `mate{side}`
+	end
+	local gone = passed(model:GetAttribute("LiftEnd"), st)
+	if gone and gone < LiftPose.BYE then
+		return LiftPose.bye(gone, side, sway, t), `bye{side}`
+	end
+	return nil, ""
+end
+
+-- Off the car and falling, then the landing. nil when it is over.
+local function leapPose(rig: Rig, vel: Vector3, t: number): Pose?
+	local since = t - (rig.leapAt or t)
+	local side: number = rig.model:GetAttribute("LiftSide") or 1
+	if rig.landAt == nil and since > 0.15 and math.abs(vel.Y) < 4 then
+		rig.landAt = t
+	end
+	local landed = if rig.landAt then t - rig.landAt else 0
+	if since > 6 or landed > LiftPose.LAND or (landed > 0.12 and rig.speed > 7) then
+		rig.leapAt, rig.landAt = nil, nil
+		return nil
+	end
+	return if rig.landAt then LiftPose.land(landed, side) else LiftPose.air(since, side, t)
 end
 
 -- Turns the head to where an ability aims (Poses.HEAD_AIMS), as far as a neck goes.
@@ -454,6 +570,13 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		rig.driving = driving
 		rig.jumpUntil = t + 0.6
 	end
+	local lifted = model:GetAttribute("Lifted") == true
+	if lifted ~= rig.lifted then
+		rig.lifted = lifted
+		rig.jumpUntil = t + 0.6
+		rig.landAt = nil
+		rig.leapAt = if not lifted and (model:GetAttribute("LiftEnd") or 0) > 0 then t else nil
+	end
 	keepPlace(rig, t)
 	local vel = rig.root.AssemblyLinearVelocity
 	rig.speed = towards(rig.speed, Vector3.new(vel.X, 0, vel.Z).Magnitude, dt, 12)
@@ -512,6 +635,9 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	if driving then
 		top, fade, full = "drive", FADE.drive, true
 		upper = driverPose(rig, vel, dt, st)
+	elseif lifted then
+		top, fade, full = "lift", FADE.lift, true
+		upper = matePose(rig, dt, st, t)
 	elseif action and (not stunned or action.id == "guarda_quebrada") then
 		top, fade, full = `action{action.serial}`, if action.contact < 0.05 then 0.17 else math.clamp(action.contact, 0.1, 0.18), action.full
 		upper = ClipPlayer.sample(action.id, RigAnimator.frameAt(action, t - action.t0))
@@ -528,6 +654,19 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		local id = Poses.CHANNEL[channel]
 		top, fade, full = `channel{channel}`, FADE.channel, Poses.FULL_BODY[id] == true
 		upper = ClipPlayer.sample(id, (t + rig.seed) * FPS)
+		if channel == "Ride" then
+			local p, name = pilotPose(rig, dt, st, t)
+			if p then
+				upper, top, fade = p, name, FADE.offer
+			elseif rig.top ~= "" and rig.top ~= top then
+				fade = FADE.offer
+			end
+		end
+	elseif rig.leapAt and not flying then
+		upper = leapPose(rig, vel, t)
+		if upper then
+			top, fade, full = if rig.landAt then "land" else "leap", FADE.leap, true
+		end
 	elseif model:GetAttribute("Carrying") == true then
 		top, fade = "carry", FADE.carry
 		upper = ClipPlayer.sample("carregar", (t + rig.seed) * FPS)
@@ -588,10 +727,10 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 end
 
 -- Call every frame. `focus` = camera position: far rigs move at a lower rate, very far ones not at all.
--- `clock` replaces the time in edit-mode checks.
-function RigAnimator.step(dt: number, focus: Vector3, clock: number?)
+-- `clock` and `server` replace the time and the server's time in edit-mode checks.
+function RigAnimator.step(dt: number, focus: Vector3, clock: number?, server: number?)
 	local t = clock or os.clock()
-	local st = serverNow()
+	local st = server or serverNow()
 	for model, rig in rigs do
 		if model.Parent == nil or rig.humanoid.Health <= 0 then
 			RigAnimator.untrack(model)

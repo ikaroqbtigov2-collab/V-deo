@@ -122,7 +122,7 @@ e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e
 
 **Falta (fatia 4, só quando ele pedir):**
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
-- **Carona no voo** (herói que voa leva um que não voa): plano em `docs/plano_carona.md`, animação em HTML esperando ele ver. Ainda não está no jogo.
+- **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
 - Som: não existe som próprio. `AssetIds.Sounds` vazio, esperando IDs confirmados (inclusive motor do carro).
 - Loja: filtros, ordem por preço, versão para celular em pé.
@@ -205,7 +205,7 @@ Rig original: "magnet". Código: `Abilities/MagnetKit`. Sem carro por perto (65 
 |---|---|---|---|
 | Q (segurar) | Arremesso de Carro | puxa o carro mais perto e lança na mira | vel. 175; sucata 4 × 8; recarga 4 s |
 | E (segurar) | Esfera de Sucata | bola de carros e sucata que cresce | 26 a 48, raio 3,5 a 7,5, estouro +11, recarga 10 s |
-| R | Montaria de Aço | voa em cima de um carro até 14 s | R de novo arremessa o carro; pulo duplo desce; recarga 12 s |
+| R | Montaria de Aço | voa em cima de um carro até 14 s (22 s se levar alguém) | V dá carona (seção 10); R de novo arremessa o carro; pulo duplo desce; recarga 12 s |
 | G (especial) | Queda dos Prédios | arranca até 2 prédios e derruba no lugar marcado | 70 por prédio, raio 30, alcance 190, impacto em 2,7 s |
 
 ---
@@ -275,6 +275,7 @@ substitui o resultado inteiro**, sem multiplicar.
 - Para frente o corpo **deita na direção do voo** (até 80° para cima ou baixo) e inclina nas curvas; de lado e para trás **levita em pé** (30).
 - Acima de 40 de velocidade atravessa e quebra parede. Servidor interrompe voo acima de 280 por muito tempo.
 - Golpe não encerra o voo. Pousa devagar perto do chão.
+- Em cima de van ou ônibus o voo guarda mais altura (`RideClear`), para as rodas não entrarem no chão.
 
 ---
 
@@ -308,6 +309,21 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
 - Sai do carro quando: T, R, vida zero, lataria zero por inimigo, carro tomado, fim da partida, 5 devoluções seguidas, queda abaixo de Y −30.
 - **Diagnóstico:** se alguém for arremessado, o servidor escreve `[DriveService] ... out of the car: <motivo>` no Output. Pedir um print.
 - ⚠ O nome `SeatWeld` é do motor e some no pulo: por isso a solda se chama `DriveWeld`.
+
+### Carona no voo (Ímã leva quem não voa)
+Números em `Config/LiftConfig`, regras puras em `Combat/LiftRules`, servidor em `LiftService`, cliente em `LiftController`.
+- **Oferecer:** Ímã na Montaria, em **carro ou táxi** (sucata, van e ônibus não), a até 15 studs do chão, com um herói livre a até 16: V. O aliado recebe um aviso.
+  A oferta dura 6 s; V de novo recolhe. **Aceitar:** T do aliado.
+- O aliado corre até o lado do carro (.14 a .5 s), é puxado (1,25 s) e fica atrás do Ímã com a mão nas costas dele. O carro espera baixo e parado enquanto isso.
+- **Tempo:** o voo inteiro vai a **22 s** (contados desde que montou); a segunda carona do mesmo voo não soma nada.
+- **Passageiro:** Q e E funcionam (`AbilityKit.onLift`), R do Fulgor salta para cima (58). Soco, bloqueio, esquiva, G, shift lock e emote não.
+- **Soltar:** T ou pular (passageiro) ou V (piloto): aceno, passo até a beira e salto para fora (.5 s). Na hora, sem salto: golpe com empurrão > 40 no passageiro,
+  piloto atordoado, sem carro, morto, ou R arremessando o carro (o passageiro sai antes).
+- Um por vez. Variantes não dão nem pegam. Esquiva de lado do Ímã com alguém desliza sem girar.
+- **Por dentro:** a raiz do passageiro é soldada (`LiftWeld`) à do piloto, sem peso e sem colisão, e o aparelho do piloto move os dois. Solda perdida é refeita.
+  As duas poses são calculadas no espaço da raiz do **piloto** (`LiftPose` + `LiftFrames`, de `tools/lift_pose_export.js`, que lê a animação da página),
+  então a mão e o teto coincidem mesmo com atraso de rede. O corpo inclina com a aceleração real, sem voltar para o outro lado (nada elástico).
+- **Testar sozinho** (menu de teste, bots em "Parado"): de Ímã com um bot Fulgor aliado, ele aceita a mão; de Fulgor ao lado de um bot Ímã aliado, ele monta, oferece e dá uma volta.
 
 **Visual do carro** (`CarModel`, gerado do HTML; `CarVisual`; `CarController`): 4 níveis.
 
@@ -491,7 +507,7 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 - **Cidade:** hora do dia, trazer um carro, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
 - ⚠ **Antes de lançar:** `OpenToAll = false` e trocar o nome do DataStore (seção 18), senão os créditos do beta continuam valendo.
-- Bots (`BotService`, `Rules/BotRules`) não usam Propulsão nem Montaria e não desviam por caminho calculado: voam por cima ou dão a volta.
+- Bots (`BotService`, `Rules/BotRules`) não usam Propulsão nem, lutando, a Montaria (parados, dão e aceitam carona: seção 10) e não desviam por caminho calculado: voam por cima ou dão a volta.
 - ⚠ Personagem novo: rodar `builders/adminmenu.luau` de novo para ganhar botão.
 
 ---
@@ -509,6 +525,8 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 | Shift lock | Shift | — | botão |
 | Entrar e sair do carro | T | D-pad direita | botão que só aparece perto |
 | Erguer e arremessar carro | V | D-pad cima | botão que só aparece perto |
+| Carona: oferecer, recolher, soltar (Ímã voando) | V | D-pad cima | o mesmo botão, na beira de cima |
+| Carona: aceitar, soltar | T (soltar: também Espaço) | D-pad direita (também A) | o mesmo botão de entrar no carro (também Soltar) |
 | Dirigir | WASD ou setas, Espaço = freio de mão | R2/L2, analógico, A | direcional, Freio de mão |
 | Assistir | Q / E | L1 / R1 | setas |
 | Roleta de emotes | B (ou segurar B, apontar e soltar) | D-pad esquerda | botão ao lado do shift lock |
@@ -523,10 +541,10 @@ No toque, encostar na tela **não** é soco; só o botão.
 Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalScript, `.luau` = ModuleScript, pasta = Folder.
 
 - **`ReplicatedStorage/Shared`**: `Config` (dados), `Combat`, `City`, `Character`, `Lobby`, `Ui`, `Vfx`, `Util` (Net, RateLimiter, Maid, Format, DataValidator), `Types`.
-- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Bot, Match, Drive, Emote, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
+- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Bot, Match, Drive, Lift, Emote, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`** e `Services/Abilities` (LaserKit, MagnetKit, Projectiles).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1600 linhas), DestructionService (~1100), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -547,14 +565,14 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | MatchEvent | S→C | Phase, Draft, Roulette, Result, Profile |
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Panic, Reset |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
-| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken |
+| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftOn, LiftExit |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste; pronto |
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
-**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, ShopFree, EmoteWheel (ids separados por vírgula).
-**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt.
+**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, EmoteWheel (ids separados por vírgula).
+**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
@@ -572,10 +590,11 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 16 arquivos, 169 testes, todos passando em 22/12/2026.
-City 10, CityWorld 11, Combat 25, Data 4, Debug 19, Destruction 8, Draft 13, Drive 19, Emote 9, HeroKit 12, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 189 testes, todos passando em 22/12/2026.
+City 10, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 19, Emote 9, HeroKit 12, Lift 18, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
+- ⚠ `DebugSpec` leva ~17 s. Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação, bots andando e rede ficam para o teste manual.
 
 ---
@@ -620,6 +639,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Força, alcance, recarga de golpe | `Combat/AbilityKit` (`OVERRIDES`) |
 | Soco, bloqueio, esquiva, voo, calor, erguer carro | `Combat/CombatConfig` |
 | Dirigir, lataria, câmera do carro | `Config/DriveConfig` |
+| Carona no voo (distâncias, tempos, saltos) | `Config/LiftConfig`; gestos: `ui/mockups/carro/carona.js` → `tools/lift_pose_export.js` |
 | Destruição, fogo, trânsito, pedestres, luz | `Config/CityConfig` |
 | Prêmios, créditos do menu de teste | `Config/EconomyConfig` |
 | Quem usa o menu de teste | `Rules/AdminRules` (`OpenToAll`) |
@@ -675,7 +695,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 16. Menu de teste aberto a todos (beta), com créditos, loja de graça, entrar e sair da partida dos outros e quebrar prédios.
 17. Todos dirigem (T), botões do carro em lugares novos no celular, personagens da loja vivos em vez de foto.
 18. Botões do carro na beira de cima do celular e só com toque parado, porque ele os apertava virando a câmera.
-19. Carona no voo: plano e animação em HTML (Ímã puxa o Fulgor para o teto do carro). Esperando ele ver; nada no jogo.
+19. Carona no voo: plano e animação em HTML (Ímã puxa o Fulgor para o teto do carro).
+20. Carona no jogo ("Coloca tudo no jogo"): Ímã oferece com V, o aliado aceita com T, com a animação da página dos dois lados do carro; bots servem para testar sozinho.
 
 `git log` tem um commit por etapa.
 
@@ -685,6 +706,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_carona.rbxl`: antes da carona no voo.
 - `Herois_vs_Variantes_antes_dirigir_todos.rbxl`: antes de todos dirigirem.
 - `Herois_vs_Variantes_antes_menu_beta.rbxl`: antes do menu aberto a todos.
 - `Herois_vs_Variantes_antes_emotes.rbxl`: antes dos emotes.

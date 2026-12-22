@@ -406,7 +406,23 @@ hints("DriveHints", {
 	{ "Q", "Atirar da janela", "ShootHint" },
 	{ "R", "Saltar pelo teto", "RoofHint" },
 }).Visible = false
+hints("LiftHints", {
+	{ "Q", "Atirar", "LiftShootHint" },
+	{ "E", "Raio", "LiftBeamHint" },
+	{ "R", "Saltar para cima", "LiftJumpHint" },
+	{ "T", "Soltar e saltar" },
+}).Visible = false
 controls.Visible = false
+
+-- Match: the key for what can be done right here (HudController.prompt), over the character block ---------
+
+local prompt = group("KeyPrompt", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -226), UDim2.fromOffset(216, 40))
+local ppan = plate(prompt, "PromptPlate", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 40)
+local pchip = box(ppan, "Chip", UDim2.fromOffset(6, 6), UDim2.fromOffset(34, 28), C.well)
+corner(pchip, 2)
+text(pchip, "PromptKey", "T", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.body, C.amber, CENTER, W.label))
+text(ppan, "PromptText", "Aceitar carona", UDim2.fromOffset(52, 0), UDim2.new(1, -60, 1, 0), t(SZ.body, C.cream, LEFT, W.label))
+prompt.Visible = false
 
 -- Match, at the wheel: speed and bodywork (bottom left; on phones between the thumbs) ------------------
 
