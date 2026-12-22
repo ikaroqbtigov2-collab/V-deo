@@ -122,6 +122,7 @@ e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e
 
 **Falta (fatia 4, só quando ele pedir):**
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
+- **Carona no voo** (herói que voa leva um que não voa): plano em `docs/plano_carona.md`, animação em HTML esperando ele ver. Ainda não está no jogo.
 - **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
 - Som: não existe som próprio. `AssetIds.Sounds` vazio, esperando IDs confirmados (inclusive motor do carro).
 - Loja: filtros, ordem por preço, versão para celular em pé.
@@ -674,6 +675,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 16. Menu de teste aberto a todos (beta), com créditos, loja de graça, entrar e sair da partida dos outros e quebrar prédios.
 17. Todos dirigem (T), botões do carro em lugares novos no celular, personagens da loja vivos em vez de foto.
 18. Botões do carro na beira de cima do celular e só com toque parado, porque ele os apertava virando a câmera.
+19. Carona no voo: plano e animação em HTML (Ímã puxa o Fulgor para o teto do carro). Esperando ele ver; nada no jogo.
 
 `git log` tem um commit por etapa.
 
@@ -689,5 +691,6 @@ No celular dele, em `/sdcard/Download/`:
 - `HvV_backup_27_antes_dos_ajustes_do_carro.rbxl`, `HvV_backup_26_antes_do_carro.rbxl`, e os backups anteriores.
 
 Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, animação https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
-emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`).
+emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`),
+carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

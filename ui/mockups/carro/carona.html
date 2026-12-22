@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carona no voo: animação R6</title>
+<meta name="claude:search" content="Animação 3D de dois bonecos R6: o herói que voa em cima de um carro estende a mão, puxa o outro para o teto, os dois voam juntos sobre a cidade e o passageiro salta na chegada. A pessoa toca, pausa, pula para uma etapa, muda a velocidade, escolhe a câmera e gira livremente.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--enamel:#232d2a;--hi:#2f3c38;--lip:#131917;--well:#181f1d;--cream:#e6e0d2;--muted:#a3aba1;--amber:#ceaa60;--ink:#1c2220}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#a9b0b2;color:var(--cream);font:16px/1.4 "Roboto Condensed","Arial Narrow",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+.plate{background:var(--enamel);border-radius:2px;box-shadow:inset 0 -3px 0 var(--lip)}
+#top{position:fixed;left:12px;top:12px;padding:10px 16px 14px;max-width:min(330px,calc(100vw - 24px))}
+h1{margin:0;font-size:26px;line-height:1.1;font-weight:700}
+#top p{margin:4px 0 0;color:var(--muted);font-size:15px}
+#info{position:fixed;right:12px;top:12px;width:236px;padding:10px 16px 14px}
+#info h2{margin:0 0 4px;font-size:16px;font-weight:700}
+#rows div{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:3px 0;color:var(--muted)}
+#rows b{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
+#rows div:last-child{border-top:2px solid var(--lip);margin-top:4px;padding-top:6px;color:var(--cream)}
+#bar{position:fixed;left:12px;right:12px;bottom:12px;padding:10px 12px 14px;display:grid;gap:6px 24px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'v m' 'a c'}
+#views{grid-area:v}#acts{grid-area:a}#models{grid-area:m}#colors{grid-area:c}
+@media(max-width:1259px){#bar{grid-template-areas:'v v' 'a a' 'm c'}}
+.line{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.line::-webkit-scrollbar{display:none}
+.line>*{flex:none}
+button{all:unset;cursor:pointer;box-sizing:border-box;min-height:44px;min-width:44px;padding:0 14px 3px;border-radius:2px;background:var(--well);box-shadow:inset 0 -3px 0 var(--lip);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--cream);white-space:nowrap;user-select:none;-webkit-tap-highlight-color:transparent}
+button:hover{background:var(--hi)}
+button:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}
+button.on{background:var(--amber);color:var(--ink);box-shadow:inset 0 -3px 0 #8c713b}
+.sw{padding:0;width:44px;background:var(--c);box-shadow:inset 0 0 0 5px var(--enamel)}
+.sw:hover{background:var(--c)}
+.sw.on{background:var(--c);box-shadow:inset 0 0 0 2px var(--amber),inset 0 0 0 6px var(--enamel)}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;color:var(--ink);background:#a9b0b2}
+@media(max-width:760px),(max-height:520px){#info{display:none}#top{padding:7px 12px 10px}h1{font-size:20px}#top p{font-size:15px;margin-top:2px}#top #note,#who{display:none}#bar{padding:8px 8px 11px;gap:6px}#bar button:not(.sw){padding:0 10px 3px}}
+@media(max-width:760px){#bar{grid-template-columns:minmax(0,1fr);grid-template-areas:'v' 'a' 'c' 'm'}}
+@media(max-height:520px){#bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'v a' 'm c';left:8px;right:8px;bottom:8px;gap:6px 14px}}
+
+#bar.anim{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'v o'}
+#time{grid-area:t;display:flex;align-items:center;gap:10px}#views{grid-area:v}#opts{grid-area:o}
+#track{flex:1;display:grid;gap:4px}#phases{display:flex;gap:2px}
+#phases button{min-height:26px;min-width:0;flex-basis:0;justify-content:flex-start;box-shadow:none;font-size:14px;font-weight:400;line-height:26px;padding:0 6px;background:var(--well);color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:2px}
+#phases button.on{background:var(--cream);color:var(--ink);font-weight:700}
+#scrub{width:100%;margin:0;height:28px;accent-color:var(--amber)}
+#play{width:92px}
+#who{display:flex;gap:16px;margin-top:8px;font-size:15px;color:var(--muted)}#who span{display:flex;align-items:center;gap:6px}#who i{width:12px;height:12px;border-radius:2px}
+#top #note{min-height:4.2em}
+@media(max-width:1000px){#bar.anim{grid-template-columns:minmax(0,1fr);grid-template-areas:'t' 'v' 'o'}}
+@media(max-width:760px){#play{width:84px;align-self:end}#phases{overflow-x:auto;scrollbar-width:none}#phases::-webkit-scrollbar{display:none}#phases button{flex:none!important;min-height:44px;line-height:44px;padding:0 12px;font-size:16px}}
+@media(max-height:520px){#bar.anim{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'v o'}#phases{display:none}}
+</style>
+</head>
+<body>
+<div id="load">Montando a cena</div>
+<div id="stage"></div>
+<div id="top" class="plate">
+<h1>Carona no voo</h1>
+<p id="now"></p>
+<p id="note"></p>
+<div id="who"><span><i style="background:#74324a"></i>Ímã, pilota</span><span><i style="background:#3f5a8c"></i>Fulgor, passageiro</span></div>
+</div>
+<div id="bar" class="plate anim">
+<div id="time"><button id="play">Pausar</button><div id="track"><div id="phases" role="group" aria-label="Etapas"></div><input id="scrub" type="range" min="0" step="0.5" value="0" aria-label="Momento da animação"></div></div>
+<div class="line" id="views" role="group" aria-label="Câmera"><button data-view="auto">Automática</button><button data-view="maos">Mãos</button><button data-view="lado">Lado</button><button data-view="frente">Pela frente</button><button data-view="jogo">Câmera do jogo</button><button data-view="cima">De cima</button></div>
+<div class="line" id="opts" role="group" aria-label="Velocidade"><button data-speed=".25">0,25×</button><button data-speed=".5">0,5×</button><button data-speed="1">Normal</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="boneco.js"></script>
+<script src="carro.js"></script>
+<script src="carona.js"></script>
+<script>
+{
+const { renderer, scene, camera, lin, hemi, sun, fill, under, painted, taxiBits, car, light, old, taxi, street, wheels, open, close, bx, COLORS, C } = CARRO, { LEN, PHASES, solve, GO, BACK } = CARONA;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = id => document.getElementById(id), clamp = (x, a = 0, z = 1) => Math.min(z, Math.max(a, x));
+const V3 = (...a) => new THREE.Vector3(...a), soft = x => { x = clamp(x); return x*x*(3 - 2*x); };
+light.visible = old.visible = taxi.visible = false; for (const g of taxiBits) g.visible = false;
+{ const c = lin(COLORS[0][1]), t = new THREE.Color(); for (const { m, base } of painted) { for (const [n, f] of base) m.setColorAt(n, t.copy(c).multiplyScalar(f)); m.instanceColor.needsUpdate = true; } }
+car.matrixAutoUpdate = false;
+const SUN = V3(30, 46, 26); fill.position.set(-26, 16, 20); fill.intensity = .7; hemi.intensity = 1.25; under.intensity = .35;
+Object.assign(sun.shadow.camera, { left:-17, right:17, top:17, bottom:-17, near:2, far:130 }); sun.shadow.camera.updateProjectionMatrix(); scene.add(sun.target);
+scene.background = lin(0xd3dadb); scene.fog = new THREE.Fog(scene.background, 90, 330); camera.far = 420;
+
+// ---- the city around the street: a square in the middle of the lap, blocks on every side
+{
+  const city = new THREE.Group(); scene.add(city); open(city, null, null);
+  bx('V', -230, 230, -1.4, -.06, -150, 230, 0x44474a, 0);
+  bx('V', -118, 118, -.2, .72, 40, 98, 0x8b867c, 0); bx('V', -106, 106, .7, .8, 46, 92, 0x5f6b56, 0);
+  for (const x of [-52, 0, 52]) bx('V', x - 4, x + 4, .7, .86, 40, 98, 0x938d82, 0); bx('V', -118, 118, .7, .86, 66, 72, 0x938d82, 0);
+  const tree = (x, z, h) => { bx('V', x - .45, x + .45, .8, h*.55, z - .45, z + .45, 0x4d4236, 0); const g = [0x3d4c37, 0x465741, 0x36442f]; bx('V', x - 2.9, x + 2.9, h*.45, h*.8, z - 2.5, z + 2.5, g[0], .06); bx('V', x - 2.2, x + 2.2, h*.62, h*.95, z - 2.9, z + 2.9, g[1], .06); bx('V', x - 1.7, x + 1.7, h*.9, h*1.08, z - 1.6, z + 1.6, g[2], .06); bx('V', x + 1.6, x + 3.4, h*.5, h*.7, z - 1.4, z + 1.2, g[1], .06); bx('V', x - 3.3, x - 1.8, h*.55, h*.78, z - .8, z + 1.8, g[2], .06); };
+  for (let i = 0; i < 9; i++) for (const z of [52, 85]) if (i !== 4) tree(-96 + i*24 + (z > 60 ? 5 : 0), z + (i%3 - 1)*2, 10 + (i*7 + z)%4);
+  const tower = (x0, x1, z0, z1, h, c) => {                                                        // stepped mass, window rows on the four sides
+    bx('V', x0, x1, 0, h, z0, z1, c, .02); bx('V', x0 - .5, x1 + .5, h, h + 1.1, z0 - .5, z1 + .5, 0x6c6860, 0); bx('V', x0 + 3, x0 + 9, h + 1, h + 5, z0 + 3, z0 + 9, 0x5a5751, 0); bx('V', x0 - .4, x1 + .4, 0, 5.2, z0 - .4, z1 + .4, 0x5d5953, 0);
+    for (let y = 8; y < h - 3; y += 5.4) { for (let x = x0 + 1.6; x < x1 - 2.6; x += 5.2) bx('V', x, x + 3.2, y, y + 3.3, z0 - .12, z1 + .12, 0x262e32, .03); for (let z = z0 + 1.6; z < z1 - 2.6; z += 5.2) bx('V', x0 - .12, x1 + .12, y, y + 3.3, z, z + 3.2, 0x262e32, .03); }
+  };
+  const tones = [0x7f796f, 0x746f69, 0x8a8478, 0x6a6c6c, 0x7c7068];
+  for (let i = 0; i < 9; i++) tower(-150 + i*34, -150 + i*34 + 28, 122, 146, 34 + (i*37)%46, tones[i%5]);
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) tower(s > 0 ? 158 : -184, s > 0 ? 184 : -158, -22 + i*34, 4 + i*34, 40 + (i*29 + (s > 0 ? 13 : 0))%40, tones[(i + (s > 0 ? 2 : 0))%5]);
+  for (let i = 0; i < 8; i++) tower(-140 + i*36, -140 + i*36 + 30, -62, -36, 46 + (i*41)%38, tones[(i + 3)%5]);
+  close();
+}
+
+// ---- the two heroes: the user's R6 body in a plain costume (the game uses their own rigs)
+const cloth = (c, rough = .78, metal = .02) => new THREE.MeshStandardMaterial({ color:lin(c), roughness:rough, metalness:metal });
+function hero(look, extra) {
+  const rig = {};
+  for (const n in BONECO.geo) {
+    const d = BONECO.geo[n], g = new THREE.BufferGeometry(), m = rig[n] = new THREE.Group(), base = new THREE.Mesh(g, cloth(look[n]));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); g.setIndex(d.i);
+    m.add(base); m.matrixAutoUpdate = false; scene.add(m);
+  }
+  // [part, size, centre, colour, roughness, metalness]
+  for (const [n, s, c, col, ro, me] of extra) { const m = new THREE.Mesh(new THREE.BoxGeometry(...s), cloth(col, ro, me)); m.position.set(...c); rig[n].add(m); }
+  for (const n in rig) rig[n].traverse(o => { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
+  return rig;
+}
+const both = f => ['Left', 'Right'].flatMap((s, i) => f(s, i ? 1 : -1));
+const SKIN = 0xc39a80;
+const IMA = { suit:0x4c1c24, dark:0x232027, band:0x43345c }, FUL = { suit:0x26344f, dark:0x1b222e, band:0x8d7036 };
+const pilot = hero({ Torso:IMA.suit, Head:SKIN, 'Left Arm':IMA.suit, 'Right Arm':IMA.suit, 'Left Leg':IMA.dark, 'Right Leg':IMA.dark }, [
+  ['Torso', [2.05, .26, 1.05], [0, -.72, 0], IMA.band, .5, .2], ['Torso', [.4, .32, 1.1], [0, -.72, 0], 0x8a8d92, .4, .4], ['Torso', [1.15, .5, 1.04], [0, .56, 0], IMA.dark], ['Torso', [.62, .5, 1.05], [0, .18, 0], IMA.dark],
+  ...both((s, k) => [[s + ' Arm', [1.05, .62, 1.05], [0, -.72, 0], IMA.band], [s + ' Arm', [1.09, .1, 1.09], [0, -.4, 0], IMA.dark], [s + ' Arm', [1.08, .34, 1.08], [0, .84, 0], IMA.band], [s + ' Leg', [1.05, .9, 1.05], [0, -.57, 0], IMA.band], [s + ' Leg', [1.09, .1, 1.09], [0, -.1, 0], IMA.dark], [s + ' Leg', [1.08, .16, 1.12], [0, -.92, -.02], IMA.dark]]),
+  // helmet: a crown and two cheek guards round the face
+  ['Head', [1.3, .46, 1.3], [0, .46, 0], IMA.suit, .4, .3], ['Head', [1.32, 1.1, .74], [0, -.02, .3], IMA.suit, .4, .3], ['Head', [1.16, .12, 1.36], [0, .3, 0], IMA.band, .4, .3], ['Head', [.16, .5, 1.36], [0, .52, 0], IMA.band, .4, .3],
+  ...both((s, k) => [['Head', [.26, .92, 1.0], [k*.53, -.06, -.12], IMA.suit, .4, .3], ['Head', [.17, .1, .05], [k*.2, .08, -.6], 0x15171a]])
+]);
+const mate = hero({ Torso:FUL.suit, Head:SKIN, 'Left Arm':FUL.suit, 'Right Arm':FUL.suit, 'Left Leg':FUL.suit, 'Right Leg':FUL.suit }, [
+  ['Torso', [2.05, .24, 1.05], [0, -.76, 0], FUL.band], ['Torso', [.36, .3, 1.1], [0, -.76, 0], 0x6d2226, .4, .3], ['Torso', [2.03, .22, 1.04], [0, .62, 0], FUL.dark], ...both((s, k) => [['Torso', [.24, 1.6, 1.045], [k*.62, .1, 0], FUL.band]]),
+  ...both((s, k) => [[s + ' Arm', [1.05, .56, 1.05], [0, -.75, 0], FUL.band], [s + ' Arm', [1.09, .1, 1.09], [0, -.46, 0], FUL.dark], [s + ' Leg', [1.05, .8, 1.05], [0, -.62, 0], FUL.band], [s + ' Leg', [1.09, .1, 1.09], [0, -.2, 0], FUL.dark], [s + ' Leg', [1.08, .16, 1.12], [0, -.92, -.02], FUL.dark]]),
+  // hair and the visor over the eyes
+  ['Head', [1.28, .34, 1.28], [0, .5, .02], 0x3f2a20], ['Head', [1.3, .8, .5], [0, .16, .42], 0x3f2a20], ['Head', [.8, .2, .34], [.14, .62, -.4], 0x4a3226], ['Head', [1.34, .3, 1.0], [0, .08, -.16], FUL.dark, .4, .3], ['Head', [1.06, .13, .08], [0, .08, -.67], 0xc02b22, .25, .1]
+]);
+
+// scrap that orbits the car, as in the game's Montaria de Aço
+const SCRAP = 18, scrap = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color:lin(0x5a5d62), roughness:.45, metalness:.35 }), SCRAP); scrap.castShadow = true; scrap.frustumCulled = false; scene.add(scrap);
+const bit = new THREE.Object3D();
+
+// ---- camera: yaw is measured from the car's nose while it flies
+const VIEWS = { maos:{ yaw:.75, pitch:.2, dist:11, at:[-1.2, 7.6, 1] }, lado:{ yaw:0, pitch:.08, dist:20, at:[-.8, 6.2, 0] }, frente:{ yaw:1.12, pitch:.1, dist:17, at:[-.8, 6.8, 0] }, jogo:{ yaw:-1.5708, pitch:.24, dist:19, at:[1, 8.6, 0] }, cima:{ yaw:.5, pitch:1.1, dist:19, at:[-.8, 6, .6] } };
+// the automatic camera: frame, yaw, pitch, distance, and what it looks at in the car's space
+const SHOTS = [[0, .72, .14, 24, 0, 5.4, 2], [62, .85, .1, 16, -1.3, 5, 3.2], [104, 1.12, .04, 13.5, -1.5, 5.4, 3.2], [130, 1.05, .05, 14, -1.5, 5.8, 2.8], [176, .62, .12, 15.5, -1.2, 7.2, .8], [GO + 30, .1, .16, 18, -.8, 7.2, 0], [350, -.5, .2, 20, -.6, 7.2, 0], [430, -1.15, .26, 20, 0, 7.6, 0], [500, -.9, .16, 19, 0, 7.4, 0], [590, -.35, .13, 17, -.6, 7.4, 0], [680, -.12, .16, 18, -.8, 7.2, 0], [780, .05, .14, 19, -.8, 6.8, .6], [850, .45, .12, 21, -1, 6, 2], [905, .4, .1, 23, -1, 5, 2.8], [935, .15, .12, 23, -1, 5, 2.6], [LEN, -1.2, .16, 31, 0, 4.6, 4.4]];
+const orb = { yaw:0, pitch:0, dist:1, at:V3() }, st = { f:0, play:!reduce, speed:1, view:'auto' }; let goal = null, tall = 1;
+function shot(f) { let i = 0; while (i < SHOTS.length - 2 && SHOTS[i + 1][0] <= f) i++; const a = SHOTS[i], b = SHOTS[i + 1], w = soft((f - a[0])/(b[0] - a[0])), m = c => a[c] + (b[c] - a[c])*w; return { yaw:m(1), pitch:m(2), dist:m(3)*tall, at:V3(m(4) - stay(pos.x), m(5) - stay(pos.y - 3.1)*.9, m(6)) }; }
+// the car leaves and the passenger does not: the camera stays between the two
+function stay(d) { return st.f > 940 ? Math.max(0, d)*.82 : 0; }
+function target() { if (st.view === 'auto') return shot(st.f); const v = VIEWS[st.view]; return v && { ...v, dist:v.dist*tall, at:V3(...v.at) }; }
+function mark(sel, on) { for (const e of document.querySelectorAll(sel)) { const y = on(e); e.classList.toggle('on', y); e.setAttribute('aria-pressed', y); } }
+function view(n, jump) { st.view = n; goal = target(); if (goal && n !== 'auto') goal.yaw += Math.round((orb.yaw - goal.yaw)/(2*Math.PI))*2*Math.PI; blend = jump || reduce ? 1 : 0; if (blend) Object.assign(orb, goal); mark('[data-view]', e => e.dataset.view === n); }
+let blend = 1;
+function speed(v) { st.speed = v; mark('[data-speed]', e => +e.dataset.speed === v); }
+function play(on) { st.play = on; $('play').textContent = on ? 'Pausar' : 'Tocar'; }
+document.querySelectorAll('[data-view]').forEach(e => e.onclick = () => view(e.dataset.view));
+document.querySelectorAll('[data-speed]').forEach(e => e.onclick = () => speed(+e.dataset.speed));
+$('play').onclick = () => { if (st.f >= LEN) st.f = 0; play(!st.play); };
+$('scrub').max = LEN; $('scrub').oninput = () => { st.f = +$('scrub').value; play(false); };
+$('phases').innerHTML = PHASES.map(([a, z, n], i) => `<button data-phase="${i}" style="flex-grow:${Math.max(z - a, 84)}" title="${n}">${n}</button>`).join('');
+$('phases').onclick = e => { const p = PHASES[e.target.dataset.phase]; if (p) st.f = p[0]; };
+addEventListener('keydown', e => { if (e.target !== document.body) return; if (e.code === 'Space') { e.preventDefault(); $('play').click(); } if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { play(false); st.f = clamp(st.f + (e.code === 'ArrowRight' ? 1 : -1), 0, LEN); } });
+
+const pts = new Map(), cv = renderer.domElement, gap = () => { const [a, z] = [...pts.values()]; return Math.hypot(a[0] - z[0], a[1] - z[1]); };
+function free() { if (!st.view) return; st.view = ''; mark('[data-view]', () => false); }
+cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return; free(); const d0 = pts.size === 2 ? gap() : 0; pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { orb.dist = clamp(orb.dist*d0/Math.max(gap(), 1), 5, 70); return; }
+  orb.yaw -= (e.clientX - p[0])*.007; orb.pitch = clamp(orb.pitch + (e.clientY - p[1])*.006, -.35, 1.45);
+});
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => pts.delete(e.pointerId));
+cv.addEventListener('wheel', e => { e.preventDefault(); free(); orb.dist = clamp(orb.dist*(1 + Math.sign(e.deltaY)*.09), 5, 70); }, { passive:false });
+
+const pos = V3(), look = V3(); let shown = -1;
+function pose(f) {
+  const p = solve(f); car.matrix.copy(p.car); car.matrixWorldNeedsUpdate = true;
+  for (const n in pilot) { pilot[n].matrix.copy(p.pilot.parts[n]); mate[n].matrix.copy(p.mate.parts[n]); }
+  pos.setFromMatrixPosition(p.car);
+  for (let i = 0; i < SCRAP; i++) {
+    const a = i*2.399 + f/60*(.75 + (i%3)*.12), r = 6.6 + (i*7%5)*.7; bit.position.set(Math.cos(a)*r*1.5, 1.5 + (i*5%7)*.34 + .3*Math.sin(f/60*1.1 + i), Math.sin(a)*r).applyMatrix4(p.car);
+    if (bit.position.y < .3) bit.position.y = .3; bit.rotation.set(f*.012 + i, f*.009 + i*2, i); bit.scale.set(.22 + (i%4)*.1, .16 + (i%3)*.08, .3 + (i%5)*.09); bit.updateMatrix(); scrap.setMatrixAt(i, bit.matrix);
+  }
+  scrap.instanceMatrix.needsUpdate = true;
+  sun.target.position.copy(pos).setY(pos.y + 3); sun.position.copy(sun.target.position).add(SUN);
+  const i = Math.max(0, PHASES.findIndex(([a, z]) => f >= a && f < z)), k = f >= LEN ? PHASES.length - 1 : i;
+  if (k !== shown) { shown = k; $('now').textContent = PHASES[k][2]; $('note').textContent = PHASES[k][3]; mark('[data-phase]', e => +e.dataset.phase === k); const row = $('phases'), b = row.children[k]; if (row.scrollWidth > row.clientWidth) row.scrollTo({ left:b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth)/2, behavior:reduce ? 'auto' : 'smooth' }); }
+  $('scrub').value = f; return p;
+}
+let wait = 0;
+function step(dt) {
+  if (st.play) { if (st.f < LEN) { st.f = Math.min(LEN, st.f + dt*60*st.speed); wait = 0; } else if ((wait += dt) > .5) st.f = 0; }
+  const p = pose(st.f), aim = target();
+  if (aim) { aim.yaw += Math.round((orb.yaw - aim.yaw)/(2*Math.PI))*2*Math.PI; blend = Math.min(1, blend + dt*1.6); const k = blend >= 1 ? 1 : 1 - Math.exp(-dt*7); for (const q of ['yaw', 'pitch', 'dist']) orb[q] += (aim[q] - orb[q])*k; orb.at.lerp(aim.at, k); } else blend = 0;
+  // the scene turns with the car's heading; it leans with nothing
+  const h = -p.yaw, c = Math.cos(orb.pitch), a = orb.yaw + h;
+  look.copy(orb.at).applyAxisAngle(V3(0, 1, 0), h).add(pos);
+  camera.position.set(look.x + Math.sin(a)*c*orb.dist, Math.max(.6, look.y + Math.sin(orb.pitch)*orb.dist), look.z + Math.cos(a)*c*orb.dist); camera.lookAt(look);
+}
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w/h; tall = w < h ? 1.6 : h < 520 ? 1.35 : 1; camera.setViewOffset(w, h, 0, $('bar').offsetHeight*.42, w, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', size); size(); view('auto', true); speed(1); play(st.play); if (reduce) st.f = 116;
+const hot = window.claude?.hot, back = d => { if (d && typeof d.f === 'number') { st.f = d.f; if (d.view === 'auto' || VIEWS[d.view]) view(d.view, true); if (d.speed) speed(d.speed); play(!!d.play); } };
+hot?.snapshot?.(() => ({ f:st.f, view:st.view, speed:st.speed, play:st.play })); if (hot?.ready) hot.ready(back); else back(hot?.data);
+window.__anim = { st, orb, step, view, render:() => renderer.render(scene, camera), info:renderer.info };
+let last = performance.now();
+function frame(t) { step(Math.min(.05, Math.max(0, t - last)/1000)); last = t; renderer.render(scene, camera); requestAnimationFrame(frame); }
+$('load').remove(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
