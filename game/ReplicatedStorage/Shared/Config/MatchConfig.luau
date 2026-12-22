@@ -19,6 +19,7 @@ local MatchConfig = {
 	HeroLives = 3,
 	HeroRespawnSeconds = 15,
 	LobbyRespawnSeconds = 3,
+	TestRespawnSeconds = 3, -- in an endless test match (admin's test menu)
 
 	-- Weight for being drafted as a variant when the player was a variant last match (1 = normal).
 	RepeatVariantWeight = 0.35,

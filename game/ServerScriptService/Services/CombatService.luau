@@ -80,6 +80,8 @@ export type Combatant = {
 	humanoid: Humanoid,
 	root: BasePart,
 	player: Player?,
+	seat: Instance?, -- who it is in the match: the player, or a bot's seat (BotService)
+	onKnock: ((payload: any) -> ())?, -- bots: moves the body when a hit holds or throws it
 	team: string, -- "Hero" | "Variant" | "Lobby" | "Dummy"
 	kind: string,
 	id: string,
@@ -102,6 +104,9 @@ export type Combatant = {
 
 local combatants: { [Model]: Combatant } = {}
 local byPlayer: { [Player]: Combatant } = {}
+-- Test menu only (DebugService), by seat; cleared at the end of every match.
+export type Cheats = { immortal: boolean?, free: boolean? } -- free: no cooldown, full charge, no heat
+local cheats: { [Instance]: Cheats } = {}
 local fx: RemoteEvent
 local combatLimiter = RateLimiter.new(CombatConfig.Rates.combat[1], CombatConfig.Rates.combat[2])
 local flyLimiter = RateLimiter.new(CombatConfig.Rates.fly[1], CombatConfig.Rates.fly[2])
@@ -140,7 +145,7 @@ local function unregister(character: Model)
 	end
 end
 
-export type RegisterInfo = { player: Player?, team: string, kind: string, id: string, abilities: { [string]: any }, color: Color3? }
+export type RegisterInfo = { player: Player?, seat: Instance?, team: string, kind: string, id: string, abilities: { [string]: any }, color: Color3? }
 
 function CombatService.register(character: Model, info: RegisterInfo): Combatant?
 	unregister(character)
@@ -161,6 +166,8 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		humanoid = humanoid,
 		root = root,
 		player = info.player,
+		seat = info.seat or info.player,
+		onKnock = nil,
 		team = info.team,
 		kind = info.kind,
 		id = info.id,
@@ -205,6 +212,17 @@ end
 
 function CombatService.get(character: Model): Combatant?
 	return combatants[character]
+end
+
+local function cheat(c: Combatant, name: string): boolean
+	local own = if c.seat then cheats[c.seat] else nil
+	return own ~= nil and (own :: any)[name] == true
+end
+
+local function hurt(v: Combatant, amount: number)
+	if not cheat(v, "immortal") then
+		v.humanoid:TakeDamage(amount)
+	end
 end
 
 -- Helpers --------------------------------------------------------------------------------------
@@ -343,13 +361,13 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		return false
 	end
 	if r.damage > 0 then
-		v.humanoid:TakeDamage(r.damage)
+		hurt(v, r.damage)
 		CombatRules.addCharge(a.state, r.damage * CombatConfig.Charge.perDamageDealt)
 		CombatRules.addCharge(v.state, r.damage * CombatConfig.Charge.perDamageTaken)
 		publishCharge(a)
 		publishCharge(v)
-		if a.player and v.player and hooks.reportHit then
-			hooks.reportHit(a.player, v.player)
+		if a.seat and v.seat and hooks.reportHit then
+			hooks.reportHit(a.seat, v.seat)
 		end
 	end
 	v.character:SetAttribute("Blocking", v.state.blocking)
@@ -384,6 +402,8 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		}
 		if v.player then
 			fx:FireClient(v.player, "Knock", payload)
+		elseif v.onKnock then
+			v.onKnock(payload)
 		elseif v.home then
 			CombatService.moveDummy(v, payload)
 		elseif not v.root.Anchored then
@@ -810,8 +830,8 @@ closeChannel = function(c: Combatant, reason: string)
 end
 
 local function setCooldown(c: Combatant, slot: string, seconds: number?)
-	if slot == "G" then
-		return -- paid with charge
+	if slot == "G" or cheat(c, "free") then
+		return -- the ultimate is paid with charge
 	end
 	c.state.cooldowns[slot] = math.max(c.state.cooldowns[slot] or 0, now() + (seconds or 6))
 	if c.player then
@@ -921,7 +941,7 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 		if not inMatch() or s.charge < 1 then
 			return
 		end
-		s.charge = 0
+		s.charge = if cheat(c, "free") then 1 else 0
 		publishCharge(c)
 	else
 		if not CombatRules.cooldownReady(s, slot, t) then
@@ -1048,8 +1068,8 @@ local function onCombat(player: Player, action: any, a: any, b: any, d: any)
 	CombatService.act(c.character, action, a, b, d)
 end
 
--- Runs one action for a registered character, after the remote's checks (also used by tests and,
--- later, by AI). Arguments are still validated by each handler.
+-- Runs one action for a registered character, after the remote's checks (also used by tests and by
+-- BotService). Arguments are still validated by each handler.
 function CombatService.act(character: Model, action: string, a: any, b: any, d: any)
 	local c = combatants[character]
 	if c == nil or not alive(c) then
@@ -1076,6 +1096,50 @@ end
 
 -- Upkeep: guard regeneration, speeds, flight speed check ----------------------------------------
 
+-- Everything ready again: cooldowns, charge, cold eyes.
+local function refill(c: Combatant)
+	table.clear(c.state.cooldowns)
+	if c.player then
+		for _, slot in { "Q", "E", "R" } do
+			c.player:SetAttribute(`Cooldown_{slot}`, 0)
+		end
+	end
+	if c.state.charge < 1 then
+		c.state.charge = 1
+	end
+	publishCharge(c)
+	if c.heat then
+		c.heat = HeatRules.new()
+		c.character:SetAttribute("Heat", 0)
+		c.character:SetAttribute("BlindUntil", nil)
+		c.character:SetAttribute("OverheatUntil", nil)
+	end
+end
+
+-- Test menu (DebugService): what this seat gets for free, until the match ends.
+function CombatService.setCheats(seat: Instance, own: Cheats?)
+	cheats[seat] = own
+	for _, c in combatants do
+		if c.seat == seat and cheat(c, "free") then
+			refill(c)
+		end
+	end
+end
+
+-- The closest combatant `c` may hurt (bots pick their target with it).
+function CombatService.nearestEnemy(c: Combatant): (Combatant?, number)
+	local best, bestDist = nil, math.huge
+	for _, v in combatants do
+		if v.team ~= "Dummy" and CombatService.canDamage(c, v) then
+			local d = (v.root.Position - c.root.Position).Magnitude
+			if d < bestDist then
+				best, bestDist = v, d
+			end
+		end
+	end
+	return best, bestDist
+end
+
 local lastUpkeep = 0
 local function upkeep(dt: number)
 	lastUpkeep += dt
@@ -1088,6 +1152,9 @@ local function upkeep(dt: number)
 	for _, c in combatants do
 		if alive(c) then
 			CombatRules.regenGuard(c.state, t, elapsed)
+			if cheat(c, "free") then
+				refill(c)
+			end
 			if c.character:GetAttribute("Flying") then
 				local speed = c.root.AssemblyLinearVelocity.Magnitude
 				if speed > FLY.maxServerSpeed then
@@ -1367,7 +1434,7 @@ local function stepSmash(t: number)
 			local n = hooks.sweep(from, pos + vel * SMASH.lookAhead, Carve.radiusFor(vel.Magnitude), power, by.player)
 			if n > 0 and knocked and not c.slammed and c.lastHitBy and CombatService.canDamage(c.lastHitBy, c) then
 				c.slammed = true
-				c.humanoid:TakeDamage(SMASH.slamDamage)
+				hurt(c, SMASH.slamDamage)
 				fx:FireAllClients("Hit", { victim = c.character, attacker = c.lastHitBy.character, pos = pos, heavy = true, color = c.lastHitBy.color })
 			end
 		end
@@ -1410,6 +1477,7 @@ end
 
 -- Ends a match cleanly: everyone stops flying, blocking and loses the charge.
 function CombatService.resetAll()
+	table.clear(cheats)
 	for _, c in combatants do
 		closeChannel(c, "reset")
 		if c.carrying then

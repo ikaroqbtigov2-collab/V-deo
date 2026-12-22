@@ -10,6 +10,7 @@ local ProfileService = require(script.Parent:WaitForChild("ProfileService"))
 local EconomyService = {}
 
 local destructionThisMatch: { [Player]: number } = {}
+local paused = false
 
 local function validAmount(amount: number): boolean
 	return type(amount) == "number" and amount == amount and amount >= 1 and amount <= EconomyConfig.MaxSingleGrant
@@ -17,6 +18,9 @@ end
 
 -- Adds credits. Returns the amount actually granted (0 if refused).
 function EconomyService.grant(player: Player, amount: number, reason: string): number
+	if paused then
+		return 0
+	end
 	local profile = ProfileService.get(player)
 	if profile == nil then
 		return 0
@@ -64,6 +68,11 @@ function EconomyService.spend(player: Player, amount: number): boolean
 	profile.credits -= amount
 	ProfileService.refresh(player)
 	return true
+end
+
+-- Test matches (the admin's test menu) pay nothing.
+function EconomyService.setPaused(on: boolean)
+	paused = on
 end
 
 function EconomyService.resetMatch()

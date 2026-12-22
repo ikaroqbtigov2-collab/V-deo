@@ -6,7 +6,8 @@
 --   4. LobbyService     (telão, podiums, scoreboard), ShopService (loja / inventário)
 --   5. DummyService     (training dummies), CombatService (fights), CharacterService (R6 bodies)
 --   6. City services    (lighting, traffic, news, destruction, rescue: hook MatchService phases)
---   7. MatchService     (round loop; spawns players once their profile is ready)
+--   7. BotService, MatchService (round loop; spawns players once their profile is ready)
+--   8. DebugService     (the admin's test menu)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -66,7 +67,9 @@ local order = {
 	"NewsService",
 	"DestructionService",
 	"RescueService",
+	"BotService",
 	"MatchService",
+	"DebugService",
 }
 for _, name in order do
 	local service = require(Services:WaitForChild(name)) :: any

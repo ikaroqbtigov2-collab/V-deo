@@ -33,7 +33,7 @@ local CharacterService = {}
 -- What a character is: team ("Hero" | "Variant" | "Lobby"), kind ("Hero" | "Variant"), data id.
 export type Info = { team: string, kind: string, id: string }
 
-local function infoFor(player: Player, character: Model): Info
+local function infoFor(player: any, character: Model): Info
 	if character:GetAttribute("Team") == "Lobby" then
 		local equipped = player:GetAttribute("EquippedHero")
 		return { team = "Lobby", kind = "Hero", id = if type(equipped) == "string" and HeroData[equipped] then equipped else EconomyConfig.DefaultHero }
@@ -69,7 +69,7 @@ function CharacterService.ensureStarterCharacter(): Model
 end
 
 -- Replaces a non-R6 body with an R6 rig at the same spot. Returns the R6 character.
-local function forceR6(player: Player, character: Model): Model
+local function forceR6(player: any, character: Model): Model
 	if CharacterBuilder.isR6(character) then
 		return character
 	end
@@ -137,8 +137,9 @@ local function wearAvatar(player: Player, character: Model)
 	end)
 end
 
--- Runs after every spawn. Returns the (possibly replaced) character.
-function CharacterService.prepare(player: Player, character: Model): Model
+-- Runs after every spawn. Returns the (possibly replaced) character. `player` is a Player, or the
+-- seat of a bot (a Folder with the same match attributes; BotService), which never uses the lobby branch.
+function CharacterService.prepare(player: any, character: Model): Model
 	character = forceR6(player, character)
 	local animate = character:FindFirstChild("Animate")
 	if animate then
@@ -194,7 +195,8 @@ function CharacterService.prepare(player: Player, character: Model): Model
 	end
 	player:SetAttribute("CharacterName", if lobby then player.DisplayName elseif def then def.name else "")
 	CombatService.register(character, {
-		player = player,
+		player = if player:IsA("Player") then player else nil,
+		seat = player,
 		team = info.team,
 		kind = info.kind,
 		id = info.id,

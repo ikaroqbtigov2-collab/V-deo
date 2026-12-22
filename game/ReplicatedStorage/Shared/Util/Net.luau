@@ -16,6 +16,8 @@ Net.Remotes = {
 	ShopAction = "C2S", -- (action: "Sync" | "Buy" | "Equip", kind: "Hero" | "Skin" | "SkinDefault", id: string)
 	ShopState = "S2C", -- (snapshot: table, result: { ok: boolean, text: string }?)
 	Combat = "C2S", -- (action: "M1" | "Block" | "Dash" | "Ability" | "Fly", ...) CombatService validates
+	Debug = "C2S", -- (action, ...) the admin's test menu; DebugService drops anyone else
+	DebugState = "S2C", -- (snapshot: table, text: string?) sent to admins only
 	CombatFx = "S2C", -- (kind: "Swing" | "Hit" | "Ability" | "Dash" | "Fly" | "Knock" | "Impact", payload)
 }
 

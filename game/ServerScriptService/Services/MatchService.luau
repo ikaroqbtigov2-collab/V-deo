@@ -2,6 +2,9 @@
 -- Round loop: Intermission (30 s) -> Draft (8 s) -> Match (10 min) -> Result (12 s).
 -- Owns teams, lives, respawns, eliminations, victory and the full cleanup between matches.
 -- Every rule decision is delegated to the pure modules in ServerScriptService.Rules.
+-- A participant sits in a "seat": a Player, or a bot's seat (a Folder made by BotService that takes the
+-- same attributes). Test matches ("sandbox") are started by the admin's test menu (DebugService): they
+-- may have one team only, may never end, and pay no credits and no statistics.
 -- Timestamps use Workspace:GetServerTimeNow() so clients can count down on their own.
 
 local Players = game:GetService("Players")
@@ -24,6 +27,7 @@ local MatchRules = require(Rules:WaitForChild("MatchRules"))
 local TeamDraft = require(Rules:WaitForChild("TeamDraft"))
 local VariantPicker = require(Rules:WaitForChild("VariantPicker"))
 
+local BotService = require(script.Parent:WaitForChild("BotService"))
 local CharacterService = require(script.Parent:WaitForChild("CharacterService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
@@ -31,8 +35,9 @@ local LobbyService = require(script.Parent:WaitForChild("LobbyService"))
 local ProfileService = require(script.Parent:WaitForChild("ProfileService"))
 
 type Team = "Hero" | "Variant"
+type Seat = any -- Player | Folder (a bot)
 type Participant = {
-	player: Player,
+	player: Seat,
 	name: string,
 	team: Team,
 	characterId: string,
@@ -42,7 +47,7 @@ type Participant = {
 	alive: boolean,
 	eliminated: boolean,
 	left: boolean,
-	hits: { [Player]: number },
+	hits: { [Seat]: number },
 	earned: number,
 	eliminations: number,
 }
@@ -54,7 +59,8 @@ local state: Folder
 local phase = "Intermission"
 local phaseEndsAt = 0
 local waitingSince = 0
-local participants: { [Player]: Participant } = {}
+local participants: { [Seat]: Participant } = {}
+local sandbox: { endless: boolean }? = nil -- a test match is on
 local matchMaid = Maid.new()
 local playerMaids: { [Player]: any } = {}
 local lastResultLines: { string } = {}
@@ -78,6 +84,32 @@ local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
+local function bodyOf(seat: Seat): Model?
+	if BotService.isBot(seat) then
+		return BotService.body(seat)
+	end
+	return seat.Character
+end
+
+local function newParticipant(seat: Seat, team: Team, id: string): Participant
+	local def: any = if team == "Variant" then VariantData[id] else HeroData[id]
+	return {
+		player = seat,
+		name = if seat:IsA("Player") then seat.DisplayName else seat.Name,
+		team = team,
+		characterId = def.id,
+		characterName = def.name,
+		health = def.health,
+		lives = if team == "Hero" then MatchConfig.HeroLives else 0,
+		alive = false,
+		eliminated = false,
+		left = false,
+		hits = {},
+		earned = 0,
+		eliminations = 0,
+	}
+end
+
 -- State replication ---------------------------------------------------------------------------
 
 local function counts(): (number, number)
@@ -88,6 +120,18 @@ local function publishCounts()
 	local heroes, variants = counts()
 	state:SetAttribute("HeroesAlive", heroes)
 	state:SetAttribute("VariantsAlive", variants)
+end
+
+local function publishTotals()
+	local totals = { Hero = 0, Variant = 0 }
+	for _, p in participants do
+		if not p.left then
+			totals[p.team] += 1
+		end
+	end
+	state:SetAttribute("HeroesTotal", totals.Hero)
+	state:SetAttribute("VariantsTotal", totals.Variant)
+	publishCounts()
 end
 
 local function setPhase(newPhase: string, duration: number?, status: string)
@@ -151,12 +195,17 @@ local function spawnParts(team: Team): { BasePart }
 end
 
 -- Loads a fresh character and places it. `configure` runs on the new humanoid.
-local function spawnAt(player: Player, cframe: CFrame, configure: ((Humanoid) -> ())?)
+local function spawnAt(player: Seat, cframe: CFrame, configure: ((Humanoid) -> ())?)
 	if player.Parent == nil then
 		return
 	end
-	player:LoadCharacter()
-	local character = player.Character
+	local character: Model?
+	if BotService.isBot(player) then
+		character = BotService.load(player, cframe)
+	else
+		player:LoadCharacter()
+		character = player.Character
+	end
 	if character == nil then
 		return
 	end
@@ -167,6 +216,9 @@ local function spawnAt(player: Player, cframe: CFrame, configure: ((Humanoid) ->
 	end
 	-- R6 check, costume, speed and combat registration (lobby: the equipped hero, training only)
 	CharacterService.prepare(player, character)
+	if BotService.isBot(player) then
+		BotService.ready(player)
+	end
 end
 
 local function spawnInLobby(player: Player)
@@ -196,7 +248,7 @@ local function aliveVariantPositions(): { Vector3 }
 	local out = {}
 	for _, p in participants do
 		if p.team == "Variant" and p.alive and not p.eliminated then
-			local character = p.player.Character
+			local character = bodyOf(p.player)
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				table.insert(out, root.Position)
@@ -220,6 +272,22 @@ local function spawnHeroSafely(p: Participant)
 	spawnAt(p.player, part.CFrame + jitter, configureFor(p))
 end
 
+local function spawnVariant(p: Participant, part: BasePart?)
+	local parts = spawnParts("Variant")
+	local at = part or parts[rng:NextInteger(1, #parts)]
+	p.alive = true
+	publishParticipant(p)
+	spawnAt(p.player, at.CFrame + Vector3.new(0, 4, 0), configureFor(p))
+end
+
+local function spawnParticipant(p: Participant)
+	if p.team == "Variant" then
+		spawnVariant(p, nil)
+	else
+		spawnHeroSafely(p)
+	end
+end
+
 -- Deaths, eliminations, kill credit ----------------------------------------------------------
 
 -- Called after MatchRules.applyDeath / applyLeave marked `p` as eliminated.
@@ -230,11 +298,11 @@ local function onEliminated(p: Participant, announce: boolean)
 		local teamWord = if p.team == "Hero" then "O herói" else "A variante"
 		notifyAll("Elimination", `{teamWord} {p.characterName} ({p.name}) foi eliminado!`)
 	end
-	if not p.left then
+	if not p.left and not BotService.isBot(p.player) then
 		-- Back to the lobby to spectate (the client switches the camera to teammates).
 		local player = p.player
 		matchMaid:give(task.delay(MatchConfig.LobbyRespawnSeconds, function()
-			if participants[player] == p and phase == "Match" then
+			if participants[player] == p and phase == "Match" and p.eliminated then
 				spawnInLobby(player)
 			end
 		end))
@@ -242,13 +310,14 @@ local function onEliminated(p: Participant, announce: boolean)
 end
 
 local function creditKill(victim: Participant)
+	-- (in a test match EconomyService is paused and profiles are left alone)
 	local killer, assists = MatchRules.creditKill(victim.hits, victim.player, now(), MatchConfig.AssistWindowSeconds)
 	if killer then
 		local k = participants[killer]
 		if k and not k.left and k.team ~= victim.team then
 			k.earned += EconomyService.reward(k.player, "Elimination")
 			k.eliminations += 1
-			local profile = ProfileService.get(k.player)
+			local profile = if sandbox then nil else ProfileService.get(k.player)
 			if profile then
 				profile.stats.eliminations += 1
 			end
@@ -258,7 +327,7 @@ local function creditKill(victim: Participant)
 		local a = participants[helper]
 		if a and not a.left and a.team ~= victim.team then
 			a.earned += EconomyService.reward(a.player, "Assist")
-			local profile = ProfileService.get(a.player)
+			local profile = if sandbox then nil else ProfileService.get(a.player)
 			if profile then
 				profile.stats.assists += 1
 			end
@@ -267,13 +336,16 @@ local function creditKill(victim: Participant)
 	table.clear(victim.hits)
 end
 
-local function onDied(player: Player)
+local function onDied(player: Seat)
 	local p = participants[player]
+	if p == nil and BotService.isBot(player) then
+		return -- a bot that was already taken out
+	end
 	if p == nil or phase ~= "Match" or p.eliminated then
 		-- Lobby death (training, falling): simply come back.
 		task.delay(MatchConfig.LobbyRespawnSeconds, function()
 			local current = participants[player]
-			if player.Parent and (current == nil or current.eliminated or phase ~= "Match") then
+			if player.Parent and not BotService.isBot(player) and (current == nil or current.eliminated or phase ~= "Match") then
 				spawnInLobby(player)
 			end
 		end)
@@ -283,21 +355,29 @@ local function onDied(player: Player)
 		return -- already handled (old character)
 	end
 	creditKill(p)
-	local outcome = MatchRules.applyDeath(p :: any)
+	local endless = sandbox ~= nil and sandbox.endless
+	local outcome
+	if endless then
+		p.alive = false -- nobody runs out of lives
+		outcome = "Respawn"
+	else
+		outcome = MatchRules.applyDeath(p :: any)
+	end
 	if outcome == "Eliminated" then
 		onEliminated(p, true)
 		return
 	elseif outcome ~= "Respawn" then
 		return
 	end
-	local respawnAt = now() + MatchConfig.HeroRespawnSeconds
+	local seconds = if endless then MatchConfig.TestRespawnSeconds else MatchConfig.HeroRespawnSeconds
+	local respawnAt = now() + seconds
 	player:SetAttribute("RespawnAt", respawnAt)
 	publishParticipant(p)
 	publishCounts()
-	matchMaid:give(task.delay(MatchConfig.HeroRespawnSeconds, function()
-		if participants[player] == p and phase == "Match" and not p.eliminated and not p.left then
+	matchMaid:give(task.delay(seconds, function()
+		if participants[player] == p and phase == "Match" and not p.alive and not p.eliminated and not p.left then
 			player:SetAttribute("RespawnAt", 0)
-			spawnHeroSafely(p)
+			spawnParticipant(p)
 		end
 	end))
 end
@@ -328,7 +408,7 @@ local function enterResult(winner: Team?, reason: string?)
 
 	local summary = {}
 	for player, p in participants do
-		if not p.left and player.Parent then
+		if sandbox == nil and not p.left and player.Parent then
 			local amount, _ = MatchRules.endRewards(EconomyConfig.Rewards, p.team, winner)
 			p.earned += EconomyService.grant(player, amount, "MatchEnd")
 			local profile = ProfileService.get(player)
@@ -376,6 +456,9 @@ local function cleanupMatch()
 	CombatService.resetAll()
 	local toRespawn = {}
 	for player, p in participants do
+		if BotService.isBot(player) then
+			continue
+		end
 		if not p.left and player.Parent then
 			table.insert(toRespawn, player)
 		end
@@ -384,10 +467,11 @@ local function cleanupMatch()
 		end
 	end
 	table.clear(participants)
+	BotService.clear()
+	sandbox = nil
+	EconomyService.setPaused(false)
 	LobbyService.clearPodiums()
-	publishCounts()
-	state:SetAttribute("HeroesTotal", 0)
-	state:SetAttribute("VariantsTotal", 0)
+	publishTotals()
 	for _, player in toRespawn do
 		task.spawn(spawnInLobby, player)
 	end
@@ -407,11 +491,9 @@ local function enterMatch()
 			continue
 		end
 		p.alive = true
-		publishParticipant(p)
 		if p.team == "Variant" then
 			index += 1
-			local part = shuffled[((index - 1) % #shuffled) + 1] :: BasePart
-			task.spawn(spawnAt, player, part.CFrame + Vector3.new(0, 4, 0), configureFor(p))
+			task.spawn(spawnVariant, p, shuffled[((index - 1) % #shuffled) + 1] :: BasePart)
 		else
 			task.spawn(spawnHeroSafely, p)
 		end
@@ -440,21 +522,7 @@ local function enterDraft(perTeam: number): boolean
 
 	for i, player in variantPlayers do
 		local def = VariantData[variantIds[i]]
-		local p: Participant = {
-			player = player,
-			name = player.DisplayName,
-			team = "Variant",
-			characterId = def.id,
-			characterName = def.name,
-			health = def.health,
-			lives = 0,
-			alive = false,
-			eliminated = false,
-			left = false,
-			hits = {},
-			earned = 0,
-			eliminations = 0,
-		}
+		local p = newParticipant(player, "Variant", def.id)
 		participants[player] = p
 		table.insert(variantNames, player.DisplayName)
 		publishParticipant(p)
@@ -471,30 +539,14 @@ local function enterDraft(perTeam: number): boolean
 		local profile = ProfileService.get(player)
 		local heroId = profile and profile.equippedHero or EconomyConfig.DefaultHero
 		local def = HeroData[heroId] or HeroData[EconomyConfig.DefaultHero]
-		local p: Participant = {
-			player = player,
-			name = player.DisplayName,
-			team = "Hero",
-			characterId = def.id,
-			characterName = def.name,
-			health = def.health,
-			lives = MatchConfig.HeroLives,
-			alive = false,
-			eliminated = false,
-			left = false,
-			hits = {},
-			earned = 0,
-			eliminations = 0,
-		}
+		local p = newParticipant(player, "Hero", def.id)
 		participants[player] = p
 		table.insert(heroNames, player.DisplayName)
 		publishParticipant(p)
 		player:SetAttribute("TrainDoor", TrainTimeline.doorFor("Hero", heroSlot))
 	end
 
-	state:SetAttribute("HeroesTotal", #heroPlayers)
-	state:SetAttribute("VariantsTotal", #variantPlayers)
-	publishCounts()
+	publishTotals()
 	LobbyService.setPodiums(heroNames, variantNames)
 	for i, player in heroPlayers do
 		local cf = LobbyService.podiumCFrame("Hero", i)
@@ -517,7 +569,7 @@ enterIntermission = function()
 	setPhase("Intermission", MatchConfig.FullWaitSeconds, "Próximo trem em instantes")
 end
 
-local function tick()
+function MatchService.tick()
 	local t = now()
 	if phase == "Intermission" then
 		local eligible = #eligiblePlayers()
@@ -548,6 +600,20 @@ local function tick()
 			enterMatch()
 		end
 	elseif phase == "Match" then
+		if sandbox then
+			local people = 0
+			for seat, p in participants do
+				people += if p.left or BotService.isBot(seat) then 0 else 1
+			end
+			if people == 0 then -- the tester left: no city full of bots for nobody
+				cleanupMatch()
+				enterIntermission()
+				return
+			end
+			if sandbox.endless then
+				return
+			end
+		end
 		local heroesRemaining, variantsAlive = counts()
 		local winner, reason = MatchRules.evaluate({
 			variantsAlive = variantsAlive,
@@ -569,8 +635,8 @@ end
 
 -- Public API for later slices ----------------------------------------------------------------
 
--- Combat calls this whenever `attacker` damages `victim` (both players). Used for kill credit.
-function MatchService.reportHit(attacker: Player, victim: Player)
+-- Combat calls this whenever `attacker` damages `victim` (seats: players or bots). Used for kill credit.
+function MatchService.reportHit(attacker: Seat, victim: Seat)
 	if phase ~= "Match" then
 		return
 	end
@@ -592,6 +658,172 @@ end
 function MatchService.getTeam(player: Player): Team?
 	local p = participants[player]
 	return p and p.team
+end
+
+-- Test matches (DebugService only; it has already checked that an admin asked) -------------------
+-- Each returns ok and the text for the admin.
+
+function MatchService.sandbox(): { endless: boolean }?
+	return sandbox
+end
+
+-- { name, team, id, alive, bot } of everyone in the match, by name.
+function MatchService.roster(): { any }
+	local out = {}
+	for seat, p in participants do
+		if not p.left then
+			table.insert(out, { seat = seat, name = p.name, team = p.team, id = p.characterId, alive = p.alive, bot = BotService.isBot(seat) })
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.name < b.name
+	end)
+	return out
+end
+
+local function teamSize(team: Team, except: Seat?): number
+	local n = 0
+	for seat, p in participants do
+		if p.team == team and not p.left and seat ~= except then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- From here on the running match is a test: nobody earns anything from it.
+local function markTest()
+	if sandbox == nil then
+		sandbox = { endless = false }
+		EconomyService.setPaused(true)
+		notifyAll("Warning", "Partida de teste: sem Créditos nem estatísticas.")
+	end
+end
+MatchService.markTest = markTest
+
+-- One player goes straight to the city, alone, in a match that does not end by itself.
+function MatchService.startTest(player: Player, team: Team, id: string): (boolean, string)
+	if phase ~= "Intermission" then
+		return false, "Já tem uma partida em andamento. Encerre ela primeiro."
+	end
+	if player:GetAttribute("ProfileLoaded") ~= true then
+		return false, "Seu perfil ainda está carregando."
+	end
+	sandbox = { endless = true }
+	EconomyService.setPaused(true)
+	participants[player] = newParticipant(player, team, id)
+	enterMatch()
+	phaseEndsAt = 0 -- no clock
+	state:SetAttribute("PhaseEndsAt", 0)
+	publishTotals()
+	return true, "Partida de teste começou."
+end
+
+function MatchService.stopMatch(): (boolean, string)
+	if phase == "Intermission" then
+		return false, "Nenhuma partida para encerrar."
+	end
+	cleanupMatch()
+	enterIntermission()
+	return true, "Partida encerrada."
+end
+
+function MatchService.addBot(team: Team, id: string): (boolean, string)
+	if phase ~= "Match" then
+		return false, "Entre em uma partida primeiro."
+	end
+	if teamSize(team) >= MatchConfig.TeamSize then
+		return false, `Esse time já tem {MatchConfig.TeamSize}.`
+	end
+	markTest()
+	local seat = BotService.create()
+	local p = newParticipant(seat, team, id)
+	participants[seat] = p
+	spawnParticipant(p)
+	publishTotals()
+	return true, `{p.name} entrou: {p.characterName}.`
+end
+
+-- Takes out the newest `count` bots.
+function MatchService.removeBots(count: number): (boolean, string)
+	local seats = BotService.seats()
+	local n = 0
+	for i = #seats, 1, -1 do
+		if n >= count then
+			break
+		end
+		participants[seats[i]] = nil
+		BotService.destroy(seats[i])
+		n += 1
+	end
+	publishTotals()
+	return n > 0, if n == 0 then "Não tem bots na partida." elseif n == 1 then "Um bot saiu." else `{n} bots saíram.`
+end
+
+-- Changes who a participant is, where they stand.
+function MatchService.setCharacter(seat: Seat, team: Team, id: string): (boolean, string)
+	local p = participants[seat]
+	if phase ~= "Match" or p == nil or p.left then
+		return false, "Você não está em uma partida."
+	end
+	if p.team ~= team and teamSize(team, seat) >= MatchConfig.TeamSize then
+		return false, `Esse time já tem {MatchConfig.TeamSize}.`
+	end
+	markTest()
+	local body = if p.alive then bodyOf(seat) else nil
+	local at = if body then body:GetPivot() else nil
+	local fresh = newParticipant(seat, team, id)
+	fresh.earned, fresh.eliminations = p.earned, p.eliminations
+	participants[seat] = fresh
+	for _, other in participants do
+		other.hits[seat] = nil
+	end
+	seat:SetAttribute("RespawnAt", 0)
+	if at then
+		local look = Vector3.new(at.LookVector.X, 0, at.LookVector.Z)
+		local pos = at.Position + Vector3.new(0, 1, 0)
+		fresh.alive = true
+		publishParticipant(fresh)
+		spawnAt(seat, if look.Magnitude > 0.1 then CFrame.lookAt(pos, pos + look) else CFrame.new(pos), configureFor(fresh))
+	else
+		spawnParticipant(fresh)
+	end
+	publishTotals()
+	return true, `Você agora é {fresh.characterName}.`
+end
+
+-- Endless: no clock, no winner, everyone comes back a moment after dying. Off: the real rules.
+function MatchService.setEndless(on: boolean): (boolean, string)
+	if phase ~= "Match" then
+		return false, "Entre em uma partida primeiro."
+	end
+	if not on and (teamSize("Hero") == 0 or teamSize("Variant") == 0) then
+		return false, "Coloque alguém nos dois times antes, senão a partida acaba na hora."
+	end
+	markTest()
+	assert(sandbox)
+	if sandbox.endless == on then
+		return true, ""
+	end
+	sandbox.endless = on
+	phaseEndsAt = if on then 0 else now() + MatchConfig.MatchSeconds
+	state:SetAttribute("PhaseEndsAt", phaseEndsAt)
+	for _, p in participants do
+		if p.left then
+			continue
+		end
+		if p.team == "Hero" then
+			p.lives = MatchConfig.HeroLives
+		end
+		if p.eliminated then
+			p.eliminated = false
+			task.spawn(spawnParticipant, p)
+		else
+			publishParticipant(p)
+		end
+	end
+	publishTotals()
+	return true, if on then "A partida não acaba sozinha." else "Valendo: dez minutos, vidas e vencedor."
 end
 
 -- Player lifecycle ---------------------------------------------------------------------------
@@ -645,12 +877,16 @@ local function onPlayerRemoving(player: Player)
 	end
 end
 
+-- Where the replicated match state lives. Tests bring their own folder instead of calling start().
+function MatchService.attach(folder: Folder)
+	state = folder
+	publishTotals()
+	BotService.setOnDied(onDied)
+end
+
 function MatchService.start()
 	Players.CharacterAutoLoads = false
-	state = ReplicatedStorage:WaitForChild("MatchState") :: Folder -- created by Main
-	state:SetAttribute("HeroesTotal", 0)
-	state:SetAttribute("VariantsTotal", 0)
-	publishCounts()
+	MatchService.attach(ReplicatedStorage:WaitForChild("MatchState") :: Folder) -- created by Main
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
@@ -667,7 +903,7 @@ function MatchService.start()
 	enterIntermission()
 	task.spawn(function()
 		while true do
-			local ok, err = pcall(tick)
+			local ok, err = pcall(MatchService.tick)
 			if not ok then
 				warn(`[MatchService] tick error: {err}`)
 			end

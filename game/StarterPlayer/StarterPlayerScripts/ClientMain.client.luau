@@ -6,6 +6,7 @@
 -- CombatController = input + poses), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
+-- Last, DebugController: the admin's test menu (nothing happens for anyone else).
 -- Then tells the server the client is ready so it can send the profile snapshot.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +32,7 @@ for _, name in {
 	"PedestrianController",
 	"DebrisController",
 	"BuildingFxController",
+	"DebugController",
 } do
 	local controller = require(Controllers:WaitForChild(name)) :: any
 	local ok, err = pcall(controller.start)

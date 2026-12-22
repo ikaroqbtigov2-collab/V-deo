@@ -240,7 +240,8 @@ FIGHT (Slice 3)
 RUSTUDIO NOTES
   - Web build on Android through the relay; the tab must stay in the foreground. A reload resets the window
     to an empty Baseplate: reopen /sdcard/Download/HeroisVsVariantes.rbxl, or re-push from the repo
-    (tools/push.py, then builders/lobby.luau, builders/characters.luau, builders/hud.luau, builders/menus.luau
+    (tools/push.py, then builders/lobby.luau, builders/characters.luau, builders/hud.luau, builders/menus.luau,
+    builders/adminmenu.luau
     via run_luau).
   - save_place only writes under /sdcard/Download.
   - Screenshots are tiny (viewport 249x163). StarterGui is not drawn in edit screenshots: HUD is previewed by
@@ -352,6 +353,22 @@ NEXT STEP
     FlightController "riding", RigAnimator channel layer + head aim, HUD HeatRow.
   Tests: HeroKitSpec runs every ability on the server with a fake clock and fake remotes
     (CombatService.prepare(events, time)). Client logic was only simulated in edit mode with a stand-in player.
+
+-- Round 21: the admin's test menu -----------------------------------------------------------------------
+  Asked instead of slice 4 (postponed). Only for Rules/AdminRules (server only: username igzfzlhdushccifxu;
+  UserIds is empty, fill it in when known: names can change). DebugService drops everyone else silently.
+  ReplicatedStorage.AdminMenu (builders/adminmenu.luau) is cloned to the screen by DebugController only after
+  the server answers. Opens with the "Teste" button or F2. A new character needs builders/adminmenu.luau again.
+  MatchService: a participant is a "seat" (Player, or a bot's Folder in ServerStorage.MatchBots). Test match =
+    `sandbox`: startTest (alone, no train, no clock), addBot, removeBots, setCharacter, setEndless, stopMatch,
+    markTest. EconomyService is paused and profile stats are skipped while it is on. Touching a real match with
+    the menu turns it into a test for everyone (they are told). It ends when the last person leaves.
+  BotService: bodies simulated by the server; does for them what a client does for a player (held, thrown,
+    lunge, dash, flight). Decisions in Rules/BotRules. Bots never use thrust / metalRide (client-moved), never
+    path-find: they fly over what blocks them, or turn around if they cannot fly.
+  CombatService: Combatant.seat / onKnock, setCheats (immortal, free), nearestEnemy; resetAll clears cheats.
+  Tests: DebugSpec copies the whole Services folder with a stand-in player. Physics and Humanoid.Died do not run
+    in edit mode, so how bots move is only on the manual list.
 ]]
 
 return {}
