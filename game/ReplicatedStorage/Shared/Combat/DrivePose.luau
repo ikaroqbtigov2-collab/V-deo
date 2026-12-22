@@ -1,7 +1,8 @@
 --!strict
--- The driver's poses: getting in (DriveFrames, baked from the page's animation) and sitting at the wheel with
--- both hands on it. Everything is in the space of the seated root, so the root is welded to the seat from the
--- first moment and only the body walks in through the door.
+-- The driver's poses: getting in and out (DriveFrames, baked from the page's animations) and sitting at the wheel
+-- with both hands on it. Everything is in the space of the seated root. Getting in, the root is welded to the seat
+-- from the first moment and only the body walks in through the door; getting out, the root already stands beside the
+-- car and the body comes out to it (RigAnimator turns the seat's space into the root's, from where the car really is).
 
 local ClipPlayer = require(script.Parent.ClipPlayer)
 local DriveFrames = require(script.Parent.DriveFrames)
@@ -12,7 +13,11 @@ type Pose = ClipPlayer.Pose
 
 DrivePose.SEAT = CFrame.new(DriveFrames.seat) -- the root, from the chassis centre
 DrivePose.ENTER = DriveFrames.seconds
-DrivePose.EXIT = 0.55 -- the door on the way out
+DrivePose.EXIT = DriveFrames.exit.seconds -- opens, gets out, shuts the door
+DrivePose.FREE = 0.62 -- of those, until both feet are on the road: from here the player may walk off
+DrivePose.SPOT = CFrame.new(DriveFrames.exit.spot) -- where the root stands on the left side, from the chassis centre
+DrivePose.LEAP = 0.26 -- out of a moving car: from the seat to the root
+DrivePose.LEAP_DOOR = 0.55
 DrivePose.MAX_HAND = math.rad(75) -- the hands never let go of the wheel, so it turns this far
 
 local ORDER = { "T", "H", "RA", "LA", "RL", "LL" }
@@ -21,55 +26,74 @@ local ARM = 1.5 -- shoulder to fist
 local SHOULDER = { RA = Vector3.new(1.42, 0.5, 0), LA = Vector3.new(-0.9, 0.5, 0) } -- drawn in: the door is close
 local ACROSS = -2 * DriveFrames.seat.X -- the passenger seat, from the driver's
 
-local frames: { { door: number, pose: Pose } } = {}
-for line in DriveFrames.rows:gmatch("[^\n]+") do
-	local v: { number } = {}
-	for word in line:gmatch("%S+") do
-		table.insert(v, tonumber(word) or 0)
+type Frame = { door: number, pose: Pose }
+
+local function read(rows: string): { Frame }
+	local frames: { Frame } = {}
+	for line in rows:gmatch("[^\n]+") do
+		local v: { number } = {}
+		for word in line:gmatch("%S+") do
+			table.insert(v, tonumber(word) or 0)
+		end
+		local pose: any = {}
+		for k, part in ORDER do
+			local i = 2 + (k - 1) * 7
+			pose[part] = CFrame.new(v[i], v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5], v[i + 6])
+		end
+		table.insert(frames, { door = v[1], pose = pose })
 	end
-	local pose: any = {}
-	for k, part in ORDER do
-		local i = 2 + (k - 1) * 7
-		pose[part] = CFrame.new(v[i], v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5], v[i + 6])
+	-- The page's animation takes its time; at match speed the legs would flick over the sill. A few passes of a
+	-- 1-2-1 average spread the quick moves over their neighbours; the first and last frame stay.
+	for _ = 1, 6 do
+		local was = table.clone(frames)
+		for i = 2, #was - 1 do
+			local pose: any = {}
+			for _, part in ORDER do
+				local here = (was[i].pose :: any)[part] :: CFrame
+				local around = ((was[i - 1].pose :: any)[part] :: CFrame):Lerp((was[i + 1].pose :: any)[part], 0.5)
+				pose[part] = here:Lerp(around, 0.5)
+			end
+			frames[i] = { door = was[i].door, pose = pose }
+		end
 	end
-	table.insert(frames, { door = v[1], pose = pose })
+	return frames
 end
 
--- The page's animation takes its time; at match speed the legs would flick over the sill. A few passes of a
--- 1-2-1 average spread the quick moves over their neighbours; the first and last frame stay.
-for _ = 1, 6 do
-	local was = table.clone(frames)
-	for i = 2, #was - 1 do
-		local pose: any = {}
-		for _, part in ORDER do
-			local here = (was[i].pose :: any)[part] :: CFrame
-			local around = ((was[i - 1].pose :: any)[part] :: CFrame):Lerp((was[i + 1].pose :: any)[part], 0.5)
-			pose[part] = here:Lerp(around, 0.5)
-		end
-		frames[i] = { door = was[i].door, pose = pose }
-	end
-end
+local frames, away = read(DriveFrames.rows), read(DriveFrames.exit.rows)
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
 end
 
-local function at(t: number): (number, number, number)
-	local f = math.clamp(t / DrivePose.ENTER, 0, 1) * (#frames - 1)
-	local i = math.min(math.floor(f), #frames - 2)
-	return i + 1, i + 2, f - i
+local function at(list: { Frame }, k: number): (Pose, number)
+	local f = math.clamp(k, 0, 1) * (#list - 1)
+	local i = math.min(math.floor(f), #list - 2)
+	local a, b, w = list[i + 1], list[i + 2], f - i
+	return ClipPlayer.lerp(a.pose, b.pose, w), a.door + (b.door - a.door) * w
+end
+
+-- The same moves at the other door.
+local function mirrored(pose: Pose): Pose
+	local m = ClipPlayer.mirror(pose)
+	local shift = Vector3.new(ACROSS, 0, 0)
+	return { T = m.T + shift, H = m.H, RA = m.RA, LA = m.LA, RL = m.RL + shift, LL = m.LL + shift }
 end
 
 -- How far the door is open while getting in, radians.
 function DrivePose.doorIn(t: number): number
-	local a, b, w = at(t)
-	return frames[a].door + (frames[b].door - frames[a].door) * w
+	local _, door = at(frames, t / DrivePose.ENTER)
+	return door
 end
 
--- And on the way out: thrown open, swings shut.
 function DrivePose.doorOut(t: number): number
-	return 1.05 * smooth(t / 0.12) * (1 - smooth((t - 0.22) / (DrivePose.EXIT - 0.22)))
+	local _, door = at(away, t / DrivePose.EXIT)
+	return door
+end
+
+-- Out of a moving car: thrown open, swings shut by itself.
+function DrivePose.doorLeap(t: number): number
+	return 1.05 * smooth(t / 0.1) * (1 - smooth((t - 0.26) / (DrivePose.LEAP_DOOR - 0.26)))
 end
 
 -- One arm from its shoulder to a point, both in the torso's space: the shortest turn from hanging down.
@@ -112,15 +136,47 @@ end
 -- Getting in, `t` seconds after it began. side: -1 the driver's door, 1 the other one (the same moves
 -- mirrored, then a slide across to the wheel).
 function DrivePose.enter(t: number, side: number, s: Sway): Pose
-	local a, b, w = at(t)
-	local pose = ClipPlayer.lerp(frames[a].pose, frames[b].pose, w)
 	local k = t / DrivePose.ENTER
+	local pose = at(frames, k)
 	if side > 0 then
-		local m = ClipPlayer.mirror(pose)
-		local shift = Vector3.new(ACROSS, 0, 0)
-		pose = { T = m.T + shift, H = m.H, RA = m.RA, LA = m.LA, RL = m.RL + shift, LL = m.LL + shift }
+		pose = mirrored(pose)
 	end
 	return ClipPlayer.lerp(pose, DrivePose.seated(s), smooth((k - 0.62) / 0.36))
+end
+
+local function placed(p: Pose, by: CFrame): Pose
+	return { T = by * p.T, H = p.H, RA = p.RA, LA = p.LA, RL = by * p.RL, LL = by * p.LL }
+end
+
+-- Where the root stands beside the car, from the chassis centre.
+function DrivePose.spot(side: number): CFrame
+	local at_ = DrivePose.SPOT.Position
+	return CFrame.new(-math.abs(at_.X) * (if side > 0 then -1 else 1), at_.Y, at_.Z)
+end
+
+-- Getting out, `t` seconds after it began, in the space of the root that stands beside the car. seat: the seat as that
+-- root sees it (nil = where it should be). By the other door he first slides across.
+function DrivePose.exit(t: number, side: number, seat: CFrame?): Pose
+	local k = t / DrivePose.EXIT
+	local pose = at(away, k)
+	if side > 0 then
+		pose = ClipPlayer.lerp(DrivePose.seated({}), mirrored(pose), smooth(k / 0.3))
+	end
+	local right = DrivePose.spot(side):Inverse() * DrivePose.SEAT
+	-- a slope or a car that rolled on: at first the body belongs to the car, in the end to the root
+	return placed(pose, if seat then seat:Lerp(right, smooth((k - 0.5) / 0.45)) else right)
+end
+
+-- Out of a moving car: from the seat into `air`, the pose of the leap, head first under the roof.
+function DrivePose.leap(t: number, side: number, seat: CFrame?, air: Pose): Pose
+	local w = smooth(t / DrivePose.LEAP)
+	if w >= 1 then
+		return air
+	end
+	local from = placed(DrivePose.seated({}), seat or DrivePose.spot(side):Inverse() * DrivePose.SEAT)
+	local p = ClipPlayer.lerp(from, air, w)
+	local duck = CFrame.Angles(0, 0, -0.6 * side * math.sin(w * math.pi)) -- leans out of the door
+	return { T = p.T * duck, H = p.H, RA = p.RA, LA = p.LA, RL = p.RL, LL = p.LL }
 end
 
 return DrivePose

@@ -53,10 +53,19 @@ DriveConfig.Enter = {
 	settle = 0.9, -- seconds before the same button lets out again (one long press must not do both)
 }
 
+-- Getting out with the button. Slow: opens the door, gets out, shuts it (DrivePose.EXIT). On the move: leaps out.
+DriveConfig.Leave = {
+	leapFrom = 12, -- the car's speed from which it is a leap
+	rolls = 0.3, -- what a slow car keeps of its speed when he gets out
+	keep = 0.7, -- what the car, and who leaps, keep
+	leapOut = 12,
+	leapUp = 22, -- just clear of the sill: the roof is close
+}
+
 -- The driver sits at this offset; the ways out, tried in order (chassis space, feet on the road)
 DriveConfig.Exits = {
-	Vector3.new(-6.4, 0.65, 0.4),
-	Vector3.new(6.4, 0.65, 0.4),
+	Vector3.new(-6.3, 0.65, 0.4), -- where the animation of getting out ends (DrivePose.SPOT)
+	Vector3.new(6.3, 0.65, 0.4),
 	Vector3.new(0, 0.65, 11.4),
 	Vector3.new(0, 7.2, 0),
 }

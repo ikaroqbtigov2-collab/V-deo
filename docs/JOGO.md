@@ -293,6 +293,11 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
 - Máxima **78**, ré 24, calçada e grama 70%. Para comparar: correr a pé 28, trânsito 46.
 - Freio de mão derrapa. Curva fechada devagar, aberta rápido. Carroceria inclina sem mola.
 - Entrar: .62 s até responder. Sair: T, após .9 s. Um motorista, sem passageiro.
+  - **Devagar** (menos de 12 studs/s): abre a porta, põe o pé fora, levanta e fecha (1,25 s). Com .62 s já está de pé e pode andar (a porta
+    fecha sozinha). **Andando:** abre e salta pela porta, cai agachado; ele e o carro guardam 70% da velocidade (`DriveConfig.Leave`).
+  - Porta tapada: sai pela outra. As duas tapadas: atrás ou em cima, sem animação. R do Fulgor, carro destruído ou tomado: pelo teto, como antes.
+  - A raiz vai logo para o lado do carro e só o corpo na tela percorre o caminho, preso ao carro de verdade (`RigAnimator`, `DrivePose.exit/leap`).
+    Enquanto isso o jogador não anda, pula nem golpeia (atributo `GettingOut` no Player); a câmera desliza do carro para ele em .55 s.
 - **Fulgor: Q atira ao volante; R ejeta** para cima (`AbilityKit.atWheel`). Os golpes dos outros não funcionam no carro e os botões somem. E, G, soco, bloqueio e esquiva ficam desligados.
 - Atropelar: `(vel − 25) × .6`, no máximo 34, a cada 1,2 s por inimigo. Pedestre foge, ninguém é atropelado.
 - **Lataria 320:** absorve 70% do dano no motorista; fumaça em 35%; em zero explode, joga para fora com 40 de dano e 4 s sem entrar em outro.
@@ -485,8 +490,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
   Blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; cala nos últimos 1,9 s até recomeçar.
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`).
-  **Sair:** a animação está pronta só na página (`ui/mockups/carro/sair.js`, mesmo cálculo de pose da entrada, 270 quadros). No jogo ele ainda
-  aparece do lado do carro de uma vez (`DriveService.leave` põe o corpo em `DriveConfig.Exits`); falta o ok do dono para levar.
+  A saída vem de `ui/mockups/carro/sair.js` (mesmo cálculo de pose da entrada) pelo mesmo exportador; o salto usa os clipes da carona.
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
 
 ---
@@ -575,7 +579,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 
 **Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, EmoteWheel (ids separados por vírgula).
 **Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
-**Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut.
+**Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step" ou "leap"). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
 Horas em `Workspace:GetServerTimeNow()`.
@@ -592,7 +596,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 189 testes, todos passando em 22/12/2026.
+`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 192 testes, todos passando em 22/12/2026.
 City 10, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 19, Emote 9, HeroKit 12, Lift 18, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -699,7 +703,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 18. Botões do carro na beira de cima do celular e só com toque parado, porque ele os apertava virando a câmera.
 19. Carona no voo: plano e animação em HTML (Ímã puxa o Fulgor para o teto do carro).
 20. Carona no jogo ("Coloca tudo no jogo"): Ímã oferece com V, o aliado aceita com T, com a animação da página dos dois lados do carro; bots servem para testar sozinho.
-21. Reclamou que o personagem teleporta ao sair do carro: animação de sair na mesma página da de entrar (botão Entrar / Sair).
+21. Reclamou que o personagem teleporta ao sair do carro: animação de sair na mesma página da de entrar (botão Entrar / Sair); depois do ok, no jogo, com salto quando o carro está andando.
 
 `git log` tem um commit por etapa.
 

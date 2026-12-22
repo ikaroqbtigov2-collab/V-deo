@@ -7,7 +7,8 @@
 -- who gets in, whether the movement is possible, what the car breaks, whom it runs over, how much it stands.
 --
 -- Attributes on the character: Driving, DriveAt (server time), DriveSide (-1 left door, 1 right), DriveCar
--- (VehicleId). On the car: Carried (nobody else may take it), Driven, Life (0..1), DoorAt, DoorSide, DoorOut,
+-- (VehicleId); after getting out with the button ExitAt (server time), ExitSide, ExitKind ("step" | "leap") and
+-- ExitCar, from which RigAnimator shows the body coming out. On the car: Carried (nobody else may take it), Driven, Life (0..1), DoorAt, DoorSide, DoorOut (ExitKind),
 -- Broken. Events (CombatFx): CarBump, CarKick and CarExit to the driver, CarBroken to everyone.
 -- CombatService calls in through its hooks (enterCar, leaveCar, carAbsorb, carKick, stealCar, carDriver).
 
@@ -24,7 +25,7 @@ local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local TrafficService = require(script.Parent:WaitForChild("TrafficService"))
 
-local ENTER, CAR, HIT, CHECK = DriveConfig.Enter, DriveConfig.Car, DriveConfig.Hit, DriveConfig.Check
+local ENTER, LEAVE, CAR, HIT, CHECK = DriveConfig.Enter, DriveConfig.Leave, DriveConfig.Car, DriveConfig.Hit, DriveConfig.Check
 
 local DriveService = {}
 
@@ -134,6 +135,7 @@ function DriveService.enter(c: Combatant): boolean
 	model:SetAttribute("DoorOut", nil)
 	model:SetAttribute("DoorSide", side)
 	model:SetAttribute("DoorAt", t)
+	c.character:SetAttribute("ExitAt", nil)
 	c.character:SetAttribute("DriveCar", model:GetAttribute("VehicleId"))
 	c.character:SetAttribute("DriveSide", side)
 	c.character:SetAttribute("DriveAt", t)
@@ -143,8 +145,8 @@ end
 
 -- Getting out -----------------------------------------------------------------------------------
 
--- The first free place around the car, with road or floor under it.
-local function wayOut(d: Drive, first: number?): CFrame
+-- The first free place around the car (and which of DriveConfig.Exits it is).
+local function wayOut(d: Drive, first: number?): (CFrame, number)
 	local look = d.chassis.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local base = CFrame.lookAt(d.chassis.Position, d.chassis.Position + (if flat.Magnitude > 0.01 then flat else Vector3.zAxis))
@@ -158,7 +160,7 @@ local function wayOut(d: Drive, first: number?): CFrame
 		end
 		local at = base * CFrame.new(offset)
 		if i == last then
-			return at
+			return at, i
 		end
 		local free = true
 		for _, p in Workspace:GetPartBoundsInBox(at + Vector3.new(0, 0.6, 0), Vector3.new(3, 4, 3), overlap) do
@@ -168,10 +170,10 @@ local function wayOut(d: Drive, first: number?): CFrame
 			end
 		end
 		if free then
-			return at
+			return at, i
 		end
 	end
-	return base
+	return base, last
 end
 
 -- why: "left" | "eject" (up through the roof) | "thrown" | "broken" | "down" | "reset"
@@ -190,10 +192,29 @@ function DriveService.leave(c: Combatant, why: string): boolean
 	local velocity = d.dir * d.speed
 	local upright = d.chassis.CFrame.UpVector.Y > 0.3
 	local alive = c.character.Parent ~= nil
-	local spot = wayOut(d, if why == "eject" or why == "broken" or not upright then #DriveConfig.Exits else nil)
+	local spot, exit = wayOut(d, if why == "eject" or why == "broken" or not upright then #DriveConfig.Exits else nil)
 	d.weld:Destroy()
-	local out = if why == "left" then velocity * 0.35 else velocity * 0.6 + Vector3.new(0, if why == "eject" then 58 else 46, 0)
+	local side = if d.chassis.CFrame:PointToObjectSpace(spot.Position).X > 0 then 1 else -1
+	local kind: string? = nil -- by a door, with an animation
+	if why == "left" and exit <= 2 then
+		kind = if d.speed >= LEAVE.leapFrom then "leap" else "step"
+	end
+	local out = velocity * 0.6 + Vector3.new(0, if why == "eject" then 58 else 46, 0)
+	if kind == "leap" then
+		out = velocity * LEAVE.keep + spot.RightVector * side * LEAVE.leapOut + Vector3.new(0, LEAVE.leapUp, 0)
+	elseif kind == "step" then
+		out = Vector3.zero
+	elseif why == "left" then
+		out = velocity * 0.35
+	end
 	if alive then
+		c.character:SetAttribute("ExitKind", kind)
+		c.character:SetAttribute("ExitSide", side)
+		c.character:SetAttribute("ExitCar", d.model:GetAttribute("VehicleId"))
+		c.character:SetAttribute("ExitAt", if kind then t else nil)
+		if kind then -- both hands busy until the feet are on the road
+			c.state.busyUntil = math.max(c.state.busyUntil, t + (if kind == "step" then DrivePose.FREE else DrivePose.LEAP))
+		end
 		c.character:SetAttribute("Driving", nil)
 		c.character:SetAttribute("DriveCar", nil)
 		if c.humanoid.Health > 0 then
@@ -201,22 +222,21 @@ function DriveService.leave(c: Combatant, why: string): boolean
 			c.root.AssemblyAngularVelocity = Vector3.zero
 			c.root.AssemblyLinearVelocity = out
 			if c.player and why ~= "reset" then
-				fx:FireClient(c.player, "CarExit", { at = spot, vel = out }) -- their machine moves the character
+				fx:FireClient(c.player, "CarExit", { at = spot, vel = out, hold = if kind == "step" then DrivePose.FREE elseif kind then DrivePose.LEAP else 0 }) -- their machine moves the character
 			end
 		end
 	end
 	if d.model.Parent then
-		local side = if d.chassis.CFrame:PointToObjectSpace(spot.Position).X > 0 then 1 else -1
 		d.model:SetAttribute("Driven", nil)
 		d.model:SetAttribute("Carried", nil)
 		d.model:SetAttribute("DoorSide", side)
-		d.model:SetAttribute("DoorOut", true)
+		d.model:SetAttribute("DoorOut", kind or "leap")
 		d.model:SetAttribute("DoorAt", t)
 		shell(d.model, false)
 		pcall(function()
 			d.chassis:SetNetworkOwner(nil)
 		end)
-		d.chassis.AssemblyLinearVelocity = velocity * 0.7
+		d.chassis.AssemblyLinearVelocity = velocity * (if kind == "step" then LEAVE.rolls else LEAVE.keep)
 		d.chassis.AssemblyAngularVelocity = Vector3.zero
 		TrafficService.keep(d.model)
 	end

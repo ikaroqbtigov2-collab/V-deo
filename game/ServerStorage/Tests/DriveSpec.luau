@@ -154,6 +154,111 @@ return function(t: any)
 		t.ok(widest > 0.8 and math.abs(DrivePose.doorIn(DrivePose.ENTER)) < 0.02, "abre e fecha")
 	end)
 
+	t.test("sair do carro: do banco até ficar em pé ao lado, sem salto, e a porta abre e fecha", function()
+		for _, side in { -1, 1 } do
+			local home = DrivePose.spot(side)
+			local before = DrivePose.exit(0, side)
+			local start = home * before.T
+			t.ok((start.Position - (DrivePose.SEAT * DrivePose.seated(STILL).T).Position).Magnitude < 0.35, `lado {side}: começa no banco`)
+			for i = 1, 75 do
+				local pose = DrivePose.exit(i / 60, side)
+				for name, cf in pose do
+					local was = before[name] :: CFrame
+					local _, angle = (was:Inverse() * cf):ToAxisAngle()
+					t.ok((was.Position - cf.Position).Magnitude < 0.5 and angle < math.rad(26), `lado {side} quadro {i} {name}: {(was.Position - cf.Position).Magnitude} {math.deg(angle)}`)
+				end
+				before = pose
+			end
+			t.ok(before.T.Position.Magnitude < 0.05 and before.T.UpVector.Y > 0.999, "termina em pé, em cima da raiz")
+			t.ok(before.T.LookVector.Z < -0.99, "virado para a frente do carro")
+			local free = DrivePose.exit(DrivePose.FREE, side)
+			t.ok(math.abs(free.T.Position.Y) < 0.15 and free.T.UpVector.Y > 0.95, "quando pode andar já está de pé")
+		end
+		t.ok((DriveConfig.Exits[1] - DrivePose.spot(-1).Position).Magnitude < 1e-3 and (DriveConfig.Exits[2] - DrivePose.spot(1).Position).Magnitude < 1e-3, "o servidor põe a raiz onde a animação acaba")
+		local widest = 0
+		for i = 0, 75 do
+			widest = math.max(widest, math.abs(DrivePose.doorOut(i / 60)))
+		end
+		t.ok(widest > 1 and math.abs(DrivePose.doorOut(0)) < 0.02 and math.abs(DrivePose.doorOut(DrivePose.EXIT)) < 0.02, "a porta")
+		t.ok(DrivePose.doorLeap(0.2) > 0.9 and math.abs(DrivePose.doorLeap(DrivePose.LEAP_DOOR)) < 0.02, "a porta no salto")
+	end)
+
+	t.test("na tela o corpo sai do banco sem teleportar, mesmo com a raiz chegando atrasada", function()
+		local hadDynamic = Workspace:FindFirstChild("CityDynamic")
+		local dynamic = hadDynamic or Instance.new("Folder")
+		dynamic.Name = "CityDynamic"
+		dynamic.Parent = Workspace
+		local car = VehicleKit.build("car", 3, true)
+		car:SetAttribute("VehicleId", "teste_sair")
+		for _, p in car:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored = true
+			end
+		end
+		car.Parent = dynamic
+		local rig = CharacterBuilder.rig("Flare")
+		rig.Parent = dynamic
+		local ok, err = pcall(function()
+			local chassis = car.PrimaryPart :: BasePart
+			local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+			root.Anchored = true
+			for _, case in { { kind = "step", side = -1, late = 0 }, { kind = "step", side = 1, late = 3 }, { kind = "leap", side = -1, late = 2 } } do
+				local A = t.fresh(Shared.Combat.RigAnimator)
+				local clock, st = 100, 5000
+				chassis.CFrame = CFrame.new(AT + Vector3.new(0, 2.35, 0)) * CFrame.Angles(0, 0.7, 0)
+				root.CFrame = chassis.CFrame * DrivePose.SEAT
+				rig:SetAttribute("ExitAt", nil)
+				rig:SetAttribute("DriveAt", 4000)
+				rig:SetAttribute("Driving", true)
+				t.ok(A.track(rig), "acompanha")
+				local entry = A.tracked()[rig]
+				local function frame(): Vector3
+					clock += 1 / 60
+					st += 1 / 60
+					A.step(1 / 60, root.Position, clock, st)
+					return (root.CFrame * entry.out.T).Position
+				end
+				for _ = 1, 40 do
+					frame()
+				end
+				local was = frame()
+				rig:SetAttribute("ExitKind", case.kind)
+				rig:SetAttribute("ExitSide", case.side)
+				rig:SetAttribute("ExitCar", "teste_sair")
+				rig:SetAttribute("ExitAt", st)
+				rig:SetAttribute("Driving", nil)
+				local spot = chassis.CFrame * DrivePose.spot(case.side)
+				local limit = if case.kind == "leap" then 0.75 else 0.42
+				local vy = 22
+				local at = spot
+				for i = 1, 90 do
+					if i > case.late then
+						if case.kind == "leap" then
+							vy -= Workspace.Gravity / 60
+							at = CFrame.new(0, math.max(vy / 60, spot.Position.Y - at.Position.Y), 0) * at
+							root.AssemblyLinearVelocity = Vector3.new(0, if at.Position.Y <= spot.Position.Y then 0 else vy, 0)
+						end
+						root.CFrame = at
+					end
+					local now = frame()
+					t.ok((now - was).Magnitude < limit, `{case.kind} {case.side} quadro {i}: {(now - was).Magnitude}`)
+					was = now
+				end
+				t.ok((was - spot.Position).Magnitude < 0.5, `{case.kind}: acabou no lugar`)
+				t.eq(entry.exit, nil, "acabou")
+				A.untrack(rig)
+			end
+		end)
+		rig:Destroy()
+		car:Destroy()
+		if hadDynamic == nil then
+			dynamic:Destroy()
+		end
+		if not ok then
+			error(err, 0)
+		end
+	end)
+
 	-- Server --------------------------------------------------------------------------------------------
 
 	local function lab(body: (l: any) -> ())
@@ -308,6 +413,57 @@ return function(t: any)
 			t.ok(Vector3.new(gap.X, 0, gap.Z).Magnitude > 5 and gap.Magnitude < 14, `ao lado: {gap}`)
 			l.Combat.act(me.character, "Grab")
 			t.eq(me.driving, nil, "espera um pouco para entrar de novo")
+		end)
+	end)
+
+	t.test("sair pelo botão: parado pela porta, correndo salta, porta tapada sai pela outra", function()
+		lab(function(l)
+			local me = l.body("Flare", "Hero", Vector3.new(-6, 3, 0))
+			local car = l.car(Vector3.new(0, 2.35, 0))
+			local chassis = car.PrimaryPart :: BasePart
+			local function getIn()
+				l.wait(5)
+				l.Combat.act(me.character, "Drive")
+				t.eq(me.driving, car, "entrou")
+				t.eq(me.character:GetAttribute("ExitAt"), nil, "limpo ao entrar")
+				l.wait(1)
+			end
+			local function side(): number
+				return chassis.CFrame:PointToObjectSpace(me.root.Position).X
+			end
+			getIn()
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.character:GetAttribute("ExitKind"), "step", "com calma")
+			t.eq(me.character:GetAttribute("ExitSide"), -1, "pela porta dele")
+			t.eq(me.character:GetAttribute("ExitCar"), car:GetAttribute("VehicleId"), "deste carro")
+			t.ok(math.abs(side() + 6.3) < 0.1 and car:GetAttribute("DoorOut") == "step", "do lado esquerdo")
+			t.ok(me.root.AssemblyLinearVelocity.Magnitude < 0.1, "parado")
+			l.Combat.act(me.character, "M1")
+			t.ok(not l.Combat.free(me.character), "de mãos ocupadas")
+			l.wait(DrivePose.FREE + 0.05)
+			t.ok(l.Combat.free(me.character), "livre assim que fica de pé")
+
+			getIn()
+			l.go(me, 40, 1)
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.character:GetAttribute("ExitKind"), "leap", "andando salta")
+			t.eq(car:GetAttribute("DoorOut"), "leap", "a porta abre rápido")
+
+			getIn()
+			local wall = Instance.new("Part")
+			wall.Anchored = true
+			wall.Size = Vector3.new(4, 10, 16)
+			wall.CFrame = chassis.CFrame * CFrame.new(-6.4, 3, 0)
+			wall.Parent = car.Parent
+			l.Combat.act(me.character, "Drive")
+			wall:Destroy()
+			t.eq(me.character:GetAttribute("ExitSide"), 1, "a esquerda está tapada")
+			t.ok(math.abs(side() - 6.3) < 0.1 and car:GetAttribute("DoorSide") == 1, "sai pela direita")
+
+			getIn()
+			l.Combat.act(me.character, "Ability", "R", Vector3.new(0, 0, -1))
+			t.eq(me.driving, nil, "pelo teto")
+			t.eq(me.character:GetAttribute("ExitAt"), nil, "sem animação de porta")
 		end)
 	end)
 

@@ -394,6 +394,9 @@ CARS AND DRIVING
   No physical collisions while driven (shell and driver): the engine's push on a touch looked like an impossible
     move and threw the driver out. probe() = four Blockcasts (front, back, sides) from the middle outwards: slide
     along the real surface, step aside when only the bumper's corner touches (cornerOf), push out of overlaps.
+    Getting out with the button: a slow car = the animation (DrivePose.exit, 1.25 s, free to walk after .62 s), from
+    12 studs/s a leap through the door; a blocked door = the other one. DriveService leaves ExitAt / ExitSide / ExitKind /
+    ExitCar on the character, RigAnimator shows the body coming out of the car while the root already stands beside it.
     A driver who is thrown out leaves a line in the server output: "[DriveService] ... out of the car: why, ...".
   Server: DriveService owns getting in and out, the speed it measures itself, impossible movement
     (DriveRules.allow: an allowance of 2.5 s of driving, so bursts of late positions are fine; beyond it the car is

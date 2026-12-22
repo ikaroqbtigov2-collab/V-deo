@@ -77,6 +77,9 @@ local ghosted: { [BasePart]: number } = {}
 local trigger = { gas = 0, brake = 0, stick = Vector2.zero, look = Vector2.zero }
 local dragging = false
 local outUntil = 0 -- just left: the attribute may still say Driving
+local holding: Humanoid? = nil -- getting out, both feet not on the road yet
+local holdUntil = 0
+local glide: { from: Vector3, t: number }? = nil -- the camera on its way back to the character
 local fovBefore = 70
 local gui: Instance? = nil
 
@@ -358,6 +361,24 @@ end
 
 -- Driving ---------------------------------------------------------------------------------------------
 
+-- The character may move again.
+local function release()
+	local h = holding
+	holding = nil
+	player:SetAttribute("GettingOut", nil)
+	if h and h.Parent and h.Health > 0 then
+		h.AutoRotate = not MovementController.isLocked()
+		h:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	end
+end
+
+local function hold(h: Humanoid, seconds: number)
+	holding, holdUntil = h, os.clock() + seconds
+	player:SetAttribute("GettingOut", true)
+	h.AutoRotate = false
+	h:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+end
+
 local function stop()
 	local d = drive
 	if d == nil then
@@ -386,6 +407,7 @@ local function stop()
 	end
 	local camera = Workspace.CurrentCamera
 	if camera and camera.CameraType == Enum.CameraType.Scriptable then
+		glide = if d.humanoid.Health > 0 then { from = camera.CFrame.Position, t = 0 } else nil
 		camera.CameraType = Enum.CameraType.Custom
 		camera.CameraSubject = d.humanoid
 		camera.FieldOfView = fovBefore
@@ -426,6 +448,8 @@ local function begin(character: Model)
 			table.insert(solid, p)
 		end
 	end
+	release()
+	glide = nil
 	drive = {
 		character = character, humanoid = humanoid, root = root, model = model, chassis = chassis,
 		since = os.clock(), s = DriveRules.new(), heading = heading, slope = CFrame.identity, climb = 0, lift = 0,
@@ -446,6 +470,9 @@ local function begin(character: Model)
 end
 
 local function step(dt: number)
+	if holding and (os.clock() > holdUntil or holding.Parent == nil) then
+		release()
+	end
 	local character = player.Character
 	local wanted = character ~= nil and character:GetAttribute("Driving") == true
 	if drive and (not wanted or drive.character ~= character or drive.model.Parent == nil) then
@@ -512,6 +539,10 @@ local function onFx(kind: string, p: any)
 			root.CFrame = p.at
 			root.AssemblyLinearVelocity = p.vel
 			root.AssemblyAngularVelocity = Vector3.zero
+			local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
+			if humanoid and type(p.hold) == "number" and p.hold > 0 then
+				hold(humanoid, math.min(p.hold, 1))
+			end
 		end
 		return
 	end
@@ -613,6 +644,23 @@ local function onRender(dt: number)
 	CombatVfx.speedLines(dt, d.root.AssemblyLinearVelocity, math.clamp((speed - 62) / 40, 0, 0.4))
 end
 
+-- After the engine's own camera: it already looks from behind the character, the picture gets there in one move.
+local function onGlide(dt: number)
+	local g = glide
+	local camera = Workspace.CurrentCamera
+	if g == nil or camera == nil then
+		return
+	end
+	g.t += dt
+	local to = camera.CFrame
+	local x = math.min(g.t / 0.55, 1)
+	if x >= 1 or camera.CameraType ~= Enum.CameraType.Custom or (to.Position - g.from).Magnitude > 60 then
+		glide = nil
+		return
+	end
+	camera.CFrame = to.Rotation + g.from:Lerp(to.Position, x * x * (3 - 2 * x))
+end
+
 -- Where the shots go from the wheel: the mouse, or on a phone and gamepad the closest enemy ahead.
 function DriveController.aim(): Vector3
 	local d = drive
@@ -680,6 +728,7 @@ function DriveController.start()
 		end
 	end)
 	RunService:BindToRenderStep("DriveCamera", Enum.RenderPriority.Camera.Value, onRender)
+	RunService:BindToRenderStep("DriveGlide", Enum.RenderPriority.Camera.Value + 1, onGlide)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if input.UserInputType == Enum.UserInputType.MouseButton2 and drive and not processed then
 			dragging = true
@@ -721,6 +770,8 @@ DriveController.test = {
 		return drive
 	end,
 	stop = stop,
+	fx = onFx,
+	glide = onGlide,
 }
 
 return DriveController

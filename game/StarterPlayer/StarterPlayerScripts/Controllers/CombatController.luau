@@ -76,8 +76,9 @@ local function me(): (Model?, Humanoid?, BasePart?)
 	return character, humanoid, root
 end
 
+-- Nothing to do with the hands now: stunned, or still coming out of a car.
 local function myStunned(character: Model): boolean
-	return (character:GetAttribute("StunUntil") or 0) > serverNow()
+	return player:GetAttribute("GettingOut") == true or (character:GetAttribute("StunUntil") or 0) > serverNow()
 end
 
 local function myDef(): any

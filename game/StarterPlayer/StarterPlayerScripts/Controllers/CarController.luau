@@ -271,10 +271,16 @@ local function doors(e: Entry, now: number)
 	e.pose.doors = nil
 	if type(at) == "number" then
 		local t = now - at
-		local out = e.model:GetAttribute("DoorOut") == true
-		if t >= 0 and t < (if out then DrivePose.EXIT else DrivePose.ENTER) then
+		local out = e.model:GetAttribute("DoorOut")
+		local swing, seconds = DrivePose.doorIn, DrivePose.ENTER
+		if out == "step" then
+			swing, seconds = DrivePose.doorOut, DrivePose.EXIT
+		elseif out then
+			swing, seconds = DrivePose.doorLeap, DrivePose.LEAP_DOOR
+		end
+		if t >= 0 and t < seconds then
 			local side = if e.model:GetAttribute("DoorSide") == 1 then "frontRight" else "frontLeft"
-			e.pose.doors = { [side] = if out then DrivePose.doorOut(t) else DrivePose.doorIn(t) }
+			e.pose.doors = { [side] = swing(t) }
 		end
 	end
 end

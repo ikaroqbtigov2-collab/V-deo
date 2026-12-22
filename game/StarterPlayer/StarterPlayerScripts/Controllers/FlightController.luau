@@ -218,8 +218,8 @@ end
 
 -- Every jump press goes through here: two quick ones toggle flight.
 function FlightController.jumpPressed()
-	if player:GetAttribute("AtWheel") then
-		return -- the handbrake
+	if player:GetAttribute("AtWheel") or player:GetAttribute("GettingOut") then
+		return -- the handbrake, or one foot still in the car
 	elseif player:GetAttribute("Lifted") then
 		remote:FireServer("Drive") -- lets go of whoever carries us
 		return

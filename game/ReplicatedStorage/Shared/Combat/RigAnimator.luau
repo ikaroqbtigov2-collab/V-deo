@@ -72,10 +72,11 @@ type Rig = {
 	lastRoot: CFrame,
 	driving: boolean,
 	jumpUntil: number, -- getting in and out moves the root at once; the body on screen follows
+	exit: { at: number, side: number, leap: boolean, chassis: BasePart? }?, -- getting out of a car
 	sway: DrivePose.Sway,
 	localSway: DrivePose.Sway?, -- own character: straight from the wheel
 	lifted: boolean, -- riding on someone's car
-	leapAt: number?, -- came off it, still in the air (then landAt)
+	leapAt: number?, -- came off it, or out of a moving car, still in the air (then landAt)
 	landAt: number?,
 	brace: Brace, -- what the flight does to who stands on the car
 	partner: Rig?,
@@ -87,7 +88,7 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
+local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, exit = 0.2, walkOff = 0.34, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
 local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
@@ -166,6 +167,7 @@ function RigAnimator.track(model: Model): boolean
 		lastRoot = root.CFrame,
 		driving = false,
 		jumpUntil = 0,
+		exit = nil,
 		sway = {},
 		localSway = nil,
 		lifted = false,
@@ -308,6 +310,36 @@ local function driverPose(rig: Rig, vel: Vector3, dt: number, st: number): Pose
 	return DrivePose.seated(sway :: DrivePose.Sway)
 end
 
+-- Just out of the driver's seat: DriveService left ExitAt, ExitSide, ExitKind and ExitCar on the character.
+local function beginExit(rig: Rig, st: number, t: number)
+	local model = rig.model
+	local at = model:GetAttribute("ExitAt")
+	rig.exit = nil
+	if type(at) ~= "number" or st - at > DrivePose.EXIT then
+		return
+	end
+	local id, chassis = model:GetAttribute("ExitCar"), nil :: BasePart?
+	local dynamic = Workspace:FindFirstChild("CityDynamic")
+	for _, m in if dynamic then dynamic:GetChildren() else {} do
+		if m:IsA("Model") and m:GetAttribute("VehicleId") == id then
+			chassis = m.PrimaryPart
+			break
+		end
+	end
+	local leap = model:GetAttribute("ExitKind") == "leap"
+	rig.exit = { at = at, side = model:GetAttribute("ExitSide") or -1, leap = leap, chassis = chassis }
+	rig.leapAt, rig.landAt = if leap then t else nil, nil
+end
+
+-- The driver's seat as the root sees it now, wherever both have got to.
+local function seatFrom(rig: Rig, chassis: BasePart?): CFrame?
+	if chassis == nil or chassis.Parent == nil then
+		return nil
+	end
+	local seat = rig.root.CFrame:ToObjectSpace(chassis.CFrame * DrivePose.SEAT)
+	return if seat.Position.Magnitude < 24 then seat else nil
+end
+
 -- How far the body is on screen from the root (own camera while being pulled up).
 function RigAnimator.shownAt(model: Model): Vector3
 	local rig = rigs[model]
@@ -399,16 +431,18 @@ end
 -- Off the car and falling, then the landing. nil when it is over.
 local function leapPose(rig: Rig, vel: Vector3, t: number): Pose?
 	local since = t - (rig.leapAt or t)
-	local side: number = rig.model:GetAttribute("LiftSide") or 1
-	if rig.landAt == nil and since > 0.15 and math.abs(vel.Y) < 4 then
+	local exit = rig.exit
+	local side: number = if exit then exit.side else rig.model:GetAttribute("LiftSide") or 1
+	if rig.landAt == nil and since > (if exit then 0.2 else 0.15) and math.abs(vel.Y) < 4 then
 		rig.landAt = t
 	end
 	local landed = if rig.landAt then t - rig.landAt else 0
 	if since > 6 or landed > LiftPose.LAND or (landed > 0.12 and rig.speed > 7) then
-		rig.leapAt, rig.landAt = nil, nil
+		rig.leapAt, rig.landAt, rig.exit = nil, nil, nil
 		return nil
 	end
-	return if rig.landAt then LiftPose.land(landed, side) else LiftPose.air(since, side, t)
+	local pose = if rig.landAt then LiftPose.land(landed, side) else LiftPose.air(since, side, t)
+	return if exit then DrivePose.leap(since, side, seatFrom(rig, exit.chassis), pose) else pose
 end
 
 -- Turns the head to where an ability aims (Poses.HEAD_AIMS), as far as a neck goes.
@@ -569,12 +603,17 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	if driving ~= rig.driving then
 		rig.driving = driving
 		rig.jumpUntil = t + 0.6
+		if driving then
+			rig.exit, rig.leapAt, rig.landAt = nil, nil, nil
+		else
+			beginExit(rig, st, t)
+		end
 	end
 	local lifted = model:GetAttribute("Lifted") == true
 	if lifted ~= rig.lifted then
 		rig.lifted = lifted
 		rig.jumpUntil = t + 0.6
-		rig.landAt = nil
+		rig.landAt, rig.exit = nil, nil
 		rig.leapAt = if not lifted and (model:GetAttribute("LiftEnd") or 0) > 0 then t else nil
 	end
 	keepPlace(rig, t)
@@ -630,6 +669,14 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 
 	-- upper layer
 	local channel = model:GetAttribute("Channel") :: string?
+	local exit = rig.exit
+	if exit and not exit.leap then
+		local since = st - exit.at
+		-- once he stands he may walk off; the door shuts by itself then
+		if since >= DrivePose.EXIT or flying or stunned or knocked or action or (since > DrivePose.FREE and rig.speed > 6) then
+			rig.exit, exit = nil, nil
+		end
+	end
 	local top, fade, upper = "", FADE.base, nil :: Pose?
 	local full = false
 	if driving then
@@ -662,6 +709,9 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 				fade = FADE.offer
 			end
 		end
+	elseif exit and not exit.leap then
+		top, fade, full = "exit", FADE.exit, true
+		upper = DrivePose.exit(math.max(st - exit.at, 0), exit.side, seatFrom(rig, exit.chassis))
 	elseif rig.leapAt and not flying then
 		upper = leapPose(rig, vel, t)
 		if upper then
@@ -683,6 +733,8 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	end
 	if upper == nil and string.sub(rig.top, 1, 5) == "emote" then
 		fade = FADE.unemote -- it may have to turn back to the front
+	elseif upper == nil and rig.top == "exit" then
+		fade = FADE.walkOff
 	end
 	local changedTop, changedBase = top ~= rig.top, base ~= rig.base
 	local legs = if full then 1 elseif not grounded then 0 else 1 - smooth((rig.speed - 5) / 7)

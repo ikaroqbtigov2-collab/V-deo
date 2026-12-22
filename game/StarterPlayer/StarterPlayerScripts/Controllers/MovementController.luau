@@ -140,6 +140,9 @@ local function onRender()
 		base = (CombatConfig.Speed :: any)[character:GetAttribute("Team") or "Lobby"] or CombatConfig.Speed.Lobby
 	end
 	local speed = (base :: number) * (if running then CombatConfig.Speed.runMult else 1)
+	if player:GetAttribute("GettingOut") then
+		speed, running = 0, false -- still coming out of the car (DriveController)
+	end
 	if math.abs(humanoid.WalkSpeed - speed) > 0.01 then
 		humanoid.WalkSpeed = speed
 	end
