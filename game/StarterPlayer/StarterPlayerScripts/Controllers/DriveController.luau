@@ -77,8 +77,27 @@ local ghosted: { [BasePart]: number } = {}
 local trigger = { gas = 0, brake = 0, stick = Vector2.zero, look = Vector2.zero }
 local dragging = false
 local outUntil = 0 -- just left: the attribute may still say Driving
-local holding: Humanoid? = nil -- getting out, both feet not on the road yet
-local holdUntil = 0
+
+-- Getting out. The root already stands beside the car while the body on screen is still in the seat, and to the engine
+-- that body is real: solid inside a solid car, and heavy far from the root. It gets kicked out and topples over like
+-- after a knockout. So until the body is clear of the car it does not collide, weighs nothing, and nobody stands on
+-- their own legs: the root is held upright here.
+type Leaving = {
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	solid: { BasePart }, -- what collides when on foot
+	heavy: { BasePart }, -- what weighs something when on foot
+	kind: string, -- "wait" (for CarExit) | "step" | "leap" | "up" (thrown out, or on the eye beams)
+	at: CFrame,
+	heldUntil: number, -- the root is ours
+	softUntil: number, -- the body does not collide
+	lightUntil: number, -- nor weigh
+	held: boolean,
+	soft: boolean,
+}
+local leaving: Leaving? = nil
+local TOPPLES = { Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll }
 local glide: { from: Vector3, t: number }? = nil -- the camera on its way back to the character
 local fovBefore = 70
 local gui: Instance? = nil
@@ -361,22 +380,169 @@ end
 
 -- Driving ---------------------------------------------------------------------------------------------
 
--- The character may move again.
-local function release()
-	local h = holding
-	holding = nil
+-- On their own legs again. down: a hit is laying them on the ground, CombatController has the body now.
+local function standUp(l: Leaving, down: boolean?)
+	if not l.held then
+		return
+	end
+	l.held = false
 	player:SetAttribute("GettingOut", nil)
-	if h and h.Parent and h.Health > 0 then
+	local h = l.humanoid
+	h:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	if h.Parent and h.Health > 0 then
 		h.AutoRotate = not MovementController.isLocked()
-		h:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		if not down then
+			h.PlatformStand = false
+			h:ChangeState(Enum.HumanoidStateType.Freefall)
+		end
 	end
 end
 
-local function hold(h: Humanoid, seconds: number)
-	holding, holdUntil = h, os.clock() + seconds
+local function harden(l: Leaving)
+	if l.soft then
+		l.soft = false
+		for _, p in l.solid do
+			p.CanCollide = true
+		end
+	end
+end
+
+-- The root is outside: walls and ground stop it, only the body still on its way out of the car passes through.
+local function firmRoot(l: Leaving)
+	local i = table.find(l.solid, l.root)
+	if i then
+		l.solid = table.clone(l.solid)
+		table.remove(l.solid, i)
+		l.root.CanCollide = true
+	end
+end
+
+local function endLeaving(down: boolean?)
+	local l = leaving
+	if l == nil then
+		return
+	end
+	leaving = nil
+	standUp(l, down)
+	harden(l)
+	for _, p in l.heavy do
+		p.Massless = false
+	end
+	for _, state in TOPPLES do
+		l.humanoid:SetStateEnabled(state, true)
+	end
+end
+
+-- Out of the seat. Held where they are until the server says where to (CarExit, at most a moment later).
+local function beginLeaving(character: Model, humanoid: Humanoid, root: BasePart, solid: { BasePart }): Leaving
+	endLeaving()
+	local heavy: { BasePart } = {}
+	for _, p in character:GetDescendants() do
+		if p:IsA("BasePart") and p ~= root and not p.Massless then
+			p.Massless = true
+			table.insert(heavy, p)
+		end
+	end
+	for _, state in TOPPLES do
+		humanoid:SetStateEnabled(state, false)
+	end
+	local t = os.clock()
+	local l: Leaving = {
+		character = character, humanoid = humanoid, root = root, solid = solid, heavy = heavy, kind = "wait", at = root.CFrame,
+		heldUntil = t + 0.35, softUntil = t + 0.35, lightUntil = t + 0.7, held = true, soft = true,
+	}
+	leaving = l
 	player:SetAttribute("GettingOut", true)
-	h.AutoRotate = false
-	h:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	humanoid.PlatformStand = true
+	humanoid.AutoRotate = false
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	for _, p in solid do
+		p.CanCollide = false
+	end
+	return l
+end
+
+-- The feet at `at`: how high the root stands there, if there is ground close by.
+local function standing(l: Leaving, at: Vector3): number?
+	local ignore: { Instance } = { l.character }
+	local dynamic = Workspace:FindFirstChild("CityDynamic")
+	if dynamic then
+		table.insert(ignore, dynamic)
+	end
+	rays.FilterDescendantsInstances = ignore
+	local hit = Workspace:Raycast(at + Vector3.new(0, 1, 0), Vector3.new(0, -6, 0), rays)
+	return if hit then hit.Position.Y + 3 else nil
+end
+
+local function stepLeaving(dt: number)
+	local l = leaving
+	if l == nil then
+		return
+	end
+	local t = os.clock()
+	if l.character.Parent == nil or l.humanoid.Health <= 0 or l.root.Parent == nil then
+		endLeaving(true)
+		return
+	end
+	if l.held then
+		if not l.humanoid.PlatformStand then
+			l.humanoid.PlatformStand = true
+		end
+		local root = l.root
+		if l.kind == "leap" then
+			-- flies by itself, upright; lets go just before the ground
+			root.CFrame = CFrame.new(root.Position) * l.at.Rotation
+			local ground = standing(l, root.Position)
+			if ground and root.AssemblyLinearVelocity.Y < 0 and root.Position.Y < ground + 0.6 then
+				l.heldUntil = 0
+			end
+		else
+			root.CFrame = if l.kind == "wait" then root.CFrame else l.at
+			root.AssemblyLinearVelocity = Vector3.new(0, Workspace.Gravity * dt, 0) -- gravity cancelled for this step
+		end
+		root.AssemblyAngularVelocity = Vector3.zero
+		if t > l.heldUntil then
+			if l.kind ~= "leap" then
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+			standUp(l)
+			firmRoot(l)
+		end
+	end
+	if l.soft and t > l.softUntil and not l.held then
+		harden(l)
+	end
+	if t > l.lightUntil then
+		endLeaving()
+	end
+end
+
+-- The server let go of this body: where it goes on.
+local function leaveTo(l: Leaving, p: any)
+	local t = os.clock()
+	local kind = if p.kind == "step" or p.kind == "leap" then p.kind else "up"
+	l.kind = kind
+	local at: CFrame = p.at
+	if kind == "step" then
+		local y = standing(l, at.Position)
+		if y and math.abs(y - at.Position.Y) < 1.6 then
+			at += Vector3.new(0, y - at.Position.Y, 0) -- a kerb, a slope
+		end
+	end
+	l.at = at
+	l.heldUntil = t + (if kind == "step" then DrivePose.FREE elseif kind == "leap" then 0.4 else 0)
+	l.softUntil = t + (if kind == "step" then DrivePose.FREE + 0.2 else 0.32)
+	l.lightUntil = t + (if kind == "step" then DrivePose.EXIT + 0.35 else 0.7)
+	if kind ~= "step" then
+		firmRoot(l)
+	end
+	l.root.CFrame = at
+	l.root.AssemblyLinearVelocity = p.vel
+	l.root.AssemblyAngularVelocity = Vector3.zero
+	if kind == "up" then
+		standUp(l) -- the eye beams take over at once
+		l.root.AssemblyLinearVelocity = p.vel
+	end
 end
 
 local function stop()
@@ -386,8 +552,13 @@ local function stop()
 	end
 	drive = nil
 	clearGhosts(true)
-	for _, p in d.solid do
-		p.CanCollide = true
+	if d.humanoid.Parent and d.humanoid.Health > 0 and d.root.Parent then
+		beginLeaving(d.character, d.humanoid, d.root, d.solid)
+	else
+		d.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		for _, p in d.solid do
+			p.CanCollide = true
+		end
 	end
 	CarController.setOwn(nil)
 	RigAnimator.setSway(d.character, nil)
@@ -398,12 +569,6 @@ local function stop()
 	if dragging then
 		dragging = false
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	end
-	d.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-	if d.humanoid.Parent and d.humanoid.Health > 0 then
-		d.humanoid.PlatformStand = false
-		d.humanoid.AutoRotate = true
-		d.humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	end
 	local camera = Workspace.CurrentCamera
 	if camera and camera.CameraType == Enum.CameraType.Scriptable then
@@ -442,13 +607,13 @@ local function begin(character: Model)
 	local heading = math.atan2(-look.X, -look.Z)
 	local eye = camera.CFrame.LookVector
 	fovBefore = if camera.CameraType == Enum.CameraType.Scriptable then 70 else camera.FieldOfView
+	endLeaving() -- straight from one car into another
 	local solid: { BasePart } = {}
 	for _, p in character:GetChildren() do
 		if p:IsA("BasePart") and p.CanCollide then
 			table.insert(solid, p)
 		end
 	end
-	release()
 	glide = nil
 	drive = {
 		character = character, humanoid = humanoid, root = root, model = model, chassis = chassis,
@@ -470,9 +635,6 @@ local function begin(character: Model)
 end
 
 local function step(dt: number)
-	if holding and (os.clock() > holdUntil or holding.Parent == nil) then
-		release()
-	end
 	local character = player.Character
 	local wanted = character ~= nil and character:GetAttribute("Driving") == true
 	if drive and (not wanted or drive.character ~= character or drive.model.Parent == nil) then
@@ -481,6 +643,7 @@ local function step(dt: number)
 	if wanted and drive == nil and character and os.clock() > outUntil then
 		begin(character)
 	end
+	stepLeaving(dt)
 	local d = drive
 	if d == nil then
 		return
@@ -536,14 +699,24 @@ local function onFx(kind: string, p: any)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and type(p) == "table" and typeof(p.vel) == "Vector3" and typeof(p.at) == "CFrame" then
-			root.CFrame = p.at
-			root.AssemblyLinearVelocity = p.vel
-			root.AssemblyAngularVelocity = Vector3.zero
-			local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
-			if humanoid and type(p.hold) == "number" and p.hold > 0 then
-				hold(humanoid, math.min(p.hold, 1))
+			local l = leaving
+			if l and l.root == root then
+				-- (the word came late and they already stood up: held again)
+				leaveTo(if l.held then l else beginLeaving(l.character, l.humanoid, l.root, l.solid), p)
+			else -- never got to drive (out again before the car answered)
+				root.CFrame = p.at
+				root.AssemblyLinearVelocity = p.vel
+				root.AssemblyAngularVelocity = Vector3.zero
 			end
 		end
+		return
+	elseif kind == "Knock" and leaving and type(p) == "table" then
+		-- hit halfway out: the hit has the body now, which still needs a moment to come out of the car
+		local l = leaving
+		standUp(l, p.ragdoll == true)
+		firmRoot(l)
+		local t = os.clock()
+		l.softUntil, l.lightUntil = math.min(l.softUntil, t + 0.35), math.min(l.lightUntil, t + 0.4)
 		return
 	end
 	local d = drive
@@ -726,6 +899,14 @@ function DriveController.start()
 		if drive then
 			unsolid(drive)
 		end
+		local l = leaving
+		if l and l.soft then
+			for _, p in l.solid do
+				if p.CanCollide then
+					p.CanCollide = false -- the engine turns that back on by itself
+				end
+			end
+		end
 	end)
 	RunService:BindToRenderStep("DriveCamera", Enum.RenderPriority.Camera.Value, onRender)
 	RunService:BindToRenderStep("DriveGlide", Enum.RenderPriority.Camera.Value + 1, onGlide)
@@ -752,7 +933,10 @@ function DriveController.start()
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
 	end)
-	player.CharacterAdded:Connect(stop)
+	player.CharacterAdded:Connect(function()
+		stop()
+		endLeaving(true)
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(0.08)
@@ -772,6 +956,9 @@ DriveController.test = {
 	stop = stop,
 	fx = onFx,
 	glide = onGlide,
+	leaving = function(): Leaving?
+		return leaving
+	end,
 }
 
 return DriveController

@@ -680,6 +680,135 @@ return function(t: any)
 		end)
 	end)
 
+	-- The driver's own machine: the body on screen takes 0.6 s to come out of the car. Solid or heavy in the
+	-- meantime, the engine kicks it out and it falls over (it happened to the owner on every exit).
+	t.test("ao sair o jogador fica de pé: sem bater no próprio carro, sem peso torto e sem tombar", function()
+		local rig = CharacterBuilder.rig("Flare")
+		local car = VehicleKit.build("car", 5, true)
+		local chassis = car.PrimaryPart :: BasePart
+		local root = (rig :: any).HumanoidRootPart :: BasePart
+		local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
+		local attrs: { [string]: any } = { InMatch = true, Team = "Hero", CharacterId = "Flare" }
+		local fake: any = { Character = rig, Name = "lab" }
+		function fake:GetAttribute(k: string)
+			return attrs[k]
+		end
+		function fake:SetAttribute(k: string, v: any)
+			attrs[k] = v
+		end
+		function fake:FindFirstChild()
+			return nil
+		end
+		fake.FindFirstChildOfClass = fake.FindFirstChild
+		local controllers = (StarterPlayer.StarterPlayerScripts :: any).Controllers:Clone()
+		controllers.Name = "Controllers_TestClone"
+		for _, m in controllers:GetChildren() do
+			if m:IsA("ModuleScript") then
+				m.Source = m.Source:gsub("Players%.LocalPlayer", "(shared :: any).DriveSpecPlayer")
+			end
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "DriveSpecLab"
+		folder.Parent = Workspace
+		local camera = Workspace.CurrentCamera :: Camera
+		local cameraWas = { camera.CameraType, camera.CameraSubject, camera.FieldOfView, camera.CFrame } :: { any }
+		local hadDynamic, hadFx = Workspace:FindFirstChild("CityDynamic"), Workspace:FindFirstChild("HeroFx")
+		local dynamic: Instance = hadDynamic or Instance.new("Folder")
+		dynamic.Name = "CityDynamic"
+		dynamic.Parent = Workspace;
+		(shared :: any).DriveSpecPlayer = fake
+		local control: any = nil
+		local ok, err = pcall(function()
+			controllers.Parent = game:GetService("ServerStorage")
+			control = (require(controllers.DriveController) :: any).test
+			local heavy = 0
+			for _, p in rig:GetDescendants() do
+				heavy += if p:IsA("BasePart") and not p.Massless then 1 else 0
+			end
+			rig.Parent = folder
+			for _, p in car:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+				end
+			end
+			root.Anchored = true
+			car:SetAttribute("VehicleId", "spec")
+			car:SetAttribute("Driven", true)
+			car.Parent = dynamic
+			for _, case in { "step", "leap", "hit" } do
+				car:PivotTo(CFrame.new(AT + Vector3.new(0, 2.35, 900)))
+				root.CFrame = chassis.CFrame * DrivePose.SEAT
+				local weld = Instance.new("Weld")
+				weld.Name = "DriveWeld"
+				weld.Parent = chassis
+				rig:SetAttribute("DriveCar", "spec")
+				rig:SetAttribute("DriveAt", Workspace:GetServerTimeNow() - 5)
+				rig:SetAttribute("Driving", true)
+				local t0 = os.clock()
+				repeat
+					task.wait()
+					control.step(1 / 60)
+				until control.current() or os.clock() - t0 > 2
+				t.ok(control.current(), `{case}: no volante`)
+				weld:Destroy()
+				local spot = chassis.CFrame * DrivePose.spot(-1)
+				local kind = if case == "leap" then "leap" else "step"
+				rig:SetAttribute("Driving", nil)
+				control.step(1 / 60)
+				control.fx("CarExit", { at = spot, vel = if kind == "leap" then Vector3.new(-12, 22, 0) else Vector3.zero, kind = kind })
+				t.ok(humanoid.PlatformStand and attrs.GettingOut, `{case}: seguro enquanto sai`)
+				t0 = os.clock()
+				local hit, tilt, clash = false, 0, 0
+				while os.clock() - t0 < (if case == "step" then DrivePose.EXIT + 0.5 else 0.8) do
+					task.wait()
+					control.step(1 / 60)
+					local e = os.clock() - t0
+					tilt = math.max(tilt, 1 - root.CFrame.UpVector.Y)
+					if kind == "step" and e < DrivePose.FREE and not hit then
+						clash += if (rig :: any).Torso.CanCollide or (rig :: any).Head.CanCollide then 1 else 0
+						t.ok((rig :: any).Torso.Massless, `{case}: sem peso fora do lugar`)
+					end
+					if case == "hit" and not hit and e > 0.25 then
+						hit = true
+						humanoid.PlatformStand = true -- what CombatController does for a knockout
+						control.fx("Knock", { vel = Vector3.new(0, 20, 0), ragdoll = true })
+						t.ok(humanoid.PlatformStand and not attrs.GettingOut, "derrubado de verdade: o golpe manda")
+						t.ok(not (rig :: any).Torso.CanCollide, "e o corpo ainda sai do carro sem bater nele")
+						humanoid.PlatformStand = false
+					end
+				end
+				t.eq(clash, 0, `{case}: não bate no próprio carro`)
+				t.ok(tilt < 1e-3, `{case}: não tomba ({tilt})`)
+				t.ok(not humanoid.PlatformStand and not attrs.GettingOut and control.leaving() == nil, `{case}: solto no fim`)
+				t.ok(humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping) and humanoid:GetStateEnabled(Enum.HumanoidStateType.FallingDown), `{case}: estados devolvidos`)
+				t.ok((rig :: any).Torso.CanCollide and (rig :: any).Head.CanCollide and root.CanCollide, `{case}: sólido de novo`)
+				local now = 0
+				for _, p in rig:GetDescendants() do
+					now += if p:IsA("BasePart") and not p.Massless then 1 else 0
+				end
+				t.eq(now, heavy, `{case}: peso devolvido`)
+			end
+		end)
+		if control then
+			control.stop()
+		end
+		camera.CameraType, camera.CameraSubject, camera.FieldOfView, camera.CFrame = cameraWas[1], cameraWas[2], cameraWas[3], cameraWas[4]
+		controllers:Destroy()
+		folder:Destroy()
+		car:Destroy()
+		if not hadDynamic then
+			dynamic:Destroy()
+		end
+		local madeFx = Workspace:FindFirstChild("HeroFx")
+		if madeFx and not hadFx then
+			madeFx:Destroy()
+		end;
+		(shared :: any).DriveSpecPlayer = nil
+		if not ok then
+			error(err, 0)
+		end
+	end)
+
 	-- Wiring -------------------------------------------------------------------------------------------
 
 	t.test("tudo ligado: serviço, controladores, botão do celular e painel", function()

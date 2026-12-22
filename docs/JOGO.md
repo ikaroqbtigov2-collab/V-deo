@@ -298,6 +298,8 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
   - Porta tapada: sai pela outra. As duas tapadas: atrás ou em cima, sem animação. R do Fulgor, carro destruído ou tomado: pelo teto, como antes.
   - A raiz vai logo para o lado do carro e só o corpo na tela percorre o caminho, preso ao carro de verdade (`RigAnimator`, `DrivePose.exit/leap`).
     Enquanto isso o jogador não anda, pula nem golpeia (atributo `GettingOut` no Player); a câmera desliza do carro para ele em .55 s.
+  - ⚠ Para a física o corpo na tela é de verdade: sólido e pesado dentro do carro por .6 s, ele era cuspido e tombava como num nocaute. Por isso
+    `DriveController` (`leaving`) segura a raiz em pé, deixa o corpo sem colisão e sem peso e desliga os estados de tombar até ele estar fora.
 - **Fulgor: Q atira ao volante; R ejeta** para cima (`AbilityKit.atWheel`). Os golpes dos outros não funcionam no carro e os botões somem. E, G, soco, bloqueio e esquiva ficam desligados.
 - Atropelar: `(vel − 25) × .6`, no máximo 34, a cada 1,2 s por inimigo. Pedestre foge, ninguém é atropelado.
 - **Lataria 320:** absorve 70% do dano no motorista; fumaça em 35%; em zero explode, joga para fora com 40 de dano e 4 s sem entrar em outro.
@@ -596,7 +598,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 192 testes, todos passando em 22/12/2026.
+`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 193 testes, todos passando em 22/12/2026.
 City 10, CityWorld 11, Combat 25, Data 4, Debug 21, Destruction 8, Draft 13, Drive 19, Emote 9, HeroKit 12, Lift 18, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -706,6 +708,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 19. Carona no voo: plano e animação em HTML (Ímã puxa o Fulgor para o teto do carro).
 20. Carona no jogo ("Coloca tudo no jogo"): Ímã oferece com V, o aliado aceita com T, com a animação da página dos dois lados do carro; bots servem para testar sozinho.
 21. Reclamou que o personagem teleporta ao sair do carro: animação de sair na mesma página da de entrar (botão Entrar / Sair); depois do ok, no jogo, com salto quando o carro está andando.
+22. Ao sair do carro caía no chão bugado: o corpo batia no próprio carro por dentro. Corrigido (seção de dirigir) e com teste fixo.
 
 `git log` tem um commit por etapa.
 
@@ -715,6 +718,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_queda_ao_sair.rbxl`: com a animação de sair, antes de corrigir a queda.
 - `Herois_vs_Variantes_antes_sair_carro.rbxl`: com a carona, antes da animação de sair do carro.
 - `Herois_vs_Variantes_antes_carona.rbxl`: antes da carona no voo.
 - `Herois_vs_Variantes_antes_dirigir_todos.rbxl`: antes de todos dirigirem.

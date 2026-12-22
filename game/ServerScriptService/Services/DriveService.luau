@@ -222,7 +222,7 @@ function DriveService.leave(c: Combatant, why: string): boolean
 			c.root.AssemblyAngularVelocity = Vector3.zero
 			c.root.AssemblyLinearVelocity = out
 			if c.player and why ~= "reset" then
-				fx:FireClient(c.player, "CarExit", { at = spot, vel = out, hold = if kind == "step" then DrivePose.FREE elseif kind then DrivePose.LEAP else 0 }) -- their machine moves the character
+				fx:FireClient(c.player, "CarExit", { at = spot, vel = out, kind = kind }) -- their machine moves the character
 			end
 		end
 	end
