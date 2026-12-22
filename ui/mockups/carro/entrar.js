@@ -60,7 +60,7 @@ const reach = s => s*s*s*(s*(s*6 - 15) + 10);                                   
 function wheelTurn(f) { return f < 284 ? 0 : 5*Math.sin((f - 284)/60*1.5)*clamp((f - 284)/30); }        // small corrections at the end
 
 // A set of keys becomes something that can be posed at any frame.
-function make({ LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, ARM_IN, HANDS, FEET, wheelTurn }) {
+function make({ LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, ARM_IN, HANDS, FEET, wheelTurn, man }) {     // man(f): the torso of someone else these hands hold on to
 const doorAngle = f => pchip(DOOR, 1, f);
 
 function solve(f) {
@@ -76,6 +76,7 @@ function solve(f) {
     const p = k[3];
     if (k[2] === 'car') return V3(...p);
     if (k[2] === 'body') return V3(p[0], p[1], -p[2]).applyQuaternion(q).add(V3(x, y, z));        // [right, up, forward]
+    if (k[2] === 'man') return V3(...p).applyMatrix4(man(f));
     if (k[2] === 'door') { const dx = p[0] - HINGE[0], dz = p[2] - HINGE[1], c = Math.cos(th), s = Math.sin(th); return V3(HINGE[0] + dx*c - dz*s, p[1], HINGE[1] + dx*s + dz*c); }
     const W = CARRO.WHEEL, a = (p[0] + turn)*D;                                                  // wheel: degrees from the top
     return V3(-.12, Math.cos(a)*W.r, Math.sin(a)*W.r).applyEuler(new THREE.Euler(0, 0, W.tilt)).add(V3(...W.at));
@@ -113,5 +114,5 @@ function solve(f) {
 function root(f) { const h = pchip(BODY, 4, f)*D; return new THREE.Matrix4().makeBasis(V3(-Math.sin(h), 0, Math.cos(h)), V3(0, 1, 0), V3(-Math.cos(h), 0, -Math.sin(h))).setPosition(pchip(BODY, 1, f), pchip(BODY, 2, f), pchip(BODY, 3, f)); }
 return { LEN, PHASES, BODY, HANDS, FEET, ARM_IN, solve, root, doorAngle, wheelTurn };
 }
-return { ...make({ LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, ARM_IN, HANDS, FEET, wheelTurn }), make, REST };
+return { ...make({ LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, ARM_IN, HANDS, FEET, wheelTurn }), make, REST, LOOK, DOOR, LEG_UP };
 })();

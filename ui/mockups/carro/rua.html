@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedestres e roubo do carro</title>
+<meta name="claude:search" content="Modelos 3D em blocos (voxel) dos dez pedestres da cidade, com as animações de parado, andar, celular, correr e atingido, e a animação R6 de roubar um carro: abre a porta, agarra o motorista, puxa para fora, senta e dá a partida. A pessoa troca de cena, escolhe o pedestre, toca, pausa, arrasta a linha do tempo, muda a velocidade e gira a câmera.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--enamel:#232d2a;--hi:#2f3c38;--lip:#131917;--well:#181f1d;--cream:#e6e0d2;--muted:#a3aba1;--amber:#ceaa60;--ink:#1c2220}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#a9b0b2;color:var(--cream);font:16px/1.4 "Roboto Condensed","Arial Narrow",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+.plate{background:var(--enamel);border-radius:2px;box-shadow:inset 0 -3px 0 var(--lip)}
+#top{position:fixed;left:12px;top:12px;padding:10px 16px 14px;max-width:min(330px,calc(100vw - 24px))}
+h1{margin:0;font-size:26px;line-height:1.1;font-weight:700}
+#top p{margin:4px 0 0;color:var(--muted);font-size:15px}
+#info{position:fixed;right:12px;top:12px;width:236px;padding:10px 16px 14px}
+#info h2{margin:0 0 4px;font-size:16px;font-weight:700}
+#rows div{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:3px 0;color:var(--muted)}
+#rows b{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
+#rows div:last-child{border-top:2px solid var(--lip);margin-top:4px;padding-top:6px;color:var(--cream)}
+#bar{position:fixed;left:12px;right:12px;bottom:12px;padding:10px 12px 14px;display:grid;gap:6px 24px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'v m' 'a c'}
+#views{grid-area:v}#acts{grid-area:a}#models{grid-area:m}#colors{grid-area:c}
+@media(max-width:1259px){#bar{grid-template-areas:'v v' 'a a' 'm c'}}
+.line{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.line::-webkit-scrollbar{display:none}
+.line>*{flex:none}
+button{all:unset;cursor:pointer;box-sizing:border-box;min-height:44px;min-width:44px;padding:0 14px 3px;border-radius:2px;background:var(--well);box-shadow:inset 0 -3px 0 var(--lip);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--cream);white-space:nowrap;user-select:none;-webkit-tap-highlight-color:transparent}
+button:hover{background:var(--hi)}
+button:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}
+button.on{background:var(--amber);color:var(--ink);box-shadow:inset 0 -3px 0 #8c713b}
+.sw{padding:0;width:44px;background:var(--c);box-shadow:inset 0 0 0 5px var(--enamel)}
+.sw:hover{background:var(--c)}
+.sw.on{background:var(--c);box-shadow:inset 0 0 0 2px var(--amber),inset 0 0 0 6px var(--enamel)}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;color:var(--ink);background:#a9b0b2}
+@media(max-width:760px),(max-height:520px){#info{display:none}#top{padding:7px 12px 10px}h1{font-size:20px}#top p{display:none}#bar{padding:8px 8px 11px;gap:6px}#bar button:not(.sw){padding:0 10px 3px}}
+@media(max-width:760px){#bar{grid-template-columns:minmax(0,1fr);grid-template-areas:'v' 'a' 'c' 'm'}}
+@media(max-height:520px){#bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'v a' 'm c';left:8px;right:8px;bottom:8px;gap:6px 14px}}
+
+#bar.anim{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'v o'}
+#time{grid-area:t;display:flex;align-items:center;gap:10px}#views{grid-area:v}#opts{grid-area:o}
+#track{flex:1;display:grid;gap:4px}#phases{display:flex;gap:2px}
+#phases span{font-size:14px;line-height:22px;padding:0 6px;background:var(--well);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:2px}
+#phases span.on{background:var(--cream);color:var(--ink);font-weight:700}
+#scrub{width:100%;margin:0;height:28px;accent-color:var(--amber)}
+#play{width:92px}
+#modes{display:flex;gap:6px;margin-top:8px}#modes button{flex:1}
+@media(max-width:1000px){#bar.anim{grid-template-columns:minmax(0,1fr);grid-template-areas:'t' 'v' 'o'}}
+@media(max-width:760px){#phases{display:none}#play{width:84px}}
+@media(max-width:760px),(max-height:520px){#modes{margin-top:6px}}
+@media(max-height:520px){#bar.anim{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'v o'}#phases{display:none}}
+#bar.people #time,#bar.people #roof{display:none}
+#bar.people{grid-template-areas:'v v' 'a o'}
+#acts{grid-area:a}
+#bar:not(.people) #acts,#bar:not(.people) #who{display:none}#bar.people #views{display:none}#who{grid-area:v}
+@media(max-width:1000px){#bar.people{grid-template-areas:'v' 'a' 'o'}}
+@media(max-height:520px){#bar.people{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'v v' 'a o'}}
+</style>
+</head>
+<body>
+<div id="load">Montando a cena</div>
+<div id="stage"></div>
+<div id="top" class="plate">
+<h1 id="title"></h1>
+<p id="now" aria-live="off"></p>
+<div id="modes" role="group" aria-label="Cena"><button data-mode="roubo">Roubar o carro</button><button data-mode="gente">Pedestres</button></div>
+</div>
+<div id="bar" class="plate anim">
+<div id="time"><button id="play">Pausar</button><div id="track"><div id="phases"></div><input id="scrub" type="range" min="0" step="0.5" value="0" aria-label="Momento da animação"></div></div>
+<div class="line" id="views" role="group" aria-label="Câmera"><button data-view="geral">Geral</button><button data-view="porta">Porta</button><button data-view="costas">Pelas costas</button><button data-view="cima">De cima</button><button data-view="rua">Da rua</button></div>
+<div class="line" id="who" role="group" aria-label="Pedestre"></div>
+<div class="line" id="acts" role="group" aria-label="Ação"><button data-act="stand">Parado</button><button data-act="walk">Andando</button><button data-act="phone">Celular</button><button data-act="run">Fugindo</button><button data-act="hit">Atingido</button></div>
+<div class="line" id="opts" role="group" aria-label="Opções"><button id="roof" aria-pressed="false">Sem teto</button><button data-speed=".25">0,25×</button><button data-speed=".5">0,5×</button><button data-speed="1">Normal</button><button data-speed="1.9" id="fast">Ritmo de partida</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="boneco.js"></script>
+<script src="carro.js"></script>
+<script src="entrar.js"></script>
+<script src="sair.js"></script>
+<script src="pedestre.js"></script>
+<script src="roubar.js"></script>
+<script>
+{
+const { renderer, scene, camera, lin, hemi, sun, fill, lamps, painted, taxiBits, car, light, old, roofG, taxi, doors, wheelSpin, street, PER, beams, COLORS } = CARRO;
+const { LEN, PHASES } = ROUBAR, { LOOKS } = PEDESTRE;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = id => document.getElementById(id), clamp = (x, a = 0, z = 1) => Math.min(z, Math.max(a, x));
+const V = a => new THREE.Vector3(...a), I = new THREE.Matrix4();
+light.visible = old.visible = taxi.visible = false; for (const g of taxiBits) g.visible = false;
+{ const c = lin(COLORS[0][1]), t = new THREE.Color(); for (const { m, base } of painted) { for (const [n, f] of base) m.setColorAt(n, t.copy(c).multiplyScalar(f)); m.instanceColor.needsUpdate = true; } }
+sun.position.set(-14, 40, -30); fill.position.set(26, 16, 20); fill.intensity = .7; hemi.intensity = 1.25;
+scene.background = lin(0xaab3b8); scene.fog = new THREE.Fog(scene.background, 45, 130);
+
+// the R6 dummy: the player
+const rig = {}, img = new Image(), tex = new THREE.Texture(img); img.onload = () => tex.needsUpdate = true; img.src = BONECO.tex; tex.encoding = THREE.sRGBEncoding; tex.flipY = false; tex.anisotropy = 8;
+const skin = new THREE.MeshStandardMaterial({ map:tex, roughness:.75, alphaTest:.1 });
+for (const n in BONECO.geo) {
+  const d = BONECO.geo[n], g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2)); g.setIndex(d.i);
+  const m = rig[n] = new THREE.Mesh(g, skin); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; car.add(m);
+}
+
+// the people: one instanced mesh per block of each body
+const BOX = new THREE.BoxGeometry(1, 1, 1), people = [];
+for (const [n, look] of LOOKS.entries()) {
+  const g = new THREE.Group(), limbs = {}, list = PEDESTRE.build(look), cloth = new THREE.MeshStandardMaterial({ roughness:.86, metalness:.02 }), m4 = new THREE.Matrix4();
+  for (const part of ['Torso', 'Head', 'Right Arm', 'Left Arm', 'Right Leg', 'Left Leg']) {
+    const boxes = list.filter(b => b.part === part), m = new THREE.InstancedMesh(BOX, cloth, boxes.length);
+    boxes.forEach((b, i) => { m.setMatrixAt(i, m4.makeScale(b.sx, b.sy, b.sz).setPosition(b.x, b.y, b.z)); m.setColorAt(i, lin(b.c)); });
+    m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); limbs[part] = m;
+  }
+  const phone = new THREE.Group(), ph = (sx, sy, sz, z, c, e) => { const m = new THREE.Mesh(BOX, new THREE.MeshStandardMaterial({ color:lin(c), roughness:.4, emissive:lin(e || 0), emissiveIntensity:e ? .6 : 0 })); m.scale.set(sx, sy, sz); m.position.z = z; phone.add(m); };
+  ph(.36, .1, .7, 0, 0x1b1c1f); ph(.3, .02, .6, 0, 0x2a3a48, 0x4c6a80); phone.children[1].position.y = .055; phone.position.set(-.1, -1.06, -.18); phone.rotation.x = Math.PI/2; limbs['Right Arm'].add(phone); phone.visible = false;
+  people.push({ look, g, limbs, phone, cloth, off:(n*.37) % 1, count:list.length }); scene.add(g);
+}
+const DRIVER = people[1];                                                                          // who is at the wheel in the first scene
+const pose = (p, parts, alpha = 1) => { for (const k in p.limbs) p.limbs[k].matrix.copy(parts[k]); p.cloth.transparent = alpha < 1; p.cloth.opacity = alpha; p.g.visible = alpha > .01; };
+
+const VIEWS = {
+  geral:{ yaw:2.5, pitch:.5, dist:21, at:[-1.2, 2.2, -6] }, porta:{ yaw:4.1, pitch:.3, dist:12.5, at:[-.2, 2.6, -4.2] }, costas:{ yaw:3.25, pitch:.24, dist:15, at:[-.4, 2.6, -4] },
+  cima:{ yaw:3.3, pitch:1.2, dist:20, at:[-.2, 2, -4.6], roof:true }, rua:{ yaw:2.35, pitch:.2, dist:17, at:[0, 2.5, -5] }
+};
+const orb = { yaw:0, pitch:0, dist:1, at:new THREE.Vector3() }, st = { f:0, t:0, play:!reduce, speed:1, roof:false, view:'geral', mode:'roubo', act:'stand', who:-1, roll:0 }; let goal = null;
+const spot = i => [(i % 2)*-3.4, 0, 6 + (i - (LOOKS.length - 1)/2)*2.5];
+function go(v, jump) { goal = { ...v, at:V(v.at) }; if (innerWidth < innerHeight) goal.dist *= v.tall || 1.45; goal.yaw += Math.round((orb.yaw - goal.yaw)/(2*Math.PI))*2*Math.PI; if (jump || reduce) { Object.assign(orb, goal); goal = null; } }
+const mark = (sel, test) => document.querySelectorAll(sel).forEach(e => { const on = test(e); e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); });
+function view(n, jump) { st.view = n; go(VIEWS[n], jump); roof(!!VIEWS[n].roof); mark('[data-view]', e => e.dataset.view === n); }
+function who(i, jump) { st.who = i; const s = i < 0 ? null : spot(i); go(i >= 0 && st.act === 'hit' ? { yaw:.3, pitch:.2, dist:23, at:[s[0] - 9, 2, s[2]], tall:1.7 } : i < 0 ? { yaw:1.12, pitch:.16, dist:29, at:[-1.5, 2.6, 6], tall:1.9 } : { yaw:1.12, pitch:.1, dist:9.5, at:[s[0], 3, s[2]], tall:1.25 }, jump); mark('[data-who]', e => +e.dataset.who === i); say(); }
+function act(n) { const near = st.mode === 'gente' && st.who >= 0 && (st.act === 'hit') !== (n === 'hit'); st.act = n; st.t = 0; if (near) who(st.who); mark('[data-act]', e => e.dataset.act === n); }
+function roof(off) { st.roof = off; roofG.visible = !off; $('roof').classList.toggle('on', off); $('roof').setAttribute('aria-pressed', off); }
+function speed(v) { st.speed = v; mark('[data-speed]', e => +e.dataset.speed === v); }
+function play(on) { st.play = on; $('play').textContent = on ? 'Pausar' : 'Tocar'; }
+function say() { if (st.mode === 'gente') $('now').textContent = st.who < 0 ? `${LOOKS.length} modelos. Toque em um nome para ver de perto` : `${LOOKS[st.who].name}, ${people[st.who].count} blocos`; }
+function mode(n, jump) {
+  st.mode = n; const g = n === 'gente'; $('title').textContent = g ? 'Pedestres da cidade' : 'Roubar o carro'; $('bar').classList.toggle('people', g); $('fast').hidden = g; $('fast').style.display = g ? 'none' : '';
+  sun.position.set(...(g ? [30, 36, 20] : [-14, 40, -30])); sun.intensity = g ? 1.2 : 1.7; hemi.intensity = g ? 1.05 : 1.25; car.visible = !g; street.rotation.y = g ? 0 : Math.PI; street.position.x = 0; st.f = 0; if (g && st.speed > 1) speed(1);
+  for (const p of people) p.g.visible = g || p === DRIVER; if (!g) { DRIVER.g.position.set(0, 0, 0); DRIVER.g.rotation.set(0, 0, 0); DRIVER.phone.visible = false; }
+  mark('[data-mode]', e => e.dataset.mode === n); if (g) { who(-1, jump); play(!reduce); } else { view('geral', jump); } size();
+}
+$('who').innerHTML = `<button data-who="-1">Todos</button>` + LOOKS.map((l, i) => `<button data-who="${i}">${l.name}</button>`).join('');
+$('phases').innerHTML = PHASES.map(([a, z, t]) => `<span style="flex:${z - a} 1 0" title="${t}">${t}</span>`).join(''); $('scrub').max = LEN;
+document.querySelectorAll('[data-view]').forEach(e => e.onclick = () => view(e.dataset.view));
+document.querySelectorAll('[data-who]').forEach(e => e.onclick = () => who(+e.dataset.who));
+document.querySelectorAll('[data-act]').forEach(e => e.onclick = () => act(e.dataset.act));
+document.querySelectorAll('[data-speed]').forEach(e => e.onclick = () => speed(+e.dataset.speed));
+document.querySelectorAll('[data-mode]').forEach(e => e.onclick = () => { mode(e.dataset.mode); play(true); });
+$('roof').onclick = () => roof(!st.roof); $('play').onclick = () => { if (st.f >= LEN) st.f = 0; play(!st.play); };
+$('scrub').oninput = () => { st.f = +$('scrub').value; play(false); };
+addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
+
+const pts = new Map(), cv = renderer.domElement, gap = () => { const [a, z] = [...pts.values()]; return Math.hypot(a[0] - z[0], a[1] - z[1]); };
+cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); goal = null; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return; const d0 = pts.size === 2 ? gap() : 0; pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { orb.dist = clamp(orb.dist*d0/Math.max(gap(), 1), 4, 60); return; }
+  orb.yaw -= (e.clientX - p[0])*.007; orb.pitch = clamp(orb.pitch + (e.clientY - p[1])*.006, -.2, 1.45);
+});
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => pts.delete(e.pointerId));
+cv.addEventListener('wheel', e => { e.preventDefault(); goal = null; orb.dist = clamp(orb.dist*(1 + Math.sign(e.deltaY)*.09), 4, 60); }, { passive:false });
+
+const bump = (f, a, len) => f > a && f < a + len ? Math.sin((f - a)/len*Math.PI) : 0, ease = x => { x = clamp(x); return x*x*(3 - 2*x); };
+function steal(f) {
+  const p = ROUBAR.solve(f), m = ROUBAR.man.solve(f); for (const n in rig) rig[n].matrix.copy(p.parts[n]); pose(DRIVER, m.parts);
+  doors[0].g.rotation.y = -p.door; wheelSpin.rotation.x = p.wheel;
+  const load = clamp(1 - ease((f - 108)/34) + ease((f - 236)/26)), on = f < 118 || f > 370;           // the car rises without the driver and sinks again under the thief
+  car.rotation.x = -.006*load + .006*bump(f, 323, 10) - .004*bump(f, 80, 14); car.position.y = -.03*load + .012*bump(f, 370, 12) + (on ? .0025*Math.sin(f*1.9) : 0);
+  for (const l of lamps) l.material.emissiveIntensity = on ? l.userData.on*.8 : l.userData.off; for (const b of beams) b.intensity = on ? .35 : 0;
+  const i = PHASES.findIndex(([a, z]) => f >= a && f < z), k = i < 0 ? PHASES.length - 1 : i; $('now').textContent = PHASES[k][2]; [...$('phases').children].forEach((e, n) => e.classList.toggle('on', n === k)); $('scrub').value = f;
+}
+function crowd(t) {
+  const P = PEDESTRE;
+  people.forEach((p, i) => {
+    if (st.who >= 0 && st.who !== i) { p.g.visible = false; return; }                             // one at a time, up close
+    p.g.visible = true;
+    const o = { off:p.off, phone:st.act === 'phone' }; p.phone.visible = o.phone; p.g.position.set(...spot(i)); p.g.rotation.y = -Math.PI/2;
+    if (st.act === 'hit') { const c = P.HIT.seconds + .9, s = (t + 0) % c - .5 - (st.who < 0 ? (i % 5)*.12 : 0); if (s < 0) pose(p, P.stand(t, o)); else { const h = P.hit(s); pose(p, h.parts, h.alpha); } }
+    else pose(p, st.act === 'walk' ? P.walk(t, o) : st.act === 'run' ? P.run(t, o) : P.stand(t, o));
+  });
+}
+let wait = 0;
+function step(dt) {
+  const d = st.play ? dt*st.speed : 0;
+  if (st.mode === 'roubo') { if (st.play) { if (st.f < LEN) { st.f = Math.min(LEN, st.f + d*60); wait = 0; } else if ((wait += dt) > 1.1) st.f = 0; } steal(st.f); }
+  else { st.t += d; const v = st.act === 'walk' ? PEDESTRE.WALK.speed : st.act === 'run' ? PEDESTRE.RUN.speed : 0; st.roll = (st.roll + v*d) % PER; street.position.x = -st.roll; crowd(st.t); }
+  if (goal) { const k = 1 - Math.exp(-dt*5); for (const q of ['yaw', 'pitch', 'dist']) orb[q] += (goal[q] - orb[q])*k; orb.at.lerp(goal.at, k); if (Math.abs(goal.dist - orb.dist) + Math.abs(goal.yaw - orb.yaw) + orb.at.distanceTo(goal.at) < .01) goal = null; }
+  const c = Math.cos(orb.pitch); camera.position.set(orb.at.x + Math.sin(orb.yaw)*c*orb.dist, Math.max(.25, orb.at.y + Math.sin(orb.pitch)*orb.dist), orb.at.z + Math.cos(orb.yaw)*c*orb.dist); camera.lookAt(orb.at);
+}
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w/h; camera.setViewOffset(w, h, 0, $('bar').offsetHeight*.42, w, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', size); speed(1); act('stand'); mode('roubo', true); play(st.play); if (reduce) st.f = 126;
+const hot = window.claude?.hot, back = d => { if (d && typeof d.f === 'number') { mode(d.mode === 'gente' ? 'gente' : 'roubo', true); st.f = d.f; if (d.act) act(d.act); if (d.mode === 'gente') who(d.who ?? -1, true); else if (VIEWS[d.view]) view(d.view, true); if (d.speed) speed(d.speed); play(!!d.play); } };
+hot?.snapshot?.(() => ({ f:st.f, mode:st.mode, act:st.act, who:st.who, view:st.view, speed:st.speed, play:st.play })); if (hot?.ready) hot.ready(back); else back(hot?.data);
+window.__anim = { st, orb, step, view, mode, who, act, play, render:() => renderer.render(scene, camera) };
+let last = performance.now();
+function frame(t) { step(Math.min(.05, (t - last)/1000)); last = t; renderer.render(scene, camera); requestAnimationFrame(frame); }
+$('load').remove(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
