@@ -50,7 +50,7 @@ DriveConfig.Enter = {
 	brake = 5, -- how fast a car in traffic stops while someone gets in (1/s)
 	cooldown = 1,
 	thrownWait = 4, -- after the car is destroyed
-	flipped = 2, -- seconds upside down before it throws the driver out
+	settle = 0.9, -- seconds before the same button lets out again (one long press must not do both)
 }
 
 -- The driver sits at this offset; the ways out, tried in order (chassis space, feet on the road)
@@ -63,6 +63,7 @@ DriveConfig.Exits = {
 
 DriveConfig.Car = {
 	health = 320,
+	wornTo = 0.25, -- driving into things never takes the bodywork below this: only an enemy finishes a car
 	absorb = 0.7, -- of the damage aimed at the driver
 	smokeAt = 0.35,
 	brokenDamage = 40,
@@ -96,12 +97,18 @@ DriveConfig.Hit = {
 	carLift = 9,
 }
 
--- What the server accepts from the driver's machine
+-- What the server accepts from the driver's machine. Positions arrive in bursts (a phone that stutters, a slow
+-- connection), so distance is an allowance that fills up with time instead of a limit per check. Too far: the car
+-- is put back, and only someone who keeps doing it is taken out of it.
 DriveConfig.Check = {
-	tolerance = 1.35, -- times the top speed
-	jump = 26, -- studs beyond that in one check
-	strikes = 3, -- checks in a row
 	every = 0.1,
+	tolerance = 1.35, -- times the top speed
+	saved = 2.5, -- seconds of driving the allowance can hold
+	spare = 6, -- studs
+	answer = 1.5, -- seconds the driver's machine has to go back
+	backs = 4, -- times in a row before the driver is taken out
+	forget = 12, -- seconds of clean driving that take one of those away
+	window = 0.3, -- seconds the speed is measured over
 }
 
 DriveConfig.Camera = {
@@ -118,11 +125,18 @@ DriveConfig.Camera = {
 	freeSeconds = 1.6, -- after looking around, before it goes back behind the car
 }
 
+-- What cars look like from where the player is. The player picks the level and the distance (Ajustes: carDetail,
+-- carDistance); "Auto" is Medium on a phone and High elsewhere.
 DriveConfig.Look = {
-	mid = 170, -- studs: closer than this a car has wheels arches, bumpers and glass
-	detail = 46,
-	detailCars = 3, -- models with an inside kept ready
-	detailCarsMobile = 1, -- only for the car being driven or carried
+	mid = 170, -- studs: closer than this a car has wheel arches, bumpers and glass
+	levels = { Low = "mid", Medium = "near", High = "detail" },
+	auto = { phone = "Medium", other = "High" },
+	distance = { default = 60, min = 20, max = 160, step = 20 },
+	-- models that may exist per level, and how many wait ready
+	most = { phone = { near = 6, mid = 14 }, other = { near = 14, mid = 24 } },
+	detail = { phone = 3, other = 5 }, -- detailed ones with "High"
+	held = 2, -- kept for cars somebody drives or carries, whatever the setting
+	ready = { near = 2, mid = 3, far = 4 },
 }
 
 return DriveConfig

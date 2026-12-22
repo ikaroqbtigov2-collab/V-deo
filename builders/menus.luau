@@ -349,35 +349,42 @@ shop.Parent = StarterGui
 
 local settings = screen("Settings", 21)
 scrim(settings, "Scrim", 0.3)
-local swin = window(settings, "SettingsWindow", 560, 520)
+local swin = window(settings, "SettingsWindow", 912, 408)
 text(swin, "Title", "Ajustes", UDim2.fromOffset(24, 0), UDim2.fromOffset(300, 64), SZ.number + 4, C.cream, LEFT, W.number)
 button(swin, "SettingsClose", UDim2.new(1, -56, 0, 10), UDim2.fromOffset(44, 44), "X")
 box(swin, "Rule", UDim2.fromOffset(0, 64), UDim2.new(1, 0, 0, 2), C.lip)
-local rows = box(swin, "Rows", UDim2.fromOffset(24, 80), UDim2.new(1, -48, 1, -96))
-local rl = Instance.new("UIListLayout")
-rl.Padding = UDim.new(0, 8)
-rl.SortOrder = Enum.SortOrder.LayoutOrder
-rl.Parent = rows
+-- two columns, so the window stays readable on a phone lying down.
 -- key, label, kind: "step" (- value +) or "toggle" (one button that cycles)
-for i, spec in {
-	{ "musicVolume", "Música", "step" },
-	{ "sfxVolume", "Efeitos sonoros", "step" },
-	{ "cameraShake", "Tremor da câmera", "step" },
-	{ "sensitivity", "Sensibilidade do mouse", "step" },
-	{ "quality", "Gráficos", "toggle" },
-	{ "reduceFlashes", "Menos clarões na tela", "toggle" },
-	{ "touchControls", "Controles de toque", "toggle" },
+for column, specs in {
+	{
+		{ "musicVolume", "Música", "step" },
+		{ "sfxVolume", "Efeitos sonoros", "step" },
+		{ "cameraShake", "Tremor da câmera", "step" },
+		{ "sensitivity", "Sensibilidade do mouse", "step" },
+		{ "touchControls", "Controles de toque", "toggle" },
+	},
+	{
+		{ "quality", "Gráficos", "toggle" },
+		{ "carDetail", "Detalhe dos carros", "toggle" },
+		{ "carDistance", "Distância do detalhe", "step" },
+		{ "reduceFlashes", "Menos clarões na tela", "toggle" },
+	},
 } do
-	local row = box(rows, `Row_{spec[1]}`, UDim2.new(), UDim2.new(1, 0, 0, 52), C.well)
-	row.LayoutOrder = i
-	corner(row, Theme.radius)
-	text(row, "RowLabel", spec[2], UDim2.fromOffset(16, 0), UDim2.fromOffset(260, 52), SZ.body, C.cream, LEFT, W.label)
-	if spec[3] == "step" then
-		button(row, "Minus", UDim2.new(1, -170, 0, 4), UDim2.fromOffset(44, 44), "-", "plain")
-		text(row, "Value", "", UDim2.new(1, -122, 0, 0), UDim2.fromOffset(70, 52), SZ.title, C.amber, CENTER, W.number)
-		button(row, "Plus", UDim2.new(1, -48, 0, 4), UDim2.fromOffset(44, 44), "+", "plain")
-	else
-		button(row, "Toggle", UDim2.new(1, -170, 0, 4), UDim2.fromOffset(166, 44), "", "plain")
+	local x = 24 + (column - 1) * 440
+	for i, spec in specs do
+		local row = box(swin, `Row_{spec[1]}`, UDim2.fromOffset(x, 84 + (i - 1) * 60), UDim2.fromOffset(424, 52), C.well)
+		corner(row, Theme.radius)
+		text(row, "RowLabel", spec[2], UDim2.fromOffset(16, 0), UDim2.fromOffset(230, 52), SZ.body, C.cream, LEFT, W.label)
+		if spec[3] == "step" then
+			button(row, "Minus", UDim2.new(1, -170, 0, 4), UDim2.fromOffset(44, 44), "-", "plain")
+			text(row, "Value", "", UDim2.new(1, -122, 0, 0), UDim2.fromOffset(70, 52), SZ.title, C.amber, CENTER, W.number)
+			button(row, "Plus", UDim2.new(1, -48, 0, 4), UDim2.fromOffset(44, 44), "+", "plain")
+		else
+			button(row, "Toggle", UDim2.new(1, -170, 0, 4), UDim2.fromOffset(166, 44), "", "plain")
+		end
+	end
+	if column == 2 then
+		wrapped(text(swin, "CarNote", "Distância em studs até onde os carros ficam detalhados. Mais longe pesa mais no celular.", UDim2.fromOffset(x + 16, 328), UDim2.fromOffset(392, 48), SZ.caption, C.muted, LEFT))
 	end
 end
 settings.Parent = StarterGui

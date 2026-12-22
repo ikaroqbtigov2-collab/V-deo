@@ -565,6 +565,8 @@ return function(t: any)
 		t.eq(costume, 0, "sem peças de herói no corpo base")
 		local head = (starter :: Instance):FindFirstChild("Head")
 		t.ok(head and head:FindFirstChild("HatAttachment") and (starter :: Instance):FindFirstChild("BodyFrontAttachment", true), "encaixes para acessórios do avatar")
+		local mesh = head and head:FindFirstChildWhichIsA("SpecialMesh")
+		t.ok(mesh and (mesh :: SpecialMesh).MeshType == Enum.MeshType.Head and (head :: BasePart).Size == Vector3.new(2, 1, 1), "cabeça redonda no lobby")
 		local ms = (ServerScriptService.Services.MatchService :: any).Source :: string
 		t.ok(string.find(ms, 'character:SetAttribute("Team", "Lobby")', 1, true) ~= nil, "voltar ao lobby marca o corpo como lobby")
 		local cs = (ServerScriptService.Services.CharacterService :: any).Source :: string

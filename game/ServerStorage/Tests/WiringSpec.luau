@@ -57,7 +57,7 @@ return function(t: any)
 				n += 1
 				t.ok(gui:FindFirstChild(name, true), `{pair[1]} procura '{name}' que não existe em {pair[2]}`)
 			end
-			t.ok(n > 5, `{pair[1]}: nenhum nome encontrado`)
+			t.ok(n > (if pair[2] == "Settings" then 1 else 5), `{pair[1]}: nenhum nome encontrado`)
 			for _, b in gui:GetDescendants() do
 				if b:IsA("GuiButton") then
 					t.ok(b.Size.X.Offset >= 44 or b.Size.X.Scale > 0, `{pair[2]}.{b.Name} estreito demais`)
@@ -65,7 +65,7 @@ return function(t: any)
 				end
 			end
 		end
-		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes", "touchControls" } do
+		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes", "touchControls", "carDetail", "carDistance" } do
 			t.ok(StarterGui.Settings:FindFirstChild(`Row_{key}`, true), `ajuste {key} sem linha`)
 		end
 		local tr = StarterGui:FindFirstChild("Transition")

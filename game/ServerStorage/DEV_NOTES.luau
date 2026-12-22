@@ -272,10 +272,11 @@ NEXT STEP
 
 --- Round 17: clean lobby body, flight attitude, real holes in buildings --------------------------------
   Lobby body:
-    * StarterCharacter is a plain person (CharacterBuilder.plain: shirt, trousers, two eyes; no costume),
+    * StarterCharacter is a plain person (CharacterBuilder.plain: round R6 head, shirt, trousers, two eyes; no costume),
       version-stamped (StarterVersion; CharacterService.ensureStarterCharacter rebuilds an older one).
       rig() now has the standard R6 accessory attachments, so the avatar's hats / hair sit right.
-    * lobby: strip -> plain -> the player's own avatar (ApplyDescription); the drawn eyes go once it lands.
+    * lobby: strip -> plain -> the player's own avatar (ApplyDescription); the drawn eyes go once it lands
+      and finishHead leaves one head mesh and a face.
     * an eliminated player goes back to the lobby with InMatch still set: spawnInLobby marks the body
       Team = "Lobby" and CharacterService.infoFor treats that body as lobby (bug: hero skin after a match).
   Flight (FlightController.orient):
@@ -372,18 +373,25 @@ NEXT STEP
 
 CARS AND DRIVING
   Who: HeroData/VariantData `car`: "drive" gets in (Flare), anything else lifts the car as before (default).
-  Model: tools/car_export.js writes Shared/City/CarModel (from the HTML car). CarVisual builds it in three
-    levels (detail ~670 blocks welded in 10 groups, mid ~60, far ~10). VehicleKit.build(kind, colour, true) for car
+  Model: tools/car_export.js writes Shared/City/CarModel (from the HTML car). CarVisual builds it in four
+    levels (detail ~670 blocks welded in 10 groups, near ~310 in 5 without the inside, mid ~60, far ~15). Which one a
+    car gets: CarController.levelAt / swap, from DriveConfig.Look and the settings carDetail (Auto = Medium on a
+    phone, High elsewhere) and carDistance (studs, 20-160). Held and driven cars are always "detail". VehicleKit.build(kind, colour, true) for car
     and taxi is only an invisible shell (Chassis, Cabin, 4 Wheel); CarController draws the car around every shell in
     Workspace.CityDynamic and lends models to TrafficController. Vans and buses are still VehicleKit's own.
   Movement: Shared/City/DriveRules (pure) with every number in Config/DriveConfig. The shell is welded to the
-    driver's root (SeatWeld), so the driver's machine simulates it: DriveController sets the root's CFrame and
+    driver's root (DriveWeld; "SeatWeld" is the engine's own name), so the driver's machine simulates it: DriveController sets the root's CFrame and
     velocity each Heartbeat (four rays for the height, probe() for walls), holds the camera, and feeds
     CarController.setOwn and RigAnimator.setSway. player attribute AtWheel = driving here.
-  Server: DriveService owns getting in and out, the speed it measures itself, impossible movement (3 strikes),
-    walls (DestructionService.sweep), other cars (TrafficService.take / loose), people run over, bodywork (Life),
+  Server: DriveService owns getting in and out, the speed it measures itself, impossible movement
+    (DriveRules.allow: an allowance of 2.5 s of driving, so bursts of late positions are fine; beyond it the car is
+    put back with CarBack, and only the fifth time in a row takes the driver out), a lost weld (made again),
+    walls (DestructionService.sweep), other cars (TrafficService.take / loose), people run over, bodywork (Life; own crashes
+    stop at DriveConfig.Car.wornTo, only an enemy finishes a car),
     Broken. CombatService calls it through hooks: enterCar, leaveCar, carAbsorb, carKick, stealCar, carDriver.
     At the wheel only Q (bolts) and R (thrust = out through the roof) work.
+  Phone: at the wheel the car button moves to the right side (placeGrab), away from the stick, and one long press
+    counts once (Enter.settle on the server, lastDown on the client).
   Poses: DrivePose + DriveFrames (tools/drive_pose_export.js, from the HTML animation); RigAnimator's "drive" layer
     reads the character attributes Driving, DriveAt, DriveSide.
   Test menu: "Trazer um carro" (Cidade). Tests: DriveSpec.

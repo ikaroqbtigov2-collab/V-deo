@@ -133,6 +133,7 @@ local function wearAvatar(player: Player, character: Model)
 					d:Destroy()
 				end
 			end
+			CharacterBuilder.finishHead(character)
 		end
 	end)
 end

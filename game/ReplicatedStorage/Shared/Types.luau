@@ -67,6 +67,9 @@ export type Settings = {
 	cameraShake: number,
 	sensitivity: number,
 	reduceFlashes: boolean,
+	touchControls: string,
+	carDetail: string,
+	carDistance: number,
 }
 
 export type Stats = {

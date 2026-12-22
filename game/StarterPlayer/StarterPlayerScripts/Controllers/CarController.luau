@@ -3,10 +3,12 @@
 -- lends car models to TrafficController for the ones on their routes.
 --
 -- A shell from the server is six invisible blocks with the attributes Kind and Paint; here each gets a voxel car
--- (CarVisual) that follows it: detailed close by and whenever someone holds or drives it, lighter further away.
+-- (CarVisual) that follows it: always the full one while someone holds or drives it, otherwise by distance.
+-- How detailed "close" is and how far it reaches is the player's choice (Ajustes: carDetail, carDistance).
 -- Detailed models are costly to build, so a few are made in the background and passed around.
 -- DriveController reports the own car (setOwn), so its wheels and lean match the driving exactly.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -21,12 +23,20 @@ local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
+
 local LOOK, FEEL = DriveConfig.Look, DriveConfig.Feel
--- How many of each level may exist, and how many wait ready (the last detailed one is for cars someone holds or
--- drives, never for the traffic).
-local MOST = { detail = (if VfxKit.mobile then LOOK.detailCarsMobile else LOOK.detailCars) + 1, mid = if VfxKit.mobile then 10 else 24, far = 40 }
-local READY = { detail = if VfxKit.mobile then 1 else 2, mid = 3, far = 4 }
-local LIGHTER = { detail = "mid", mid = "far" } :: { [string]: string }
+local DEVICE = if VfxKit.mobile then "phone" else "other"
+local LIGHTER = { detail = "near", near = "mid", mid = "far" } :: { [string]: string }
+local RANK = { far = 1, mid = 2, near = 3, detail = 4 } :: { [string]: number }
+local LEVELS = { "far", "mid", "near", "detail" }
+-- set by CarController.configure
+local close = "near" -- the level of a car nearby
+local reach = LOOK.distance.default -- studs
+-- how many of each level may exist, and how many wait ready
+local most = { detail = 0, near = 0, mid = LOOK.most[DEVICE].mid, far = 40 } :: { [string]: number }
+local ready = { detail = 0, near = 0, mid = LOOK.ready.mid, far = LOOK.ready.far } :: { [string]: number }
+local HELD_RANGE = 120 -- studs: a car somebody holds or drives has everything up to here
 local PIVOT = VehicleKit.Specs.car.pivotY
 
 local CarController = {}
@@ -46,8 +56,8 @@ type Entry = {
 }
 
 local folder: Folder
-local free: { [string]: { CarVisual.Visual } } = { detail = {}, mid = {}, far = {} }
-local made = { detail = 0, mid = 0, far = 0 } :: { [string]: number }
+local free: { [string]: { CarVisual.Visual } } = { detail = {}, near = {}, mid = {}, far = {} }
+local made = { detail = 0, near = 0, mid = 0, far = 0 } :: { [string]: number }
 local entries: { [Model]: Entry } = {}
 local own: { model: Model, state: Own }? = nil
 local night = false
@@ -56,12 +66,23 @@ local places: { CFrame } = {}
 
 -- Models ------------------------------------------------------------------------------------------
 
--- A car of the wished level, or a lighter one while no detailed model is free.
-function CarController.borrow(kind: string, paint: number, level: CarVisual.Level, traffic: boolean?): CarVisual.Visual
-	local l: string = if traffic and level == "detail" and #free.detail < 2 then "mid" else level
-	while #free[l] == 0 and LIGHTER[l] do
+-- Models of this level the traffic may not take: they are for cars somebody holds or drives.
+local function reserved(level: string, traffic: boolean?): number
+	return if traffic and level == "detail" then LOOK.held - 1 else 0
+end
+
+-- The most detailed level up to `level` with a model free.
+local function available(level: string, traffic: boolean?): string?
+	local l: string? = level
+	while l and #free[l] <= reserved(l, traffic) do
 		l = LIGHTER[l]
 	end
+	return l
+end
+
+-- A car of the wished level, or a lighter one while no such model is free.
+function CarController.borrow(kind: string, paint: number, level: string, traffic: boolean?): CarVisual.Visual
+	local l = available(level, traffic) or "far"
 	local v = table.remove(free[l])
 	if v == nil then
 		made[l] += 1
@@ -76,14 +97,19 @@ end
 function CarController.giveBack(v: CarVisual.Visual)
 	CarVisual.setLights(v, false, false, false)
 	v.model.Parent = nil
+	if made[v.level] > most[v.level] then
+		made[v.level] -= 1 -- the setting went down
+		v.model:Destroy()
+		return
+	end
 	table.insert(free[v.level], v)
 end
 
 -- Keeps a few models ready, built a few blocks at a time so it never costs a visible frame.
 local function stock()
 	while true do
-		for _, level in { "far", "mid", "detail" } do
-			while made[level] < (MOST :: any)[level] and #free[level] < (READY :: any)[level] do
+		for _, level in LEVELS do
+			while made[level] < most[level] and #free[level] < ready[level] do
 				made[level] += 1
 				local v = CarVisual.new("car", 1, level :: CarVisual.Level, function()
 					task.wait()
@@ -91,22 +117,59 @@ local function stock()
 				table.insert(free[level], v)
 			end
 		end
-		task.wait(0.5)
+		task.wait(0.25)
+	end
+end
+
+-- The player's choice: detail "Auto" | "Low" | "Medium" | "High", distance in studs.
+function CarController.configure(detail: string, distance: number)
+	local name = if LOOK.levels[detail] then detail else LOOK.auto[DEVICE]
+	close = LOOK.levels[name]
+	reach = math.clamp(distance, LOOK.distance.min, LOOK.distance.max)
+	most.detail = LOOK.held + (if close == "detail" then LOOK.detail[DEVICE] else 0)
+	ready.detail = if close == "detail" then LOOK.held + 1 else 1
+	most.near = if close == "mid" then 0 else LOOK.most[DEVICE].near
+	ready.near = if close == "mid" then 0 else LOOK.ready.near
+	for _, level in LEVELS do -- what is no longer needed goes at once
+		while made[level] > most[level] and #free[level] > 0 do
+			local v = table.remove(free[level]) :: CarVisual.Visual
+			made[level] -= 1
+			v.model:Destroy()
+		end
 	end
 end
 
 -- The level a car should have at this distance; `was` keeps it from flickering at a border.
-function CarController.levelAt(distance: number, was: string?): CarVisual.Level
-	local slack = if was == "detail" then 10 else 0
-	if distance < LOOK.detail + slack and not VfxKit.mobile then
-		return "detail"
+function CarController.levelAt(distance: number, was: string?): string
+	local rank = if was then RANK[was] else 0
+	if distance < reach + (if rank >= RANK[close] then 10 else 0) then
+		return close
 	end
-	return if distance < LOOK.mid + (if was == "mid" then 15 else 0) then "mid" else "far"
+	return if distance < LOOK.mid + (if rank >= RANK.mid then 15 else 0) then "mid" else "far"
 end
 
--- Should `v` be swapped for one of `level`? Only when one is free. Traffic leaves the last detailed car alone.
-function CarController.better(v: CarVisual.Visual, level: string, traffic: boolean?): boolean
-	return v.level ~= level and #free[level] > (if traffic and level == "detail" then 1 else 0)
+-- The level to swap `v` for when it should be `level`, or nil to leave it. A better one is taken as soon as one is
+-- free, even if it is not the best yet; a lighter one only when it is the right one.
+function CarController.swap(v: CarVisual.Visual, level: string, traffic: boolean?): string?
+	if v.level == level then
+		return nil
+	end
+	local l = available(level, traffic)
+	if l == nil then
+		return nil
+	elseif RANK[level] > RANK[v.level] then
+		return if RANK[l] > RANK[v.level] then l else nil
+	end
+	return if l == level then l else nil
+end
+
+-- Distance to the player: to the body or to the camera, whichever is closer.
+function CarController.distanceTo(pos: Vector3): number
+	local camera = Workspace.CurrentCamera
+	local character = Players.LocalPlayer and Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local d = if camera then (camera.CFrame.Position - pos).Magnitude else math.huge
+	return if root then math.min(d, (root.Position - pos).Magnitude) else d
 end
 
 -- The own car ---------------------------------------------------------------------------------------
@@ -248,7 +311,7 @@ local function drop(e: Entry)
 	entries[e.model] = nil
 end
 
-function CarController.step(dt: number, focus: Vector3)
+function CarController.step(dt: number)
 	table.clear(parts)
 	table.clear(places)
 	local now = Workspace:GetServerTimeNow()
@@ -269,12 +332,13 @@ function CarController.step(dt: number, focus: Vector3)
 			entries[m] = e
 		end
 		e.seen = true
-		local distance = (chassis.Position - focus).Magnitude
-		local close = distance < 120 and (m:GetAttribute("Driven") or m:GetAttribute("Carried"))
-		local level = if close then "detail" else CarController.levelAt(distance, if e.v then e.v.level else nil)
-		if e.v == nil or CarController.better(e.v, level) then
+		local distance = CarController.distanceTo(chassis.Position)
+		local held = distance < HELD_RANGE and (m:GetAttribute("Driven") or m:GetAttribute("Carried"))
+		local level = if held then "detail" else CarController.levelAt(distance, if e.v then e.v.level else nil)
+		local better = if e.v then CarController.swap(e.v, level, not held) else level
+		if better then
 			local old = e.v
-			e.v = CarController.borrow(kind, e.paint, level :: CarVisual.Level)
+			e.v = CarController.borrow(kind, e.paint, better, not held)
 			if old then
 				CarController.giveBack(old)
 			end
@@ -292,7 +356,7 @@ function CarController.step(dt: number, focus: Vector3)
 			sliding, braking = readPose(e, dt)
 		end
 		doors(e, now)
-		if v.level == "detail" then
+		if v.level == "detail" or v.level == "near" then
 			CarVisual.setLights(v, night and not broken, braking, mine)
 		end
 		CarVisual.frames(v, chassis.CFrame, e.pose, parts, places)
@@ -331,9 +395,12 @@ function CarController.start()
 	read()
 	-- after DriveController's camera, before the shake and the poses
 	RunService:BindToRenderStep("Cars", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
-		local camera = Workspace.CurrentCamera
-		if camera then
-			CarController.step(math.min(dt, 0.1), camera.CFrame.Position)
+		CarController.step(math.min(dt, 0.1))
+	end)
+	CarController.configure(SettingsController.get("carDetail"), SettingsController.get("carDistance"))
+	SettingsController.changed:Connect(function(key: string)
+		if key == "carDetail" or key == "carDistance" then
+			CarController.configure(SettingsController.get("carDetail"), SettingsController.get("carDistance"))
 		end
 	end)
 	Net.get("CombatFx").OnClientEvent:Connect(function(kind: string, p: any)

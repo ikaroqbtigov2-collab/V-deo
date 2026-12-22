@@ -345,6 +345,7 @@ local function stop()
 		dragging = false
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	end
+	d.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 	if d.humanoid.Parent and d.humanoid.Health > 0 then
 		d.humanoid.PlatformStand = false
 		d.humanoid.AutoRotate = true
@@ -376,7 +377,7 @@ local function begin(character: Model)
 	local model = myCar(character)
 	local chassis = model and model.PrimaryPart
 	local camera = Workspace.CurrentCamera
-	if chassis == nil or chassis:FindFirstChild("SeatWeld") == nil then
+	if chassis == nil or chassis:FindFirstChild("DriveWeld") == nil then
 		return -- the weld has not arrived yet
 	end
 	if humanoid == nil or root == nil or model == nil or camera == nil or humanoid.Health <= 0 then
@@ -398,6 +399,7 @@ local function begin(character: Model)
 	MovementController.setLocked(false)
 	humanoid.AutoRotate = false
 	humanoid.PlatformStand = true
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) -- Space is the handbrake
 	camera.CameraType = Enum.CameraType.Scriptable
 	ChannelController.aimOverride = DriveController.aim
 	TouchController.setDriveMode(true)
@@ -418,6 +420,9 @@ local function step(dt: number)
 		return
 	end
 	dt = math.min(dt, 0.1)
+	if not d.humanoid.PlatformStand then
+		d.humanoid.PlatformStand = true -- a hit or the engine stood the driver up
+	end
 	clearGhosts(false)
 	local s = d.s
 	local ready = os.clock() - d.since > ENTER.control
@@ -475,7 +480,16 @@ local function onFx(kind: string, p: any)
 	if d == nil or type(p) ~= "table" then
 		return
 	end
-	if kind == "CarBump" and type(p.keep) == "number" then
+	if kind == "CarBack" and typeof(p.at) == "CFrame" then
+		-- the server lost track of this car and put it back
+		local at = p.at.LookVector
+		d.heading = math.atan2(-at.X, -at.Z)
+		d.root.CFrame = p.at * DrivePose.SEAT
+		d.root.AssemblyLinearVelocity = Vector3.zero
+		d.s = DriveRules.new()
+		d.from = p.at.Position
+		d.expect, d.moved = 0, 0
+	elseif kind == "CarBump" and type(p.keep) == "number" then
 		crash(d, math.clamp(p.keep, 0, 1), math.clamp((tonumber(p.power) or 0) / 90, 0.15, 0.9))
 		if typeof(p.pos) == "Vector3" then
 			CombatVfx.burst(p.pos, Color3.fromRGB(206, 196, 178), (tonumber(p.power) or 0) > 45)

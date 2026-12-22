@@ -1,6 +1,7 @@
 // Turns the voxel car of ui/mockups/carro/carro.js into game/ReplicatedStorage/Shared/City/CarModel.luau.
 //   detail  the car up close: same blocks as the page, joined where two of the same colour touch, without the
 //           engine, the boot and the pieces too small to see from the street
+//   near    the same car without its inside and its small pieces: what the traffic looks like next to the player
 //   mid     the page's light model
 // Usage: THREE_JS=<three r128 three.min.js> node tools/car_export.js [--min <area>]
 // Game space: faces -Z, X right, origin at the chassis centre (PIVOT over the road).
@@ -8,7 +9,8 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const DIR = path.resolve(__dirname, '../ui/mockups/carro'), OUT = path.resolve(__dirname, '../game/ReplicatedStorage/Shared/City/CarModel.luau');
 const PIVOT = 2.35;
-const MIN = +(process.argv[process.argv.indexOf('--min') + 1] || 0) || .05;     // a block whose biggest face is under this is dropped
+const NEAR = .42;
+const MIN = +(process.argv[process.argv.indexOf('--min') + 1] || 0) || .12;     // a block whose biggest face is under this is dropped
 
 (async () => {
   const b = await chromium.launch({ args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -33,7 +35,9 @@ const MIN = +(process.argv[process.argv.indexOf('--min') + 1] || 0) || .05;     
       let g = 'body', frame = null, t = false;
       for (let a = o.parent; a && a !== top; a = a.parent) { if (taxi.has(a)) t = true; if (names.has(a)) { g = names.get(a); frame = a; break; } }
       const rel = frame ? new THREE.Matrix4().copy(frame.matrixWorld).invert().multiply(o.matrixWorld) : o.matrixWorld;
-      const push = (m, c, extra) => { new THREE.Matrix4().multiplyMatrices(rel, m).decompose(P, Q, S); out.push(Object.assign({ lod, g, t, p:P.toArray(), q:Q.toArray(), s:S.toArray().map(Math.abs), c }, extra)); };
+      const push = (m, c, extra) => { new THREE.Matrix4().multiplyMatrices(rel, m).decompose(P, Q, S); out.push(Object.assign({ lod, g, t, p:P.toArray(), q:Q.toArray(), s:S.toArray().map(Math.abs), c }, extra));
+        if (lod !== 'detail') return;                                           // near: doors shut, one body
+        new THREE.Matrix4().multiplyMatrices(o.matrixWorld, m).decompose(P, Q, S); out.push(Object.assign({ lod:'near', g:g.startsWith('wheel') || g === 'steer' ? g : 'body', t, p:P.toArray(), q:Q.toArray(), s:S.toArray().map(Math.abs), c }, extra)); };
       if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, M); const f = paint.has(o) ? paint.get(o).get(i) : undefined; o.getColorAt(i, C);
         push(M, f !== undefined ? 'p' + Math.round(f*100) : hex(C), { sec:o.userData.sec });
@@ -65,10 +69,10 @@ const MIN = +(process.argv[process.argv.indexOf('--min') + 1] || 0) || .05;     
     }
     return list;
   }
-  const groups = { detail:{}, mid:{} };
+  const groups = { detail:{}, near:{}, mid:{} };
   const LAMP = { fff1d2:'h', ffe9b8:'h', c27a26:'a', '9c1f22':'t' };
   for (const r of raw.out) {
-    if (r.lod === 'detail' && (r.g.startsWith('wheel') || r.g === 'steer' || r.sec === 'Motor e porta-malas')) continue;
+    if (r.lod !== 'mid' && (r.g.startsWith('wheel') || r.g === 'steer' || r.sec === 'Motor e porta-malas')) continue;
     const o = conv(r);
     if (r.round) { o.s = [r.s[1], r.s[0], r.s[2]]; o.q = [0, 0, 0, 1]; }           // a cylinder Part lies along X
     if (r.lamp) { const v = parseInt(r.c, 16), near = Object.keys(LAMP).find(k => [16, 8, 0].every(n => Math.abs((v >> n & 255) - (parseInt(k, 16) >> n & 255)) < 4)); o.c = LAMP[near] || r.c; }
@@ -90,7 +94,13 @@ const MIN = +(process.argv[process.argv.indexOf('--min') + 1] || 0) || .05;     
     return o;
   };
   // window glass: a pane between two rows (y0 below, y1 above) as one slanted block, and a wedge where the pillar slants
-  const glass = (g, o) => { (groups.detail[g] ||= []).push({ c:'g', q:[0, 0, 0, 1], ...o }); };
+  const hinges = Object.fromEntries(raw.doors.map(([n, [x, y, z]]) => [n, [z, y - PIVOT, -x]]));
+  const glass = (g, o) => {
+    (groups.detail[g] ||= []).push({ c:'g', q:[0, 0, 0, 1], ...o });
+    groups.near.body.push({ c:'g', q:[0, 0, 0, 1], ...o, p:o.p.map((v, i) => v + (hinges[g] ? hinges[g][i] : 0)) });
+  };
+  // near has no inside: something dark behind the windows
+  groups.near.body.push({ p:[0, 1.45, .95], s:[5.5, 1, 6.7], q:[0, 0, 0, 1], c:'14181a', fill:true }, { p:[0, 2.35, 1], s:[5.1, .8, 5.1], q:[0, 0, 0, 1], c:'14181a', fill:true });
   {
     const BELT = 3.3, ROOF = 5.35, tumble = y => 3.27 - (y - BELT)*.22, y0 = BELT + .06, y1 = ROOF - .02, ym = (y0 + y1)/2 - PIVOT, h = y1 - y0;
     const slope = .71, len = h*Math.hypot(1, slope), a = Math.atan(slope), width = 2*(tumble((y0 + y1)/2) - .28);
@@ -110,12 +120,12 @@ const MIN = +(process.argv[process.argv.indexOf('--min') + 1] || 0) || .05;     
   const report = {};
   const text = lod => Object.entries(groups[lod]).map(([g, list]) => {
     const box = join(list.filter(o => flat(o) && !o.round && o.c !== 'g')), rest = list.filter(o => !(flat(o) && !o.round && o.c !== 'g'));
-    const keep = [...box, ...rest].filter(o => lod === 'mid' || g === 'wheel' || g === 'steer' || o.c.length === 1 || face(o) >= (o.sec === 'Por baixo' ? .9 : o.sec === 'Interior' ? MIN*3 : MIN));
+    const keep = [...box, ...rest].filter(o => lod === 'mid' || o.fill || g === 'wheel' || g === 'steer' || (o.c.length === 1 && (lod !== 'near' || o.c === 'g')) || face(o) >= (o.sec === 'Por baixo' ? .9 : lod === 'near' ? (o.sec === 'Interior' ? 99 : /^[hta]$/.test(o.c) ? .05 : Math.abs(o.p[2]) > 7.4 && Math.abs(o.p[0]) > 1.3 ? .19 : NEAR) : o.sec === 'Interior' ? MIN*3 : MIN));
     keep.sort((m, n) => face(n) - face(m));
     report[lod + '.' + g] = [list.length, box.length + rest.length, keep.length];
     return `\t\t${g} = [[\n${keep.map(row).join('\n')}\n]],`;
   }).join('\n');
-  groups.detail.wheel = wheel(); groups.detail.steer = steer();
+  groups.near.wheel = wheel().filter((o, i) => o.round || i === 17 || i === 19); delete groups.near.steer; groups.detail.wheel = wheel(); groups.detail.steer = steer();
   const v = a => `Vector3.new(${a.map(num).join(', ')})`, g = ([x, y, z]) => [z, y - PIVOT, -x];
   const code = `--!strict
 -- slop-ignore-file: numbers only
@@ -130,6 +140,9 @@ return {
 	steer = { at = ${v(g(raw.steer[0]))}, tilt = ${num(raw.steer[1])} },
 	detail = {
 ${text('detail')}
+	} :: { [string]: string },
+	near = {
+${text('near')}
 	} :: { [string]: string },
 	mid = {
 ${text('mid')}

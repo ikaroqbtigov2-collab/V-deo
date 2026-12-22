@@ -314,6 +314,7 @@ function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?,
 			d:Destroy()
 		end
 	end
+	CharacterBuilder.setHead(model, false)
 	local p, s, a = palette.primary, palette.secondary, palette.accent
 	local function get(n: string): BasePart?
 		return model:FindFirstChild(n) :: BasePart?
@@ -450,9 +451,74 @@ function CharacterBuilder.wear(model: Model, template: Model)
 	end
 end
 
+-- The standard R6 head: a 2x1x1 part drawn by the round head mesh, with the neck and the accessory points where
+-- avatars expect them. `round` = false gives back the 1.25 block the drawn costumes are made for.
+local HEAD_POINTS = { HatAttachment = Vector3.new(0, 0.6, 0), HairAttachment = Vector3.new(0, 0.6, 0), FaceFrontAttachment = Vector3.new(0, 0, -0.6) }
+local BLOCK_POINTS = { HatAttachment = Vector3.new(0, 0.625, 0), HairAttachment = Vector3.new(0, 0.625, 0), FaceFrontAttachment = Vector3.new(0, 0, -0.625) }
+local BLOCK_NECK = 0.62
+
+function CharacterBuilder.setHead(model: Model, round: boolean)
+	local head = model:FindFirstChild("Head") :: BasePart?
+	local torso = model:FindFirstChild("Torso") :: BasePart?
+	if head == nil or torso == nil then
+		return
+	end
+	for _, d in head:GetChildren() do
+		if d:IsA("DataModelMesh") then
+			d:Destroy()
+		end
+	end
+	head.Size = if round then Vector3.new(2, 1, 1) else Vector3.new(1.25, 1.25, 1.25)
+	if round then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Head
+		mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
+		mesh.Parent = head
+	end
+	for name, at in if round then HEAD_POINTS else BLOCK_POINTS do
+		local point = head:FindFirstChild(name)
+		if point and point:IsA("Attachment") then
+			point.Position = at
+		end
+	end
+	local neck = torso:FindFirstChild("Neck")
+	if neck and neck:IsA("Motor6D") then
+		neck.C1 = CFrame.new(0, if round then -0.5 else -BLOCK_NECK, 0) * neck.C1.Rotation
+		head.CFrame = torso.CFrame * neck.C0 * neck.C1:Inverse() -- also right when anchored
+	end
+end
+
+-- After the avatar's look arrived: one mesh on the head, and a face if neither the head nor the avatar has one.
+function CharacterBuilder.finishHead(model: Model)
+	local head = model:FindFirstChild("Head") :: BasePart?
+	if head == nil then
+		return
+	end
+	local mesh: SpecialMesh? = nil
+	for _, d in head:GetChildren() do
+		if d:IsA("SpecialMesh") then
+			if mesh then
+				mesh:Destroy() -- the newer one is the avatar's
+			end
+			mesh = d
+		end
+	end
+	if mesh == nil then
+		CharacterBuilder.setHead(model, true)
+	end
+	local painted = mesh ~= nil and mesh.TextureId ~= ""
+	if not painted and head:FindFirstChildWhichIsA("Decal") == nil then
+		local face = Instance.new("Decal")
+		face.Name = "face"
+		face.Texture = "rbxasset://textures/face.png"
+		face.Face = Enum.NormalId.Front
+		face.Parent = head
+	end
+end
+
 -- A plain person (no costume): shirt, trousers and two eyes. The lobby puts the player's own avatar
 -- on top of this (CharacterService); the eyes go when the avatar's face arrives.
-CharacterBuilder.STARTER_VERSION = 3
+CharacterBuilder.STARTER_VERSION = 4
 function CharacterBuilder.plain(model: Model)
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d:GetAttribute("Costume") then
@@ -469,9 +535,10 @@ function CharacterBuilder.plain(model: Model)
 	end
 	local head = model:FindFirstChild("Head") :: BasePart?
 	if head then
+		CharacterBuilder.setHead(model, true)
 		head.Color = CharacterBuilder.SKIN
-		weldPiece(model, head, "EyeL", Vector3.new(0.18, 0.22, 0.04), CFrame.new(-0.24, 0.08, -0.64), CharacterBuilder.DARK)
-		weldPiece(model, head, "EyeR", Vector3.new(0.18, 0.22, 0.04), CFrame.new(0.24, 0.08, -0.64), CharacterBuilder.DARK)
+		weldPiece(model, head, "EyeL", Vector3.new(0.13, 0.22, 0.05), CFrame.new(-0.2, 0.08, -0.58), CharacterBuilder.DARK)
+		weldPiece(model, head, "EyeR", Vector3.new(0.13, 0.22, 0.05), CFrame.new(0.2, 0.08, -0.58), CharacterBuilder.DARK)
 	end
 end
 

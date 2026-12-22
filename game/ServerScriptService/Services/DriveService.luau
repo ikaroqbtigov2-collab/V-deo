@@ -36,10 +36,13 @@ export type Drive = {
 	weld: Weld,
 	since: number,
 	last: Vector3, -- where the car was at the last check
+	good: CFrame, -- the car at the last movement that was possible
+	allowance: number, -- studs (DriveRules.allow)
+	trail: { { t: number, at: Vector3 } }, -- the last moments, to measure the speed
 	speed: number, -- measured here, not what the driver's machine says
 	dir: Vector3, -- the way it moves
-	strikes: number,
-	flippedAt: number?,
+	backs: number, -- how often it was put back
+	backAt: number,
 	wallAt: number, -- the last wall that cost bodywork
 	met: { [any]: number }, -- when each person or car was last hit
 }
@@ -81,6 +84,17 @@ end
 
 -- Getting in ------------------------------------------------------------------------------------
 
+-- Not called SeatWeld: that name belongs to the engine's seats, whose weld goes when the character jumps.
+local function fasten(c: Combatant, chassis: BasePart): Weld
+	local weld = Instance.new("Weld")
+	weld.Name = "DriveWeld"
+	weld.Part0 = c.root
+	weld.Part1 = chassis
+	weld.C0 = DrivePose.SEAT:Inverse()
+	weld.Parent = chassis
+	return weld
+end
+
 function DriveService.enter(c: Combatant): boolean
 	local t = now()
 	if drives[c] or t < (readyAt[c] or 0) or c.character:GetAttribute("Flying") then
@@ -102,19 +116,15 @@ function DriveService.enter(c: Combatant): boolean
 	chassis.CFrame = CFrame.lookAt(chassis.Position, chassis.Position + (if flat.Magnitude > 0.01 then flat else Vector3.zAxis))
 	shell(model, true)
 	c.root.CFrame = chassis.CFrame * DrivePose.SEAT
-	local weld = Instance.new("Weld")
-	weld.Name = "SeatWeld"
-	weld.Part0 = c.root
-	weld.Part1 = chassis
-	weld.C0 = DrivePose.SEAT:Inverse()
-	weld.Parent = chassis
+	local weld = fasten(c, chassis)
 	pcall(function()
 		chassis:SetNetworkOwner(c.player)
 	end)
 
 	local d: Drive = {
-		c = c, model = model, chassis = chassis, weld = weld, since = t, last = chassis.Position, speed = 0,
-		dir = chassis.CFrame.LookVector, strikes = 0, flippedAt = nil, wallAt = 0, met = {},
+		c = c, model = model, chassis = chassis, weld = weld, since = t, last = chassis.Position, good = chassis.CFrame,
+		allowance = DriveRules.fullAllowance(), trail = { { t = t, at = chassis.Position } }, speed = 0,
+		dir = chassis.CFrame.LookVector, backs = 0, backAt = 0, wallAt = 0, met = {},
 	}
 	drives[c], byModel[model] = d, d
 	c.driving = model
@@ -167,7 +177,7 @@ end
 -- why: "left" | "eject" (up through the roof) | "thrown" | "broken" | "down" | "reset"
 function DriveService.leave(c: Combatant, why: string): boolean
 	local d = drives[c]
-	if d == nil then
+	if d == nil or (why == "left" and now() < d.since + ENTER.settle) then
 		return false
 	end
 	drives[c], byModel[d.model] = nil, nil
@@ -241,12 +251,10 @@ function DriveService.absorb(c: Combatant, amount: number): number
 	return rest
 end
 
+-- What the driving itself costs. It leaves the car smoking, never in pieces.
 local function wear(d: Drive, amount: number)
-	local left = life(d.model) * CAR.health - amount
-	d.model:SetAttribute("Life", math.max(left / CAR.health, 0))
-	if left <= 0.5 then
-		breakCar(d)
-	end
+	local left = life(d.model)
+	d.model:SetAttribute("Life", math.max(left - amount / CAR.health, math.min(left, CAR.wornTo)))
 end
 
 -- A strong hit pushes the car instead of throwing the driver.
@@ -362,6 +370,36 @@ local function buildings(d: Drive, from: Vector3, t: number)
 	end
 end
 
+-- The car was somewhere it cannot be: back to the last good place. The driver's machine is told, because it moves
+-- the car; until it answers its positions are ignored.
+local function putBack(d: Drive, t: number)
+	if t < d.backAt + CHECK.answer then
+		return
+	end
+	d.backs += 1
+	if d.backs > CHECK.backs then
+		DriveService.leave(d.c, "thrown")
+		return
+	end
+	d.backAt = t
+	d.c.root.CFrame = d.good * DrivePose.SEAT
+	d.c.root.AssemblyLinearVelocity = Vector3.zero
+	if d.c.player then
+		fx:FireClient(d.c.player, "CarBack", { at = d.good })
+	end
+end
+
+-- Speed over the last moments: a single check can see no movement at all, or two at once.
+local function measure(d: Drive, t: number, pos: Vector3)
+	table.insert(d.trail, { t = t, at = pos })
+	while #d.trail > 2 and t - d.trail[2].t >= CHECK.window do
+		table.remove(d.trail, 1)
+	end
+	local first = d.trail[1]
+	local flat = (pos - first.at) * Vector3.new(1, 0, 1)
+	d.speed = math.min(flat.Magnitude / math.max(t - first.t, 1e-2), DriveConfig.Feel.maxSpeed)
+end
+
 -- One look at every driven car.
 function DriveService.check(dt: number)
 	local t = now()
@@ -372,37 +410,34 @@ function DriveService.check(dt: number)
 		elseif hooks.phase and hooks.phase() ~= "Match" then
 			DriveService.leave(c, "reset")
 			continue
-		elseif d.model.Parent == nil or d.weld.Parent == nil then
+		elseif d.model.Parent == nil or d.chassis.Parent == nil then
 			DriveService.leave(c, "thrown")
 			continue
+		elseif d.weld.Parent == nil or d.weld.Part0 ~= c.root or d.weld.Part1 ~= d.chassis then
+			d.weld:Destroy() -- whatever undid it, the driver stays in the car
+			d.weld = fasten(c, d.chassis)
 		end
 		local pos = d.chassis.Position
 		local from = d.last
 		local moved = pos - from
-		d.last = pos
-		-- possible? getting in moved the root, so the first moment does not count
-		if t > d.since + 0.5 and not DriveRules.plausible(moved.Magnitude, dt) then
-			d.strikes += if moved.Magnitude > CHECK.jump + DriveConfig.Feel.maxSpeed * dt then CHECK.strikes else 1
-			if d.strikes >= CHECK.strikes then
-				DriveService.leave(c, "thrown")
-			end
-			continue
-		end
-		d.strikes = math.max(d.strikes - 0.25, 0)
-		local flat = Vector3.new(moved.X, 0, moved.Z)
-		local measured = flat.Magnitude / math.max(dt, 1e-3)
-		d.speed += (math.min(measured, DriveConfig.Feel.maxSpeed) - d.speed) * 0.6
-		if flat.Magnitude > 0.05 then
-			d.dir = flat.Unit
-		end
-		if d.chassis.CFrame.UpVector.Y < 0.25 then
-			d.flippedAt = d.flippedAt or t
-			if t - (d.flippedAt :: number) > ENTER.flipped then
-				DriveService.leave(c, "thrown")
+		if t > d.since + 0.5 then -- getting in moved the root, so the first moment does not count
+			local ok, left = DriveRules.allow(d.allowance, moved.Magnitude, dt)
+			d.allowance = left
+			if not ok then
+				putBack(d, t)
 				continue
 			end
-		else
-			d.flippedAt = nil
+			if d.backs > 0 and t > d.backAt + CHECK.forget then
+				d.backs -= 1
+				d.backAt = t
+			end
+		end
+		d.last = pos
+		d.good = d.chassis.CFrame
+		measure(d, t, pos)
+		local flat = Vector3.new(moved.X, 0, moved.Z)
+		if flat.Magnitude > 0.05 then
+			d.dir = flat.Unit
 		end
 		if pos.Y < -30 then
 			DriveService.leave(c, "thrown")

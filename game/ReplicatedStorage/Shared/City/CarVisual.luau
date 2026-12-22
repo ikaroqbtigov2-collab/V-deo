@@ -2,8 +2,8 @@
 -- What a car looks like: blocks from CarModel, drawn by each client on its own (no collisions) around a
 -- chassis position. The server only has the collision shell (VehicleKit.build).
 --
--- Three levels: "far" (14 blocks), "mid" (the light model) and "detail" (doors that open, seats, wheels and
--- steering wheel that turn). The blocks of a group are welded to its first one, the only anchored one:
+-- Four levels: "far" (14 blocks), "mid" (the light model), "near" (the detailed body and turning wheels, without
+-- its inside) and "detail" (doors that open, seats, steering wheel). The blocks of a group are welded to its first one, the only anchored one:
 -- CarVisual.frames adds just that block to two lists for one BulkMoveTo per frame.
 -- Models are reused (CarController): CarVisual.dress turns one into any car or taxi.
 
@@ -11,7 +11,7 @@ local CarModel = require(script.Parent.CarModel)
 
 local CarVisual = {}
 
-export type Level = "far" | "mid" | "detail"
+export type Level = "far" | "mid" | "near" | "detail"
 export type Pose = {
 	body: CFrame?, -- lean of the bodywork over its wheels
 	steer: number?, -- front wheels, radians, + = right
@@ -20,7 +20,7 @@ export type Pose = {
 	drop: { number }?, -- suspension travel of each wheel (front right, front left, rear right, rear left)
 	doors: { [string]: number }?, -- how far each door is open, radians
 }
-type Group = { name: string, wheel: number?, root: BasePart, offset: CFrame }
+type Group = { name: string, wheel: number?, root: BasePart, offset: CFrame, last: CFrame? }
 export type Visual = {
 	model: Model,
 	level: Level,
@@ -139,7 +139,7 @@ local function addGroup(v: Visual, name: string, list: { Block }, pace: (() -> (
 		p.CanTouch = false
 		p.CanQuery = false
 		p.Massless = true
-		p.CastShadow = b.size.Magnitude > (if v.level == "detail" then 3.4 else 6)
+		p.CastShadow = b.size.Magnitude > (if v.level == "detail" or v.level == "near" then 3.4 else 6)
 		local lamp = (LAMP :: any)[b.color]
 		local percent = b.color:match("^p(%d+)$")
 		if lamp then
@@ -212,14 +212,14 @@ function CarVisual.new(kind: string, colorIndex: number, level: Level, pace: (()
 		model = model, level = level, count = 0, groups = {}, painted = {}, taxiOnly = {},
 		lamps = { head = {}, tail = {} }, lampSide = {}, lights = {}, kind = "", paint = 0, burnt = false, lit = "",
 	}
-	if level == "detail" then
-		for name, source in CarModel.detail do
+	if level == "detail" or level == "near" then
+		for name, source in (if level == "detail" then CarModel.detail else CarModel.near) :: { [string]: string } do
 			if name == "wheel" then
 				for i = 1, 4 do
-					addGroup(v, `wheel{i}`, blocks("wheel", source), pace)
+					addGroup(v, `wheel{i}`, blocks(level .. "wheel", source), pace)
 				end
 			else
-				addGroup(v, name, blocks("detail" .. name, source), pace)
+				addGroup(v, name, blocks(level .. name, source), pace)
 			end
 		end
 	elseif level == "mid" then
@@ -287,7 +287,7 @@ local function groupFrame(name: string, pose: Pose?): CFrame
 	return ORIGIN
 end
 
--- Adds the model's groups and their places to the two lists.
+-- Adds the model's groups and their places to the two lists; what has not moved since the last call is left out.
 function CarVisual.frames(v: Visual, root: CFrame, pose: Pose?, parts: { BasePart }, places: { CFrame })
 	local body = if pose and pose.body then root * pose.body else root
 	for _, g in v.groups do
@@ -301,8 +301,11 @@ function CarVisual.frames(v: Visual, root: CFrame, pose: Pose?, parts: { BasePar
 		else
 			base = body * groupFrame(g.name, pose)
 		end
-		table.insert(parts, g.root)
-		table.insert(places, base * g.offset)
+		if g.last ~= base then
+			g.last = base
+			table.insert(parts, g.root)
+			table.insert(places, base * g.offset)
+		end
 	end
 end
 

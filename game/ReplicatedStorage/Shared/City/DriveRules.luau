@@ -167,10 +167,21 @@ function DriveRules.share(amount: number, carHealth: number): (number, number)
 	return car, amount - car
 end
 
--- Is this movement possible? `moved` studs in `dt` seconds.
-function DriveRules.plausible(moved: number, dt: number): boolean
+-- The most a car may be ahead of the server's clock.
+function DriveRules.fullAllowance(): number
 	local C = DriveConfig.Check
-	return moved <= DriveConfig.Feel.maxSpeed * C.tolerance * dt + 4
+	return DriveConfig.Feel.maxSpeed * C.tolerance * C.saved
+end
+
+-- Is this movement possible? `moved` studs since the last check, `dt` seconds later, with `allowance` studs saved.
+-- Returns the new allowance; an impossible move costs nothing, because it is not accepted.
+function DriveRules.allow(allowance: number, moved: number, dt: number): (boolean, number)
+	local C = DriveConfig.Check
+	local left = math.min(allowance + DriveConfig.Feel.maxSpeed * C.tolerance * dt, DriveRules.fullAllowance())
+	if moved ~= moved or moved > left + C.spare then
+		return false, left
+	end
+	return true, left - moved -- may owe up to `spare`
 end
 
 return DriveRules

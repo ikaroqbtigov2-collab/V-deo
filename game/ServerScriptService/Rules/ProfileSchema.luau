@@ -15,6 +15,8 @@ ProfileSchema.SETTINGS = {
 	sensitivity = { kind = "number", min = 0.2, max = 3 },
 	reduceFlashes = { kind = "boolean" },
 	touchControls = { kind = "enum", values = { "Auto", "On", "Off" } },
+	carDetail = { kind = "enum", values = { "Auto", "Low", "Medium", "High" } }, -- DriveConfig.Look
+	carDistance = { kind = "number", min = 20, max = 160 },
 } :: { [string]: SettingSpec }
 
 local function defaultSettings()
@@ -26,6 +28,8 @@ local function defaultSettings()
 		sensitivity = 1,
 		reduceFlashes = false,
 		touchControls = "Auto",
+		carDetail = "Auto",
+		carDistance = 60,
 	}
 end
 

@@ -18,6 +18,7 @@ local player = Players.LocalPlayer
 
 local SettingsController = {}
 
+local CAR_DISTANCE = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig")).Look.distance
 local values: { [string]: any } = {
 	musicVolume = 0.6,
 	sfxVolume = 0.8,
@@ -26,6 +27,8 @@ local values: { [string]: any } = {
 	sensitivity = 1,
 	reduceFlashes = false,
 	touchControls = "Auto",
+	carDetail = "Auto",
+	carDistance = CAR_DISTANCE.default,
 }
 
 -- step settings: min, max, step, how the value is shown
@@ -34,11 +37,18 @@ local STEPS: { [string]: { min: number, max: number, step: number, show: (number
 	sfxVolume = { min = 0, max = 1, step = 0.1, show = function(v) return `{math.floor(v * 100 + 0.5)}%` end },
 	cameraShake = { min = 0, max = 1, step = 0.25, show = function(v) return `{math.floor(v * 100 + 0.5)}%` end },
 	sensitivity = { min = 0.2, max = 3, step = 0.1, show = function(v) return string.format("%.1fx", v) end },
+	carDistance = { min = CAR_DISTANCE.min, max = CAR_DISTANCE.max, step = CAR_DISTANCE.step, show = function(v) return tostring(math.floor(v + 0.5)) end },
 }
-local QUALITY = { "Auto", "Low", "High" }
-local QUALITY_NAME = { Auto = "Automático", Low = "Leve", High = "Bonito" }
-local TOUCH = { "Auto", "On", "Off" }
-local TOUCH_NAME = { Auto = "Automático", On = "Ligados", Off = "Desligados" }
+-- settings with one button that goes through the options in order
+local CYCLES: { [string]: { { value: any, name: string } } } = {
+	quality = { { value = "Auto", name = "Automático" }, { value = "Low", name = "Leve" }, { value = "High", name = "Bonito" } },
+	touchControls = { { value = "Auto", name = "Automático" }, { value = "On", name = "Ligados" }, { value = "Off", name = "Desligados" } },
+	reduceFlashes = { { value = false, name = "Desligado" }, { value = true, name = "Ligado" } },
+	carDetail = {
+		{ value = "Auto", name = "Automático" }, { value = "Low", name = "Leve" },
+		{ value = "Medium", name = "Médio" }, { value = "High", name = "Máximo" },
+	},
+}
 
 local gui: ScreenGui
 local changedEvent = Instance.new("BindableEvent")
@@ -59,12 +69,15 @@ local function render()
 		local row = sel(`Row_{key}`) :: Frame;
 		(row:FindFirstChild("Value") :: TextLabel).Text = spec.show(values[key])
 	end
-	local q = (sel("Row_quality") :: Frame):FindFirstChild("Toggle") :: TextButton;
-	(q:FindFirstChild("Label") :: TextLabel).Text = QUALITY_NAME[values.quality] or "Automático"
-	local f = (sel("Row_reduceFlashes") :: Frame):FindFirstChild("Toggle") :: TextButton;
-	(f:FindFirstChild("Label") :: TextLabel).Text = if values.reduceFlashes then "Ligado" else "Desligado"
-	local tc = (sel("Row_touchControls") :: Frame):FindFirstChild("Toggle") :: TextButton;
-	(tc:FindFirstChild("Label") :: TextLabel).Text = TOUCH_NAME[values.touchControls] or "Automático"
+	for key, options in CYCLES do
+		local label = sel(`Row_{key}`):FindFirstChild("Toggle"):FindFirstChild("Label") :: TextLabel
+		label.Text = options[1].name
+		for _, option in options do
+			if option.value == values[key] then
+				label.Text = option.name
+			end
+		end
+	end
 end
 
 local function set(key: string, value: any)
@@ -89,7 +102,7 @@ local function fit()
 	end
 	local size = camera.ViewportSize
 	local fitScale = sel("SettingsWindow"):FindFirstChild("Fit") :: UIScale
-	fitScale.Scale = math.clamp(math.min(size.X / 1200, size.Y / 700), 0.6, 1.3)
+	fitScale.Scale = math.clamp(math.min(size.X / 960, size.Y / 440), 0.55, 1.3)
 end
 
 function SettingsController.open()
@@ -146,17 +159,17 @@ function SettingsController.start()
 			step(1)
 		end)
 	end
-	((sel("Row_quality") :: Frame):FindFirstChild("Toggle") :: TextButton).Activated:Connect(function()
-		local i = table.find(QUALITY, values.quality) or 1
-		set("quality", QUALITY[i % #QUALITY + 1])
-	end)
-	;((sel("Row_reduceFlashes") :: Frame):FindFirstChild("Toggle") :: TextButton).Activated:Connect(function()
-		set("reduceFlashes", not values.reduceFlashes)
-	end)
-	;((sel("Row_touchControls") :: Frame):FindFirstChild("Toggle") :: TextButton).Activated:Connect(function()
-		local i = table.find(TOUCH, values.touchControls) or 1
-		set("touchControls", TOUCH[i % #TOUCH + 1])
-	end)
+	for key, options in CYCLES do
+		(sel(`Row_{key}`):FindFirstChild("Toggle") :: TextButton).Activated:Connect(function()
+			local at = 1
+			for i, option in options do
+				if option.value == values[key] then
+					at = i
+				end
+			end
+			set(key, options[at % #options + 1].value)
+		end)
+	end
 	Net.get("MatchEvent").OnClientEvent:Connect(function(kind: string, payload: any)
 		if kind == "Profile" and type(payload) == "table" and type(payload.settings) == "table" then
 			for key, value in payload.settings do

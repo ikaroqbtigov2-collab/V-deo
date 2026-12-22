@@ -109,13 +109,14 @@ local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, dist
 		cars[v.id] = car
 	else
 		local level = CarController.levelAt(distance, car.v.level)
-		if CarController.better(car.v, level, true) then
+		local better = CarController.swap(car.v, level, true)
+		if better then
 			local old = car.v
-			car.v = CarController.borrow(v.kind, v.colorIndex, level, true)
+			car.v = CarController.borrow(v.kind, v.colorIndex, better, true)
 			CarController.giveBack(old)
 		end
 	end
-	if car.v.level == "detail" then
+	if car.v.level == "detail" or car.v.level == "near" then
 		local rolled = (at - car.last):Dot(dir)
 		car.pose.spin = ((car.pose.spin or 0) + rolled / 1.3) % SPIN
 		local turn = if rolled > 0.02 then math.atan(car.look:Cross(dir).Y / rolled * -10) else 0
@@ -141,7 +142,7 @@ local function step()
 		local distance = (pos - camPos).Magnitude
 		local near = distance < range
 		if near and not taken[v.id] and VehicleKit.voxel(v.kind) then
-			moveCar(v, pos, dir, distance)
+			moveCar(v, pos, dir, CarController.distanceTo(pos))
 		elseif near and not taken[v.id] then
 			local slot = active[v.id]
 			if slot == nil then

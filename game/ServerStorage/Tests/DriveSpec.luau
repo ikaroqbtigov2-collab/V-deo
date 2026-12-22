@@ -83,15 +83,42 @@ return function(t: any)
 		t.ok(math.abs(car - 100 * CAR.absorb) < 0.01 and math.abs(car + driver - 100) < 0.01, "divide")
 		local last, rest = DriveRules.share(100, 5)
 		t.ok(last == 5 and rest == 95, "lataria acabando protege só o que resta")
-		t.ok(DriveRules.plausible(FEEL.maxSpeed * 0.1, 0.1) and not DriveRules.plausible(60, 0.1), "teleporte não passa")
+	end)
+
+	t.test("distância: posições em rajada passam, correr demais ou saltar não", function()
+		local full = DriveRules.fullAllowance()
+		-- nothing arrives for two seconds, then all of it at once, again and again
+		local saved, good = full, true
+		for _ = 1, 20 do
+			for i = 1, 20 do
+				local ok
+				ok, saved = DriveRules.allow(saved, if i == 20 then FEEL.maxSpeed * 2 else 0, 0.1)
+				good = good and ok
+			end
+		end
+		t.ok(good, "engasgo de 2 s na velocidade máxima")
+		local fast, caught = full, false
+		for _ = 1, 100 do
+			local ok
+			ok, fast = DriveRules.allow(fast, FEEL.maxSpeed * 0.2, 0.1) -- twice the top speed
+			caught = caught or not ok
+		end
+		t.ok(caught, "o dobro da máxima não dura")
+		t.ok(not DriveRules.allow(full, full + 60, 0.1), "salto grande")
+		t.ok(not DriveRules.allow(full, 0 / 0, 0.1), "número inválido")
 	end)
 
 	-- The model and the poses --------------------------------------------------------------------------
 
-	t.test("carro: três níveis de detalhe, sem material de textura, corpo de física igual", function()
-		local far, mid = CarVisual.new("car", 1, "far"), CarVisual.new("taxi", 2, "mid")
-		t.ok(far.count < mid.count and mid.count < 90, `blocos: {far.count} e {mid.count}`)
-		for _, v in { far, mid } do
+	t.test("carro: quatro níveis de detalhe, sem material de textura, corpo de física igual", function()
+		local far, mid, near = CarVisual.new("car", 1, "far"), CarVisual.new("taxi", 2, "mid"), CarVisual.new("car", 3, "near")
+		t.ok(far.count < mid.count and mid.count < 90 and near.count > mid.count * 3 and near.count < 320, `blocos: {far.count}, {mid.count} e {near.count}`)
+		t.eq(#near.groups, 5, "carroceria e quatro rodas que giram")
+		local parts, places = {}, {}
+		CarVisual.frames(near, CFrame.new(AT), {}, parts, places)
+		CarVisual.frames(near, CFrame.new(AT), {}, parts, places)
+		t.eq(#parts, 5, "parado não é movido de novo")
+		for _, v in { far, mid, near } do
 			for _, p in v.model:GetDescendants() do
 				if p:IsA("BasePart") then
 					t.ok(p.Material == Enum.Material.SmoothPlastic or p.Material == Enum.Material.Plastic or p.Material == Enum.Material.Neon, `{p.Name}: {p.Material.Name}`)
@@ -256,7 +283,9 @@ return function(t: any)
 			local me = l.body("Flare", "Hero", Vector3.new(6, 3, 0))
 			local car = l.car(Vector3.new(0, 2.35, 0))
 			l.Combat.act(me.character, "Grab")
-			t.eq(me.driving, car, "está dirigindo")
+			l.wait(0.1)
+			l.Combat.act(me.character, "Grab")
+			t.eq(me.driving, car, "um toque comprido no botão não entra e sai")
 			t.eq(me.character:GetAttribute("Driving"), true, "Driving")
 			t.eq(me.character:GetAttribute("DriveSide"), 1, "porta direita")
 			t.ok(car:GetAttribute("Carried") and car:GetAttribute("Driven"), "o carro é dele")
@@ -363,14 +392,54 @@ return function(t: any)
 		end)
 	end)
 
-	t.test("movimento impossível tira do carro; fim da partida também", function()
+	t.test("ninguém cai do carro sozinho: engasgo, solda perdida, um minuto batendo", function()
 		lab(function(l)
 			local me = l.body("Flare", "Hero", Vector3.new(6, 3, 0))
-			l.car(Vector3.new(0, 2.35, 0))
+			local car = l.car(Vector3.new(0, 2.35, 0))
 			l.Combat.act(me.character, "Grab")
 			l.wait(1)
-			l.go(me, 400, 0.05)
-			t.eq(me.driving, nil, "teleporte")
+			local random = Random.new(7)
+			local owed = 0
+			for i = 1, 600 do -- top speed for a minute, positions arriving in bursts of up to 1.5 s
+				l.wait(0.1)
+				owed += FEEL.maxSpeed * 0.1
+				if random:NextNumber() < 0.35 or owed > FEEL.maxSpeed * 1.5 then
+					-- there and back, so it stays by the lab
+					me.root.CFrame += Vector3.new(0, 0, if math.floor(i / 100) % 2 == 0 then -owed else owed)
+					owed = 0
+				end
+				if i == 200 then
+					l.Drive.of(me).weld:Destroy()
+				end
+				l.Drive.check(0.1)
+				if not me.driving then
+					break
+				end
+			end
+			t.eq(me.driving, car, "continua no volante")
+			t.eq(l.got("CarBack"), nil, "e o servidor não mexeu nele")
+			t.ok(#l.swept > 50, "bateu bastante")
+			local life = car:GetAttribute("Life")
+			t.ok(math.abs(life - CAR.wornTo) < 0.01, `lataria gasta, mas inteira: {life}`)
+			t.ok((car.PrimaryPart :: BasePart).Position.Y > AT.Y - 5 and l.Drive.of(me).weld.Parent ~= nil, "preso ao carro de novo")
+		end)
+	end)
+
+	t.test("salto impossível: o carro volta, e só quem insiste sai; fim da partida também", function()
+		lab(function(l)
+			local me = l.body("Flare", "Hero", Vector3.new(6, 3, 0))
+			local first = l.car(Vector3.new(0, 2.35, 0))
+			l.Combat.act(me.character, "Grab")
+			l.wait(1)
+			local before = (first.PrimaryPart :: BasePart).Position
+			l.go(me, 600, 0.05)
+			t.ok(me.driving, "não cai na primeira")
+			t.ok(((first.PrimaryPart :: BasePart).Position - before).Magnitude < 1, "voltou para onde estava")
+			for _ = 1, 6 do
+				l.wait(2)
+				l.go(me, 600, 0.05)
+			end
+			t.eq(me.driving, nil, "insistiu")
 			me.root.CFrame = CFrame.new(AT + Vector3.new(6, 3, 200))
 			l.car(Vector3.new(0, 2.35, 200))
 			l.wait(5)

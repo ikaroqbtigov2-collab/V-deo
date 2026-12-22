@@ -40,7 +40,9 @@ local stickByMouse = false
 local stickCenter = Vector2.zero
 local fingers: { [InputObject]: boolean } = {} -- touches that began on a button
 local atWheel = false
+local fitScale = 1
 local refreshLabels: () -> ()
+local placeGrab: () -> ()
 local STICK_RADIUS = 52 -- design px (scaled by TouchFit)
 
 local function find(name: string): any
@@ -106,6 +108,7 @@ function TouchController.setDriveMode(on: boolean)
 		title.TextWrapped = true
 		title.Text = if on then "Freio\nde mão" else "Pular"
 	end
+	placeGrab()
 	refreshLabels()
 end
 
@@ -127,6 +130,20 @@ function TouchController.setFlightMode(on: boolean)
 	dash.BackgroundTransparency = if on then 0.08 else 0.2
 end
 
+-- On foot the car button sits just above the stick (whose ring starts 142 design px over the bottom). At the
+-- wheel that thumb never leaves the stick, so the way out is on the other side, above the pad.
+function placeGrab()
+	local grab = find("GrabGroup") :: Frame?
+	if grab == nil then
+		return
+	end
+	local scale = fitScale
+	grab.AnchorPoint = Vector2.new(if atWheel then 1 else 0, 1)
+	grab.Position = if atWheel
+		then UDim2.new(1, -math.floor(70 * scale), 1, -math.floor(218 * scale))
+		else UDim2.new(0, math.floor(16 * scale), 1, -math.floor(152 * scale))
+end
+
 local GRAB_TEXT = { grab = "Pegar carro", throw = "Arremessar", drive = "Entrar no carro", exit = "Sair do carro" } :: { [string]: string }
 
 -- The car button: hidden, "grab" or "drive" (a car is close), "throw" (one is in the hands), "exit" (at the wheel).
@@ -143,6 +160,7 @@ function TouchController.setGrab(state: string)
 	if title then
 		title.Text = GRAB_TEXT[state] or ""
 	end
+	placeGrab()
 end
 
 local function wantActive(): boolean
@@ -169,16 +187,13 @@ local function fit()
 	local size = camera.ViewportSize
 	-- laid out for a 390 px tall screen; the stick, hint and pad together are about 600 px wide
 	local scale = math.clamp(math.min(size.Y / 390, size.X / 600), 0.6, 1.5)
+	fitScale = scale
 	for _, d in gui:GetDescendants() do
 		if d:IsA("UIScale") and d.Name == "TouchFit" then
 			d.Scale = scale
 		end
 	end
-	-- the car button stays just above the stick (whose ring starts 142 design px over the bottom)
-	local grab = find("GrabGroup") :: Frame?
-	if grab then
-		grab.Position = UDim2.new(0, math.floor(16 * scale), 1, -math.floor(152 * scale))
-	end
+	placeGrab()
 end
 
 local function releaseStick()
@@ -308,6 +323,9 @@ local function bindButton(button: GuiButton, name: string)
 	end)
 	button.InputEnded:Connect(function(input)
 		if isPress(input) then
+			if held[name] then
+				lastDown = os.clock() -- Activated comes right after a long press: it is the same press
+			end
 			setDown(false)
 		end
 	end)
