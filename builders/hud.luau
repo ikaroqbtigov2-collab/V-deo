@@ -373,8 +373,8 @@ end
 
 -- Match: PC control hints (bottom right) ---------------------------------------------------------
 
-local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(204, 184))
-local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 184)
+local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(204, 208))
+local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 208)
 -- two lists on the same plate: on foot, and at the wheel
 local function hints(name: string, list: { { string } })
 	local holder = box(cpan, name, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
@@ -394,6 +394,7 @@ hints("WalkHints", {
 	{ "Shift", "Travar câmera" },
 	{ "2× Espaço", "Voar" },
 	{ "C", "Descer voando" },
+	{ "T", "Entrar no carro" },
 	{ "V", "Pegar e jogar carro", "CarHint" },
 })
 hints("DriveHints", {
@@ -401,9 +402,9 @@ hints("DriveHints", {
 	{ "A D", "Virar" },
 	{ "Espaço", "Freio de mão" },
 	{ "Botão dir.", "Olhar em volta" },
-	{ "Q", "Atirar da janela" },
-	{ "R", "Saltar pelo teto" },
-	{ "V", "Sair do carro" },
+	{ "T", "Sair do carro" },
+	{ "Q", "Atirar da janela", "ShootHint" },
+	{ "R", "Saltar pelo teto", "RoofHint" },
 }).Visible = false
 controls.Visible = false
 
@@ -669,15 +670,18 @@ hint.TextWrapped = true
 hint.TextYAlignment = Enum.TextYAlignment.Bottom
 hint.TextStrokeColor3 = C.lip
 hint.TextStrokeTransparency = 0.5
--- context button: shows up near a car (Pegar carro) and while holding one (Arremessar); it sits
--- right above the stick (TouchController keeps it there at every scale)
-local grabGroup = touchGroup("GrabGroup", Vector2.new(0, 1), UDim2.new(0, 16, 1, -152), UDim2.fromOffset(124, 56))
-grabGroup.Visible = false
-local grab = button(grabGroup, "TouchGrab", UDim2.fromOffset(0, 0), UDim2.fromOffset(124, 56), 56, C.amber)
-grab.BackgroundTransparency = 0.08
-local grabFace = box(grab, "Face", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream, 1)
-corner(grabFace, Theme.radius)
-text(grab, "Title", "Pegar carro", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.body, C.ink, CENTER, W.label))
+-- context buttons near a car: get in / get out (DriveGroup), lift / throw (GrabGroup). TouchController.CAR_SPOTS
+-- says where they go at every scale.
+for _, spec in { { "DriveGroup", "TouchDrive", "Entrar no carro" }, { "GrabGroup", "TouchGrab", "Pegar carro" } } do
+	local group = touchGroup(spec[1], Vector2.new(1, 1), UDim2.new(1, -154, 1, -190), UDim2.fromOffset(120, 56))
+	group.Visible = false
+	local main = spec[1] == "DriveGroup"
+	local b = button(group, spec[2], UDim2.fromOffset(0, 0), UDim2.fromOffset(120, 56), 56, if main then C.amber else C.enamel)
+	b.BackgroundTransparency = if main then 0.08 else 0.2
+	local face = box(b, "Face", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream, 1)
+	corner(face, Theme.radius)
+	text(b, "Title", spec[3], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.body, if main then C.ink else C.cream, CENTER, W.label))
+end
 touch.Parent = StarterGui
 
 -- ShiftLock: two square buttons, the emote wheel (EmoteController) and the engine's shift lock icon

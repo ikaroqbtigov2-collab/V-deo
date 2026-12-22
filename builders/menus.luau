@@ -127,7 +127,7 @@ local function window(parent: Instance, name: string, w: number, h: number): Fra
 	return f
 end
 
--- a still 3D figure (ShopController fills it with RigPreview)
+-- a 3D figure on its stand (ShopController fills it with RigPreview)
 local function rigView(parent: Instance, name: string, pos: UDim2, size: UDim2): ViewportFrame
 	local v = Instance.new("ViewportFrame")
 	v.Name = name
@@ -135,7 +135,7 @@ local function rigView(parent: Instance, name: string, pos: UDim2, size: UDim2):
 	v.Size = size
 	v.BackgroundColor3 = C.well
 	v.BorderSizePixel = 0
-	v.Ambient = Color3.fromRGB(150, 154, 148)
+	v.Ambient = Color3.fromRGB(118, 122, 120)
 	v.LightColor = Color3.fromRGB(255, 246, 228)
 	v.LightDirection = Vector3.new(-0.5, -1, 0.6)
 	corner(v, 1)
@@ -283,8 +283,7 @@ local aside = box(win, "Aside", UDim2.fromOffset(702, 82), UDim2.fromOffset(398,
 corner(aside, Theme.radius)
 local view = rigView(aside, "RigView", UDim2.fromOffset(12, 12), UDim2.fromOffset(374, 240))
 view.BackgroundColor3 = C.enamel
-local shade = box(view, "Floor", UDim2.new(0.5, -90, 1, -30), UDim2.fromOffset(180, 22), C.lip, 0.4)
-corner(shade, 2)
+view.Active = true -- a finger on it turns the figure
 local teamChip = text(aside, "TeamLine", "Herói", UDim2.fromOffset(12, 266), UDim2.fromOffset(60, 22), SZ.caption, C.cream, CENTER, W.label)
 teamChip.BackgroundTransparency = 0
 teamChip.BackgroundColor3 = C.hero
@@ -318,6 +317,7 @@ local ea = box(win, "EmoteAside", UDim2.fromOffset(702, 82), UDim2.fromOffset(39
 corner(ea, Theme.radius)
 local ev = rigView(ea, "EmoteView", UDim2.fromOffset(12, 12), UDim2.fromOffset(374, 288))
 ev.BackgroundColor3 = C.enamel
+ev.Active = true
 text(ea, "EmoteName", "", UDim2.fromOffset(12, 308), UDim2.fromOffset(374, 40), SZ.display, C.cream, LEFT, W.number)
 wrapped(text(ea, "EmoteDesc", "", UDim2.fromOffset(12, 350), UDim2.fromOffset(374, 42), SZ.body, C.muted, LEFT))
 text(ea, "EmoteCredit", "", UDim2.fromOffset(12, 394), UDim2.fromOffset(374, 18), SZ.caption, C.muted, LEFT)

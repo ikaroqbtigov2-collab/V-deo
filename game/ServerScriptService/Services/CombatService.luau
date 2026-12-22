@@ -11,7 +11,9 @@
 --   "Release", slot, aim: Vector3   (the key of an ability that runs while held came up)
 --   "Aim", aim: Vector3   (where the player looks while such an ability runs; its own rate limit)
 --   "Fly", on: boolean
---   "Grab", aim: Vector3?  (pick up the nearest street car; with one in the hands, throw it along aim)
+--   "Grab", aim: Vector3?  (pick up the nearest street car; with one in the hands, throw it along aim; who cannot
+--       lift gets in)
+--   "Drive"  (anyone: get into the nearest car, or out of the one being driven)
 -- CombatFx(kind, payload) to every client: Swing, Hit, Ability, Dash, Impulse, Fly, Knock (victim
 -- only: { vel, ragdoll, hold = point in front of the attacker, face = attacker position, seconds,
 -- air = hang without gravity }).
@@ -119,6 +121,7 @@ local aimLimiter = RateLimiter.new(CombatConfig.Rates.aim[1], CombatConfig.Rates
 local hooks: { [string]: any } = {}
 local releaseCar: (c: any, vel: Vector3?) -> () -- defined with the car code below
 local onGrab: (c: any, aim: any) -> () -- same
+local onDrive: (c: any) -> () -- same
 local closeChannel: (c: any, reason: string) -> () -- defined with the channels below
 local effectsFolder: Folder
 
@@ -975,8 +978,8 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 		return
 	end
 	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind]
-	if c.driving and spec.kind ~= "bolts" and spec.kind ~= "thrust" then
-		return -- at the wheel: only the quick shots, and the way out through the roof
+	if c.driving and not AbilityKit.atWheel(spec.kind) then
+		return
 	end
 	if slot == "G" then
 		if not inMatch() or s.charge < 1 then
@@ -1137,6 +1140,8 @@ function CombatService.act(character: Model, action: string, a: any, b: any, d: 
 		onFly(c, a)
 	elseif action == "Grab" then
 		onGrab(c, a)
+	elseif action == "Drive" then
+		onDrive(c)
 	end
 end
 
@@ -1358,19 +1363,24 @@ releaseCar = function(c: Combatant, vel: Vector3?)
 	letCar(c, carry.model, vel or look * 8, vel ~= nil)
 end
 
+-- Free to use a car: a fighter, not stunned, hitting, blocking or in the middle of an ability.
+local function handsFree(c: Combatant): boolean
+	return (c.team == "Hero" or c.team == "Variant") and c.channel == nil and not c.state.blocking and CombatRules.canAct(c.state, now())
+end
+
+local function getIn(c: Combatant)
+	if handsFree(c) and inMatch() and hooks.enterCar and hooks.enterCar(c) then
+		c.state.busyUntil = math.max(c.state.busyUntil, now() + 0.25)
+		refreshSpeed(c)
+	end
+end
+
 local function grabCar(c: Combatant)
 	local t = now()
-	if c.team ~= "Hero" and c.team ~= "Variant" then
-		return
-	end
-	if c.channel or not CombatRules.canAct(c.state, t) or c.state.blocking then
-		return
-	end
 	if c.car == "drive" then
-		if inMatch() and hooks.enterCar and hooks.enterCar(c) then
-			c.state.busyUntil = math.max(c.state.busyUntil, t + 0.25)
-			refreshSpeed(c)
-		end
+		getIn(c)
+		return
+	elseif not handsFree(c) then
 		return
 	end
 	if hooks.stealCar then
@@ -1406,6 +1416,16 @@ onGrab = function(c: Combatant, aim: any)
 		releaseCar(c, CombatRules.carThrow(dir))
 	else
 		grabCar(c) -- picks it up, or gets in
+	end
+end
+
+onDrive = function(c: Combatant)
+	if c.driving then
+		if hooks.leaveCar then
+			hooks.leaveCar(c, "left")
+		end
+	elseif not c.carrying then
+		getIn(c)
 	end
 end
 

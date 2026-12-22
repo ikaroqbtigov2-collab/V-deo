@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
+local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
@@ -42,7 +43,7 @@ local fingers: { [InputObject]: boolean } = {} -- touches that began on a button
 local atWheel = false
 local fitScale = 1
 local refreshLabels: () -> ()
-local placeGrab: () -> ()
+local placeCar: () -> ()
 local STICK_RADIUS = 52 -- design px (scaled by TouchFit)
 
 local function find(name: string): any
@@ -90,7 +91,7 @@ function TouchController.owns(input: InputObject): boolean
 	return input == stickInput or fingers[input] == true
 end
 
--- At the wheel the pad keeps only what works there: the handbrake (the jump button), Q and R.
+-- At the wheel the pad keeps only what works there: the handbrake (the jump button) and AbilityKit.atWheel.
 function TouchController.setDriveMode(on: boolean)
 	atWheel = on
 	if gui == nil then
@@ -108,7 +109,7 @@ function TouchController.setDriveMode(on: boolean)
 		title.TextWrapped = true
 		title.Text = if on then "Freio\nde mão" else "Pular"
 	end
-	placeGrab()
+	placeCar()
 	refreshLabels()
 end
 
@@ -130,37 +131,44 @@ function TouchController.setFlightMode(on: boolean)
 	dash.BackgroundTransparency = if on then 0.08 else 0.2
 end
 
--- On foot the car button sits just above the stick (whose ring starts 142 design px over the bottom). At the
--- wheel that thumb never leaves the stick, so the way out is on the other side, above the pad.
-function placeGrab()
-	local grab = find("GrabGroup") :: Frame?
-	if grab == nil then
-		return
+-- Where the car buttons go, design px from the bottom corner of `side`. Getting in and lifting are for the right
+-- thumb, in the hollow over the ability arc, away from the stick. Getting out is on the other side, far from the
+-- attacks and high enough over the stick's zone (200 px) that a steering thumb does not reach it.
+TouchController.CAR_SPOTS = {
+	enter = { side = 1, x = 154, y = 190 },
+	lift = { side = 1, x = 154, y = 254 },
+	exit = { side = 0, x = 16, y = 214 },
+}
+
+function placeCar()
+	for name, spot in { DriveGroup = if atWheel then "exit" else "enter", GrabGroup = "lift" } do
+		local group = find(name) :: Frame?
+		if group then
+			local s = (TouchController.CAR_SPOTS :: any)[spot]
+			group.AnchorPoint = Vector2.new(s.side, 1)
+			group.Position = UDim2.new(s.side, math.floor((if s.side == 1 then -s.x else s.x) * fitScale), 1, -math.floor(s.y * fitScale))
+		end
 	end
-	local scale = fitScale
-	grab.AnchorPoint = Vector2.new(if atWheel then 1 else 0, 1)
-	grab.Position = if atWheel
-		then UDim2.new(1, -math.floor(70 * scale), 1, -math.floor(218 * scale))
-		else UDim2.new(0, math.floor(16 * scale), 1, -math.floor(152 * scale))
 end
 
-local GRAB_TEXT = { grab = "Pegar carro", throw = "Arremessar", drive = "Entrar no carro", exit = "Sair do carro" } :: { [string]: string }
+local CAR_TEXT = { grab = "Pegar carro", throw = "Arremessar", enter = "Entrar no carro", exit = "Sair do carro" } :: { [string]: string }
 
--- The car button: hidden, "grab" or "drive" (a car is close), "throw" (one is in the hands), "exit" (at the wheel).
-function TouchController.setGrab(state: string)
+-- lift: "hidden" | "grab" (a car is close) | "throw" (one is in the hands); seat: "hidden" | "enter" | "exit".
+function TouchController.setCar(lift: string, seat: string)
 	if gui == nil then
 		return
 	end
-	local group = find("GrabGroup") :: Frame?
-	local title = group and group:FindFirstChild("Title", true) :: TextLabel?
-	if group == nil then
-		return
+	for name, state in { GrabGroup = lift, DriveGroup = seat } do
+		local group = find(name) :: Frame?
+		if group then
+			group.Visible = state ~= "hidden"
+			local title = group:FindFirstChild("Title", true) :: TextLabel?
+			if title and state ~= "hidden" then
+				title.Text = CAR_TEXT[state]
+			end
+		end
 	end
-	group.Visible = state ~= "hidden"
-	if title then
-		title.Text = GRAB_TEXT[state] or ""
-	end
-	placeGrab()
+	placeCar()
 end
 
 local function wantActive(): boolean
@@ -193,7 +201,7 @@ local function fit()
 			d.Scale = scale
 		end
 	end
-	placeGrab()
+	placeCar()
 end
 
 local function releaseStick()
@@ -268,7 +276,8 @@ function refreshLabels()
 	for _, slot in { "Q", "E", "R", "G" } do
 		local button = find(`Touch{slot}`) :: GuiButton?
 		if button then
-			button.Visible = inMatch and not (atWheel and (slot == "E" or slot == "G"))
+			local ability = def and def.abilities[slot]
+			button.Visible = inMatch and (not atWheel or (ability ~= nil and AbilityKit.atWheel(AbilityKit.get(ability, slot).kind)))
 		end
 	end
 	local hint = find("HintGroup") :: Frame?
@@ -396,7 +405,7 @@ end
 function TouchController.start()
 	gui = player:WaitForChild("PlayerGui"):WaitForChild("TouchControls") :: ScreenGui
 	gui.Enabled = false
-	for _, name in { "M1", "Block", "Dash", "Jump", "Q", "E", "R", "G", "Grab" } do
+	for _, name in { "M1", "Block", "Dash", "Jump", "Q", "E", "R", "G", "Grab", "Drive" } do
 		local button = find(`Touch{name}`) :: GuiButton?
 		if button then
 			bindButton(button, name)

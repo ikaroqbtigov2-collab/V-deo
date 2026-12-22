@@ -8,6 +8,8 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -71,6 +73,8 @@ local view: "list" | "details" | "skins" = "list"
 local selected: string? = nil
 local selectedSkin: string? = nil -- a SkinDef id, or "Default"
 local toastToken = 0
+local figures: { [Instance]: { posed: RigPreview.Posed, key: string } } = {} -- what stands in each picture
+local yaw, wantedYaw = RigPreview.YAW, RigPreview.YAW -- the big figure's
 local confirmAction: (() -> ())? = nil
 
 local function el(name: string): any
@@ -175,7 +179,66 @@ local function paintFigure(view: Instance?, palette: any, look: { string }?, fli
 	if view == nil or palette == nil or not view:IsA("ViewportFrame") then
 		return
 	end
-	RigPreview.show(view, palette, look, flies, rigName)
+	figures[view] = { posed = RigPreview.live(view, palette, look, flies, rigName), key = "" }
+end
+
+-- The big figure is kept while it shows the same body, so it does not jump back to the front at every click.
+local function paintAside(palette: any, look: { string }?, flies: boolean?, rigName: string?, key: string)
+	local frame = el("RigView") :: ViewportFrame
+	local now = figures[frame]
+	if now == nil or now.key ~= key or now.posed.rig.Parent == nil then
+		figures[frame] = { posed = RigPreview.live(frame, palette, look, flies, rigName), key = key }
+		yaw, wantedYaw = RigPreview.YAW, RigPreview.YAW
+	end
+end
+
+-- Every open figure breathes; the big one also turns with the finger. Cards run at half the rate.
+local odd = false
+local function stepFigures(dt: number)
+	if gui == nil or not gui.Enabled then
+		return
+	end
+	odd = not odd
+	local pose = RigPreview.idle(if Motion.reduced() then 0 else os.clock())
+	yaw += (wantedYaw - yaw) * (1 - math.exp(-14 * dt))
+	for frame, f in figures do
+		if frame.Parent == nil or f.posed.rig.Parent == nil then
+			figures[frame] = nil
+		elseif frame.Name == "RigView" then
+			if (el("Aside") :: Frame).Visible then
+				f.posed.turn(yaw)
+				f.posed.set(pose)
+			end
+		elseif odd then
+			f.posed.set(pose)
+		end
+	end
+end
+
+-- A finger (or the mouse) that starts on `frame` turns what stands in it: onTurn(radians).
+local function bindTurn(frame: GuiObject, onTurn: (by: number) -> ())
+	local finger: InputObject? = nil
+	local lastX = 0
+	frame.InputBegan:Connect(function(input)
+		if finger == nil and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			finger, lastX = input, input.Position.X
+		end
+	end)
+	local function moved(input: InputObject)
+		local f = finger
+		if f and (input == f or (f.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			onTurn((input.Position.X - lastX) / math.max(frame.AbsoluteSize.X, 1) * math.pi * 1.5) -- across the frame = most of a turn
+			lastX = input.Position.X
+		end
+	end
+	UserInputService.InputChanged:Connect(moved)
+	UserInputService.TouchMoved:Connect(moved)
+	UserInputService.InputEnded:Connect(function(input)
+		local f = finger
+		if f and (input == f or input.UserInputType == f.UserInputType) then
+			finger = nil
+		end
+	end)
 end
 
 local function setButton(button: TextButton, enabled: boolean)
@@ -465,7 +528,7 @@ local function renderAside(def: any)
 		else skin
 	local palette = if shown then shown.palette else def.palette
 	local flies = not isHero(def.id) or def.flies == true
-	RigPreview.show(el("RigView") :: ViewportFrame, palette, if shown then shown.look else nil, flies, def.rig)
+	paintAside(palette, if shown then shown.look else nil, flies, def.rig, `{def.id} {if shown then shown.id else "Default"}`)
 	setButton(el("DetailsButton"), view ~= "details")
 	setButton(el("SkinsButton"), view ~= "skins")
 	renderAction(def)
@@ -662,6 +725,11 @@ function ShopController.start()
 		tab, view, selectedSkin = "Emote", "list", nil
 		render()
 	end)
+	bindTurn(el("RigView") :: GuiObject, function(by: number)
+		wantedYaw += by
+	end)
+	bindTurn(el("EmoteView") :: GuiObject, ShopEmotes.turn)
+	RunService.RenderStepped:Connect(stepFigures)
 	on("EmotePlay", ShopEmotes.toggle)
 	on("EmoteAction", ShopEmotes.act)
 	on("DetailsButton", function()

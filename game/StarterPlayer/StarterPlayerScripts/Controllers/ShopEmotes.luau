@@ -37,6 +37,7 @@ local gui: ScreenGui? = nil
 local state: State? = nil
 local selected: string? = nil
 local figure: RigPreview.Posed? = nil
+local yaw = RigPreview.YAW
 local figureOf = "" -- emote and hero the figure was made for
 local action: (() -> ())? = nil
 local playing: { conn: RBXScriptConnection, sound: Sound? }? = nil
@@ -67,6 +68,18 @@ local function stop()
 	end
 	if def and figure then
 		figure.set(EmotePose.at(def.clip, def.still))
+	end
+end
+
+-- A finger turns the figure, dancing or not.
+function ShopEmotes.turn(by: number)
+	local def = if selected then EmoteData.ById[selected] else nil
+	if figure and def then
+		yaw += by
+		figure.turn(yaw)
+		if playing == nil then
+			figure.set(EmotePose.at(def.clip, def.still))
+		end
 	end
 end
 
@@ -204,7 +217,8 @@ function ShopEmotes.render(own: ScreenGui, s: State)
 	if figure == nil or figureOf ~= key or figure.rig.Parent == nil then
 		stop()
 		figure = RigPreview.showPosed(part("EmoteView") :: ViewportFrame, body.palette, body.rig)
-		figureOf = key;
+		figureOf = key
+		yaw = RigPreview.YAW;
 		(figure :: RigPreview.Posed).set(EmotePose.at(def.clip, def.still))
 	end
 	renderAction(s, def)

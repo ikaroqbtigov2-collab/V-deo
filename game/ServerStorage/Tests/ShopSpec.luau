@@ -86,6 +86,51 @@ return function(t: any)
 		t.ok(not string.find(src.Source, ":PivotTo(", 1, true), "sem PivotTo na prévia")
 	end)
 
+	t.test("personagem 3D: respira no lugar, vira para qualquer lado e nunca sai do quadro", function()
+		local RigPreview = t.fresh(ReplicatedStorage.Shared.Lobby.RigPreview)
+		local VariantData = t.fresh(ReplicatedStorage.Shared.Config.VariantData)
+		local tanV = math.tan(math.rad(RigPreview.FOV) / 2)
+		local all: { [string]: any } = {}
+		for id, def in HeroData do
+			all[id] = def
+		end
+		for id, def in VariantData do
+			all[id] = def
+		end
+		for id, def in all do
+			local view = Instance.new("ViewportFrame")
+			local posed = RigPreview.live(view, def.palette, nil, true, def.rig)
+			t.ok(view:FindFirstChild("Stand"), `{id}: tem o piso`)
+			local cam = (view:FindFirstChild("PreviewCamera") :: Camera).CFrame
+			local aspect = 372 / 236
+			local head = posed.rig:FindFirstChild("Head") :: BasePart
+			local foot = posed.rig:FindFirstChild("Left Leg") :: BasePart
+			local moved, first = 0, head.Position
+			local tall = 0
+			for i = 0, 11 do
+				posed.turn(RigPreview.YAW)
+				posed.set(RigPreview.idle(i / 6))
+				moved = math.max(moved, (head.Position - first).Magnitude)
+				posed.turn(i / 12 * math.pi * 2)
+				posed.set(RigPreview.idle(i / 6))
+				t.ok(foot.Position.Y > 0.7 and foot.Position.Y < 1.3, `{id}: pés no piso ({foot.Position.Y})`)
+				for _, p in posed.rig:GetChildren() do
+					if p:IsA("BasePart") and p.Transparency < 1 then
+						for _, c in { Vector3.new(1, 1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, -1, 1), Vector3.new(-1, -1, 1), Vector3.new(1, 1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, -1, -1) } do
+							local v = cam:PointToObjectSpace(p.CFrame * (p.Size / 2 * c))
+							local x, y = math.abs(v.X) / (-v.Z * tanV * aspect), math.abs(v.Y) / (-v.Z * tanV)
+							tall = math.max(tall, y)
+							t.ok(v.Z < 0 and x <= 1 and y <= 1, `{id}.{p.Name} fora do quadro`)
+						end
+					end
+				end
+			end
+			t.ok(moved > 0.005 and moved < 0.5, `{id}: mexe pouco e no lugar ({moved})`)
+			t.ok(tall > 0.75, `{id}: enche o quadro ({tall})`)
+			view:Destroy()
+		end
+	end)
+
 	t.test("prévia 3D da variante: o rig inteiro, vestido e ancorado", function()
 		local RigPreview = t.fresh(ReplicatedStorage.Shared.Lobby.RigPreview)
 		local VariantData = t.fresh(ReplicatedStorage.Shared.Config.VariantData)

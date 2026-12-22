@@ -379,7 +379,8 @@ NEXT STEP
     in edit mode, so how bots move is only on the manual list.
 
 CARS AND DRIVING
-  Who: HeroData/VariantData `car`: "drive" gets in (Flare), anything else lifts the car as before (default).
+  Who: everyone, with the "Drive" action (T, DPadRight, touch TouchDrive). HeroData/VariantData `car`: "drive" (Flare)
+    cannot lift, so "Grab" gets in too; anything else lifts with "Grab" (default). AbilityKit.atWheel = what works there.
   Model: tools/car_export.js writes Shared/City/CarModel (from the HTML car). CarVisual builds it in four
     levels (detail ~670 blocks welded in 10 groups, near ~310 in 5 without the inside, mid ~60, far ~15). Which one a
     car gets: CarController.levelAt / swap, from DriveConfig.Look and the settings carDetail (Auto = Medium on a
@@ -400,8 +401,8 @@ CARS AND DRIVING
     walls (DestructionService.sweep), other cars (TrafficService.take / loose), people run over, bodywork (Life; own crashes
     stop at DriveConfig.Car.wornTo, only an enemy finishes a car),
     Broken. CombatService calls it through hooks: enterCar, leaveCar, carAbsorb, carKick, stealCar, carDriver.
-    At the wheel only Q (bolts) and R (thrust = out through the roof) work.
-  Phone: at the wheel the car button moves to the right side (placeGrab), away from the stick, and one long press
+    At the wheel only Q (bolts) and R (thrust = out through the roof) work (Flare's).
+  Phone: get in / lift sit on the right over the ability arc, get out on the left (TouchController.CAR_SPOTS); one long press
     counts once (Enter.settle on the server, lastDown on the client).
   Poses: DrivePose + DriveFrames (tools/drive_pose_export.js, from the HTML animation); RigAnimator's "drive" layer
     reads the character attributes Driving, DriveAt, DriveSide.

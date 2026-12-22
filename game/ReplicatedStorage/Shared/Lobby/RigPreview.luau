@@ -1,10 +1,12 @@
 --!strict
 -- The shop's 3D figure (a ViewportFrame): the same R6 body and costume as in the game
--- (CharacterBuilder.rig + dress, with the skin's extra pieces), anchored and standing still,
--- three-quarter on; the camera is fitted to its bounding box so the whole body shows. Parts are
--- built at their final CFrame: Model:PivotTo is not used (Rustudio pivots about the PrimaryPart).
+-- (CharacterBuilder.rig + dress, with the skin's extra pieces), standing on a round stand, three-quarter on, seen
+-- from a little above. RigPreview.live gives a figure that breathes where it stands and can be turned; the camera
+-- is fitted so the whole body shows from every side. Parts are placed at their final CFrame: Model:PivotTo is not
+-- used (Rustudio pivots about the PrimaryPart).
 
 local CharacterBuilder = require(script.Parent.Parent:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
+local Theme = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Theme"))
 local ClipPlayer = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("ClipPlayer"))
 
 local RigPreview = {}
@@ -14,6 +16,8 @@ export type Palette = { primary: Color3, secondary: Color3, accent: Color3, effe
 local YAW = math.rad(-24) -- three-quarter view, fixed
 local FOV = 30
 local MARGIN = 1.18 -- breathing room around the figure
+local PITCH = math.rad(11) -- the camera looks down on the stand
+local STAND = 2.7 -- its radius
 
 -- Builds the figure standing on y = 0 at `base` (default: origin, facing -z).
 function RigPreview.build(palette: Palette, base: CFrame?, look: { string }?, flies: boolean?, rigName: string?): Model
@@ -55,6 +59,59 @@ function RigPreview.fit(center: Vector3, size: Vector3, aspect: number, fov: num
 	return CFrame.lookAt(center + Vector3.new(0, 0, -dist), center)
 end
 
+-- Camera CFrame that shows a whole cylinder (radius `r`, from y = 0 to `height`) and the stand under it, whichever way
+-- the figure turns; `pitch` = looking down.
+function RigPreview.around(r: number, height: number, aspect: number, fov: number, pitch: number): CFrame
+	local tanV = math.tan(math.rad(fov) / 2) / 1.07 -- a little air
+	local tanH = tanV * aspect
+	local turn = CFrame.fromMatrix(Vector3.zero, -Vector3.xAxis, Vector3.new(0, math.cos(pitch), math.sin(pitch)), Vector3.new(0, math.sin(pitch), -math.cos(pitch)))
+	local points: { Vector3 } = {}
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		local side = Vector3.new(math.cos(a), 0, math.sin(a))
+		table.insert(points, turn:PointToObjectSpace(side * r + Vector3.new(0, height, 0)))
+		table.insert(points, turn:PointToObjectSpace(side * math.max(r, STAND) - Vector3.new(0, 0.35, 0)))
+	end
+	-- the four edges of the view: y (or x) minus tan * distance along the look is largest at the point that touches it
+	local up, down, wide = -math.huge, -math.huge, -math.huge
+	for _, p in points do
+		up = math.max(up, p.Y + p.Z * tanV)
+		down = math.max(down, -p.Y + p.Z * tanV)
+		wide = math.max(wide, math.abs(p.X) + p.Z * tanH)
+	end
+	local middle = (up - down) / 2
+	local dist = math.max((up + down) / 2 / tanV, wide / tanH)
+	return turn * CFrame.new(0, middle, dist)
+end
+
+local function disc(parent: Instance, name: string, r: number, top: number, thick: number, color: Color3)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(thick, r * 2, r * 2)
+	p.CFrame = CFrame.new(0, top - thick / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = color
+	p.Parent = parent
+end
+
+-- The round stand under a figure's feet: two steps of enamel, and the dark spot where the body meets it.
+function RigPreview.stand(parent: Instance)
+	if parent:FindFirstChild("Stand") then
+		return
+	end
+	local m = Instance.new("Model")
+	m.Name = "Stand"
+	disc(m, "Base", STAND, -0.14, 0.2, Theme.color.lip)
+	disc(m, "Top", STAND - 0.18, 0, 0.16, Theme.color.enamelHi)
+	disc(m, "Shade", 1.45, 0.02, 0.02, Theme.color.well)
+	m.Parent = parent
+end
+
 -- Puts a still rig in a ViewportFrame with a fitted camera; replaces the previous one.
 function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }?, flies: boolean?, rigName: string?): Model
 	local old = view:FindFirstChild("PreviewRig")
@@ -81,10 +138,11 @@ function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }
 	return rig
 end
 
--- A figure that can take any pose (emotes). Nothing moves by itself: call posed.set for each frame.
-export type Posed = { rig: Model, set: (pose: ClipPlayer.Pose) -> () }
+-- A figure that can take any pose. Nothing moves by itself: call posed.set for each frame; posed.turn(yaw) says which
+-- way it faces from the next set on.
+export type Posed = { rig: Model, set: (pose: ClipPlayer.Pose) -> (), turn: (yaw: number) -> () }
 
-local ROOM = Vector3.new(6.4, 6.2, 5) -- the box a dance stays in, seen from the front
+local ROOM = { r = 3.1, height = 6 } -- the space a dance stays in
 local BUST = Vector3.new(4.7, 3.1, 3)
 
 function RigPreview.poser(rig: Model, base: CFrame): Posed
@@ -111,6 +169,11 @@ function RigPreview.poser(rig: Model, base: CFrame): Posed
 	end
 	return {
 		rig = rig,
+		turn = function(yaw: number)
+			if rootPart then
+				rootPart.CFrame = CFrame.new(rootAt.Position) * CFrame.Angles(0, yaw, 0)
+			end
+		end,
 		set = function(pose: ClipPlayer.Pose)
 			for _, m in motors do -- the torso first (ClipPlayer.PARTS), then what hangs from it
 				local from, to = m.motor.Part0, m.motor.Part1
@@ -137,8 +200,47 @@ function RigPreview.showPosed(view: ViewportFrame, palette: Palette, rigName: st
 	local cam = view:FindFirstChild("PreviewCamera") :: Camera
 	local abs = view.AbsoluteSize
 	local aspect = if abs.Y > 0 then abs.X / abs.Y else view.Size.X.Offset / math.max(view.Size.Y.Offset, 1)
-	cam.CFrame = RigPreview.fit(Vector3.new(0, if close then 4 else 2.75, 0), if close then BUST else ROOM, aspect, FOV)
+	if close then
+		cam.CFrame = RigPreview.fit(Vector3.new(0, 4, 0), BUST, aspect, FOV)
+	else
+		cam.CFrame = RigPreview.around(ROOM.r, ROOM.height, aspect, FOV, PITCH)
+		RigPreview.stand(view)
+	end
 	return RigPreview.poser(rig, base)
+end
+
+-- The game's own standing pose at `seconds` (it breathes; the feet stay where they are).
+function RigPreview.idle(seconds: number): ClipPlayer.Pose
+	return ClipPlayer.sample("parado", seconds * 60)
+end
+
+-- How much room a figure takes: the farthest any piece gets from the middle, and the top of it.
+function RigPreview.room(rig: Model): (number, number)
+	local r, height = 0, 0
+	for _, p in rig:GetChildren() do
+		if p:IsA("BasePart") and p.Transparency < 1 then
+			local half = p.Size / 2
+			for _, c in { Vector3.new(1, 1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(-1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, -1, -1) } do
+				local at = p.CFrame * (half * c)
+				r = math.max(r, math.sqrt(at.X * at.X + at.Z * at.Z))
+				height = math.max(height, at.Y)
+			end
+		end
+	end
+	return r, height
+end
+
+-- The character itself, on its stand: whoever shows it calls set(RigPreview.idle(t)) every frame.
+function RigPreview.live(view: ViewportFrame, palette: Palette, look: { string }?, flies: boolean?, rigName: string?): Posed
+	local rig = RigPreview.show(view, palette, look, flies, rigName)
+	local posed = RigPreview.poser(rig, CFrame.Angles(0, YAW, 0))
+	posed.set(RigPreview.idle(0))
+	RigPreview.stand(view)
+	local abs = view.AbsoluteSize
+	local aspect = if abs.Y > 0 then abs.X / abs.Y else 372 / 236
+	local r, height = RigPreview.room(rig);
+	(view:FindFirstChild("PreviewCamera") :: Camera).CFrame = RigPreview.around(r, height, aspect, FOV, PITCH)
+	return posed
 end
 
 RigPreview.YAW = YAW

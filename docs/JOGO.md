@@ -93,7 +93,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Fluxo | Coisa visual nova: **primeiro em HTML**, ele vê, depois vai para o jogo (trem, UI, animações, carro) |
 | Lobby | Fora do mapa. Lá o jogador é **ele mesmo** (avatar), sem voar e sem golpes |
 | Câmera do trem | **Só entra e escurece.** Sem imitar alguém andando |
-| Loja | Boneco 3D **inteiro e parado**; nome, descrição, botão de detalhes e de skins |
+| Loja | O **personagem 3D de verdade**, não "uma foto estática" (pedido mais novo): inteiro, em pé no lugar, respirando, vira com o dedo. Não gira sozinho; nome, descrição, botão de detalhes e de skins |
 | Skins | São **rigs diferentes**, não trocas de cor |
 | Variantes | Não se compram (vêm no sorteio); as skins delas sim |
 | Luta | Fluida, "pique JJS": vítima presa na frente nos socos; no céu é arremessada e continua voando |
@@ -103,7 +103,8 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Prédios | Quebram **exatamente onde** encostou; mais rápido, buraco maior; fogo e desabamento; **sem lag** |
 | Carro | **Sensação boa de pilotar** (prioridade). Detalhado de perto, com ajuste nas configurações. Raspar não pode arremessar |
 | VFX e código | "Preze qualidade" nos dois |
-| Quem dirige | Só herói que não voa e não teria força para erguer carro (ex.: o do laser) |
+| Quem dirige | **Todos.** Antes era só quem não erguia carro; depois pediu que quem ergue também dirija |
+| Botões do carro (celular) | **Entrar longe do direcional, sair longe dos ataques** |
 | Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
 | Fotos | Ao trocar os heróis, disse que não precisava "printar" eles |
 
@@ -117,7 +118,7 @@ menu de teste com bots, aberto a todos no beta.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
-e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste.
+e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja.
 
 **Falta (fatia 4, só quando ele pedir):**
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
@@ -278,18 +279,19 @@ substitui o resultado inteiro**, sem multiplicar.
 
 ## 10. Pegar, arremessar e dirigir carros
 
-A tecla **V** faz coisas diferentes conforme o campo `car` do personagem.
+**T** entra e sai do carro (todo mundo). **V** ergue e arremessa (quem tem força); para quem só dirige (`car = "drive"`), V também entra e sai.
 
 ### Erguer (padrão: Ímã e variantes)
 A até 16 studs, ergue sobre a cabeça (some a colisão). V de novo ou soco arremessa a 150. Dano 26, empurrão 95, fere e quebra parede por 3 s.
 Levar golpe forte (> 40) derruba o carro. Só na partida.
 
-### Dirigir (`car = "drive"`: Fulgor)
+### Dirigir (todos)
+Quem voa precisa pousar antes. Com um carro nas mãos não entra em outro.
 Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveConfig`; contas puras em `City/DriveRules`.
 - Máxima **78**, ré 24, calçada e grama 70%. Para comparar: correr a pé 28, trânsito 46.
 - Freio de mão derrapa. Curva fechada devagar, aberta rápido. Carroceria inclina sem mola.
-- Entrar: .62 s até responder. Sair: V, após .9 s. Um motorista, sem passageiro.
-- **Q atira ao volante; R ejeta** para cima. E, G, soco, bloqueio e esquiva ficam desligados.
+- Entrar: .62 s até responder. Sair: T, após .9 s. Um motorista, sem passageiro.
+- **Fulgor: Q atira ao volante; R ejeta** para cima (`AbilityKit.atWheel`). Os golpes dos outros não funcionam no carro e os botões somem. E, G, soco, bloqueio e esquiva ficam desligados.
 - Atropelar: `(vel − 25) × .6`, no máximo 34, a cada 1,2 s por inimigo. Pedestre foge, ninguém é atropelado.
 - **Lataria 320:** absorve 70% do dano no motorista; fumaça em 35%; em zero explode, joga para fora com 40 de dano e 4 s sem entrar em outro.
   **Batida própria nunca baixa a lataria de 25%**: só inimigo destrói.
@@ -302,7 +304,7 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
 - ⚠ **Dirigindo, carro e motorista não têm colisão física.** Antes, o empurrão do motor num raspão parecia movimento impossível e o servidor
   arremessava o motorista. Agora 4 varreduras em caixa (`Blockcast`) deslizam o carro na superfície; quina do para-choque desvia de lado. **Não religar a colisão.**
 - O servidor confere a 10 Hz com uma "franquia" de distância (2,5 s guardados). Passou, devolve o carro (`CarBack`); só na 5ª vez seguida tira o motorista.
-- Sai do carro quando: V, R, vida zero, lataria zero por inimigo, carro tomado, fim da partida, 5 devoluções seguidas, queda abaixo de Y −30.
+- Sai do carro quando: T, R, vida zero, lataria zero por inimigo, carro tomado, fim da partida, 5 devoluções seguidas, queda abaixo de Y −30.
 - **Diagnóstico:** se alguém for arremessado, o servidor escreve `[DriveService] ... out of the car: <motivo>` no Output. Pedir um print.
 - ⚠ O nome `SeatWeld` é do motor e some no pulo: por isso a solda se chama `DriveWeld`.
 
@@ -415,7 +417,7 @@ Animações em `Ui/Motion` (respeita redução de movimento). O único brilho em
 | AdminMenu (ReplicatedStorage) | `builders/adminmenu.luau` | DebugController |
 
 HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes, última partida. HUD da partida: times e tempo, minimapa, vida, vidas, carga, 4 golpes, calor (Fulgor), velocidade e lataria (dirigindo), respawn, avisos.
-No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; no carro, "Sair do carro" vai para a direita, longe do direcional.
+No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; perto de um carro surgem "Entrar no carro" e "Pegar carro" à direita, acima dos golpes; dirigindo, "Sair do carro" fica à esquerda, no alto, longe dos golpes e fora da área do direcional (`TouchController.CAR_SPOTS`).
 **Roleta de emotes:** relógio de estação: mostrador redondo no meio, ponteiro de latão, 8 placas em volta (raio 176). Abre por cima do jogo, no lobby e na partida; solta o mouse mesmo com shift lock (`MovementController.freeMouse`).
 Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 
@@ -424,7 +426,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 ## 17. Loja, inventário, skins, dinheiro
 
 **Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
-**Loja** (só no lobby): lista, boneco 3D inteiro e parado (`Lobby/RigPreview`), detalhes dos golpes, skins. Mostra variantes sem botão de comprar. **Inventário:** heróis e skins já comprados, para equipar.
+**Loja** (só no lobby): lista, personagem 3D em pé num piso redondo, respirando (`Lobby/RigPreview.live`; o grande vira com o dedo ou o mouse, os cartões só respiram; com movimento reduzido ficam parados), detalhes dos golpes, skins. Mostra variantes sem botão de comprar. **Inventário:** heróis e skins já comprados, para equipar.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
@@ -504,7 +506,8 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 | Pular / voar (2 toques) | Espaço | A | Pular |
 | Subir / descer voando | Espaço / C | A / — | segurar Pular / — |
 | Shift lock | Shift | — | botão |
-| Carro (erguer, arremessar, entrar, sair) | V | D-pad cima | botão que só aparece perto |
+| Entrar e sair do carro | T | D-pad direita | botão que só aparece perto |
+| Erguer e arremessar carro | V | D-pad cima | botão que só aparece perto |
 | Dirigir | WASD ou setas, Espaço = freio de mão | R2/L2, analógico, A | direcional, Freio de mão |
 | Assistir | Q / E | L1 / R1 | setas |
 | Roleta de emotes | B (ou segurar B, apontar e soltar) | D-pad esquerda | botão ao lado do shift lock |
@@ -542,7 +545,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | Notify | S→C | tipo, texto (Warning, Elimination, Info) |
 | MatchEvent | S→C | Phase, Draft, Roulette, Result, Profile |
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Panic, Reset |
-| Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab |
+| Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
 | CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
@@ -568,8 +571,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 16 arquivos, 165 testes, todos passando em 22/12/2026.
-City 10, CityWorld 11, Combat 25, Data 4, Debug 19, Destruction 8, Draft 13, Drive 16, Emote 9, HeroKit 12, Match 9, Profile 7, Shop 6, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 16 arquivos, 169 testes, todos passando em 22/12/2026.
+City 10, CityWorld 11, Combat 25, Data 4, Debug 19, Destruction 8, Draft 13, Drive 19, Emote 9, HeroKit 12, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação, bots andando e rede ficam para o teste manual.
@@ -669,6 +672,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 14. Este documento. Emote de dança em HTML a partir de um vídeo dele.
 15. Emotes no jogo: aba na loja, roleta e a dança "Mão no queixo", com a música cortada antes do final do TikTok (falta o ID do som).
 16. Menu de teste aberto a todos (beta), com créditos, loja de graça, entrar e sair da partida dos outros e quebrar prédios.
+17. Todos dirigem (T), botões do carro em lugares novos no celular, personagens da loja vivos em vez de foto.
 
 `git log` tem um commit por etapa.
 
@@ -678,6 +682,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_dirigir_todos.rbxl`: antes de todos dirigirem.
 - `Herois_vs_Variantes_antes_menu_beta.rbxl`: antes do menu aberto a todos.
 - `Herois_vs_Variantes_antes_emotes.rbxl`: antes dos emotes.
 - `HvV_backup_27_antes_dos_ajustes_do_carro.rbxl`, `HvV_backup_26_antes_do_carro.rbxl`, e os backups anteriores.

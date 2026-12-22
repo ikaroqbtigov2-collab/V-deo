@@ -23,6 +23,7 @@ local VariantData = require(Config:WaitForChild("VariantData"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Maid = require(Shared:WaitForChild("Util"):WaitForChild("Maid"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
@@ -65,6 +66,13 @@ local function find(name: string): any
 	local found = gui:FindFirstChild(name, true)
 	assert(found, `HUD element missing: {name}`)
 	return found
+end
+
+-- The ability the player's character has on `key`, in a match.
+local function myAbility(key: string): any
+	local id = player:GetAttribute("CharacterId") or ""
+	local def: any = if player:GetAttribute("Team") == "Variant" then (VariantData :: any)[id] else (HeroData :: any)[id]
+	return def and def.abilities[key]
 end
 
 local function now(): number
@@ -400,7 +408,10 @@ local function refreshSlots()
 		cdText.Visible = cooling
 		cdText.Text = if left >= 10 then tostring(math.ceil(left)) else string.format("%.1f", left)
 		local num = slot:FindFirstChild("Num", true) :: TextLabel
-		cooling = cooling or (key == "E" and player:GetAttribute("AtWheel") == true) -- not from a car
+		if player:GetAttribute("AtWheel") == true then
+			local ability = myAbility(key)
+			cooling = cooling or ability == nil or not AbilityKit.atWheel(AbilityKit.get(ability, key).kind) -- not from a car
+		end
 		num.TextColor3 = if cooling then C.dim else C.text
 		local nm = slot:FindFirstChild("AbilityName") :: TextLabel
 		nm.TextColor3 = if cooling then C.faded else C.text
@@ -587,7 +598,16 @@ local function refreshMode()
 	driveHints.Visible = atWheel()
 	local carHint = find("CarHint") :: TextLabel
 	local def = HeroData[player:GetAttribute("CharacterId") or ""]
-	carHint.Text = if def and def.car == "drive" and player:GetAttribute("Team") == "Hero" then "Entrar no carro" else "Pegar e jogar carro"
+	-- who cannot lift cars only gets into them
+	local carRow = carHint.Parent :: Frame
+	carRow.Visible = not (def and def.car == "drive")
+	-- at the wheel: the rows of what this character can still do there
+	for name, key in { ShootHint = "Q", RoofHint = "R" } do
+		local ability = myAbility(key)
+		local label = find(name) :: TextLabel
+		local hintRow = label.Parent :: Frame
+		hintRow.Visible = ability ~= nil and AbilityKit.atWheel(AbilityKit.get(ability, key).kind)
+	end
 	local hasLast = (find("LastMatchText") :: TextLabel).Text ~= ""
 	for name, visible in {
 		LobbyStatus = not match,

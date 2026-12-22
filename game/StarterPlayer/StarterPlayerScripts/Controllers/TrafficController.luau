@@ -163,10 +163,13 @@ local function step()
 end
 
 -- Where every car drawn on its route is (the car button looks for the closest one).
-function TrafficController.nearestCar(pos: Vector3): number
+-- `wanted` (by kind): only those that can be driven, for example.
+function TrafficController.nearestCar(pos: Vector3, wanted: ((kind: string) -> boolean)?): number
 	local best = math.huge
 	for _, car in cars do
-		best = math.min(best, (car.last - pos).Magnitude)
+		if wanted == nil or wanted(car.v.kind) then
+			best = math.min(best, (car.last - pos).Magnitude)
+		end
 	end
 	return best
 end

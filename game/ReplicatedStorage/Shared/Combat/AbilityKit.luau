@@ -163,6 +163,12 @@ function AbilityKit.get(ability: { id: string, kind: string }, slot: string): Sp
 	return spec
 end
 
+-- At the wheel only the quick shots work, and the way out through the roof.
+local AT_WHEEL: { [string]: boolean } = { bolts = true, thrust = true }
+function AbilityKit.atWheel(kind: string): boolean
+	return AT_WHEEL[kind] == true
+end
+
 function AbilityKit.has(id: string): boolean
 	return OVERRIDES[id] ~= nil
 end

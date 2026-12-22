@@ -311,7 +311,7 @@ return function(t: any)
 		end)
 	end)
 
-	t.test("quem levanta carro não dirige, e arranca o inimigo do volante", function()
+	t.test("quem levanta carro arranca o inimigo do volante", function()
 		lab(function(l)
 			local me = l.body("Flare", "Hero", Vector3.new(6, 3, 0))
 			l.car(Vector3.new(0, 2.35, 0))
@@ -324,6 +324,80 @@ return function(t: any)
 			t.ok(foe.carrying ~= nil, "e o carro está nas mãos dele")
 			t.ok(me.humanoid.Health < 500, "a queda dói")
 		end)
+	end)
+
+	t.test("quem levanta carro também dirige: um botão para erguer, outro para entrar e sair", function()
+		lab(function(l)
+			local me = l.body("Magnet", "Hero", Vector3.new(6, 3, 0))
+			local car = l.car(Vector3.new(0, 2.35, 0))
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.driving, car, "entrou")
+			t.eq(me.carrying, nil, "sem erguer")
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.driving, car, "um toque comprido não entra e sai")
+			l.wait(1)
+			for _, slot in { "Q", "E", "R" } do
+				l.Combat.act(me.character, "Ability", slot, Vector3.new(0, 0, -1))
+				t.eq(me.channel, nil, `{slot} do Ímã não funciona ao volante`)
+			end
+			t.eq(me.driving, car, "e não tira do carro")
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.driving, nil, "saiu")
+			l.wait(3)
+			l.Combat.act(me.character, "Grab")
+			t.eq(me.carrying and me.carrying.model, car, "e ainda ergue")
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.driving, nil, "com um carro nas mãos não entra em outro")
+		end)
+	end)
+
+	t.test("voando ou atordoado ninguém entra no carro", function()
+		lab(function(l)
+			local me = l.body("Magnet", "Variant", Vector3.new(6, 3, 0))
+			l.car(Vector3.new(0, 2.35, 0))
+			me.character:SetAttribute("Flying", true)
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.driving, nil, "voando")
+			me.character:SetAttribute("Flying", nil)
+			me.state.stunUntil = 1e9
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.driving, nil, "atordoado")
+			me.state.stunUntil = 0
+			l.Combat.act(me.character, "Drive")
+			t.ok(me.driving ~= nil, "no chão e livre, entra")
+		end)
+	end)
+
+	t.test("celular: entrar longe do direcional, sair longe dos ataques", function()
+		local spots = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.TouchController).CAR_SPOTS
+		local touch = (game:GetService("StarterGui") :: any).TouchControls
+		local W, H = 600, 390 -- the narrowest phone, design px
+		local function rect(g: GuiObject, ax: number, ay: number): { number }
+			return { ax, ay, ax + g.Size.X.Offset, ay + g.Size.Y.Offset }
+		end
+		local function gap(a: { number }, b: { number }): number
+			local dx = math.max(a[1] - b[3], b[1] - a[3], 0)
+			local dy = math.max(a[2] - b[4], b[2] - a[4], 0)
+			return math.sqrt(dx * dx + dy * dy)
+		end
+		local function spot(name: string, group: GuiObject): { number }
+			local s = spots[name]
+			local w, h = group.Size.X.Offset, group.Size.Y.Offset
+			return rect(group, if s.side == 1 then W - s.x - w else s.x, H - s.y - h)
+		end
+		local enter, exit, lift = spot("enter", touch.DriveGroup), spot("exit", touch.DriveGroup), spot("lift", touch.GrabGroup)
+		local zone = { 0, H - 200, 200, H }
+		t.ok(gap(enter, zone) > 100, `entrar a {math.floor(gap(enter, zone))} do direcional`)
+		t.ok(gap(exit, zone) > 10, "sair fora da área do direcional")
+		t.ok(gap(enter, lift) >= 6, "entrar e erguer separados")
+		local pad = touch.Pad
+		for _, b in pad:GetChildren() do
+			if b:IsA("TextButton") then
+				local r = rect(b, W + b.Position.X.Offset, H + b.Position.Y.Offset)
+				t.ok(gap(exit, r) > 180, `sair a {math.floor(gap(exit, r))} de {b.Name}`)
+				t.ok(gap(enter, r) >= 6 and gap(lift, r) >= 6, `{b.Name} não encosta nos botões do carro`)
+			end
+		end
 	end)
 
 	t.test("dirigindo: soco, bloqueio e raio contínuo não; tiros sim; R salta pelo teto", function()
@@ -465,7 +539,7 @@ return function(t: any)
 		t.ok(string.find(client, '"CarController"', 1, true) and string.find(client, '"DriveController"', 1, true), "ClientMain")
 		t.eq(HeroData.Flare.car, "drive", "Fulgor dirige")
 		local hud = (game:GetService("StarterGui") :: any).HUD
-		for _, name in { "DrivePlate", "DriveSpeed", "DriveLifeFill", "DriveHints", "WalkHints", "CarHint" } do
+		for _, name in { "DrivePlate", "DriveSpeed", "DriveLifeFill", "DriveHints", "WalkHints", "CarHint", "ShootHint", "RoofHint" } do
 			t.ok(hud:FindFirstChild(name, true), name)
 		end
 	end)

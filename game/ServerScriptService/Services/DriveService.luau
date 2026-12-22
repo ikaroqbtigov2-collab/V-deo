@@ -1,6 +1,6 @@
 --!strict
--- Driving, server side. A fighter who cannot lift a car (car = "drive" in HeroData / VariantData) gets into the
--- nearest one with the car button and out of it with the same button.
+-- Driving, server side. Every fighter gets into the nearest car, and out of it, with the "Drive" action; who cannot
+-- lift cars (car = "drive" in HeroData / VariantData) may use the car button ("Grab") for it too.
 --
 -- The car's shell is welded to the driver's root, so it moves with the character and the driver's own machine
 -- simulates it (DriveController), like walking or flying. Here the server decides everything that matters:

@@ -220,11 +220,10 @@ local function drives(): boolean
 	return def ~= nil and def.car == "drive"
 end
 
--- Is a car (a passing one or one lying around) close enough to pick up, or to get into?
-local function nearCar(root: BasePart): boolean
-	local seat = drives()
+-- Is a car (a passing one or one lying around) close enough to pick up, or (`seat`) to get into?
+local function nearCar(root: BasePart, seat: boolean): boolean
 	local range = (if seat then DriveConfig.Enter.range else CAR.grabRange) - 1
-	if TrafficController.nearestCar(root.Position) <= range then
+	if TrafficController.nearestCar(root.Position, if seat then VehicleKit.voxel else nil) <= range then
 		return true
 	end
 	for _, name in { "ClientTraffic", "CityDynamic" } do
@@ -246,21 +245,47 @@ local function nearCar(root: BasePart): boolean
 	return false
 end
 
--- "hidden" | "grab" | "throw" | "drive" | "exit": what the car button offers now.
-local function carState(character: Model, root: BasePart): string
+-- What the two car buttons offer now: lift "hidden" | "grab" | "throw", seat "hidden" | "enter" | "exit".
+local function carState(character: Model, root: BasePart): (string, string)
 	if character:GetAttribute("Carrying") then
-		return "throw"
+		return "throw", "hidden"
 	elseif driving() then
-		return "exit"
+		return "hidden", "exit"
 	end
 	local team = character:GetAttribute("Team")
 	if not player:GetAttribute("InMatch") or (team ~= "Hero" and team ~= "Variant") then
-		return "hidden"
+		return "hidden", "hidden"
 	end
-	if not nearCar(root) then
-		return "hidden"
+	return if not drives() and nearCar(root, false) then "grab" else "hidden",
+		if not FlightController.isFlying() and nearCar(root, true) then "enter" else "hidden"
+end
+
+local function say(text: string)
+	local hud = script.Parent:FindFirstChild("HudController")
+	if hud and hud:IsA("ModuleScript") then
+		(require(hud) :: any).notice(text)
 	end
-	return if drives() then "drive" else "grab"
+end
+
+-- Into the closest car, or out of the one we drive.
+local function doDrive()
+	local character, humanoid, root = me()
+	if character and driving() then
+		remote:FireServer("Drive")
+		return
+	end
+	if character == nil or humanoid == nil or root == nil or myStunned(character) or character:GetAttribute("Carrying") then
+		return
+	end
+	if not player:GetAttribute("InMatch") then
+		say("Carros só na partida")
+	elseif FlightController.isFlying() then
+		if nearCar(root, true) then
+			say("Pouse para entrar no carro")
+		end
+	elseif nearCar(root, true) then
+		remote:FireServer("Drive")
+	end
 end
 
 local function doGrab()
@@ -286,13 +311,12 @@ local function doGrab()
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + f)
 		RigAnimator.play(character, "soco3", 0.12, 0.1)
 		remote:FireServer("Grab", aim)
-	elseif carState(character, root) == "grab" or carState(character, root) == "drive" then
-		remote:FireServer("Grab")
+	elseif drives() then
+		doDrive()
 	elseif not player:GetAttribute("InMatch") then
-		local hud = script.Parent:FindFirstChild("HudController")
-		if hud and hud:IsA("ModuleScript") then
-			(require(hud) :: any).notice("Carros só na partida")
-		end
+		say("Carros só na partida")
+	elseif carState(character, root) == "grab" then
+		remote:FireServer("Grab")
 	end
 end
 
@@ -463,7 +487,7 @@ local function doAbility(slot: string)
 		end
 	end
 	local spec = AbilityKit.get(ability, slot)
-	if driving() and spec.kind ~= "bolts" and spec.kind ~= "thrust" then
+	if driving() and not AbilityKit.atWheel(spec.kind) then
 		return -- at the wheel: the quick shots, and out through the roof
 	end
 	if ChannelController.handles(spec.kind) then
@@ -757,7 +781,7 @@ local function onHeartbeat(dt: number)
 		passThrough(character, root)
 		if t - lastCarScan > 0.2 then
 			lastCarScan = t
-			TouchController.setGrab(carState(character, root))
+			TouchController.setCar(carState(character, root))
 		end
 	end
 	if drive and root then
@@ -815,6 +839,8 @@ local function onInputBegan(input: InputObject, processed: boolean)
 		doDash()
 	elseif key == Enum.KeyCode.V or key == Enum.KeyCode.DPadUp then
 		doGrab()
+	elseif key == Enum.KeyCode.T or key == Enum.KeyCode.DPadRight then
+		doDrive()
 	elseif KEY_ABILITY[key] then
 		doAbility(KEY_ABILITY[key])
 	end
@@ -838,6 +864,8 @@ local function onTouchAction(name: string, down: boolean)
 		doDash()
 	elseif name == "Grab" and down then
 		doGrab()
+	elseif name == "Drive" and down then
+		doDrive()
 	elseif name == "Q" or name == "E" or name == "R" or name == "G" then
 		if down then
 			doAbility(name)
