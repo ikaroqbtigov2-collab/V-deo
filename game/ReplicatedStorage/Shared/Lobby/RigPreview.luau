@@ -5,6 +5,7 @@
 -- built at their final CFrame: Model:PivotTo is not used (Rustudio pivots about the PrimaryPart).
 
 local CharacterBuilder = require(script.Parent.Parent:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
+local ClipPlayer = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("ClipPlayer"))
 
 local RigPreview = {}
 
@@ -78,6 +79,66 @@ function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }
 	view.CurrentCamera = cam
 	rig.Parent = view
 	return rig
+end
+
+-- A figure that can take any pose (emotes). Nothing moves by itself: call posed.set for each frame.
+export type Posed = { rig: Model, set: (pose: ClipPlayer.Pose) -> () }
+
+local ROOM = Vector3.new(6.4, 6.2, 5) -- the box a dance stays in, seen from the front
+local BUST = Vector3.new(4.7, 3.1, 3)
+
+function RigPreview.poser(rig: Model, base: CFrame): Posed
+	local rootAt = base * CFrame.new(0, 3, 0)
+	local motors: { { part: string, motor: Motor6D, rest: CFrame } } = {}
+	for _, part in ClipPlayer.PARTS do
+		local motor = rig:FindFirstChild(ClipPlayer.MOTORS[part], true)
+		if motor and motor:IsA("Motor6D") then
+			table.insert(motors, { part = part, motor = motor, rest = motor.C0.Rotation })
+		end
+	end
+	local pieces: { { piece: BasePart, weld: Weld } } = {}
+	for _, d in rig:GetChildren() do
+		if d:IsA("BasePart") and d:GetAttribute("Costume") then
+			local weld = d:FindFirstChildWhichIsA("Weld")
+			if weld and weld.Part0 and weld.Part1 then
+				table.insert(pieces, { piece = d, weld = weld })
+			end
+		end
+	end
+	local rootPart = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if rootPart then
+		rootPart.CFrame = rootAt
+	end
+	return {
+		rig = rig,
+		set = function(pose: ClipPlayer.Pose)
+			for _, m in motors do -- the torso first (ClipPlayer.PARTS), then what hangs from it
+				local from, to = m.motor.Part0, m.motor.Part1
+				if from and to then
+					to.CFrame = from.CFrame * ClipPlayer.c0(pose, m.part, m.rest) * m.motor.C1:Inverse()
+				end
+			end
+			for _, p in pieces do
+				local w = p.weld
+				if w.Part0 == p.piece then
+					p.piece.CFrame = (w.Part1 :: BasePart).CFrame * w.C1 * w.C0:Inverse()
+				else
+					p.piece.CFrame = (w.Part0 :: BasePart).CFrame * w.C0 * w.C1:Inverse()
+				end
+			end
+		end,
+	}
+end
+
+-- `close` frames the chest and the head (small pictures), otherwise the whole figure with room to dance.
+function RigPreview.showPosed(view: ViewportFrame, palette: Palette, rigName: string?, close: boolean?): Posed
+	local base = CFrame.Angles(0, YAW, 0)
+	local rig = RigPreview.show(view, palette, nil, false, rigName)
+	local cam = view:FindFirstChild("PreviewCamera") :: Camera
+	local abs = view.AbsoluteSize
+	local aspect = if abs.Y > 0 then abs.X / abs.Y else view.Size.X.Offset / math.max(view.Size.Y.Offset, 1)
+	cam.CFrame = RigPreview.fit(Vector3.new(0, if close then 4 else 2.75, 0), if close then BUST else ROOM, aspect, FOV)
+	return RigPreview.poser(rig, base)
 end
 
 RigPreview.YAW = YAW

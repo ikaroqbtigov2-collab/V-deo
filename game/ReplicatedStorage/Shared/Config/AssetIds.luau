@@ -17,6 +17,7 @@ local AssetIds = {
 		ButtonClick = "",
 		Victory = "",
 		Defeat = "",
+		EmoteDanca = "", -- audio/emote_danca.mp3, waiting for the owner to upload it
 	},
 	Animations = {
 		-- Slice 3 animates joints from pose data, so these stay empty unless published ids exist.

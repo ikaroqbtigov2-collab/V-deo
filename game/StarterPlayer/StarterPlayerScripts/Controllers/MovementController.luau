@@ -36,11 +36,21 @@ local LOCKED_CURSOR = "rbxasset://textures/MouseLockedCursor.png"
 local SHOULDER = Vector3.new(1.75, 0.25, 0)
 
 local locked = false
+local mouseFree = false -- a menu over the fight needs the cursor (the emote wheel)
 local running = false
 local gui: ScreenGui? = nil
 
 function MovementController.isLocked(): boolean
 	return locked
+end
+
+-- Lets go of the cursor while shift lock stays on.
+function MovementController.freeMouse(on: boolean)
+	mouseFree = on
+	if on then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIcon = ""
+	end
 end
 
 function MovementController.isRunning(): boolean
@@ -136,7 +146,7 @@ local function onRender()
 	-- shift lock
 	if locked then
 		humanoid.CameraOffset = SHOULDER
-		if not TouchController.isActive() then
+		if not TouchController.isActive() and not mouseFree then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 			UserInputService.MouseIcon = LOCKED_CURSOR
 		end

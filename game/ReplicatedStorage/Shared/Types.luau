@@ -89,6 +89,8 @@ export type Profile = {
 	ownedSkins: { [string]: boolean },
 	equippedHero: string,
 	equippedSkins: { [string]: string }, -- character id -> skin id ("Default" = base look)
+	ownedEmotes: { [string]: boolean },
+	emoteWheel: { string }, -- EmoteData.SLOTS places, "" = empty
 	stats: Stats,
 	settings: Settings,
 	tutorialDone: boolean,

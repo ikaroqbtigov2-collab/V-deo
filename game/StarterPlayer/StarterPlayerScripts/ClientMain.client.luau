@@ -4,7 +4,7 @@
 -- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
 -- CarController = the cars on screen, DriveController = the own car,
--- CombatController = input + poses), then the
+-- CombatController = input + poses, EmoteController = the wheel + its music), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
 -- Last, DebugController: the admin's test menu (nothing happens for anyone else).
@@ -29,6 +29,7 @@ for _, name in {
 	"CarController",
 	"DriveController",
 	"CombatController",
+	"EmoteController",
 	"CityHudController",
 	"NightController",
 	"TrafficController",

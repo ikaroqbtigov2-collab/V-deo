@@ -6,13 +6,16 @@
 -- Layers: base (idle, walk <-> run, jump, fall, levitate, fly) < state (a running ability, carry, block, hit, thrown) <
 -- one-shot action (M1, dashes, abilities). An upper layer takes the torso, head and arms; the legs
 -- keep walking under it while the body moves, unless the move is full body (Poses.FULL_BODY). Someone in a
--- car (attribute Driving) only drives (DrivePose).
+-- car (attribute Driving) only drives (DrivePose). An emote (attributes Emote, EmoteAt) is the weakest layer over
+-- the ground and owns the whole body.
 -- Every change of layer cross-fades from the pose on screen, so nothing snaps.
 
 local Workspace = game:GetService("Workspace")
 
 local ClipPlayer = require(script.Parent.ClipPlayer)
 local DrivePose = require(script.Parent.DrivePose)
+local EmoteData = require(script.Parent.Parent.Config.EmoteData)
+local EmotePose = require(script.Parent.EmotePose)
 local Poses = require(script.Parent.Poses)
 
 local RigAnimator = {}
@@ -76,7 +79,7 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { drive = 0.28, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
+local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
 local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
@@ -531,6 +534,16 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	elseif model:GetAttribute("Blocking") == true then
 		top, fade = "block", FADE.block
 		upper = ClipPlayer.sample("bloquear", (t + rig.seed) * FPS)
+	elseif grounded and rig.speed < 7 then
+		local emote = model:GetAttribute("Emote")
+		local def = if type(emote) == "string" then EmoteData.ById[emote] else nil
+		if def then -- everyone reads the same clock, so everyone sees the same step
+			top, fade, full = `emote{emote}`, FADE.emote, true
+			upper = EmotePose.at(def.clip, st - (model:GetAttribute("EmoteAt") or st))
+		end
+	end
+	if upper == nil and string.sub(rig.top, 1, 5) == "emote" then
+		fade = FADE.unemote -- it may have to turn back to the front
 	end
 	local changedTop, changedBase = top ~= rig.top, base ~= rig.base
 	local legs = if full then 1 elseif not grounded then 0 else 1 - smooth((rig.speed - 5) / 7)

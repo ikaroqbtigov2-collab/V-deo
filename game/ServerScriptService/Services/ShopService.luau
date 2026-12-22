@@ -4,6 +4,8 @@
 --   Buy Hero <id>     -> a priced hero the player does not own
 --   Buy Skin <id>     -> a skin not owned; a HERO skin needs its hero first (it can be viewed before)
 --   Equip Hero <id>   -> an owned hero (used from the next match)
+--   Buy Emote <id>    -> a priced emote the player does not own
+--   Equip Emote <id>  -> puts an owned emote in the first empty place of the wheel;  Equip EmoteOff <id> -> takes it out
 --   Equip Skin <id>   -> an owned skin;  Equip SkinDefault <ownerId> -> back to the default look
 -- Buying is lobby-only (not while InMatch). Rate-limited per player. Replies on ShopState.
 
@@ -15,6 +17,7 @@ local Config = Shared:WaitForChild("Config")
 local HeroData = require(Config:WaitForChild("HeroData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
 local SkinData = require(Config:WaitForChild("SkinData"))
+local EmoteData = require(Config:WaitForChild("EmoteData"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
@@ -54,6 +57,8 @@ function ShopService.snapshot(profile: { [string]: any }): { [string]: any }
 		ownedSkins = setOf(profile.ownedSkins),
 		equippedHero = profile.equippedHero,
 		equippedSkins = equipped,
+		ownedEmotes = setOf(profile.ownedEmotes),
+		emoteWheel = table.clone(profile.emoteWheel),
 	}
 end
 
@@ -86,6 +91,16 @@ function ShopService.check(profile: { [string]: any }, inMatch: boolean, action:
 				return false, `Faltam {Format.number(def.price - profile.credits)} créditos.`, 0
 			end
 			return true, `Skin {def.name} comprada.`, def.price
+		elseif kind == "Emote" then
+			local def = EmoteData.ById[id]
+			if def == nil then
+				return false, "Emote desconhecido.", 0
+			elseif profile.ownedEmotes[id] == true or def.price <= 0 then
+				return false, `Você já tem {def.name}.`, 0
+			elseif profile.credits < def.price then
+				return false, `Faltam {Format.number(def.price - profile.credits)} créditos.`, 0
+			end
+			return true, `{def.name} comprado.`, def.price
 		end
 	elseif action == "Equip" then
 		if kind == "Hero" then
@@ -105,6 +120,23 @@ function ShopService.check(profile: { [string]: any }, inMatch: boolean, action:
 				return false, "Personagem desconhecido.", 0
 			end
 			return true, "Visual padrão equipado.", 0
+		elseif kind == "Emote" or kind == "EmoteOff" then
+			local def = EmoteData.ById[id]
+			if def == nil or profile.ownedEmotes[id] ~= true then
+				return false, "Você não tem esse emote.", 0
+			end
+			local place = table.find(profile.emoteWheel, id)
+			if kind == "EmoteOff" then
+				if place == nil then
+					return false, `{def.name} não está na roleta.`, 0
+				end
+				return true, `{def.name} saiu da roleta.`, 0
+			elseif place then
+				return false, `{def.name} já está na roleta.`, 0
+			elseif table.find(profile.emoteWheel, "") == nil then
+				return false, "A roleta está cheia. Tire um emote antes.", 0
+			end
+			return true, `{def.name} na roleta.`, 0
 		end
 	end
 	return false, "Pedido inválido.", 0
@@ -123,6 +155,12 @@ local function apply(player: Player, profile: { [string]: any }, action: string,
 			profile.ownedHeroes[id] = true
 		elseif action == "Buy" and kind == "Skin" then
 			profile.ownedSkins[id] = true
+		elseif action == "Buy" and kind == "Emote" then
+			profile.ownedEmotes[id] = true
+		elseif action == "Equip" and kind == "Emote" then
+			profile.emoteWheel[table.find(profile.emoteWheel, "") :: number] = id
+		elseif action == "Equip" and kind == "EmoteOff" then
+			profile.emoteWheel[table.find(profile.emoteWheel, id) :: number] = ""
 		elseif action == "Equip" and kind == "Hero" then
 			profile.equippedHero = id
 		elseif action == "Equip" and kind == "Skin" then

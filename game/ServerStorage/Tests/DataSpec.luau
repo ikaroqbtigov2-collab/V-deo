@@ -13,7 +13,7 @@ return function(t: any)
 	local assets = t.fresh(Config.AssetIds)
 
 	t.test("dados reais passam limpos", function()
-		local report = Validator.validate(heroes, variants, skins, assets)
+		local report = Validator.validate(heroes, variants, skins, assets, t.fresh(game:GetService("ReplicatedStorage").Shared.Config.EmoteData))
 		t.ok(report.ok, "erros: " .. table.concat(report.errors, " | "))
 	end)
 

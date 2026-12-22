@@ -2,6 +2,7 @@
 -- The shop and inventory window (StarterGui.Shop, built by builders/menus.luau).
 -- Loja: every hero (buy / equip), every variant (no buying: variants come from the draw, but
 -- their skins can be bought). Inventário: owned heroes and every variant, owned skins to equip.
+-- Emotes: owned ones go in and out of the wheel; ShopEmotes draws that tab.
 -- A hero skin can be viewed before owning the hero, but only bought after it (the server checks).
 -- The client only asks (ShopAction); prices, ownership and balance are decided by ShopService.
 
@@ -19,6 +20,7 @@ local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RigPreview = require(Shared:WaitForChild("Lobby"):WaitForChild("RigPreview"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
+local ShopEmotes = require(script.Parent:WaitForChild("ShopEmotes"))
 
 local player = Players.LocalPlayer
 
@@ -30,6 +32,8 @@ type Snapshot = {
 	ownedSkins: { [string]: boolean },
 	equippedHero: string,
 	equippedSkins: { [string]: string },
+	ownedEmotes: { [string]: boolean },
+	emoteWheel: { string },
 }
 
 local T = Theme.color
@@ -59,9 +63,9 @@ local KINDS: { [string]: { label: string, text: string } } = {
 local SLOT_KEYS = { "Q", "E", "R", "G" }
 
 local gui: ScreenGui
-local snapshot: Snapshot = { credits = 0, ownedHeroes = {}, ownedSkins = {}, equippedHero = "", equippedSkins = {} }
+local snapshot: Snapshot = { credits = 0, ownedHeroes = {}, ownedSkins = {}, equippedHero = "", equippedSkins = {}, ownedEmotes = {}, emoteWheel = {} }
 local mode: "Shop" | "Inventory" = "Shop"
-local tab: "Hero" | "Variant" = "Hero"
+local tab: "Hero" | "Variant" | "Emote" = "Hero"
 local view: "list" | "details" | "skins" = "list"
 local selected: string? = nil
 local selectedSkin: string? = nil -- a SkinDef id, or "Default"
@@ -463,7 +467,7 @@ render = function()
 	(el("Title") :: TextLabel).Text = if mode == "Shop" then "Loja" else "Inventário";
 	(el("OtherButton"):FindFirstChild("Label") :: TextLabel).Text = if mode == "Shop" then "Inventário" else "Loja";
 	(el("ShopCredits") :: TextLabel).Text = Format.number(snapshot.credits)
-	for name, active in { TabHeroes = tab == "Hero", TabVariants = tab == "Variant" } do
+	for name, active in { TabHeroes = tab == "Hero", TabVariants = tab == "Variant", TabEmotes = tab == "Emote" } do
 		local t = el(name) :: TextButton;
 		(t:FindFirstChild("Label") :: TextLabel).TextColor3 = if active then C.text else C.muted
 		if active then
@@ -476,6 +480,30 @@ render = function()
 		end
 	end
 
+	if tab == "Emote" then
+		(el("ListView") :: Frame).Visible = true;
+		(el("DetailsView") :: Frame).Visible = false;
+		(el("SkinsView") :: Frame).Visible = false;
+		(el("Aside") :: Frame).Visible = false;
+		(el("Notice") :: Frame).Visible = false
+		local cards = el("Cards") :: ScrollingFrame
+		cards.Position, cards.Size = UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1)
+		ShopEmotes.render(gui, {
+			credits = snapshot.credits,
+			owned = snapshot.ownedEmotes,
+			wheel = snapshot.emoteWheel,
+			onlyOwned = mode == "Inventory",
+			hero = snapshot.equippedHero,
+			send = send,
+			buy = function(def: any)
+				ask("Comprar emote", def.name, def.price, function()
+					send("Buy", "Emote", def.id)
+				end)
+			end,
+		})
+		return
+	end
+	ShopEmotes.hide(gui)
 	local entries = listed()
 	local found = false
 	for _, def in entries do
@@ -524,7 +552,7 @@ ShopController._action = nil :: (() -> ())?
 
 -- Opening / closing -------------------------------------------------------------------------------
 
-function ShopController.open(which: string?)
+function ShopController.open(which: string?, onTab: string?)
 	if gui == nil then
 		return
 	end
@@ -534,6 +562,9 @@ function ShopController.open(which: string?)
 	mode = if which == "Inventory" then "Inventory" else "Shop"
 	view = "list"
 	selectedSkin = nil
+	if onTab == "Emote" then
+		tab = "Emote"
+	end
 	local wasOpen = gui.Enabled
 	gui.Enabled = true
 	fit()
@@ -553,7 +584,8 @@ function ShopController.close()
 		return
 	end
 	closing += 1
-	local token = closing;
+	local token = closing
+	ShopEmotes.hide(gui);
 	(el("Confirm") :: Frame).Visible = false
 	Motion.to(el("Scrim") :: Frame, Theme.motion.close, { BackgroundTransparency = 1 })
 	Motion.close(el("Window") :: Frame, UDim2.fromScale(0.5, 0.5), function()
@@ -584,6 +616,8 @@ local function onState(data: any, result: any)
 		ownedSkins = set(data.ownedSkins),
 		equippedHero = if type(data.equippedHero) == "string" then data.equippedHero else "",
 		equippedSkins = if type(data.equippedSkins) == "table" then data.equippedSkins else {},
+		ownedEmotes = set(data.ownedEmotes),
+		emoteWheel = if type(data.emoteWheel) == "table" then data.emoteWheel else {},
 	}
 	if type(result) == "table" and type(result.text) == "string" then
 		toast(result.text)
@@ -614,6 +648,12 @@ function ShopController.start()
 		tab, view, selectedSkin = "Variant", "list", nil
 		render()
 	end)
+	on("TabEmotes", function()
+		tab, view, selectedSkin = "Emote", "list", nil
+		render()
+	end)
+	on("EmotePlay", ShopEmotes.toggle)
+	on("EmoteAction", ShopEmotes.act)
 	on("DetailsButton", function()
 		view = "details"
 		render()

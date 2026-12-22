@@ -222,6 +222,16 @@ function CombatService.get(character: Model): Combatant?
 	return combatants[character]
 end
 
+-- Standing around: not hit, swinging, blocking, holding anything, flying or driving (EmoteService).
+function CombatService.free(character: Model): boolean
+	local c = combatants[character]
+	if c == nil or c.humanoid.Health <= 0 or c.channel or c.carrying or c.driving then
+		return false
+	end
+	local t = now()
+	return CombatRules.canAct(c.state, t) and t >= c.state.swingUntil and not c.state.blocking and character:GetAttribute("Flying") ~= true
+end
+
 local function cheat(c: Combatant, name: string): boolean
 	local own = if c.seat then cheats[c.seat] else nil
 	return own ~= nil and (own :: any)[name] == true

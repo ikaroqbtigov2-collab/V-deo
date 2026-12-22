@@ -101,7 +101,7 @@ local function checkCharacter(
 	end
 end
 
-function DataValidator.validate(heroData: any, variantData: any, skinData: any, assetIds: any?): Report
+function DataValidator.validate(heroData: any, variantData: any, skinData: any, assetIds: any?, emoteData: any?): Report
 	local errors: { string } = {}
 	local warnings: { string } = {}
 	local seenIds: { [string]: string } = {}
@@ -176,6 +176,29 @@ function DataValidator.validate(heroData: any, variantData: any, skinData: any, 
 			local n = perOwner[key] or 0
 			if n ~= 0 and n < 2 then
 				table.insert(errors, `Herói {key} tem {n} skin (nenhuma, ou pelo menos 2)`)
+			end
+		end
+	end
+
+	-- Emotes
+	if type(emoteData) == "table" then
+		local emoteIds: { [string]: boolean } = {}
+		for index, def in emoteData.List do
+			local where = `EmoteData[{index}]({tostring(def.id)})`
+			checkString(where, "id", def.id, errors)
+			checkString(where, "name", def.name, errors)
+			checkString(where, "description", def.description, errors)
+			checkString(where, "clip", def.clip, errors)
+			checkNumber(where, "price", def.price, 0, errors)
+			checkNumber(where, "seconds", def.seconds, 0.1, errors)
+			if type(def.id) == "string" then
+				if emoteIds[def.id] or string.find(def.id, ",", 1, true) then
+					table.insert(errors, `{where}: id repetido ou com vírgula`)
+				end
+				emoteIds[def.id] = true
+			end
+			if def.sound ~= nil and type(assetIds) == "table" and (assetIds.Sounds or {})[def.sound] == nil then
+				table.insert(errors, `{where}: som '{tostring(def.sound)}' não existe em AssetIds.Sounds`)
 			end
 		end
 	end

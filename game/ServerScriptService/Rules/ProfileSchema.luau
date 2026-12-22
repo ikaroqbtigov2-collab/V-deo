@@ -4,6 +4,7 @@
 local ProfileSchema = {}
 
 ProfileSchema.CURRENT_VERSION = 1
+ProfileSchema.WHEEL_SLOTS = 8 -- EmoteData.SLOTS
 
 type SettingSpec = { kind: "number", min: number, max: number } | { kind: "boolean" } | { kind: "enum", values: { string } }
 
@@ -45,10 +46,23 @@ local function defaultStats()
 	}
 end
 
-function ProfileSchema.default(freeHeroIds: { string }, startingCredits: number): { [string]: any }
+-- The free emotes start in the wheel.
+local function defaultWheel(freeEmoteIds: { string }): { string }
+	local out = table.create(ProfileSchema.WHEEL_SLOTS, "")
+	for i = 1, ProfileSchema.WHEEL_SLOTS do
+		out[i] = freeEmoteIds[i] or ""
+	end
+	return out
+end
+
+function ProfileSchema.default(freeHeroIds: { string }, startingCredits: number, freeEmoteIds: { string }?): { [string]: any }
 	local owned = {}
 	for _, id in freeHeroIds do
 		owned[id] = true
+	end
+	local emotes = {}
+	for _, id in freeEmoteIds or {} do
+		emotes[id] = true
 	end
 	return {
 		version = ProfileSchema.CURRENT_VERSION,
@@ -57,6 +71,8 @@ function ProfileSchema.default(freeHeroIds: { string }, startingCredits: number)
 		ownedSkins = {},
 		equippedHero = freeHeroIds[1] or "",
 		equippedSkins = {},
+		ownedEmotes = emotes,
+		emoteWheel = defaultWheel(freeEmoteIds or {}),
 		stats = defaultStats(),
 		settings = defaultSettings(),
 		tutorialDone = false,
@@ -88,8 +104,8 @@ end
 local MIGRATIONS: { [number]: (any) -> any } = {}
 
 -- Accepts nil (new player), an older version or a damaged table. Always returns a valid profile.
-function ProfileSchema.migrate(raw: any, freeHeroIds: { string }, startingCredits: number): { [string]: any }
-	local base = ProfileSchema.default(freeHeroIds, startingCredits)
+function ProfileSchema.migrate(raw: any, freeHeroIds: { string }, startingCredits: number, freeEmoteIds: { string }?): { [string]: any }
+	local base = ProfileSchema.default(freeHeroIds, startingCredits, freeEmoteIds)
 	if type(raw) ~= "table" then
 		return base
 	end
@@ -114,6 +130,18 @@ function ProfileSchema.migrate(raw: any, freeHeroIds: { string }, startingCredit
 	if not profile.ownedHeroes[profile.equippedHero] then
 		profile.equippedHero = freeHeroIds[1] or ""
 	end
+	for _, id in freeEmoteIds or {} do
+		profile.ownedEmotes[id] = true
+	end
+	local wheel, seen = table.create(ProfileSchema.WHEEL_SLOTS, ""), {} -- owned emotes, one place each
+	for i = 1, ProfileSchema.WHEEL_SLOTS do
+		local id = profile.emoteWheel[i]
+		if type(id) == "string" and id ~= "" and profile.ownedEmotes[id] == true and not seen[id] then
+			seen[id] = true
+			wheel[i] = id
+		end
+	end
+	profile.emoteWheel = wheel
 	return profile
 end
 

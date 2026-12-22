@@ -36,6 +36,7 @@ return function(t: any)
 				or script.Name == "TouchController" -- TouchControls, checked in the next test
 				or script.Name == "CombatController" or script.Name == "FlightController" -- world lookups only
 				or script.Name == "MovementController" -- StarterGui.ShiftLock, checked in CombatSpec
+				or script.Name == "EmoteController" or script.Name == "ShopEmotes" -- EmoteWheel and Shop, next test
 			if script:IsA("ModuleScript") and not ownGui then
 				for _, name in lookedUpNames(script.Source) do
 					if name ~= "HUD" and name ~= "Humanoid" then
@@ -48,7 +49,7 @@ return function(t: any)
 
 	t.test("loja, ajustes e transição têm tudo que os controladores procuram", function()
 		local controllers = StarterPlayer.StarterPlayerScripts.Controllers
-		for _, pair in { { "ShopController", "Shop", "el" }, { "SettingsController", "Settings", "sel" }, { "TouchController", "TouchControls", "find" } } do
+		for _, pair in { { "ShopController", "Shop", "el" }, { "SettingsController", "Settings", "sel" }, { "TouchController", "TouchControls", "find" }, { "ShopEmotes", "Shop", "part" }, { "EmoteController", "EmoteWheel", "part" } } do
 			local gui = StarterGui:FindFirstChild(pair[2])
 			t.ok(gui, `StarterGui.{pair[2]} não existe`)
 			local src = (controllers:FindFirstChild(pair[1]) :: any).Source :: string

@@ -455,7 +455,9 @@ return function(t: any)
 		local icon = lock and lock:FindFirstChild("Icon", true) :: ImageLabel?
 		t.ok(icon and icon.Image == "rbxasset://textures/ui/mouseLock_off.png", "ícone do shift lock")
 		local toggle = lock and lock:FindFirstChild("Toggle", true) :: GuiButton?
-		t.ok(toggle and toggle.Size.X.Scale > 0, "botão ocupa o quadro")
+		t.ok(toggle and toggle.Size.X.Offset == 52, "botão da câmera")
+		local emote = lock and lock:FindFirstChild("EmoteToggle", true) :: GuiButton?
+		t.ok(emote and emote.Size.X.Offset == 52 and emote:FindFirstChild("Key"), "botão da roleta ao lado")
 		local marker = StarterGui:FindFirstChild("AimMarker")
 		t.ok(marker and marker:IsA("BillboardGui") and marker.AlwaysOnTop, "AimMarker")
 		local client = (StarterPlayer.StarterPlayerScripts:FindFirstChild("ClientMain") :: any).Source :: string

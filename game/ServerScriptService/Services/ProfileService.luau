@@ -14,6 +14,7 @@ local Util = Shared:WaitForChild("Util")
 local Rules = script.Parent.Parent:WaitForChild("Rules")
 
 local EconomyConfig = require(Config:WaitForChild("EconomyConfig"))
+local EmoteData = require(Config:WaitForChild("EmoteData"))
 local HeroData = require(Config:WaitForChild("HeroData"))
 local Net = require(Util:WaitForChild("Net"))
 local RateLimiter = require(Util:WaitForChild("RateLimiter"))
@@ -52,7 +53,7 @@ do
 end
 
 local function migrate(raw: any): any
-	local profile = ProfileSchema.migrate(raw, freeHeroIds, EconomyConfig.StartingCredits)
+	local profile = ProfileSchema.migrate(raw, freeHeroIds, EconomyConfig.StartingCredits, EmoteData.freeIds())
 	if HeroData[profile.equippedHero] == nil then
 		profile.equippedHero = EconomyConfig.DefaultHero -- a hero that left the game
 	end
@@ -88,6 +89,7 @@ local function publishAttributes(player: Player)
 			player:SetAttribute(`Skin_{owner}`, skin)
 		end
 	end
+	player:SetAttribute("EmoteWheel", EmoteData.pack(profile.emoteWheel))
 	player:SetAttribute("ProfileTemporary", temporary[player] == true)
 	player:SetAttribute("ProfileLoaded", true)
 end

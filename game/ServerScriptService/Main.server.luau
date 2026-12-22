@@ -7,7 +7,7 @@
 --   5. DummyService     (training dummies), CombatService (fights), CharacterService (R6 bodies)
 --   6. City services    (lighting, traffic, news, destruction, rescue: hook MatchService phases)
 --   7. BotService, MatchService (round loop; spawns players once their profile is ready)
---   8. DriveService     (cars someone is driving), DebugService (the admin's test menu)
+--   8. DriveService     (cars someone is driving), EmoteService, DebugService (the admin's test menu)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -46,7 +46,8 @@ local report = DataValidator.validate(
 	require(Config:WaitForChild("HeroData")),
 	require(Config:WaitForChild("VariantData")),
 	require(Config:WaitForChild("SkinData")),
-	require(Config:WaitForChild("AssetIds"))
+	require(Config:WaitForChild("AssetIds")),
+	require(Config:WaitForChild("EmoteData"))
 )
 for _, message in report.errors do
 	warn(`[DataValidator] {message}`)
@@ -70,6 +71,7 @@ local order = {
 	"BotService",
 	"MatchService",
 	"DriveService",
+	"EmoteService",
 	"DebugService",
 }
 for _, name in order do

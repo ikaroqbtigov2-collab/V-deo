@@ -680,8 +680,8 @@ corner(grabFace, Theme.radius)
 text(grab, "Title", "Pegar carro", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.body, C.ink, CENTER, W.label))
 touch.Parent = StarterGui
 
--- ShiftLock: one square button with the engine's shift lock icon (MovementController places and
--- scales it: under the credits on a phone, above the bottom-right hints on a computer).
+-- ShiftLock: two square buttons, the emote wheel (EmoteController) and the engine's shift lock icon
+-- (MovementController places and scales them: under the credits on a phone, above the bottom-right hints on a computer).
 
 local oldLock = StarterGui:FindFirstChild("ShiftLock")
 if oldLock then
@@ -696,12 +696,21 @@ lockGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function()
 	(lockGui :: any).ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 end)
-local holder = box(lockGui, "Holder", UDim2.new(1, -18, 1, -124), UDim2.fromOffset(52, 52))
+local holder = box(lockGui, "Holder", UDim2.new(1, -18, 1, -124), UDim2.fromOffset(112, 52))
 holder.AnchorPoint = Vector2.new(1, 1)
 local lockFit = Instance.new("UIScale")
 lockFit.Name = "LockFit"
 lockFit.Parent = holder
-local toggle = button(holder, "Toggle", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 52)
+local emote = button(holder, "EmoteToggle", UDim2.fromOffset(0, 0), UDim2.fromOffset(52, 52), 52)
+emote.BackgroundTransparency = 0.2
+local dancer = box(emote, "Dancer", UDim2.fromOffset(26, 26), UDim2.fromOffset(0, 0)) -- an R6 body in the dance's own pose
+for i, p in { { 0, -13, 7, 7, 0 }, { 0, -3, 9, 11, 0 }, { -9, -6, 4, 11, 118 }, { 8, -8, 4, 11, 38 }, { -4, 9, 4, 12, 16 }, { 4, 9, 4, 12, -8 } } do
+	local limb = box(dancer, `Block{i}`, UDim2.fromOffset(p[1], p[2]), UDim2.fromOffset(p[3], p[4]), C.cream)
+	limb.AnchorPoint = Vector2.new(0.5, 0.5)
+	limb.Rotation = p[5]
+end
+text(emote, "Key", "B", UDim2.new(1, -16, 1, -20), UDim2.fromOffset(12, 14), t(13, C.amber, RIGHT, W.label))
+local toggle = button(holder, "Toggle", UDim2.fromOffset(60, 0), UDim2.new(0, 52, 1, 0), 52)
 toggle.BackgroundTransparency = 0.2
 local lockIcon = Instance.new("ImageLabel")
 lockIcon.Name = "Icon"
@@ -713,6 +722,83 @@ lockIcon.Size = UDim2.fromScale(0.78, 0.78)
 lockIcon.ScaleType = Enum.ScaleType.Fit
 lockIcon.Parent = toggle
 lockGui.Parent = StarterGui
+
+-- EmoteWheel: a station clock with eight plates where the hours are (EmoteController). ---------------
+
+local oldWheel = StarterGui:FindFirstChild("EmoteWheel")
+if oldWheel then
+	oldWheel:Destroy()
+end
+local wheelGui = Instance.new("ScreenGui")
+wheelGui.Name = "EmoteWheel"
+wheelGui.ResetOnSpawn = false
+wheelGui.IgnoreGuiInset = true
+wheelGui.DisplayOrder = 15 -- over the HUD, under the shop
+wheelGui.Enabled = false
+wheelGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+local back = Instance.new("TextButton")
+back.Name = "Back"
+back.Size = UDim2.fromScale(1, 1)
+back.Text = ""
+back.AutoButtonColor = false
+back.Selectable = false
+back.BorderSizePixel = 0
+back.BackgroundColor3 = C.scrim
+back.BackgroundTransparency = 0.58
+back.Parent = wheelGui
+local wheelFitBox = box(wheelGui, "WheelBox", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(460, 440))
+wheelFitBox.AnchorPoint = Vector2.new(0.5, 0.5)
+local wheelFit = Instance.new("UIScale")
+wheelFit.Name = "WheelFit"
+wheelFit.Parent = wheelFitBox
+local wheel = box(wheelFitBox, "Wheel", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1))
+wheel.AnchorPoint = Vector2.new(0.5, 0.5)
+for i = 1, 8 do
+	local a = math.rad((i - 1) * 45)
+	local slot = button(wheel, `Slot{i}`, UDim2.fromOffset(230 + math.round(math.sin(a) * 176), 220 - math.round(math.cos(a) * 176)), UDim2.fromOffset(104, 88), 88)
+	slot.AnchorPoint = Vector2.new(0.5, 0.5)
+	local view = Instance.new("ViewportFrame")
+	view.Name = "SlotView"
+	view.Position = UDim2.fromOffset(4, 4)
+	view.Size = UDim2.fromOffset(96, 58)
+	view.BackgroundColor3 = C.well
+	view.BorderSizePixel = 0
+	view.Ambient = Color3.fromRGB(150, 154, 148)
+	view.LightColor = Color3.fromRGB(255, 246, 228)
+	view.LightDirection = Vector3.new(-0.5, -1, 0.6)
+	corner(view, 1)
+	view.Parent = slot
+	text(slot, "SlotName", "", UDim2.fromOffset(4, 64), UDim2.fromOffset(96, 19), t(SZ.caption, C.cream, CENTER, W.label))
+	text(slot, "SlotEmpty", "Vazio", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 1, -Theme.lip), t(SZ.caption, C.muted, CENTER))
+end
+local hand = box(wheel, "Hand", UDim2.fromOffset(230, 220), UDim2.fromOffset(6, 200)) -- turns about the dial's centre
+hand.AnchorPoint = Vector2.new(0.5, 0.5)
+box(hand, "Tip", UDim2.fromOffset(0, 0), UDim2.fromOffset(6, 18), C.amber)
+hand.Visible = false
+local rim = box(wheel, "Rim", UDim2.fromOffset(230, 220), UDim2.fromOffset(162, 162), C.lip)
+rim.AnchorPoint = Vector2.new(0.5, 0.5)
+corner(rim, 81)
+local dial = Instance.new("TextButton")
+dial.Name = "Dial"
+dial.AnchorPoint = Vector2.new(0.5, 0.5)
+dial.Position = UDim2.fromOffset(230, 220)
+dial.Size = UDim2.fromOffset(156, 156)
+dial.Text = ""
+dial.AutoButtonColor = false
+dial.BorderSizePixel = 0
+dial.BackgroundColor3 = C.enamel
+corner(dial, 78)
+for i = 1, 8 do
+	local a = math.rad((i - 1) * 45)
+	local tick = box(dial, `Tick{i}`, UDim2.fromOffset(78 + math.round(math.sin(a) * 70), 78 - math.round(math.cos(a) * 70)), UDim2.fromOffset(2, 8), C.muted)
+	tick.AnchorPoint = Vector2.new(0.5, 0.5)
+	tick.Rotation = (i - 1) * 45
+end
+local dialName = text(dial, "DialName", "Emotes", UDim2.fromOffset(18, 44), UDim2.fromOffset(120, 44), { size = SZ.title, color = C.cream, x = CENTER, weight = W.label, wrap = true })
+dialName.TextYAlignment = Enum.TextYAlignment.Bottom
+text(dial, "DialSub", "Escolha um", UDim2.fromOffset(14, 91), UDim2.fromOffset(128, 18), t(SZ.caption, C.muted, CENTER))
+dial.Parent = wheel
+wheelGui.Parent = StarterGui
 
 -- AimMarker: brackets on the target the air aim help picked (CombatController moves it).
 
@@ -744,4 +830,4 @@ local n = 0
 for _ in gui:GetDescendants() do
 	n += 1
 end
-return { hudInstances = n, transition = #tr:GetDescendants(), touch = #touch:GetDescendants(), shiftLock = #lockGui:GetDescendants(), marker = #marker:GetDescendants() }
+return { hudInstances = n, transition = #tr:GetDescendants(), touch = #touch:GetDescendants(), shiftLock = #lockGui:GetDescendants(), emoteWheel = #wheelGui:GetDescendants(), marker = #marker:GetDescendants() }

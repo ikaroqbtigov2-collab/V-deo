@@ -10,7 +10,7 @@ return function(t: any)
 	local SkinData = t.fresh(ReplicatedStorage.Shared.Config.SkinData)
 
 	local function profile(credits: number): { [string]: any }
-		return { credits = credits, ownedHeroes = { Flare = true }, ownedSkins = {}, equippedHero = "Flare", equippedSkins = {} }
+		return { credits = credits, ownedHeroes = { Flare = true }, ownedSkins = {}, equippedHero = "Flare", equippedSkins = {}, ownedEmotes = {}, emoteWheel = {} }
 	end
 	t.test("comprar herói: os dois são de graça, então nada é cobrado nem vendido", function()
 		local p = profile(100000)

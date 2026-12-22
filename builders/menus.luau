@@ -203,10 +203,10 @@ local win = window(shop, "Window", 1120, 640)
 -- header: title, team tabs (line badges), credits, the other window, close
 local header = box(win, "Header", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 64))
 text(header, "Title", "Loja", UDim2.fromOffset(24, 0), UDim2.fromOffset(150, 64), SZ.number + 4, C.cream, LEFT, W.number)
-for i, tab in { { "TabHeroes", "Heróis", 120, C.hero }, { "TabVariants", "Variantes", 140, C.variant } } do
+for i, tab in { { "TabHeroes", "Heróis", 120, C.hero }, { "TabVariants", "Variantes", 140, C.variant }, { "TabEmotes", "Emotes", 120, C.cream } } do
 	local b = Instance.new("TextButton")
 	b.Name = tab[1] :: string
-	b.Position = UDim2.fromOffset(if i == 1 then 178 else 306, 10)
+	b.Position = UDim2.fromOffset(if i == 1 then 178 elseif i == 2 then 306 else 454, 10)
 	b.Size = UDim2.fromOffset(tab[3] :: number, 44)
 	b.BackgroundTransparency = 1
 	b.Text = ""
@@ -312,6 +312,18 @@ lip(action, 62)
 text(action, "ActionLabel", "Comprar", UDim2.fromOffset(0, 8), UDim2.new(1, 0, 0, 26), SZ.title + 2, C.ink, CENTER, W.number)
 text(action, "ActionSub", "", UDim2.fromOffset(0, 34), UDim2.new(1, 0, 0, 18), SZ.caption, C.ink, CENTER, W.label)
 action.Parent = aside
+
+-- right, on the Emotes tab: the emote's figure, "Ver a dança" and the wheel (ShopEmotes)
+local ea = box(win, "EmoteAside", UDim2.fromOffset(702, 82), UDim2.fromOffset(398, 540), C.well)
+corner(ea, Theme.radius)
+local ev = rigView(ea, "EmoteView", UDim2.fromOffset(12, 12), UDim2.fromOffset(374, 288))
+ev.BackgroundColor3 = C.enamel
+text(ea, "EmoteName", "", UDim2.fromOffset(12, 308), UDim2.fromOffset(374, 40), SZ.display, C.cream, LEFT, W.number)
+wrapped(text(ea, "EmoteDesc", "", UDim2.fromOffset(12, 350), UDim2.fromOffset(374, 42), SZ.body, C.muted, LEFT))
+text(ea, "EmoteCredit", "", UDim2.fromOffset(12, 394), UDim2.fromOffset(374, 18), SZ.caption, C.muted, LEFT)
+button(ea, "EmotePlay", UDim2.fromOffset(12, 422), UDim2.fromOffset(374, 48), "Ver a dança", "plain")
+button(ea, "EmoteAction", UDim2.fromOffset(12, 478), UDim2.fromOffset(374, 50), "Pôr na roleta", "primary")
+ea.Visible = false
 
 -- toast (top centre, drops in)
 local toast = Instance.new("TextButton")

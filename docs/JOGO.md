@@ -112,15 +112,16 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 ## 4. Estado
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
-voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir,
+voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 1 dança),
 menu de teste com bots.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
-e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`).
+e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta.
 
 **Falta (fatia 4, só quando ele pedir):**
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
+- **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
 - Som: não existe som próprio. `AssetIds.Sounds` vazio, esperando IDs confirmados (inclusive motor do carro).
 - Loja: filtros, ordem por preço, versão para celular em pé.
 - Tutorial de 4 dicas (o perfil só guarda `tutorialDone`).
@@ -132,7 +133,7 @@ e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`).
 - **Golpes das variantes não quebram a cidade** (visto no código em 22/12, ainda não corrigido). O campo `destroy` no `AbilityKit` vale 1 a 8
   (Queda Meteoro 5, Prédio Abaixo 8), mas vai direto como força para `DestructionService.impact`, que só quebra vidro a partir de 10 e
   parede a partir de 35. As variantes quebram voando rápido, arremessando gente e carros. Conserto provável: converter para a escala 10 a 80.
-- **Ajustes que ainda não fazem nada:** "Música", "Efeitos sonoros" (não há som) e **"Gráficos"** (nenhum código lê `quality`).
+- **Ajustes que ainda não fazem nada:** "Efeitos sonoros" (não há som), "Música" (só controla a do emote, que ainda não tem ID) e **"Gráficos"** (nenhum código lê `quality`).
   "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
 - `AdminRules.UserIds` está vazio: o menu de teste depende do nick. Se ele trocar de nick, perde o acesso.
 - O repositório não chega ao GitHub. Se o contêiner sumir, sobra o que está no arquivo do lugar (seção 32).
@@ -409,11 +410,13 @@ Animações em `Ui/Motion` (respeita redução de movimento). O único brilho em
 | Tela | Feita por | Controlada por |
 |---|---|---|
 | HUD, Transition, TouchControls, ShiftLock, AimMarker | `builders/hud.luau` | HudController, CityHudController, TouchController, TrainController |
-| Shop, Settings | `builders/menus.luau` | ShopController, SettingsController |
+| EmoteWheel e o botão dela (`ShiftLock.Holder.EmoteToggle`) | `builders/hud.luau` | EmoteController |
+| Shop, Settings | `builders/menus.luau` | ShopController (aba Emotes: ShopEmotes), SettingsController |
 | AdminMenu (ReplicatedStorage) | `builders/adminmenu.luau` | DebugController |
 
 HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes, última partida. HUD da partida: times e tempo, minimapa, vida, vidas, carga, 4 golpes, calor (Fulgor), velocidade e lataria (dirigindo), respawn, avisos.
 No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; no carro, "Sair do carro" vai para a direita, longe do direcional.
+**Roleta de emotes:** relógio de estação: mostrador redondo no meio, ponteiro de latão, 8 placas em volta (raio 176). Abre por cima do jogo, no lobby e na partida; solta o mouse mesmo com shift lock (`MovementController.freeMouse`).
 Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 
 ---
@@ -423,6 +426,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 **Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
 **Loja** (só no lobby): lista, boneco 3D inteiro e parado (`Lobby/RigPreview`), detalhes dos golpes, skins. Mostra variantes sem botão de comprar. **Inventário:** heróis e skins já comprados, para equipar.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
+**Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
 Hoje não há nada à venda: os 2 heróis são grátis e não há skins.
 **Skins:** preços Comum 600, Rara 1500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 
@@ -432,11 +436,12 @@ Hoje não há nada à venda: os 2 heróis são grátis e não há skins.
 
 `ProfileService` + `Rules/ProfileSchema` (versão 1) + `Rules/ProfileStore`. DataStore `HvV_Profiles_v1`, trava de sessão de 300 s, salvamento a cada 60 s e ao fechar.
 Se o DataStore falhar: perfil temporário, aviso na tela, **nada é gravado**.
-Guarda: créditos, heróis e skins comprados, equipados, estatísticas (partidas, vitórias, eliminações, assistências, vezes variante, última foi variante, créditos ganhos), ajustes, tutorial.
+Guarda: créditos, heróis e skins comprados, equipados, emotes (`ownedEmotes`, `emoteWheel` com 8 lugares), estatísticas (partidas, vitórias, eliminações, assistências, vezes variante, última foi variante, créditos ganhos), ajustes, tutorial.
 
 | Ajuste (chave) | Opções | Funciona? |
 |---|---|---|
-| Música (musicVolume), Efeitos sonoros (sfxVolume) | 0 a 100% | ⚠ não, sem som |
+| Música (musicVolume) | 0 a 100% | só a música do emote, quando ela tiver ID |
+| Efeitos sonoros (sfxVolume) | 0 a 100% | ⚠ não, sem som |
 | Tremor da câmera (cameraShake) | 0 a 100% | sim |
 | Sensibilidade do mouse (sensitivity) | 0,2 a 3 | ⚠ depende do motor |
 | Controles de toque (touchControls) | Automático, Ligados, Desligados | sim |
@@ -455,9 +460,9 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Camadas: base (parado, andar, correr, pulo, queda, levitar, voar) < estado (canal, erguer carro, bloqueio, golpeado, arremessado) < ação (socos, esquiva, golpes). Troca sempre por transição.
 - As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
-- **Emote de dança (só em HTML, ainda não está no jogo, esperando o ok dele):** `docs/animacoes/danca.html` + `danca.js`, 31,5 s, 160 batidas por minuto,
-  blocado a olho dos 356 desenhos do vídeo (12 por segundo; as chaves usam o número do desenho). Pé é ponto no chão, braço é cotovelo + mão, corpo gira 360° no fim para repetir.
-  O vídeo é de @tigerterritory: dar crédito, não vender a dança e não usar a música sem licença.
+- **Emotes:** `docs/animacoes/danca.js` (página `danca.html`) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. 31,5 s, 160 batidas por minuto, corpo inteiro, repete sem tranco.
+  Blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
+  `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; cala nos últimos 1,9 s até recomeçar.
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`).
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
 
@@ -497,6 +502,7 @@ Só para o dono: `Rules/AdminRules` (nick `igzfzlhdushccifxu`, conferido no serv
 | Carro (erguer, arremessar, entrar, sair) | V | D-pad cima | botão que só aparece perto |
 | Dirigir | WASD ou setas, Espaço = freio de mão | R2/L2, analógico, A | direcional, Freio de mão |
 | Assistir | Q / E | L1 / R1 | setas |
+| Roleta de emotes | B (ou segurar B, apontar e soltar) | D-pad esquerda | botão ao lado do shift lock |
 | Menu de teste | F2 | — | botão Teste |
 
 No toque, encostar na tela **não** é soco; só o botão.
@@ -508,10 +514,10 @@ No toque, encostar na tela **não** é soco; só o botão.
 Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalScript, `.luau` = ModuleScript, pasta = Folder.
 
 - **`ReplicatedStorage/Shared`**: `Config` (dados), `Combat`, `City`, `Character`, `Lobby`, `Ui`, `Vfx`, `Util` (Net, RateLimiter, Maid, Format, DataValidator), `Types`.
-- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Bot, Match, Drive, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
+- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Bot, Match, Drive, Emote, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`** e `Services/Abilities` (LaserKit, MagnetKit, Projectiles).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Combat, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1600 linhas), DestructionService (~1100), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -533,12 +539,13 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Panic, Reset |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab |
 | CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken |
+| Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste; pronto |
 | Debug / DebugState | C→S / S→C | menu de teste, só admin |
 
-**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel.
-**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar.
+**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, EmoteWheel (ids separados por vírgula).
+**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt.
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
@@ -556,8 +563,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 15 arquivos, 148 testes, todos passando em 22/12/2026.
-City 10, CityWorld 11, Combat 25, Data 4, Debug 12, Destruction 7, Draft 13, Drive 16, HeroKit 12, Match 9, Profile 7, Shop 6, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 16 arquivos, 157 testes, todos passando em 22/12/2026.
+City 10, CityWorld 11, Combat 25, Data 4, Debug 12, Destruction 7, Draft 13, Drive 16, Emote 9, HeroKit 12, Match 9, Profile 7, Shop 6, Train 6, Util 3, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação, bots andando e rede ficam para o teste manual.
@@ -608,6 +615,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Prêmios | `Config/EconomyConfig` |
 | Cores e fonte da interface | `Ui/Theme`, depois os builders |
 | Animação | `docs/animacoes/clips.js` → `tools/export_clips.mjs` |
+| Emotes (nome, preço, música) | `Config/EmoteData` |
 | Modelo do carro | `ui/mockups/carro/carro.js` → `tools/car_export.js` |
 | Trem | `ui/mockups/trem/index.html` → `train_export.js` → `train_build.py` |
 | Textos de notícia | `City/NewsRules` |
@@ -615,6 +623,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
 **Skin nova:** precisa de rig inteiro; hoje `SkinData` foi feito para peças, então a montagem por rig ainda será escrita.
+**Emote novo:** dança em `docs/animacoes` → `tools/export_dance.mjs` → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec.
 **Ajuste novo:** `ProfileSchema` (SETTINGS e padrão), `Types`, `SettingsController` (STEPS ou CYCLES), `builders/menus.luau`.
 
 ---
@@ -652,6 +661,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 12. Carro voxel em HTML, plano de dirigir, animação de entrar, tudo no jogo.
 13. Queda do carro, detalhe configurável, cabeça redonda; depois carro que desliza ao raspar; depois times com qualquer número.
 14. Este documento. Emote de dança em HTML a partir de um vídeo dele.
+15. Emotes no jogo: aba na loja, roleta e a dança "Mão no queixo", com a música cortada antes do final do TikTok (falta o ID do som).
 
 `git log` tem um commit por etapa.
 
@@ -661,8 +671,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_emotes.rbxl`: antes dos emotes.
 - `HvV_backup_27_antes_dos_ajustes_do_carro.rbxl`, `HvV_backup_26_antes_do_carro.rbxl`, e os backups anteriores.
 
 Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, animação https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
-emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby.
+emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

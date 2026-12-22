@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emotes: loja e roleta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Proposta da interface de emotes do jogo: a aba Emotes da loja com o boneco parado que dança quando pedem, a roleta de emotes em forma de relógio de estação com oito placas, o botão que abre a roleta no computador e no celular, e a dança com a música cortada.">
+<style>
+:root{--enamel:#232d2a;--hi:#2f3c38;--lip:#131917;--well:#181f1d;--cream:#e6e0d2;--muted:#9ea69c;--ink:#1c2220;--amber:#ceaa60;--amberHi:#debe7a;--hero:#3468aa;--variant:#ac2c30}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0f1412;color:var(--cream);font:400 16px/1.25 "Roboto Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
+#bar{height:52px;display:flex;align-items:center;gap:6px;padding:4px 10px}
+#bar span{color:var(--muted);font-size:14px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar button{height:44px;padding:0 14px;color:var(--muted);font-weight:700;border-radius:2px;white-space:nowrap}
+#bar button.on{background:var(--enamel);color:var(--cream)}
+#fit{position:absolute;inset:52px 0 0;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;transform-origin:0 0;overflow:hidden;background:url(bg_lobby.jpg) center/cover}
+#stage *{user-select:none;-webkit-user-select:none}
+.a{position:absolute}
+.plate{background:linear-gradient(var(--enamel) calc(100% - 3px),var(--lip) 0);border-radius:2px}
+.well{background:var(--well);border-radius:2px}
+b,.n{font-weight:700}
+#me{position:absolute;pointer-events:none}
+/* nav, status, credits */
+#nav{width:212px;height:175px;transform-origin:0 0}
+#nav button{position:absolute;left:0;width:212px;height:56px;padding-left:58px;font-size:19px;font-weight:700;color:var(--muted)}
+#nav button:first-child{color:var(--cream)}
+#nav button:hover{background:var(--hi)}
+#nav i{position:absolute;left:10px;width:192px;height:2px;background:var(--lip)}
+#nav svg{position:absolute;left:12px;top:10px}
+/* the two square buttons */
+#squares{width:112px;height:52px;transform-origin:100% 0}
+#squares button{position:absolute;top:0;width:52px;height:52px;opacity:.94}
+#squares button:hover{background:linear-gradient(var(--hi) calc(100% - 3px),var(--lip) 0)}
+.fig{position:absolute;left:50%;top:50%;width:0;height:0}
+.fig i{position:absolute;background:var(--cream)}
+#key{position:absolute;right:4px;bottom:6px;font-size:13px;line-height:1;font-weight:700;color:var(--amber)}
+.phone #key{display:none}
+/* wheel */
+#wheelBack{inset:0;background:rgba(8,11,10,.42)}
+#wheel{width:460px;height:440px;left:50%;top:50%;transform-origin:50% 50%}
+.slot{position:absolute;width:104px;height:88px;margin:-44px 0 0 -52px;transition:background-color .1s}
+.slot canvas{position:absolute;left:4px;top:4px;width:96px;height:58px;border-radius:1px}
+.slot span{position:absolute;left:4px;right:4px;bottom:5px;height:19px;font-size:14px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.empty{background:rgba(24,31,29,.72);border-radius:2px}
+.slot.empty span{inset:0;height:auto;display:grid;place-items:center;color:var(--muted);font-weight:400}
+.slot.on{background:linear-gradient(var(--cream) calc(100% - 3px),#a9a496 0)}
+.slot.on span{color:var(--ink)}
+.slot.empty.on{background:var(--hi)}.slot.empty.on span{color:var(--cream)}
+#dial{left:50%;top:50%;width:156px;height:156px;margin:-78px;border-radius:50%;background:var(--enamel);box-shadow:0 0 0 3px var(--lip)}
+#dial:hover{background:var(--hi)}
+#dial i{position:absolute;left:50%;top:50%;width:2px;height:8px;margin:-4px -1px;background:var(--muted)}
+#dialName{position:absolute;left:18px;right:18px;top:44px;height:44px;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:19px;line-height:21px;font-weight:700}
+#dialSub{position:absolute;left:18px;right:18px;top:92px;text-align:center;font-size:14px;line-height:16px;color:var(--muted)}
+#hand{left:50%;top:50%;width:0;height:0;transition:transform .14s cubic-bezier(.22,1,.36,1)}
+#hand i{position:absolute;left:-3px;top:-100px;width:6px;height:18px;background:var(--amber)}
+/* shop: the numbers of builders/menus.luau */
+#shopBack{inset:0;background:rgba(8,11,10,.7)}
+#shop{width:1120px;height:640px;left:50%;top:50%;transform-origin:50% 50%}
+.tab{position:absolute;top:10px;height:44px;padding-left:32px;font-size:19px;font-weight:700;color:var(--muted)}
+.tab i{position:absolute;left:10px;top:16px;width:10px;height:12px}
+.tab.on{color:var(--cream)}
+#marker{top:56px;height:3px;background:var(--cream);transition:left .18s cubic-bezier(.22,1,.36,1),width .18s cubic-bezier(.22,1,.36,1)}
+.btn{position:absolute;display:grid;place-items:center;font-weight:700;border-radius:2px;background:linear-gradient(var(--well) calc(100% - 3px),var(--lip) 0)}
+.btn:hover{background:linear-gradient(var(--hi) calc(100% - 3px),var(--lip) 0)}
+.btn.plain{background:linear-gradient(var(--enamel) calc(100% - 3px),var(--lip) 0)}
+.btn.plain:hover{background:linear-gradient(var(--hi) calc(100% - 3px),var(--lip) 0)}
+.btn.main{background:linear-gradient(var(--amber) calc(100% - 3px),#705c34 0);color:var(--ink)}
+.btn.main:hover{background:linear-gradient(var(--amberHi) calc(100% - 3px),#705c34 0)}
+.card{position:absolute;width:157px;height:176px;background:var(--well);border-radius:2px}
+.card.on{box-shadow:0 0 0 2px var(--cream)}
+.card canvas{position:absolute;left:6px;top:6px;width:145px;height:92px;border-radius:1px}
+.line{position:absolute;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hide{display:none!important}
+@media (max-width:560px){#bar span{display:none}#bar{justify-content:center}#bar button{padding:0 10px}}
+</style>
+</head>
+<body>
+<div id="bar"><span>Proposta: emotes na loja e a roleta</span>
+<button data-go="hud">Saguão</button><button data-go="wheel">Roleta</button><button data-go="shop">Loja</button><button id="device" aria-pressed="false">Celular</button></div>
+<div id="fit"><div id="stage">
+<canvas id="me"></canvas>
+<div class="a plate" id="nav">
+<button style="top:0" data-go="shop"><svg width="34" height="36" fill="none" stroke="#ceaa60" stroke-width="1.5"><path d="M6 11h22v13H6zM20 13v9"/></svg>Loja</button><i style="top:56px"></i>
+<button style="top:58px" data-go="shop"><svg width="34" height="36" fill="none" stroke="#9ea69c" stroke-width="1.5"><path d="M10 7h14v20H10zM14 11h6M14 14h6M20 18v4"/></svg>Inventário</button><i style="top:114px"></i>
+<button style="top:116px"><svg width="34" height="36" fill="none" stroke="#9ea69c" stroke-width="1.5"><path d="M6 11h22M6 18h22M6 25h22M10 8.500v5M19 15.500v5M14 22.500v5"/></svg>Ajustes</button></div>
+<div class="a plate" id="credits" style="width:148px;height:44px;transform-origin:100% 0"><div class="a n" style="left:12px;top:0;font-size:24px;color:var(--amber)">1.850</div><div class="a" style="left:12px;top:25px;font-size:14px;line-height:15px;color:var(--muted)">créditos</div></div>
+<div class="a" id="squares">
+<button class="plate" id="open" aria-label="Abrir a roleta de emotes" style="left:0"><span class="fig" id="icon"></span><span id="key">B</span></button>
+<button class="plate" aria-label="Travar câmera" style="left:60px"><svg class="a" style="left:14px;top:12px" width="24" height="26" fill="none" stroke="#e6e0d2" stroke-width="2"><path d="M4 11h16v12H4zM7.500 11V7a4.500 4.500 0 0 1 9 0v4"/></svg></button></div>
+<div id="wheelScreen" class="a hide" style="inset:0"><div class="a" id="wheelBack"></div>
+<div class="a" id="wheel"><button class="a" id="dial"><div id="dialName"></div><div id="dialSub"></div></button><div class="a" id="hand"><i></i></div></div></div>
+<div id="shopScreen" class="a hide" style="inset:0"><div class="a" id="shopBack"></div>
+<div class="a plate" id="shop">
+<div class="a n" style="left:24px;top:14px;font-size:30px">Loja</div>
+<button class="tab" style="left:178px;width:120px"><i style="background:var(--hero)"></i>Heróis</button>
+<button class="tab" style="left:306px;width:140px"><i style="background:var(--variant)"></i>Variantes</button>
+<button class="tab on" style="left:454px;width:120px"><i style="background:var(--cream)"></i>Emotes</button>
+<div class="a" id="marker" style="left:454px;width:120px"></div>
+<div class="a n" style="right:224px;top:8px;font-size:26px;color:var(--amber)">1.850</div><div class="a" style="right:224px;top:36px;font-size:14px;color:var(--muted)">créditos</div>
+<button class="btn" style="left:912px;top:10px;width:140px;height:44px">Inventário</button>
+<button class="btn" id="closeShop" aria-label="Fechar" style="left:1062px;top:10px;width:44px;height:44px">X</button>
+<div class="a" style="left:0;right:0;top:64px;height:2px;background:var(--lip)"></div>
+<button class="card on" style="left:22px;top:84px"><canvas id="card"></canvas>
+<div class="line n" style="left:12px;right:12px;top:102px;font-size:19px">Mão no queixo</div><div class="line" style="left:12px;right:12px;top:126px;font-size:14px;color:var(--muted)">31 s, com música</div><div class="line n" id="cardState" style="left:12px;right:12px;top:147px"></div></button>
+<div class="a well" style="left:702px;top:82px;width:398px;height:540px">
+<canvas class="a" id="view" style="left:12px;top:12px;width:374px;height:288px"></canvas>
+<div class="a n" style="left:12px;top:312px;height:22px;padding:0 8px;background:var(--enamel);border-radius:2px;font-size:14px;line-height:22px">Emote</div>
+<div class="a n" style="left:12px;top:336px;font-size:34px;line-height:40px">Mão no queixo</div>
+<div class="a" style="left:12px;top:378px;width:374px;color:var(--muted)">Passo com a mão no queixo, aviãozinho, marcha e um giro no final.</div>
+<button class="btn plain" id="preview" style="left:12px;top:426px;width:374px;height:44px">Ver a dança</button>
+<button class="btn main" id="action" style="left:12px;top:478px;width:374px;height:50px"></button>
+</div></div></div>
+</div></div>
+<audio id="music" src="emote_danca.mp3" preload="auto"></audio>
+<script type="module">
+import * as THREE from './three.module.min.js';
+import { poseAt, PARTS, LENGTH, FPS } from './danca.js';
+const $ = id => document.getElementById(id);
+const st = { screen: 'hud', phone: innerWidth < 700 || innerHeight < 480, dance: null, preview: null, wheel: ['mao', null, null, null, null, null, null, null], over: -1, turn: 0 };
+const STILL = 48.4 * 5; // the hand under the chin
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(0xf4f6f4, 0x6a706c, 1.7));
+const sun = new THREE.DirectionalLight(0xfff4e2, 2.2); sun.position.set(5, 11, -9); scene.add(sun);
+const rig = {};
+function draw(canvas, frame, yaw, dist, bg, height = 2.75) {
+	const r = Math.min(devicePixelRatio * scale(), 2.5), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
+	if (!w || !h) return;
+	renderer.setSize(w, h, false); renderer.setClearColor(bg ?? 0, bg == null ? 0 : 1);
+	const P = poseAt(((frame % LENGTH) + LENGTH) % LENGTH);
+	for (const k of PARTS) rig[k].matrix.copy(P[k]);
+	camera.aspect = w / h; camera.updateProjectionMatrix();
+	camera.position.set(Math.sin(yaw) * dist, height + .35, Math.cos(yaw) * dist); camera.lookAt(0, height, 0);
+	renderer.render(scene, camera);
+	if (canvas.width !== w) canvas.width = w;
+	if (canvas.height !== h) canvas.height = h;
+	const c = canvas.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(renderer.domElement, 0, 0);
+}
+let k = 1; const scale = () => k;
+const music = $('music');
+const now = () => performance.now() / 1000;
+const elapsed = d => (now() - d.at) % (LENGTH / FPS);
+function sound() { // the music follows whichever dance is running
+	const d = st.preview ?? st.dance;
+	if (!d) { if (!music.paused) music.pause(); return; }
+	const t = elapsed(d), end = music.duration || 29.6;
+	if (t >= end - .05) { if (!music.paused) music.pause(); return; }
+	if (Math.abs(music.currentTime - t) > .15) music.currentTime = t;
+	if (music.paused) music.play().catch(() => {});
+}
+function show(name) {
+	st.screen = name; st.preview = null; st.over = -1;
+	$('wheelScreen').classList.toggle('hide', name !== 'wheel'); $('shopScreen').classList.toggle('hide', name !== 'shop');
+	for (const b of document.querySelectorAll('#bar [data-go]')) { b.classList.toggle('on', b.dataset.go === name); b.setAttribute('aria-pressed', b.dataset.go === name); }
+	render(); stills = true;
+}
+let stills = true;
+function render() {
+	const inWheel = st.wheel.includes('mao');
+	$('cardState').textContent = inWheel ? 'Na roleta' : 'Grátis';
+	$('action').textContent = inWheel ? 'Tirar da roleta' : 'Pôr na roleta';
+	$('action').className = 'btn ' + (inWheel ? 'plain' : 'main');
+	$('preview').textContent = st.preview ? 'Parar' : 'Ver a dança';
+	[...document.querySelectorAll('.slot')].forEach((s, i) => {
+		const full = st.wheel[i]; s.classList.toggle('empty', !full); s.classList.toggle('plate', !!full); s.classList.toggle('on', st.over === i);
+		s.querySelector('span').textContent = full ? 'Mão no queixo' : 'Vazio'; s.querySelector('canvas').classList.toggle('hide', !full);
+	});
+	const over = st.over >= 0 ? st.wheel[st.over] : null;
+	$('dialName').textContent = st.over >= 0 ? (over ? 'Mão no queixo' : 'Lugar vazio') : st.dance ? 'Mão no queixo' : 'Emotes';
+	$('dialSub').textContent = st.over >= 0 ? (over ? 'Dançar' : 'Escolher na loja') : st.dance ? 'Parar de dançar' : 'Escolha um';
+	$('hand').style.visibility = st.over >= 0 ? '' : 'hidden';
+}
+for (let i = 0; i < 8; i++) {
+	const a = i * Math.PI / 4, b = document.createElement('button');
+	b.className = 'slot'; b.style.left = 230 + Math.sin(a) * 176 + 'px'; b.style.top = 220 - Math.cos(a) * 176 + 'px';
+	b.innerHTML = '<canvas></canvas><span></span>';
+	b.onpointerenter = b.onfocus = () => { if (st.over === i) return; const d = ((i * 45 - st.turn) % 360 + 540) % 360 - 180; if (st.over < 0) { $('hand').style.transition = 'none'; st.turn = i * 45; } else st.turn += d; st.over = i; $('hand').style.transform = `rotate(${st.turn}deg)`; $('hand').offsetWidth; $('hand').style.transition = ''; render(); };
+	b.onpointerleave = b.onblur = () => { if (st.over === i) { st.over = -1; render(); } };
+	b.onclick = () => { if (st.wheel[i]) { st.dance = { at: now() }; show('hud'); } else show('shop'); };
+	$('wheel').append(b);
+	const t = document.createElement('i'); t.style.transform = `rotate(${i * 45}deg) translateY(-70px)`; $('dial').append(t);
+}
+// the button's drawing: an R6 figure in the dance's own pose, made of blocks as the game draws it
+for (const [x, y, w, h, r] of [[0, -13, 7, 7, 0], [0, -3, 9, 11, 0], [-9, -6, 4, 11, 118], [8, -8, 4, 11, 38], [-4, 9, 4, 12, 16], [4, 9, 4, 12, -8]]) {
+	const i = document.createElement('i'); Object.assign(i.style, { left: x - w / 2 + 'px', top: y - h / 2 + 'px', width: w + 'px', height: h + 'px', transform: `rotate(${r}deg)` }); $('icon').append(i);
+}
+$('dial').onclick = () => { if (st.dance) { st.dance = null; } show('hud'); };
+$('open').onclick = () => show('wheel');
+$('wheelBack').onclick = () => show('hud'); $('closeShop').onclick = () => show('hud');
+$('preview').onclick = () => { st.preview = st.preview ? null : { at: now() }; render(); stills = true; };
+$('action').onclick = () => { const i = st.wheel.indexOf('mao'); if (i >= 0) st.wheel[i] = null; else st.wheel[st.wheel.indexOf(null)] = 'mao'; render(); stills = true; };
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => show(b.dataset.go);
+$('device').onclick = () => { st.phone = !st.phone; size(); };
+addEventListener('keydown', e => { if (e.key === 'b' || e.key === 'B') show(st.screen === 'wheel' ? 'hud' : 'wheel'); if (e.key === 'Escape') show('hud'); });
+function size() {
+	const [W, H] = st.phone ? [844, 390] : [1280, 720], f = $('fit');
+	k = Math.min(f.clientWidth / W, f.clientHeight / H);
+	Object.assign($('stage').style, { width: W + 'px', height: H + 'px', transform: `scale(${k}) translate(-50%,-50%)` });
+	$('stage').classList.toggle('phone', st.phone); $('device').classList.toggle('on', st.phone); $('device').setAttribute('aria-pressed', st.phone);
+	const hud = st.phone ? .54 : 1, touch = st.phone ? 1 : 1;
+	Object.assign($('nav').style, st.phone ? { left: '8px', top: '52px', transform: 'scale(.8)' } : { left: '20px', top: '244px', transform: '' });
+	Object.assign($('credits').style, { right: st.phone ? '8px' : '16px', top: st.phone ? '8px' : '14px', transform: `scale(${st.phone ? .8 : 1})` });
+	Object.assign($('squares').style, st.phone ? { right: '8px', top: '64px', bottom: '' } : { right: '18px', top: '', bottom: '20px' });
+	const w = st.phone ? .84 : 1, s = st.phone ? 390 / 700 : 1;
+	$('wheel').style.transform = `translate(-50%,-50%) scale(${w})`; $('shop').style.transform = `translate(-50%,-50%) scale(${s})`;
+	const mw = st.phone ? 440 : 800, mh = st.phone ? 330 : 600;
+	Object.assign($('me').style, { width: mw + 'px', height: mh + 'px', left: (W - mw) / 2 + 'px', bottom: (st.phone ? 0 : 10) + 'px' });
+	stills = true;
+}
+addEventListener('resize', size);
+const geo = await fetch('rig.json').then(r => r.json());
+const tex = await new THREE.TextureLoader().loadAsync('boneco.png');
+tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+const skin = new THREE.MeshStandardMaterial({ map: tex, roughness: .75, alphaTest: .1 });
+for (const n of PARTS) {
+	const d = geo[n.replace(/([a-z])(Arm|Leg)/, '$1 $2')], g = new THREE.BufferGeometry();
+	g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
+	g.setIndex(d.i); g.computeVertexNormals();
+	const m = rig[n] = new THREE.Mesh(g, skin); m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m);
+}
+render(); size(); show(location.hash.slice(1) || 'hud');
+window.__emotes = { st, show, render, music, hover: i => document.querySelectorAll('.slot')[i].onpointerenter() };
+(function frame() {
+	sound();
+	draw($('me'), st.dance ? elapsed(st.dance) * FPS : 0, Math.PI + .12, 13);
+	if (st.screen === 'shop' && (st.preview || stills)) draw($('view'), st.preview ? elapsed(st.preview) * FPS : STILL, Math.PI - .42, 12.6, 0x232d2a);
+	if (stills) {
+		if (st.screen === 'shop') draw($('card'), STILL, Math.PI - .42, 11.6, 0x1e2624);
+		if (st.screen === 'wheel') for (const c of document.querySelectorAll('.slot canvas:not(.hide)')) draw(c, STILL, Math.PI - .42, 6.6, 0x1e2624, 3.6);
+		stills = false;
+	}
+	requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
