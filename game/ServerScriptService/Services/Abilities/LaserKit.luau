@@ -57,6 +57,9 @@ local function trace(ctx: any, c: any, origin: Vector3, dir: Vector3, spec: any)
 	local ignore: { Instance } = { ctx.effects() }
 	for _, v in ctx.all() do
 		table.insert(ignore, v.character)
+		if v.driving then
+			table.insert(ignore, v.driving) -- a beam goes through a car to its driver
+		end
 	end
 	params.FilterDescendantsInstances = ignore
 	local wall = Workspace:Raycast(origin, dir * spec.range, params)
@@ -179,7 +182,7 @@ local function thrust(ctx: any, c: any, spec: any)
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { c.character, ctx.effects() }
+	params.FilterDescendantsInstances = { c.character, ctx.own(c), ctx.effects() }
 	local ground = Workspace:Raycast(c.root.Position, Vector3.new(0, -16, 0), params)
 	if ground then
 		ctx.fx("Blast", { who = c.character, pos = ground.Position, normal = ground.Normal, radius = spec.blastRadius })

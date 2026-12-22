@@ -54,11 +54,11 @@ function TrafficService.positionOf(id: string, now: number?): (Vector3?, Vector3
 end
 
 -- Nearest vehicle still on its route within maxDist of pos.
-function TrafficService.nearestVehicle(pos: Vector3, maxDist: number): (string?, Vector3?)
+function TrafficService.nearestVehicle(pos: Vector3, maxDist: number, wanted: ((kind: string, model: Model?) -> boolean)?): (string?, Vector3?)
 	local now = Workspace:GetServerTimeNow()
 	local bestId, bestPos, best = nil, nil, maxDist
 	for _, v in vehicles do
-		if physical[v.id] == nil then
+		if physical[v.id] == nil and (wanted == nil or wanted(v.kind)) then
 			local p = TrafficRules.vehicleAt(v, timelines, now)
 			local d = (p - pos).Magnitude
 			if d < best then
@@ -80,10 +80,10 @@ function TrafficService.take(id: string): Model?
 		count += 1
 	end
 	if count >= CityConfig.Traffic.MaxPhysical then
-		-- recycle the oldest one
+		-- recycle the oldest one nobody is holding or driving
 		local oldestId, oldest = nil, math.huge
 		for pid, ph in physical do
-			if ph.expires < oldest then
+			if ph.expires < oldest and not ph.model:GetAttribute("Carried") then
 				oldestId, oldest = pid, ph.expires
 			end
 		end
@@ -123,14 +123,16 @@ function TrafficService.release(id: string)
 end
 
 -- A fighter picks up the nearest car within `range` (a physics car lying around, or one still on its
--- route). It stays a physics car while carried; keep() restarts its lifetime when it is let go.
-function TrafficService.grab(pos: Vector3, range: number): Model?
+-- route), or the nearest one `wanted` accepts. It stays a physics car while carried or driven; keep()
+-- restarts its lifetime when it is let go.
+function TrafficService.grab(pos: Vector3, range: number, wanted: ((kind: string, model: Model?) -> boolean)?): Model?
 	local now = Workspace:GetServerTimeNow()
 	local best: Physical? = nil
 	local bestDist = range
 	for _, ph in physical do
 		local chassis = ph.model.PrimaryPart
-		if chassis and not ph.model:GetAttribute("Carried") then
+		local v = byId[ph.id]
+		if chassis and not ph.model:GetAttribute("Carried") and (wanted == nil or (v ~= nil and wanted(v.kind, ph.model))) then
 			local d = (chassis.Position - pos).Magnitude
 			if d < bestDist then
 				best, bestDist = ph, d
@@ -141,7 +143,7 @@ function TrafficService.grab(pos: Vector3, range: number): Model?
 	if best then
 		model = best.model
 	else
-		local id = TrafficService.nearestVehicle(pos, range)
+		local id = TrafficService.nearestVehicle(pos, range, wanted)
 		model = if id then TrafficService.take(id) else nil
 	end
 	if model == nil then
@@ -161,6 +163,18 @@ function TrafficService.keep(model: Model)
 	if ph and ph.model == model then
 		ph.expires = Workspace:GetServerTimeNow() + CityConfig.Traffic.PhysicsLifetime
 	end
+end
+
+-- Physics cars within `range` that nobody holds.
+function TrafficService.loose(pos: Vector3, range: number): { Model }
+	local out = {}
+	for _, ph in physical do
+		local chassis = ph.model.PrimaryPart
+		if chassis and not ph.model:GetAttribute("Carried") and (chassis.Position - pos).Magnitude <= range then
+			table.insert(out, ph.model)
+		end
+	end
+	return out
 end
 
 -- Strong impacts throw nearby cars: they become physics cars with an outward kick.
@@ -231,7 +245,7 @@ function TrafficService.start()
 			local expired = {}
 			for id, ph in physical do
 				if ph.model:GetAttribute("Carried") then
-					continue -- in someone's hands: CombatService lets it go first
+					continue -- held or driven: CombatService / DriveService let it go first
 				end
 				if now >= ph.expires or ph.model.Parent == nil or (ph.model.PrimaryPart and ph.model.PrimaryPart.Position.Y < -50) then
 					table.insert(expired, id)

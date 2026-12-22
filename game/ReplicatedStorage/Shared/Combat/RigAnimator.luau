@@ -5,12 +5,14 @@
 --
 -- Layers: base (idle, walk <-> run, jump, fall, levitate, fly) < state (a running ability, carry, block, hit, thrown) <
 -- one-shot action (M1, dashes, abilities). An upper layer takes the torso, head and arms; the legs
--- keep walking under it while the body moves, unless the move is full body (Poses.FULL_BODY).
+-- keep walking under it while the body moves, unless the move is full body (Poses.FULL_BODY). Someone in a
+-- car (attribute Driving) only drives (DrivePose).
 -- Every change of layer cross-fades from the pose on screen, so nothing snaps.
 
 local Workspace = game:GetService("Workspace")
 
 local ClipPlayer = require(script.Parent.ClipPlayer)
+local DrivePose = require(script.Parent.DrivePose)
 local Poses = require(script.Parent.Poses)
 
 local RigAnimator = {}
@@ -61,6 +63,11 @@ type Rig = {
 	localAim: Vector3?, -- own character: where the player looks while an ability runs
 	head: CFrame, -- extra turn of the head towards the aim, smoothed
 	trail: Trail?,
+	lastRoot: CFrame,
+	driving: boolean,
+	jumpUntil: number, -- getting in and out moves the root at once; the body on screen follows
+	sway: DrivePose.Sway,
+	localSway: DrivePose.Sway?, -- own character: straight from the wheel
 }
 
 local FPS = 60
@@ -69,7 +76,7 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
+local FADE = { drive = 0.28, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
 local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
@@ -145,6 +152,11 @@ function RigAnimator.track(model: Model): boolean
 		localAim = nil,
 		head = CFrame.identity,
 		trail = nil,
+		lastRoot = root.CFrame,
+		driving = false,
+		jumpUntil = 0,
+		sway = {},
+		localSway = nil,
 	}
 	return true
 end
@@ -237,6 +249,47 @@ function RigAnimator.setAim(model: Model, dir: Vector3?)
 	if rig then
 		rig.localAim = dir
 	end
+end
+
+-- Own character at the wheel: what its hands and body do now (nil: read from how the car moves).
+function RigAnimator.setSway(model: Model, sway: DrivePose.Sway?)
+	local rig = rigs[model]
+	if rig then
+		rig.localSway = sway
+	end
+end
+
+-- The root was just put on the seat, or out of the car: what is on screen stays where it is in the world and
+-- fades into the next pose from there.
+local function keepPlace(rig: Rig, t: number)
+	local now = rig.root.CFrame
+	if t < rig.jumpUntil and (now.Position - rig.lastRoot.Position).Magnitude > 1.5 then
+		local move = now:ToObjectSpace(rig.lastRoot)
+		local p = rig.out
+		rig.out = { T = move * p.T, H = p.H, RA = p.RA, LA = p.LA, RL = move * p.RL, LL = move * p.LL }
+		rig.jumpUntil = 0
+		rig.top = "jumped" -- so the next pose cross-fades
+	end
+	rig.lastRoot = now
+end
+
+-- The driver, from the character's attributes: Driving, DriveAt (server time), DriveSide.
+local function driverPose(rig: Rig, vel: Vector3, dt: number, st: number): Pose
+	local sway = rig.localSway
+	if sway == nil then -- someone else's car: from how it turns
+		local yaw = -rig.root.AssemblyAngularVelocity.Y
+		local speed = rig.root.CFrame:VectorToObjectSpace(vel).Z * -1
+		local own = rig.sway
+		own.hand = towards(own.hand or 0, math.clamp(yaw * (if speed < 0 then -1 else 1), -1.3, 1.3), dt, 8)
+		own.side = towards(own.side or 0, math.clamp(-yaw * speed / 90, -1, 1), dt, 6)
+		own.look = towards(own.look or 0, math.clamp(yaw * 0.35, -0.5, 0.5), dt, 6)
+		sway = own
+	end
+	local since = st - (rig.model:GetAttribute("DriveAt") or 0)
+	if since < DrivePose.ENTER then
+		return DrivePose.enter(math.max(since, 0), rig.model:GetAttribute("DriveSide") or -1, sway :: DrivePose.Sway)
+	end
+	return DrivePose.seated(sway :: DrivePose.Sway)
 end
 
 -- Turns the head to where an ability aims (Poses.HEAD_AIMS), as far as a neck goes.
@@ -393,6 +446,12 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		return
 	end
 	local model = rig.model
+	local driving = model:GetAttribute("Driving") == true
+	if driving ~= rig.driving then
+		rig.driving = driving
+		rig.jumpUntil = t + 0.6
+	end
+	keepPlace(rig, t)
 	local vel = rig.root.AssemblyLinearVelocity
 	rig.speed = towards(rig.speed, Vector3.new(vel.X, 0, vel.Z).Magnitude, dt, 12)
 	local flying = if rig.localFlying ~= nil then rig.localFlying else model:GetAttribute("Flying") == true
@@ -447,7 +506,10 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	local channel = model:GetAttribute("Channel") :: string?
 	local top, fade, upper = "", FADE.base, nil :: Pose?
 	local full = false
-	if action and (not stunned or action.id == "guarda_quebrada") then
+	if driving then
+		top, fade, full = "drive", FADE.drive, true
+		upper = driverPose(rig, vel, dt, st)
+	elseif action and (not stunned or action.id == "guarda_quebrada") then
 		top, fade, full = `action{action.serial}`, if action.contact < 0.05 then 0.17 else math.clamp(action.contact, 0.1, 0.18), action.full
 		upper = ClipPlayer.sample(action.id, RigAnimator.frameAt(action, t - action.t0))
 	elseif knocked then
@@ -502,7 +564,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	pose = aimHead(rig, pose, channel ~= nil and Poses.HEAD_AIMS[channel] == true and not stunned and not knocked, dt)
 	write(rig, pose)
 
-	if flying and vel.Magnitude > 34 then
+	if flying and not driving and vel.Magnitude > 34 then
 		local trail = ensureTrail(rig)
 		if trail then
 			trail.Enabled = true

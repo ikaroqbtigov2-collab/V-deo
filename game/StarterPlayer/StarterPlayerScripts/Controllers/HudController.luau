@@ -109,6 +109,7 @@ local TOUCH_LAYOUT: { [string]: { anchor: Vector2, pos: UDim2, size: UDim2? } } 
 	Nav = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(8, 52) },
 	LastMatch = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -8, 0, 44) },
 	Spectate = { anchor = Vector2.new(0.5, 0), pos = UDim2.new(0.5, 0, 0, 44) },
+	DrivePlate = { anchor = Vector2.new(0.5, 1), pos = UDim2.new(0.5, 0, 1, -8) }, -- between the thumbs
 }
 local desktopLayout: { [string]: { anchor: Vector2, pos: UDim2, size: UDim2 } } = {}
 
@@ -399,6 +400,7 @@ local function refreshSlots()
 		cdText.Visible = cooling
 		cdText.Text = if left >= 10 then tostring(math.ceil(left)) else string.format("%.1f", left)
 		local num = slot:FindFirstChild("Num", true) :: TextLabel
+		cooling = cooling or (key == "E" and player:GetAttribute("AtWheel") == true) -- not from a car
 		num.TextColor3 = if cooling then C.dim else C.text
 		local nm = slot:FindFirstChild("AbilityName") :: TextLabel
 		nm.TextColor3 = if cooling then C.faded else C.text
@@ -573,14 +575,26 @@ end
 
 -- Layout: lobby vs match -----------------------------------------------------------------------
 
+local function atWheel(): boolean
+	return player:GetAttribute("AtWheel") == true
+end
+
 local function refreshMode()
 	local match = inMatch()
+	local walkHints = find("WalkHints") :: Frame
+	local driveHints = find("DriveHints") :: Frame
+	walkHints.Visible = not atWheel()
+	driveHints.Visible = atWheel()
+	local carHint = find("CarHint") :: TextLabel
+	local def = HeroData[player:GetAttribute("CharacterId") or ""]
+	carHint.Text = if def and def.car == "drive" and player:GetAttribute("Team") == "Hero" then "Entrar no carro" else "Pegar e jogar carro"
 	local hasLast = (find("LastMatchText") :: TextLabel).Text ~= ""
 	for name, visible in {
 		LobbyStatus = not match,
 		Nav = not match,
 		LastMatch = not match and hasLast,
 		MatchTop = match,
+		DrivePlate = match and atWheel(),
 		Minimap = match and player:GetAttribute("TouchControls") ~= true,
 		Controls = match and UserInputService.KeyboardEnabled and player:GetAttribute("TouchControls") ~= true,
 	} do
@@ -771,7 +785,7 @@ function HudController.start()
 	end)
 	state:GetAttributeChangedSignal("StatusText"):Connect(refreshStatus)
 	player:GetAttributeChangedSignal("Credits"):Connect(refreshCredits)
-	for _, name in { "InMatch", "Team", "Eliminated" } do
+	for _, name in { "InMatch", "Team", "Eliminated", "AtWheel", "CharacterId" } do
 		player:GetAttributeChangedSignal(name):Connect(refreshMode)
 	end
 	for _, name in { "Lives", "CharacterName", "CharacterId", "EquippedHero" } do

@@ -95,6 +95,9 @@ function DebugService.snapshot(player: Player): any
 	}
 end
 
+local TrafficService = require(script.Parent:WaitForChild("TrafficService"))
+local VehicleKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("City"):WaitForChild("VehicleKit"))
+
 local ACTIONS: { [string]: (player: Player, a: any, b: any) -> (boolean, string) } = {}
 
 function ACTIONS.Sync()
@@ -196,6 +199,29 @@ function ACTIONS.Time(player, name)
 	sessionOf(player).time = name
 	LightingService.apply(name)
 	return true, ""
+end
+
+-- A car from the street, parked in front of the admin.
+function ACTIONS.Car(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil or not playing(player) then
+		return false, "Entre em uma partida primeiro."
+	end
+	local model = TrafficService.grab(root.Position, 5000, function(kind: string, car: Model?)
+		return VehicleKit.voxel(kind) and car == nil
+	end)
+	if model == nil then
+		return false, "Nenhum carro livre na rua."
+	end
+	MatchService.markTest()
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis
+	local at = root.Position + flat * 11 + Vector3.new(0, 1.5, 0)
+	model:PivotTo(CFrame.lookAt(at, at + flat:Cross(Vector3.yAxis)))
+	TrafficService.keep(model)
+	return true, "Carro na sua frente."
 end
 
 function ACTIONS.RepairCity()

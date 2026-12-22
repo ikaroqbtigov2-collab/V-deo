@@ -29,6 +29,7 @@ export type HeroDef = {
 	health: number,
 	order: number,
 	description: string,
+	car: string?, -- "drive" gets into cars; otherwise it picks them up
 	abilities: { [Slot]: AbilityDef },
 	palette: Palette,
 	rig: string?, -- model in ReplicatedStorage.HeroRigs
@@ -41,6 +42,7 @@ export type VariantDef = {
 	style: string, -- player-facing (pt-BR)
 	order: number,
 	description: string,
+	car: string?, -- "drive" gets into cars; otherwise it picks them up
 	abilities: { [Slot]: AbilityDef },
 	palette: Palette,
 	rig: string?, -- model in ReplicatedStorage.VariantRigs

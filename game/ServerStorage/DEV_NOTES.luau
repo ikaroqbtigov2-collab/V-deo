@@ -369,6 +369,25 @@ NEXT STEP
   CombatService: Combatant.seat / onKnock, setCheats (immortal, free), nearestEnemy; resetAll clears cheats.
   Tests: DebugSpec copies the whole Services folder with a stand-in player. Physics and Humanoid.Died do not run
     in edit mode, so how bots move is only on the manual list.
+
+CARS AND DRIVING
+  Who: HeroData/VariantData `car`: "drive" gets in (Flare), anything else lifts the car as before (default).
+  Model: tools/car_export.js writes Shared/City/CarModel (from the HTML car). CarVisual builds it in three
+    levels (detail ~670 blocks welded in 10 groups, mid ~60, far ~10). VehicleKit.build(kind, colour, true) for car
+    and taxi is only an invisible shell (Chassis, Cabin, 4 Wheel); CarController draws the car around every shell in
+    Workspace.CityDynamic and lends models to TrafficController. Vans and buses are still VehicleKit's own.
+  Movement: Shared/City/DriveRules (pure) with every number in Config/DriveConfig. The shell is welded to the
+    driver's root (SeatWeld), so the driver's machine simulates it: DriveController sets the root's CFrame and
+    velocity each Heartbeat (four rays for the height, probe() for walls), holds the camera, and feeds
+    CarController.setOwn and RigAnimator.setSway. player attribute AtWheel = driving here.
+  Server: DriveService owns getting in and out, the speed it measures itself, impossible movement (3 strikes),
+    walls (DestructionService.sweep), other cars (TrafficService.take / loose), people run over, bodywork (Life),
+    Broken. CombatService calls it through hooks: enterCar, leaveCar, carAbsorb, carKick, stealCar, carDriver.
+    At the wheel only Q (bolts) and R (thrust = out through the roof) work.
+  Poses: DrivePose + DriveFrames (tools/drive_pose_export.js, from the HTML animation); RigAnimator's "drive" layer
+    reads the character attributes Driving, DriveAt, DriveSide.
+  Test menu: "Trazer um carro" (Cidade). Tests: DriveSpec.
+  Not tested in game: how it feels, network delay in crashes, phone steering.
 ]]
 
 return {}

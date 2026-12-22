@@ -38,6 +38,9 @@ local held: { [string]: boolean } = {}
 local stickInput: InputObject? = nil
 local stickByMouse = false
 local stickCenter = Vector2.zero
+local fingers: { [InputObject]: boolean } = {} -- touches that began on a button
+local atWheel = false
+local refreshLabels: () -> ()
 local STICK_RADIUS = 52 -- design px (scaled by TouchFit)
 
 local function find(name: string): any
@@ -75,6 +78,37 @@ function TouchController.moveVector(): Vector3
 	return if v.Magnitude > 1 then v.Unit else v
 end
 
+-- The stick as the thumb holds it (x right, y up).
+function TouchController.stick(): Vector2
+	return if active then stick else Vector2.zero
+end
+
+-- Is this finger on one of our controls (so it does not turn the camera)?
+function TouchController.owns(input: InputObject): boolean
+	return input == stickInput or fingers[input] == true
+end
+
+-- At the wheel the pad keeps only what works there: the handbrake (the jump button), Q and R.
+function TouchController.setDriveMode(on: boolean)
+	atWheel = on
+	if gui == nil then
+		return
+	end
+	for _, name in { "TouchM1", "TouchBlock", "TouchDash" } do
+		local button = find(name) :: GuiButton?
+		if button then
+			button.Visible = not on
+		end
+	end
+	local jump = find("TouchJump") :: GuiButton?
+	local title = jump and jump:FindFirstChild("Title") :: TextLabel?
+	if title then
+		title.TextWrapped = true
+		title.Text = if on then "Freio\nde mão" else "Pular"
+	end
+	refreshLabels()
+end
+
 -- While flying, Esquivar becomes Impulso (brass, like the primary button).
 function TouchController.setFlightMode(on: boolean)
 	if gui == nil then
@@ -93,7 +127,9 @@ function TouchController.setFlightMode(on: boolean)
 	dash.BackgroundTransparency = if on then 0.08 else 0.2
 end
 
--- The car button: hidden, "grab" (a car is close) or "throw" (one is in the hands).
+local GRAB_TEXT = { grab = "Pegar carro", throw = "Arremessar", drive = "Entrar no carro", exit = "Sair do carro" } :: { [string]: string }
+
+-- The car button: hidden, "grab" or "drive" (a car is close), "throw" (one is in the hands), "exit" (at the wheel).
 function TouchController.setGrab(state: string)
 	if gui == nil then
 		return
@@ -105,7 +141,7 @@ function TouchController.setGrab(state: string)
 	end
 	group.Visible = state ~= "hidden"
 	if title then
-		title.Text = if state == "throw" then "Arremessar" else "Pegar carro"
+		title.Text = GRAB_TEXT[state] or ""
 	end
 end
 
@@ -190,7 +226,7 @@ function TouchController.setMode(value: string)
 end
 
 -- Labels of the ability buttons follow the character the player is using.
-local function refreshLabels()
+function refreshLabels()
 	if gui == nil then
 		return
 	end
@@ -217,12 +253,12 @@ local function refreshLabels()
 	for _, slot in { "Q", "E", "R", "G" } do
 		local button = find(`Touch{slot}`) :: GuiButton?
 		if button then
-			button.Visible = inMatch
+			button.Visible = inMatch and not (atWheel and (slot == "E" or slot == "G"))
 		end
 	end
 	local hint = find("HintGroup") :: Frame?
 	if hint then
-		hint.Visible = inMatch
+		hint.Visible = inMatch and not atWheel
 	end
 end
 
@@ -265,6 +301,7 @@ local function bindButton(button: GuiButton, name: string)
 	end
 	button.InputBegan:Connect(function(input)
 		if active and isPress(input) then
+			fingers[input] = true
 			lastDown = os.clock()
 			setDown(true)
 		end
@@ -331,6 +368,7 @@ local function bindStick()
 		moved(input)
 	end)
 	UserInputService.InputEnded:Connect(function(input)
+		fingers[input] = nil
 		if stickInput and (input == stickInput or (stickByMouse and input.UserInputType == Enum.UserInputType.MouseButton1)) then
 			releaseStick()
 		end
@@ -363,7 +401,7 @@ function TouchController.start()
 	end
 	-- the stick and the jump button drive the humanoid while the controls are shown
 	RunService.RenderStepped:Connect(function()
-		if not active then
+		if not active or atWheel then
 			return
 		end
 		local character = player.Character

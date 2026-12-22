@@ -1,6 +1,6 @@
 # Plano: entrar no carro e dirigir
 
-Estado: só planejado. Nada disto está no jogo ainda.
+Estado: as quatro etapas estão no jogo, conferidas no modo edição. Falta o teste jogando (a sensação de pilotar, a rede e o celular).
 
 ## Quem faz o quê
 

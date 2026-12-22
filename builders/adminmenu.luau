@@ -219,7 +219,7 @@ y += 12
 
 heading("Cidade")
 row({ { "Time_Day", "Dia" }, { "Time_Sunset", "Entardecer" }, { "Time_Night", "Noite" } })
-row({ { "Repair", "Consertar os prédios" } })
+row({ { "Car", "Trazer um carro" }, { "Repair", "Consertar os prédios" } })
 body.CanvasSize = UDim2.fromOffset(0, y + 8)
 
 gui.Parent = ReplicatedStorage

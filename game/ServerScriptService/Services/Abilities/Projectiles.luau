@@ -29,7 +29,7 @@ function Projectiles.fire(ctx: any, info: Info): number
 	serial += 1
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local ignore: { Instance } = { info.owner.character, ctx.effects() }
+	local ignore: { Instance } = { info.owner.character, ctx.own(info.owner), ctx.effects() }
 	params.FilterDescendantsInstances = ignore
 	local shot = table.clone(info) :: any
 	shot.id, shot.pos, shot.vel, shot.left = serial, info.from, info.velocity, info.range

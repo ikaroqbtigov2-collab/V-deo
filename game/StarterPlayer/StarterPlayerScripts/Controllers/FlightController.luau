@@ -213,6 +213,9 @@ end
 
 -- Every jump press goes through here: two quick ones toggle flight.
 function FlightController.jumpPressed()
+	if player:GetAttribute("AtWheel") then
+		return -- the handbrake
+	end
 	local t = os.clock()
 	if CombatRules.isDoubleTap(lastJumpPress, t) then
 		lastJumpPress = -math.huge

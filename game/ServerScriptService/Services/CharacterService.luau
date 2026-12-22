@@ -201,6 +201,7 @@ function CharacterService.prepare(player: any, character: Model): Model
 		kind = info.kind,
 		id = info.id,
 		abilities = if lobby or def == nil then {} else def.abilities, -- the lobby has punches only
+		car = if def then def.car else nil,
 		color = if not lobby and def and def.rig then def.palette.effect else nil, -- a rig's torso is skin
 	})
 	return character

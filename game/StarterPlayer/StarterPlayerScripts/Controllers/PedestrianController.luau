@@ -241,6 +241,32 @@ local function flee(p: Ped, from: Vector3)
 	end
 end
 
+-- A fast car someone drives: people in its way run.
+local nextLook = 0
+local function clearTheRoad()
+	local now = os.clock()
+	if now < nextLook then
+		return
+	end
+	nextLook = now + 0.2
+	local dynamic = Workspace:FindFirstChild("CityDynamic")
+	for _, m in if dynamic then dynamic:GetChildren() else {} do
+		local body = if m:IsA("Model") and m:GetAttribute("Driven") then m.PrimaryPart else nil
+		if body then
+			local v = body.AssemblyLinearVelocity
+			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+			if speed > 18 then
+				local ahead = body.Position + Vector3.new(v.X, 0, v.Z) * 0.45
+				for _, p in peds do
+					if p.state ~= "flee" and (p.pos - ahead).Magnitude < 14 + speed * 0.3 then
+						flee(p, body.Position)
+					end
+				end
+			end
+		end
+	end
+end
+
 function PedestrianController.panic(pos: Vector3, radius: number)
 	for _, p in peds do
 		if (p.pos - pos).Magnitude <= radius then
@@ -301,6 +327,7 @@ local function update(dt: number)
 		end
 		table.insert(peds, p)
 	end
+	clearTheRoad()
 	table.clear(moveParts)
 	table.clear(moveCFrames)
 	for _, p in peds do

@@ -38,6 +38,7 @@ local FACES_AIM = { Volley = true, Beam = true, Solar = true, Hold = true, Ball 
 
 local player = Players.LocalPlayer
 local ChannelController = {}
+ChannelController.aimOverride = nil :: (() -> Vector3)? -- DriveController aims with the mouse
 
 local remote: RemoteEvent
 local held: { slot: string, spec: any }? = nil
@@ -59,6 +60,10 @@ local function me(): (Model?, Humanoid?, BasePart?)
 	return character, humanoid, root
 end
 
+local function driving(): boolean
+	return player:GetAttribute("AtWheel") == true
+end
+
 local function flat(v: Vector3): Vector3
 	local f = Vector3.new(v.X, 0, v.Z)
 	return if f.Magnitude > 1e-3 then f.Unit else Vector3.new(0, 0, -1)
@@ -71,6 +76,9 @@ end
 
 -- From the eyes to what the middle of the screen points at.
 function ChannelController.aim(): Vector3
+	if ChannelController.aimOverride then
+		return ChannelController.aimOverride()
+	end
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head") :: BasePart?
@@ -147,7 +155,9 @@ function ChannelController.press(slot: string, spec: any)
 	if spec.pose then
 		RigAnimator.play(character, Poses.ability(spec.pose), math.max(spec.contact or spec.windup or 0.1, 0.08), 0.12)
 	end
-	if spec.kind == "thrust" then
+	if spec.kind == "thrust" and driving() then
+		thrust = { since = os.clock(), confirmed = false, slot = slot } -- the server throws us out first
+	elseif spec.kind == "thrust" then
 		startThrust(slot, humanoid, root)
 	end
 end
@@ -184,7 +194,7 @@ local function setFacing(on: boolean, humanoid: Humanoid)
 		return
 	end
 	facing = on
-	humanoid.AutoRotate = not on and not MovementController.isLocked()
+	humanoid.AutoRotate = not on and not MovementController.isLocked() and not driving()
 end
 
 local function step(dt: number)
@@ -205,7 +215,7 @@ local function step(dt: number)
 	local flying = FlightController.isFlying()
 
 	-- the body turns with what it does
-	local face = running and FACES_AIM[channel :: string] == true and not flying and not stunned
+	local face = running and FACES_AIM[channel :: string] == true and not flying and not stunned and not driving()
 	setFacing(face, humanoid)
 	if face and aim then
 		local goal = CFrame.lookAt(root.Position, root.Position + flat(aim))
@@ -219,10 +229,10 @@ local function step(dt: number)
 		th.confirmed = th.confirmed or channel == "Thrust"
 		if stunned or (th.confirmed and channel ~= "Thrust") or (not th.confirmed and age > CONFIRM) then
 			thrust = nil
-		elseif age > THRUST.holdAfter then
+		elseif age > THRUST.holdAfter and not driving() then
 			hover(character, humanoid, root, THRUST.height, dt)
 		end
-	elseif (channel == "Beam" or channel == "Solar") and aim and aim.Y < THRUST.beamDown and not flying and not stunned then
+	elseif (channel == "Beam" or channel == "Solar") and aim and aim.Y < THRUST.beamDown and not flying and not stunned and not driving() then
 		hover(character, humanoid, root, THRUST.beamHeight, dt)
 	end
 end

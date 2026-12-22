@@ -375,22 +375,47 @@ end
 
 local controls = group("Controls", Vector2.new(1, 1), UDim2.new(1, -18, 1, -20), UDim2.fromOffset(204, 184))
 local cpan = plate(controls, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 184)
-for i, pair in {
+-- two lists on the same plate: on foot, and at the wheel
+local function hints(name: string, list: { { string } })
+	local holder = box(cpan, name, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
+	for i, pair in list do
+		local row = box(holder, `Hint{i}`, UDim2.fromOffset(10, 10 + (i - 1) * 24), UDim2.fromOffset(184, 21))
+		local chip = box(row, "Chip", UDim2.fromOffset(0, 0), UDim2.fromOffset(62, 21), C.well)
+		corner(chip, 2)
+		text(chip, "Key", pair[1], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.caption, C.cream, CENTER, W.label))
+		text(row, pair[3] or "Action", pair[2], UDim2.fromOffset(70, 0), UDim2.fromOffset(114, 21), t(SZ.caption, C.cream, LEFT))
+	end
+	return holder
+end
+hints("WalkHints", {
 	{ "M1", "Golpe" },
 	{ "F", "Bloquear" },
 	{ "Ctrl", "Esquivar · no ar, Impulso" },
 	{ "Shift", "Travar câmera" },
 	{ "2× Espaço", "Voar" },
 	{ "C", "Descer voando" },
-	{ "V", "Pegar e jogar carro" },
-} do
-	local row = box(cpan, `Hint{i}`, UDim2.fromOffset(10, 10 + (i - 1) * 24), UDim2.fromOffset(184, 21))
-	local chip = box(row, "Chip", UDim2.fromOffset(0, 0), UDim2.fromOffset(62, 21), C.well)
-	corner(chip, 2)
-	text(chip, "Key", pair[1], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.caption, C.cream, CENTER, W.label))
-	text(row, "Action", pair[2], UDim2.fromOffset(70, 0), UDim2.fromOffset(114, 21), t(SZ.caption, C.cream, LEFT))
-end
+	{ "V", "Pegar e jogar carro", "CarHint" },
+})
+hints("DriveHints", {
+	{ "W S", "Acelerar, frear e ré" },
+	{ "A D", "Virar" },
+	{ "Espaço", "Freio de mão" },
+	{ "Botão dir.", "Olhar em volta" },
+	{ "Q", "Atirar da janela" },
+	{ "R", "Saltar pelo teto" },
+	{ "V", "Sair do carro" },
+}).Visible = false
 controls.Visible = false
+
+-- Match, at the wheel: speed and bodywork (bottom left; on phones between the thumbs) ------------------
+
+local drivePlate = group("DrivePlate", Vector2.new(0, 1), UDim2.new(0, 18, 1, -20), UDim2.fromOffset(168, 74))
+local dpan = plate(drivePlate, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 74)
+text(dpan, "DriveSpeed", "0", UDim2.fromOffset(12, 6), UDim2.fromOffset(62, 38), t(SZ.number + 8, C.cream, RIGHT, W.number))
+text(dpan, "DriveUnit", "km/h", UDim2.fromOffset(80, 18), UDim2.fromOffset(50, 22), t(SZ.body, C.muted, LEFT, W.label))
+local dlife = box(dpan, "DriveLife", UDim2.fromOffset(12, 52), UDim2.fromOffset(144, 8), C.well)
+box(dlife, "DriveLifeFill", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream)
+drivePlate.Visible = false
 
 -- Lobby: last match (bottom right) -----------------------------------------------------------------
 

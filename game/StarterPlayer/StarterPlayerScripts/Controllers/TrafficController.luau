@@ -1,7 +1,8 @@
 --!strict
 -- Client traffic: every vehicle position comes from TrafficRules + GetServerTimeNow, so all
 -- players see the same traffic without any network. Only vehicles near the camera get a pooled
--- model; all are moved with one BulkMoveTo per frame. Vehicles the server took over (grabbed or
+-- model (cars and taxis from CarController, more detailed the closer they are); all are moved with one
+-- BulkMoveTo per frame. Vehicles the server took over (grabbed or
 -- hit: CityState Taken_<id>) are hidden while their physics copy exists.
 -- Also colours the traffic lights (tag TrafficLight) from the shared light cycle.
 
@@ -15,10 +16,14 @@ local City = Shared:WaitForChild("City")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local TrafficRules = require(City:WaitForChild("TrafficRules"))
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
+local CarVisual = require(City:WaitForChild("CarVisual"))
+
+local CarController = require(script.Parent:WaitForChild("CarController"))
 
 local TrafficController = {}
 
 type Slot = { model: Model, parts: { BasePart }, offsets: { CFrame }, pivotY: number, kind: string }
+type Car = { v: CarVisual.Visual, pose: CarVisual.Pose, last: Vector3, look: Vector3 }
 
 local LIGHT_COLORS = {
 	Green = Color3.fromRGB(60, 220, 90),
@@ -30,6 +35,7 @@ local timelines = TrafficRules.allTimelines()
 local vehicles = TrafficRules.vehicles(timelines)
 local pool: { [string]: { Slot } } = {}
 local active: { [string]: Slot } = {}
+local cars: { [string]: Car } = {}
 local taken: { [string]: boolean } = {}
 local folder: Folder
 
@@ -56,7 +62,7 @@ local function acquire(v: TrafficRules.Vehicle): Slot
 		slot = makeSlot(v.kind, v.colorIndex)
 	end
 	-- recolour the body for this vehicle (pooled models are shared across ids)
-	if v.kind == "car" or v.kind == "van" then
+	if v.kind == "van" then
 		local color = VehicleKit.Colors[(v.colorIndex - 1) % #VehicleKit.Colors + 1]
 		for _, p in slot.parts do
 			if p.Name == "Chassis" or p.Name == "Cabin" then
@@ -69,6 +75,11 @@ local function acquire(v: TrafficRules.Vehicle): Slot
 end
 
 local function release(id: string)
+	local car = cars[id]
+	if car then
+		cars[id] = nil
+		CarController.giveBack(car.v)
+	end
 	local slot = active[id]
 	if slot == nil then
 		return
@@ -86,6 +97,35 @@ end
 local moveParts: { BasePart } = {}
 local moveCFrames: { CFrame } = {}
 
+local SPIN = math.pi * 2
+local CAR_Y = VehicleKit.Specs.car.pivotY
+
+-- One car or taxi on its route: the right model for the distance, wheels that roll and turn.
+local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, distance: number)
+	local at = pos + Vector3.new(0, CAR_Y, 0)
+	local car = cars[v.id]
+	if car == nil then
+		car = { v = CarController.borrow(v.kind, v.colorIndex, CarController.levelAt(distance), true), pose = { spin = 0, steer = 0 }, last = at, look = dir }
+		cars[v.id] = car
+	else
+		local level = CarController.levelAt(distance, car.v.level)
+		if CarController.better(car.v, level, true) then
+			local old = car.v
+			car.v = CarController.borrow(v.kind, v.colorIndex, level, true)
+			CarController.giveBack(old)
+		end
+	end
+	if car.v.level == "detail" then
+		local rolled = (at - car.last):Dot(dir)
+		car.pose.spin = ((car.pose.spin or 0) + rolled / 1.3) % SPIN
+		local turn = if rolled > 0.02 then math.atan(car.look:Cross(dir).Y / rolled * -10) else 0
+		car.pose.steer = (car.pose.steer or 0) * 0.8 + math.clamp(turn, -0.6, 0.6) * 0.2
+		CarVisual.setLights(car.v, CarController.isNight(), rolled < 0.02, false)
+	end
+	car.last, car.look = at, dir
+	CarVisual.frames(car.v, CFrame.lookAt(at, at + dir), car.pose, moveParts, moveCFrames)
+end
+
 local function step()
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
@@ -98,8 +138,11 @@ local function step()
 	table.clear(moveCFrames)
 	for _, v in vehicles do
 		local pos, dir = TrafficRules.vehicleAt(v, timelines, now)
-		local near = (pos - camPos).Magnitude < range
-		if near and not taken[v.id] then
+		local distance = (pos - camPos).Magnitude
+		local near = distance < range
+		if near and not taken[v.id] and VehicleKit.voxel(v.kind) then
+			moveCar(v, pos, dir, distance)
+		elseif near and not taken[v.id] then
 			local slot = active[v.id]
 			if slot == nil then
 				slot = acquire(v)
@@ -111,20 +154,20 @@ local function step()
 				table.insert(moveParts, p)
 				table.insert(moveCFrames, root * slot.offsets[k])
 			end
-		elseif active[v.id] then
+		elseif active[v.id] or cars[v.id] then
 			release(v.id)
 		end
 	end
-	if #moveParts > 0 then
-		local ok = pcall(function()
-			Workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
-		end)
-		if not ok then
-			for k, p in moveParts do
-				p.CFrame = moveCFrames[k]
-			end
-		end
+	CarVisual.move(moveParts, moveCFrames)
+end
+
+-- Where every car drawn on its route is (the car button looks for the closest one).
+function TrafficController.nearestCar(pos: Vector3): number
+	local best = math.huge
+	for _, car in cars do
+		best = math.min(best, (car.last - pos).Magnitude)
 	end
+	return best
 end
 
 -- Traffic lights -----------------------------------------------------------------------------
