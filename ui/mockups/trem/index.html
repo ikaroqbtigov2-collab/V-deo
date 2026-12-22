@@ -113,7 +113,7 @@ const C = {
   bellows:0x1f2226, stone:0xa0988b, stoneLight:0xb8b0a2, stoneDark:0x7d756b, ballast:0x5f5b56,
   sleeper:0x8d8a84, tactile:0xc9a94a, tunnel:0x0c0d0f, skin:0xbaa078, shirt:0x4678b4, pants:0x2e3440
 };
-const T = { TOTAL:26, ARRIVE0:1, ARRIVE1:8, OPEN0:8.3, OPEN1:9.1, CAM0:9, CAM1:13, BLACK1:16, CLOSE0:16, CLOSE1:16.8, LEAVE0:17, LEAVE1:24 };
+const T = { TOTAL:26, ARRIVE0:1, ARRIVE1:8, OPEN0:8.3, OPEN1:9.1, CAM0:9, CAM1:12, BLACK1:16, CLOSE0:16, CLOSE1:16.8, LEAVE0:17, LEAVE1:24 };
 const FAR = 230;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -578,13 +578,12 @@ document.getElementById('phases').innerHTML = PHASES.map(([a,b,n,c]) => `<div st
 // Player camera path (game: Camera.CameraType = Scriptable). Door 1 of car B is x = 13.
 const DOOR_X = 34 - 21;
 const KEYS = [
-  { t:9.0, p:[12, 8.5, -27], l:[12, 4.5, -8], fov:55 },
-  { t:9.7, p:[18, 14, -32], l:[6, 5, 0], fov:55 },
-  { t:11.6, p:[DOOR_X, 5.6, -11], l:[DOOR_X, 5.2, 0], fov:52 },
-  { t:12.7, p:[DOOR_X, 5.3, -4.3], l:[DOOR_X - 6, 4.8, 2], fov:46 },
-  { t:13.0, p:[DOOR_X - .6, 5.2, -2.6], l:[DOOR_X - 11, 4.6, 1.5], fov:42 }
+  // one straight move from the player's camera into the door (a single CFrame tween in the game)
+  { t:9.0, p:[15, 8.5, -27], l:[13, 4.5, -8], fov:55 },
+  { t:12.0, p:[DOOR_X, 5.2, -3.6], l:[DOOR_X, 5.0, 6], fov:55 }
 ];
 const V = a => new THREE.Vector3(...a);
+const HEAD = new THREE.Vector3(12, 5.6, -16);
 function playerCam(t) {
   if (t <= KEYS[0].t) return KEYS[0];
   for (let i = 0; i < KEYS.length-1; i++) {
@@ -691,15 +690,14 @@ function frame(now) {
   beam.intensity = t < T.ARRIVE1 + .5 ? 2.2 : .6;
   for (const r of roofGroups) r.visible = state.roof || state.cam === 'player';
   pathLine.visible = state.cam === 'free' && !insideView && orbit.dist > 60;
-  player.visible = !(state.cam === 'player' && t > 9.6 && t < T.BLACK1);
-
+  
   // camera
   let black = 0, title = 0;
   if (state.cam === 'player') {
     const k = t >= T.CAM0 && t < T.BLACK1 ? playerCam(Math.min(t, KEYS[KEYS.length-1].t)) : playerCam(KEYS[0].t);
     camera.position.set(...k.p); camera.lookAt(V(k.l)); camera.fov = k.fov;
-    black = clamp((t - 12.6)/.4) * (1 - clamp((t - T.BLACK1)/.6));
-    title = clamp((t - 13.3)/.5) * (1 - clamp((t - 15.4)/.5));
+    black = clamp((t - 11.2)/.8) * (1 - clamp((t - T.BLACK1)/.6));   // darkens as it goes in
+    title = clamp((t - 12.6)/.5) * (1 - clamp((t - 15.4)/.5));
   } else if (state.cam === 'side') {
     camera.position.set(-4, 6.5, -38); camera.lookAt(10, 5, 0); camera.fov = 50;
   } else if (insideView) {
@@ -710,9 +708,11 @@ function frame(now) {
     camera.lookAt(orbit.target); camera.fov = 55;
   }
   camera.updateProjectionMatrix();
+  // like Roblox, the own character fades out when the camera gets close to it
+  player.visible = !(state.cam === 'player' && camera.position.distanceTo(HEAD) < 5);
   fade.style.opacity = black;
   fade.querySelector('h3').style.opacity = title; fade.querySelector('p').style.opacity = title;
-  const bars = state.cam === 'player' && t >= T.CAM0 && t < T.CAM1 ? '9vh' : '0';
+  const bars = '0';
   $('lt').style.height = bars; $('lb').style.height = bars;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
