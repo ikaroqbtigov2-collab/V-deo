@@ -1,0 +1,663 @@
+# Heróis vs Variantes: tudo sobre o jogo
+
+Memória do projeto, para consultar em vez de reler a conversa. Estado de **22/12/2026**, commit `dd342e8`.
+Conferido no código e no lugar aberto no Rustudio.
+
+**Como usar:** ache a seção no índice (ou `grep -n "palavra" docs/JOGO.md`) e leia só ela.
+**Quem manda:** o código vence este documento; este documento vence `DEV_NOTES`, que é um diário e tem trechos antigos
+(8 heróis, 16 skins, sorteio só com número par). Mudou algo no jogo? Atualize a seção aqui no mesmo commit.
+Itens marcados com ⚠ são lacunas ou armadilhas.
+
+## Índice
+
+1. O jogo em um minuto
+2. Regras do dono (valem sempre)
+3. Gostos e correções do dono
+4. Estado: pronto, não testado, falta
+5. Partida
+6. Heróis
+7. Variantes
+8. Combate
+9. Voo e movimento
+10. Pegar, arremessar e dirigir carros
+11. Cidade
+12. Destruição, fogo e desabamento
+13. Trânsito, pedestres, resgate, notícias
+14. Luz e gráficos
+15. Lobby e trem
+16. Interface e textos
+17. Loja, inventário, skins, dinheiro
+18. Perfil salvo e ajustes
+19. Animação R6
+20. Efeitos visuais
+21. Menu de teste e bots
+22. Controles
+23. Arquitetura: pastas, serviços, controladores
+24. Comunicação: remotes e atributos
+25. Segurança
+26. Testes
+27. Como trabalhar no Rustudio
+28. Manias e limites do Rustudio
+29. Receitas: "quero mudar X, onde mexo?"
+30. Bugs já resolvidos (não repetir)
+31. Histórico
+32. Arquivos salvos e páginas
+
+---
+
+## 1. O jogo em um minuto
+
+Jogo de Roblox feito no **Rustudio** (alternativa ao Studio, rodando no celular do dono). Partidas de até 10 pessoas:
+**variantes** (vilões que voam e destroem a cidade) contra **heróis** (que tentam eliminá-las). Luta no estilo JJS
+(Jujutsu Shenanigans), corpo **R6**, cidade grande que quebra de verdade, tom **sério**. O lobby é uma estação de
+trem fora do mapa; o trem busca os jogadores e a câmera entra nele para a partida começar.
+
+O pedido original tem 4 fatias (slices): base, cidade, luta, acabamento. As três primeiras foram feitas e refeitas a
+pedido; a **fatia 4 foi adiada pelo dono**.
+
+---
+
+## 2. Regras do dono (valem sempre)
+
+1. **NUNCA usar o Play.** Trava o Rustudio dele. Vence qualquer skill ou hábito. Proibido: ferramenta `play`,
+   `ui_action` com test/play/run, `run_luau` com target server/client, `send_input`, `rustudio --play-only`.
+2. Nunca dizer que algo "foi testado em jogo": dizer **"conferido no modo edição"** e pôr na lista de teste manual.
+3. **Não publicar, não fazer upload, não gastar Robux** sem ele pedir.
+4. **`save_place` antes de cada lote grande.** No máximo umas 400 peças por `run_luau`.
+5. Sem Free Models com script. **Não inventar IDs de asset** (caminhos `rbxasset://` do motor podem).
+6. Personagens originais; os corpos são rigs que ele mesmo põe no Workspace.
+7. **O servidor decide tudo**; todo remote é validado e tem limite de frequência.
+8. `--!strict`; sem `wait`, `spawn`, `delay`, `LoadLibrary`, `TouchTap`, `PathfindingService` (`task.*` pode). Limpar
+   conexões. Configuração em módulos de dados.
+9. Falar com ele em **português do Brasil, frases curtas**. Código em inglês. Texto do jogador em português.
+10. **Nunca usar texturas de material do Roblox** (Brick, Concrete, Glass...): só Plastic e SmoothPlastic. Neon só para luz e
+    efeito.
+11. Não criar PR sem ele pedir. Commits só locais, no branch `claude/lucid-turing-8ez3i3` (o push dá 403).
+12. Nick, e-mail e dados dele não vão para serviço externo. O token do MCP nunca é mostrado.
+
+**Formato de relatório das entregas:** 1 Feito (≤ 8 linhas), 2 Conferido no modo edição, 3 Não verificado, 4 Teste manual
+(≤ 8 passos com resultado esperado), 5 Pendências, 6 Arquivo salvo.
+
+---
+
+## 3. Gostos e correções do dono
+
+O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
+
+| Tema | O que ele quer |
+|---|---|
+| Tom | Jogo **sério e bonito**. Nada "brainrot", pastel, infantil, "super dopaminado" |
+| "Slop" | Odeia cara de IA: clichê, CAPS, "URGENTE!", caixa preta com dourado, frase de pôster, texto genérico |
+| Materiais | Odeia os do Roblox. Textura lisa usada do jeito certo |
+| Detalhe | "BEM detalhado", voxel com muitos blocos pequenos (trem, carro) |
+| Fluxo | Coisa visual nova: **primeiro em HTML**, ele vê, depois vai para o jogo (trem, UI, animações, carro) |
+| Lobby | Fora do mapa. Lá o jogador é **ele mesmo** (avatar), sem voar e sem golpes |
+| Câmera do trem | **Só entra e escurece.** Sem imitar alguém andando |
+| Loja | Boneco 3D **inteiro e parado**; nome, descrição, botão de detalhes e de skins |
+| Skins | São **rigs diferentes**, não trocas de cor |
+| Variantes | Não se compram (vêm no sorteio); as skins delas sim |
+| Luta | Fluida, "pique JJS": vítima presa na frente nos socos; no céu é arremessada e continua voando |
+| Voo | Corpo curva para onde voa; de lado e para trás, levita em pé |
+| Correr | Para frente corre, para os outros lados anda |
+| Animação | **Suave, nunca elástica.** Em R6 o braço lê como antebraço e a perna como canela |
+| Prédios | Quebram **exatamente onde** encostou; mais rápido, buraco maior; fogo e desabamento; **sem lag** |
+| Carro | **Sensação boa de pilotar** (prioridade). Detalhado de perto, com ajuste nas configurações. Raspar não pode arremessar |
+| VFX e código | "Preze qualidade" nos dois |
+| Quem dirige | Só herói que não voa e não teria força para erguer carro (ex.: o do laser) |
+| Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
+| Fotos | Ao trocar os heróis, disse que não precisava "printar" eles |
+
+---
+
+## 4. Estado
+
+**Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
+voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir,
+menu de teste com bots.
+
+**Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
+vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
+e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`).
+
+**Falta (fatia 4, só quando ele pedir):**
+- Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
+- Som: não existe som próprio. `AssetIds.Sounds` vazio, esperando IDs confirmados (inclusive motor do carro).
+- Loja: filtros, ordem por preço, versão para celular em pé.
+- Tutorial de 4 dicas (o perfil só guarda `tutorialDone`).
+- Entrada de 3 s das variantes, tela de vitória e destaques.
+- Estrutura de Robux desligada, com IDs vazios. Sem caixa aleatória paga.
+- Auditoria final.
+
+**⚠ Lacunas:**
+- **Golpes das variantes não quebram a cidade** (visto no código em 22/12, ainda não corrigido). O campo `destroy` no `AbilityKit` vale 1 a 8
+  (Queda Meteoro 5, Prédio Abaixo 8), mas vai direto como força para `DestructionService.impact`, que só quebra vidro a partir de 10 e
+  parede a partir de 35. As variantes quebram voando rápido, arremessando gente e carros. Conserto provável: converter para a escala 10 a 80.
+- **Ajustes que ainda não fazem nada:** "Música", "Efeitos sonoros" (não há som) e **"Gráficos"** (nenhum código lê `quality`).
+  "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
+- `AdminRules.UserIds` está vazio: o menu de teste depende do nick. Se ele trocar de nick, perde o acesso.
+- O repositório não chega ao GitHub. Se o contêiner sumir, sobra o que está no arquivo do lugar (seção 32).
+- 4 variantes na reserva esperam rig (seção 7).
+
+---
+
+## 5. Partida
+
+Fases (`MatchService`, números em `Config/MatchConfig`):
+
+| Fase | Duração | O que acontece |
+|---|---|---|
+| Intermission / "Intervalo" | 30 s com servidor cheio; senão até **60 s** | espera gente. Reconfere a cada 5 s |
+| Draft / "Sorteio" | **16 s** | sorteia times e variantes, roleta, pódios, trem, teletransporte |
+| Match / "Partida" | **600 s** | luta |
+| Result / "Resultado" | 12 s | placar, créditos, depois limpeza geral |
+
+**Times** (`MatchRules.teamSizes`): mínimo 2 pessoas, máximo 10. Todos jogam; no ímpar, **a pessoa a mais é herói**.
+
+| Jogadores | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|
+| Variantes | 1 | 1 | 2 | 2 | 3 | 3 | 4 | 4 | 5 |
+| Heróis | 1 | 2 | 2 | 3 | 3 | 4 | 4 | 5 | 5 |
+
+- Quem foi variante na última tem peso 0,35 no sorteio (`RepeatVariantWeight`).
+- A variante é sorteada sem repetir no time; só repete quando há mais variantes que tipos (5 contra 4 tipos).
+- Só participa quem já carregou o perfil.
+
+**Vidas:** herói 3 vidas, volta em 15 s no ponto mais longe das variantes. Variante tem uma só. Eliminado volta ao lobby em 3 s
+e assiste aos vivos do time (`SpectateController`, Q/E ou botões). Sair conta como eliminado.
+
+**Fim:** todas as variantes fora → heróis vencem na hora. Heróis sem vidas **ou** tempo esgotado com variante viva →
+variantes vencem.
+
+**Crédito:** último a bater em 10 s leva a eliminação; os outros da janela levam assistência.
+
+**Limpeza** (evento de fase "Cleanup"): cidade restaurada, trânsito, resgates, luz de dia, efeitos, bots, atributos, todos no lobby.
+
+Spawns: `Workspace.MatchSpawns`, 8 por time, em esquinas. Quem cai abaixo de Y −40 volta para a rua mais próxima.
+
+---
+
+## 6. Heróis
+
+2 heróis, ambos **grátis**, não voam. Dados em `Config/HeroData`; números em `Combat/AbilityKit`. Padrão: Flare.
+Corpos em `ReplicatedStorage.HeroRigs` (⚠ **só no arquivo do lugar**, não no repositório).
+
+### Fulgor (`Flare`): 640 de vida, dirige carros (`car = "drive"`)
+Rig original do dono: "oho laser elu delu". Laser pelos olhos. Código: `Abilities/LaserKit`, `HeatRules`.
+
+| Tecla | Golpe | Como funciona | Números |
+|---|---|---|---|
+| Q | Rajada Ocular | 6 tiros seguindo a mira | 5,5 cada, alcance 190, vel. 300, recarga 3 s, calor .16 |
+| E (segurar) | Raio Contínuo | raio que desacelera e, após 1 s, arremessa; corta prédio | 3,6 a cada .1 s, alcance 180, até 5 s, recarga 3 s, calor .27/s |
+| R | Propulsão | toque = salto; segurar = **planar** até 5 s | explosão 9 (raio 9), sobe a ~30 studs, 40 studs/s de lado, recarga 3 s, calor .22/s |
+| G (especial) | Olhar Solar | raio enorme que atravessa tudo, sem esquentar | 8 a cada .1 s, 3,2 s, alcance 260, largura 5 |
+
+- **Calor dos olhos:** começa a esfriar .7 s após o uso, .17/s. Em 100% **superaquece**: 7 s sem laser, os 3,2 primeiros cego. Aviso em 70%.
+- O raio apontado para o chão também faz planar, mais baixo (18 studs).
+- "Olhar Solar" foi ideia minha: a referência do dono tinha 3 poderes.
+
+### Ímã (`Magnet`): 700 de vida, magnetismo
+Rig original: "magnet". Código: `Abilities/MagnetKit`. Sem carro por perto (65 studs), usa sucata.
+
+| Tecla | Golpe | Como funciona | Números |
+|---|---|---|---|
+| Q (segurar) | Arremesso de Carro | puxa o carro mais perto e lança na mira | vel. 175; sucata 4 × 8; recarga 4 s |
+| E (segurar) | Esfera de Sucata | bola de carros e sucata que cresce | 26 a 48, raio 3,5 a 7,5, estouro +11, recarga 10 s |
+| R | Montaria de Aço | voa em cima de um carro até 14 s | R de novo arremessa o carro; pulo duplo desce; recarga 12 s |
+| G (especial) | Queda dos Prédios | arranca até 2 prédios e derruba no lugar marcado | 70 por prédio, raio 30, alcance 190, impacto em 2,7 s |
+
+---
+
+## 7. Variantes
+
+4 variantes, todas voam. Dados em `Config/VariantData`; corpos em `ReplicatedStorage.VariantRigs` (⚠ só no arquivo do lugar).
+**Dano real = número da tabela × 1,3** (`Power.Variant`). O id é antigo; o nome segue o rig novo.
+
+| Id | Nome no jogo | Vida | Estilo | Rig original |
+|---|---|---|---|---|
+| Tyrant | Calvo | 1000 | Equilibrado | Bald |
+| Butcher | Prisioneiro | 1150 | Lento e pesado | prisoner |
+| Comet | Mascarado | 800 | Muito rápido | Long mask |
+| Ember | Invasor | 900 | Área | flaxan |
+
+Recargas: Q 6 s, E 8 s, R 10 s, G pago com a carga cheia.
+
+| Id | Q | E | R | G |
+|---|---|---|---|---|
+| Tyrant | Investida voadora: avanço 18 | Agarrar e arremessar: puxão 14, alcance 18, arremesso 95 | Palma sônica: área 15, raio 13 | Queda Meteoro: área 24, raio 22 |
+| Butcher | Soco carregado: 26, prepara .42 s | Arremessar carro: projétil 24, explode raio 10 | Pisão: área 17, raio 14 | Prédio Abaixo: área 22, raio 26 (⚠ não quebra prédio, ver seção 4) |
+| Comet | Rasante: avanço 12, vel. 120 | Golpes em sequência: 5 × 5, raio 7 | Giro no ar: 14, raio 10 | Barreira do Som: avanço 3 × 16, vel. 170 |
+| Ember | Raio dos olhos: projétil 14, vel. 240 | Explosão curta: 18, raio 10 | Rastro quente: 6 × 5, raio 9 | Sol Caído: 26, raio 22 |
+
+**Reserva** (`Config/VariantReserve`, sem rig, fora do sorteio e da loja): Eclipse, Warden (Carcereiro), Howl (Uivo), Mirror (Reflexo).
+Os golpes delas já têm números no `AbilityKit`.
+
+---
+
+## 8. Combate
+
+Tudo em `Combat/CombatConfig` (números), `CombatRules` (regras puras, usadas dos dois lados) e `CombatService` (servidor decide).
+O cliente prevê e mostra na hora; o servidor confirma.
+
+**Soco (M1):** 4 golpes, .32 s entre eles, dano 7/7/7/12. Pausa acima de .9 s recomeça. Depois do 4º, espera .85 s. Alcance 5,2 (servidor
+tolera +9 por atraso).
+- Golpes 1 a 3 **prendem a vítima** a 3,4 studs na frente; no ar ela fica suspensa.
+- 4º golpe: no chão arremessa (62); segurando pulo = gancho para cima (64); num pulo = joga para baixo (82); voando = arremessa na direção do soco
+  (96) e a vítima **continua voando**, depois de rodopiar .6 s.
+
+**Bloqueio:** −80% de dano pela frente, anda a 45%. Guarda de 5 pontos (soco gasta 1, habilidade 2), recupera 1,5/s após 2 s. Quebrou = 1,6 s atordoado.
+**Esquiva:** velocidade 72, .22 s, invulnerável .14 s, recarga 1,8 s. No ar para frente vira **Impulso**; para os lados, giro.
+**Especial (G):** a carga enche com 380 de dano causado (ou 900 recebido).
+**Mira no ar:** o soco persegue o inimigo à frente em até 34 studs; colchetes na tela mostram o alvo (`AimMarker`).
+**Corpo arremessado** rápido (> 30) quebra parede e leva 8 de dano extra, uma vez.
+**Aliado** não leva dano. **Habilidades longas** são "canais": uma por vez; atordoar, morrer ou acabar a partida fecha.
+**Vida média:** variante deve ganhar de um herói sozinho e perder para dois ou três juntos (meta do pedido original).
+
+Tipos de habilidade: `dash`, `area`, `projectile`, `pull`, `shield`, `status`, `bolts`, `beam`, `thrust`, `metalThrow`, `metalBall`, `metalRide`, `skyfall`.
+O especial multiplica a base (dano 2,2, raio 1,6, alcance 1,4, empurrão 1,3, duração 1,5, atordoar 1,3), **mas um número próprio em `OVERRIDES`
+substitui o resultado inteiro**, sem multiplicar.
+
+**Bonecos de treino** no lobby: 1000 de vida, voltam em 3 s, são arremessados e voltam ao lugar. Só levam soco (lobby não tem habilidade).
+
+---
+
+## 9. Voo e movimento
+
+**Andar:** herói 16, variante 15, pulo 50. Empurrando para onde a câmera olha, **corre** a 1,75×. De lado e para trás, anda (`MovementController`).
+**Shift lock:** tecla Shift ou botão com o ícone do próprio motor. Substitui o do Roblox.
+
+**Voo** (`FlightController`): dois toques em pular ligam e desligam. Só na partida e só para quem tem `CanFly` (hoje, as variantes). No lobby aparece
+"Só dá para voar durante a partida".
+- Cruzeiro 52, sobe até 96 após 3 s em linha reta. Arrancada +54. Mergulho +40, subida −14.
+- **Impulso:** pico 220 por .35 s, recarga 2,2 s; anel, linhas de velocidade, câmera abre.
+- Para frente o corpo **deita na direção do voo** (até 80° para cima ou baixo) e inclina nas curvas; de lado e para trás **levita em pé** (30).
+- Acima de 40 de velocidade atravessa e quebra parede. Servidor interrompe voo acima de 280 por muito tempo.
+- Golpe não encerra o voo. Pousa devagar perto do chão.
+
+---
+
+## 10. Pegar, arremessar e dirigir carros
+
+A tecla **V** faz coisas diferentes conforme o campo `car` do personagem.
+
+### Erguer (padrão: Ímã e variantes)
+A até 16 studs, ergue sobre a cabeça (some a colisão). V de novo ou soco arremessa a 150. Dano 26, empurrão 95, fere e quebra parede por 3 s.
+Levar golpe forte (> 40) derruba o carro. Só na partida.
+
+### Dirigir (`car = "drive"`: Fulgor)
+Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveConfig`; contas puras em `City/DriveRules`.
+- Máxima **78**, ré 24, calçada e grama 70%. Para comparar: correr a pé 28, trânsito 46.
+- Freio de mão derrapa. Curva fechada devagar, aberta rápido. Carroceria inclina sem mola.
+- Entrar: .62 s até responder. Sair: V, após .9 s. Um motorista, sem passageiro.
+- **Q atira ao volante; R ejeta** para cima. E, G, soco, bloqueio e esquiva ficam desligados.
+- Atropelar: `(vel − 25) × .6`, no máximo 34, a cada 1,2 s por inimigo. Pedestre foge, ninguém é atropelado.
+- **Lataria 320:** absorve 70% do dano no motorista; fumaça em 35%; em zero explode, joga para fora com 40 de dano e 4 s sem entrar em outro.
+  **Batida própria nunca baixa a lataria de 25%**: só inimigo destrói.
+- Parede: precisa de 70 de velocidade (força = metade); fica 66% da velocidade.
+- Quem ergue carros e aperta V perto de um inimigo dirigindo **toma o carro** e joga o motorista para fora.
+
+**Como funciona por dentro:**
+- A casca invisível (Chassis, Cabin, 4 Wheel) é soldada (`DriveWeld`) ao `HumanoidRootPart` do motorista; o cliente dele simula. `DriveController` define
+  posição e velocidade a cada quadro (4 raios medem o chão).
+- ⚠ **Dirigindo, carro e motorista não têm colisão física.** Antes, o empurrão do motor num raspão parecia movimento impossível e o servidor
+  arremessava o motorista. Agora 4 varreduras em caixa (`Blockcast`) deslizam o carro na superfície; quina do para-choque desvia de lado. **Não religar a colisão.**
+- O servidor confere a 10 Hz com uma "franquia" de distância (2,5 s guardados). Passou, devolve o carro (`CarBack`); só na 5ª vez seguida tira o motorista.
+- Sai do carro quando: V, R, vida zero, lataria zero por inimigo, carro tomado, fim da partida, 5 devoluções seguidas, queda abaixo de Y −30.
+- **Diagnóstico:** se alguém for arremessado, o servidor escreve `[DriveService] ... out of the car: <motivo>` no Output. Pedir um print.
+- ⚠ O nome `SeatWeld` é do motor e some no pulo: por isso a solda se chama `DriveWeld`.
+
+**Visual do carro** (`CarModel`, gerado do HTML; `CarVisual`; `CarController`): 4 níveis.
+
+| Nível | Blocos | Quando |
+|---|---|---|
+| far | 14 | longe |
+| mid | ~60 | até 170 studs |
+| near | ~310 | perto, sem interior |
+| detail | ~670 | perto no "Máximo", e sempre em carro dirigido ou erguido |
+
+---
+
+## 11. Cidade
+
+`Workspace.City`. Regras em `City/CityLayout`; construção (só modo edição) em `ServerStorage/DevTools/CityBuilder` + `CityKit`.
+- **11 × 11 quadras de 250 studs** (rua 28, calçada 6, lote 210). Cerca de 2780 studs, mar a leste. Rua no topo Y .4, calçada Y 1.
+- +X é leste, +Z é sul. Quadra (0,0) é a prefeitura.
+- Só blocos, sem malha nem textura. Paleta sóbria. Relevo com SurfaceType: liso em parede, Inlet em moldura, Universal em base, Studs em piso, telhado e gramado.
+- **Prédios ocos:** laje por andar, pilares, painéis e vidros. Dá para atravessar quebrando os dois lados.
+- **Limite: 35 mil peças** fora do trem (hoje 34.998). ⚠ **Está no teto: tire antes de pôr.** Trem tem limite próprio de 3 mil.
+
+| Região (id) | Quadras | Marco |
+|---|---|---|
+| Praça da Prefeitura (Praca) | 1 | Prefeitura com colunata |
+| Centro | 11 | Torres gêmeas com passarela |
+| Zona Comercial (Comercial) | 17 | Galeria Central |
+| Avenida dos Hotéis (Hoteis) | 11 | Grande Hotel |
+| Hospital | 4 | Hospital com heliponto |
+| Escola | 4 | Escola com quadra |
+| Parque do Lago (Parque) | 8 | Lago com coreto |
+| Bairro Residencial (Casas) | 33 | Prédios de tijolo |
+| Zona Industrial (Industrial) | 17 | Fábrica com chaminés |
+| Porto | 14 | Guindastes do cais |
+| Cemitério (Cemiterio) | 1 | Capela |
+
+Refazer do zero, uma chamada por `run_luau`: `buildGround`, `buildStreets`, `buildIntersectionsRow(-6..5)`, `buildBlock(i,j)` de cada quadra, `buildStreetWear("NS"/"EW")`, `buildMatchSpawns`.
+Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, HeroOnlyPrompt, Civilian.
+
+---
+
+## 12. Destruição, fogo e desabamento
+
+`DestructionService` (servidor), `City/Carve` (contas), números em `CityConfig.Destruction` e `Building`. Visual: `DebrisController`, `BuildingFxController`.
+- **Tudo quebra** onde foi atingido (vidro, painel, parede, laje, coluna, telhado, móvel), menos chão, rua, carros e pessoas. O buraco segue o caminho do corpo; mais rápido, maior.
+- Força mínima: vidro 10, objeto de rua 15, parede e painel 35. Força ≥ 30 também empurra carros do trânsito.
+- Cada prédio é medido por andar de 12 studs: abaixo de **78%** de pé = crítico (fumaça, 70% de chance de fogo); abaixo de **58%** o andar cede e **tudo acima desaba**, deixando tocos e 16 blocos de entulho.
+- **Fogo:** 50 s, come um pedaço a cada 2,5 s, no máximo 3 prédios ao mesmo tempo; pode derrubar o prédio.
+- Prédio que cai causa 120 nos inimigos de quem derrubou.
+- **Contra lag:** 3 ms de cortes por quadro (o resto entra na fila), 90 peças removidas por quadro, mensagens a cada .1 s, 2600 pedaços soltos no máximo, destroços só no cliente (120 PC, 50 celular).
+- O estrago fica até o fim da partida e volta sozinho.
+- API: `impact(pos, raio, força, quem)`, `sweep(de, até, raio, força, quem)`, `pickBuildings`, `uproot`, `heap`, `resetAll`.
+
+---
+
+## 13. Trânsito, pedestres, resgate, notícias
+
+**Trânsito:** 12 rotas fechadas de carros, táxis, vans e ônibus. A posição vem do relógio do servidor (`TrafficRules`), então não gasta rede. O cliente só desenha a até 700 studs.
+Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou batido, o servidor troca por um carro físico (`take`), no máximo 8, por 25 s; quem está em uso não é reciclado.
+
+**Pedestres:** só no cliente, 40 no PC e 18 no celular. Andam na calçada, param, atravessam no sinal e fogem gritando ("Socorro!", "Corre!") de lutas.
+
+**Resgate:** civil preso num telhado a cada 45 a 75 s, no máximo 2, some em 60 s. Herói segura o botão 1 s a até 10 studs: **+10 créditos**.
+
+**Notícias** (`NewsService`): avisos curtos com a **região**, nunca o ponto exato, no mínimo 12 s entre eles. Tipos: Destruction, Collapse, Fire, Fight, Danger, Reveal, Rescue. Faixa para heróis e espectadores, **não para variantes**. Variante parada 45 s tem a região revelada. Ex.: "Centro: variante destruindo um prédio."
+**Minimapa** com as 11 regiões, amplia ao toque, região em alerta pisca 20 s.
+
+---
+
+## 14. Luz e gráficos
+
+`LightingService` sorteia por partida: Dia 45%, fim de tarde 30%, noite 25% (`CityConfig.Lighting.Presets` tem cada valor). Estilo Soft, névoa ao longe, saturação levemente baixa, Bloom fraco.
+À noite, 36% das janelas e os postes acendem (`NightController`). ⚠ Neon satura: manter cores de janela acinzentadas.
+`buildStreetWear`: marcas de pneu, remendos e bueiros no asfalto.
+
+---
+
+## 15. Lobby e trem
+
+**`Workspace.Lobby`, "Estação Central"**, em (0, 60, 2000), fora do mapa. Feito por `builders/lobby.luau`. Salão de trem fechado: painel de partidas (telão), pódios, relógio, placar, plataforma com túneis, café, entrada da loja (enfeite: a loja abre pelo botão), sala de treino com bonecos.
+Lá o jogador usa o próprio avatar em corpo R6, sem voo, sem habilidade, sem pegar carro.
+
+**Trem:** 2 vagões voxel, ~2.800 peças. Modelo no HTML → `tools/train_export.js` → `builders/train/train.json` → `tools/train_build.py`. O servidor nunca o move; cada cliente o anima por `Lobby/TrainTimeline`:
+
+| Segundo | Evento |
+|---|---|
+| 1 a 8 | chega freando |
+| 8,3 a 9,1 | abre as portas |
+| 9 a 12 | câmera entra em linha reta na porta do jogador; escurece a partir de 11,2 |
+| 12,6 a 15,4 | cartão "Partida" sobre o preto |
+| 16 | teletransporte |
+| 16 a 24 | fecha e vai embora |
+
+Portas A1 a A3 para heróis, B1 a B3 para variantes (`TrainDoor`). O trem **não fica parado na estação** no resto do tempo.
+
+---
+
+## 16. Interface e textos
+
+Estilo **"placas de estação esmaltadas"** (`Ui/Theme`; mudar lá e refazer os builders muda tudo): esmalte `#232d2a`, creme `#e6e0d2`, latão `#ceaa60` só para números vivos e a ação principal, azul de herói (52,104,170), vermelho de variante (172,44,48). Fonte Roboto Condensed, cantos de 2 px, borda inferior escura de 3 px.
+Nada de vidro translúcido, contorno fino ou rótulo em maiúsculas. Frases normais, curtas, sem gritar.
+Animações em `Ui/Motion` (respeita redução de movimento). O único brilho em laço é o do especial pronto.
+
+| Tela | Feita por | Controlada por |
+|---|---|---|
+| HUD, Transition, TouchControls, ShiftLock, AimMarker | `builders/hud.luau` | HudController, CityHudController, TouchController, TrainController |
+| Shop, Settings | `builders/menus.luau` | ShopController, SettingsController |
+| AdminMenu (ReplicatedStorage) | `builders/adminmenu.luau` | DebugController |
+
+HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes, última partida. HUD da partida: times e tempo, minimapa, vida, vidas, carga, 4 golpes, calor (Fulgor), velocidade e lataria (dirigindo), respawn, avisos.
+No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; no carro, "Sair do carro" vai para a direita, longe do direcional.
+Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
+
+---
+
+## 17. Loja, inventário, skins, dinheiro
+
+**Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
+**Loja** (só no lobby): lista, boneco 3D inteiro e parado (`Lobby/RigPreview`), detalhes dos golpes, skins. Mostra variantes sem botão de comprar. **Inventário:** heróis e skins já comprados, para equipar.
+Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
+Hoje não há nada à venda: os 2 heróis são grátis e não há skins.
+**Skins:** preços Comum 600, Rara 1500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
+
+---
+
+## 18. Perfil salvo e ajustes
+
+`ProfileService` + `Rules/ProfileSchema` (versão 1) + `Rules/ProfileStore`. DataStore `HvV_Profiles_v1`, trava de sessão de 300 s, salvamento a cada 60 s e ao fechar.
+Se o DataStore falhar: perfil temporário, aviso na tela, **nada é gravado**.
+Guarda: créditos, heróis e skins comprados, equipados, estatísticas (partidas, vitórias, eliminações, assistências, vezes variante, última foi variante, créditos ganhos), ajustes, tutorial.
+
+| Ajuste (chave) | Opções | Funciona? |
+|---|---|---|
+| Música (musicVolume), Efeitos sonoros (sfxVolume) | 0 a 100% | ⚠ não, sem som |
+| Tremor da câmera (cameraShake) | 0 a 100% | sim |
+| Sensibilidade do mouse (sensitivity) | 0,2 a 3 | ⚠ depende do motor |
+| Controles de toque (touchControls) | Automático, Ligados, Desligados | sim |
+| Gráficos (quality) | Automático, Leve, Bonito | ⚠ **não faz nada** |
+| Detalhe dos carros (carDetail) | Automático (celular Médio, PC Máximo), Leve, Médio, Máximo | sim |
+| Distância do detalhe (carDistance) | 20 a 160, padrão 60 | sim |
+| Menos clarões na tela (reduceFlashes) | liga/desliga | sim |
+
+---
+
+## 19. Animação R6
+
+Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor6D a partir de poses.
+- `Combat/Clips` é **gerado**: editar `docs/animacoes/clips.js` (página aprovada) → `node tools/export_clips.mjs` → enviar. Não editar à mão.
+- `ClipPlayer` interpola com cúbica monótona (contínua, nunca passa da pose: por isso não fica elástico). `Poses` diz qual clipe cada golpe usa.
+- Camadas: base (parado, andar, correr, pulo, queda, levitar, voar) < estado (canal, erguer carro, bloqueio, golpeado, arremessado) < ação (socos, esquiva, golpes). Troca sempre por transição.
+- As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
+- Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
+- Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`).
+- **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
+
+---
+
+## 20. Efeitos visuais
+
+`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
+Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. Texturas só do motor (`smoke_main.dds`, `fire_main.dds` funcionam).
+
+---
+
+## 21. Menu de teste e bots
+
+Só para o dono: `Rules/AdminRules` (nick `igzfzlhdushccifxu`, conferido no servidor). Botão "Teste" ou **F2**. Outros não recebem resposta.
+- **Seu personagem:** escolher e trocar ao vivo; "Entrar sozinho na partida" (sem trem nem espera).
+- **Bots:** colocar qualquer personagem, até 5 por time; Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos.
+- **Ajudas:** vida infinita; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
+- **Cidade:** hora do dia, consertar, trazer um carro.
+- Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai.
+- Bots (`BotService`, `Rules/BotRules`) não usam Propulsão nem Montaria e não desviam por caminho calculado: voam por cima ou dão a volta.
+- ⚠ Personagem novo: rodar `builders/adminmenu.luau` de novo para ganhar botão.
+
+---
+
+## 22. Controles
+
+| Ação | PC | Controle | Celular |
+|---|---|---|---|
+| Soco | clique | R2 | Golpe |
+| Bloquear | F | L2 | Bloquear |
+| Esquiva / Impulso no ar | Ctrl | B | Esquivar |
+| Golpes Q E R, especial G | Q E R G | X Y R1 L1 | botões |
+| Pular / voar (2 toques) | Espaço | A | Pular |
+| Subir / descer voando | Espaço / C | A / — | segurar Pular / — |
+| Shift lock | Shift | — | botão |
+| Carro (erguer, arremessar, entrar, sair) | V | D-pad cima | botão que só aparece perto |
+| Dirigir | WASD ou setas, Espaço = freio de mão | R2/L2, analógico, A | direcional, Freio de mão |
+| Assistir | Q / E | L1 / R1 | setas |
+| Menu de teste | F2 | — | botão Teste |
+
+No toque, encostar na tela **não** é soco; só o botão.
+
+---
+
+## 23. Arquitetura
+
+Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalScript, `.luau` = ModuleScript, pasta = Folder.
+
+- **`ReplicatedStorage/Shared`**: `Config` (dados), `Combat`, `City`, `Character`, `Lobby`, `Ui`, `Vfx`, `Util` (Net, RateLimiter, Maid, Format, DataValidator), `Types`.
+- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Bot, Match, Drive, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
+- **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
+- **`ServerScriptService/Services`** e `Services/Abilities` (LaserKit, MagnetKit, Projectiles).
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Combat, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
+- **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
+
+Maiores arquivos: CombatService (~1600 linhas), DestructionService (~1100), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
+
+"Seat" no MatchService = participante: um Player ou a pasta de um bot.
+
+Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `tools/` (geradores e envio), `ui/mockups/` (HTML: UI, trem, carro), `docs/` (animações, plano de dirigir, crítica do "adolescente de 16 anos" com ideias de nomes, fotos).
+
+---
+
+## 24. Comunicação
+
+**Remotes** (`Util/Net`):
+
+| Nome | Direção | Conteúdo |
+|---|---|---|
+| Notify | S→C | tipo, texto (Warning, Elimination, Info) |
+| MatchEvent | S→C | Phase, Draft, Roulette, Result, Profile |
+| CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Panic, Reset |
+| Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab |
+| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken |
+| ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
+| SetSetting, ClientReady | C→S | ajuste; pronto |
+| Debug / DebugState | C→S / S→C | menu de teste, só admin |
+
+**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel.
+**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar.
+**Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut.
+**`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt.
+**`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
+Horas em `Workspace:GetServerTimeNow()`.
+
+---
+
+## 25. Segurança
+
+O cliente só pede. O servidor confere fase, time, distância, ângulo, recarga, atordoamento e tipo de cada argumento (inclusive NaN).
+Limites (rajada, por segundo): combate 14/9, voo 6/2, mira 24/22, loja 6/3, ajustes 10/5, pronto 2/.5, debug 12/5.
+Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor confere velocidade e distância.
+
+---
+
+## 26. Testes
+
+`ServerStorage/Tests`, rodam no **modo edição**: 15 arquivos, 148 testes, todos passando em 22/12/2026.
+City 10, CityWorld 11, Combat 25, Data 4, Debug 12, Destruction 7, Draft 13, Drive 16, HeroKit 12, Match 9, Profile 7, Shop 6, Train 6, Util 3, Wiring 7.
+- `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
+- ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
+- ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação, bots andando e rede ficam para o teste manual.
+
+---
+
+## 27. Como trabalhar no Rustudio
+
+1. A aba do Rustudio precisa ficar **aberta em primeiro plano** no celular dele. O endereço e o token do MCP vêm dele a cada conexão; o token fica só na pasta temporária da sessão.
+2. Editar em `game/`, compilar com `luau-compile --null`, enviar com `tools/push.py` (precisa de `RS_CLIENT` apontando para um cliente MCP que **bloqueie o Play**).
+3. **Depois de enviar, renovar o cache:** trocar cada ModuleScript sem filhos por um `:Clone()`. Senão os testes usam o código velho.
+4. Testes: clonar `TestRunner`, `require`, `runAll()` ou `runSpec(spec)`. Dividir em 4 ou 5 grupos em paralelo (~1 min).
+5. Interface mudou: rodar o builder (`hud`, `menus`, `adminmenu`, `lobby`) por `run_luau`.
+6. Limpar o que criei para fotos e simulações. Cena limpa = Camera, Terrain, City, MatchSpawns, Lobby; câmera Custom.
+7. `save_place` (só grava em `/sdcard/Download`), commit local, atualizar este arquivo e reenviar a cópia com `python3 tools/push_doc.py`.
+
+Meus atalhos (`rs.py`, `pp.sh`, `t.sh`, simulador do carro) ficam na pasta temporária e **somem com o contêiner**; se faltarem, refazer pelos passos acima.
+
+Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do repositório **não basta**, porque os rigs do dono e a cidade só existem nele (a cidade dá para reconstruir; os rigs não).
+
+---
+
+## 28. Manias e limites do Rustudio
+
+- Peça tem no máximo 2048 studs por lado: maior que isso é cortada (foi a causa dos buracos nas ruas).
+- `Model:PivotTo` gira pelo PrimaryPart e ignora WorldPivot: montar já na posição final.
+- `Motor6D.Transform` não move peças; **C0** move.
+- `require` no modo edição guarda o módulo por instância.
+- StarterGui não aparece nas fotos; prever num painel temporário. ViewportFrame também não.
+- `TextService:GetTextSize`, `TouchTap` e outras APIs podem ser "stub": devolvem vazio sem erro.
+- O celular dele informa toque, sem teclado, tela 432×283, e toques também chegam como MouseButton1. Não há PlayerModule: o andar no toque é nosso.
+- Builder Sans estraga "1/2"; Titillium Web e Sarpanch saem mal. Roboto Condensed é segura.
+- Funcionam: Blockcast, Spherecast, GetPartBoundsInBox, Highlight, Trail, LinearVelocity, GetServerTimeNow, DataStore no modo edição.
+
+---
+
+## 29. Receitas: "quero mudar X, onde mexo?"
+
+| Quero | Mexer em |
+|---|---|
+| Tempo, vidas, mínimo de jogadores | `Config/MatchConfig` |
+| Divisão dos times | `Rules/MatchRules.teamSizes` |
+| Vida, nome, descrição, preço | `Config/HeroData`, `VariantData` |
+| Força, alcance, recarga de golpe | `Combat/AbilityKit` (`OVERRIDES`) |
+| Soco, bloqueio, esquiva, voo, calor, erguer carro | `Combat/CombatConfig` |
+| Dirigir, lataria, câmera do carro | `Config/DriveConfig` |
+| Destruição, fogo, trânsito, pedestres, luz | `Config/CityConfig` |
+| Prêmios | `Config/EconomyConfig` |
+| Cores e fonte da interface | `Ui/Theme`, depois os builders |
+| Animação | `docs/animacoes/clips.js` → `tools/export_clips.mjs` |
+| Modelo do carro | `ui/mockups/carro/carro.js` → `tools/car_export.js` |
+| Trem | `ui/mockups/trem/index.html` → `train_export.js` → `train_build.py` |
+| Textos de notícia | `City/NewsRules` |
+
+**Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
+**Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
+**Skin nova:** precisa de rig inteiro; hoje `SkinData` foi feito para peças, então a montagem por rig ainda será escrita.
+**Ajuste novo:** `ProfileSchema` (SETTINGS e padrão), `Types`, `SettingsController` (STEPS ou CYCLES), `builders/menus.luau`.
+
+---
+
+## 30. Bugs já resolvidos (não repetir)
+
+| Relato | Causa | Correção |
+|---|---|---|
+| Ruas com buraco para o vazio | peças acima de 2048 cortadas | `CityKit.part` divide; teste varre o mapa; queda volta à rua |
+| Skin de herói no lobby após a partida | eliminado ainda tinha `InMatch` | corpo do lobby marcado `Team = "Lobby"` |
+| Interface de celular não aparecia | detecção de toque | `TouchController` com ajuste Automático/Ligado |
+| Destruição travava | trabalho demais por quadro | fila de 3 ms, índice espacial, destroços no cliente |
+| Braços girando na troca de pose | mistura de poses ~180° opostas | transição guarda a diferença uma vez |
+| Animação elástica | curvas passavam da pose | cúbica monótona e limite de velocidade |
+| Caía do carro o tempo todo | servidor contava engasgo como trapaça | franquia de distância e devolução |
+| **Arremessado do carro ao raspar** | muito provavelmente a física empurrava e o servidor expulsava (visto no código, não em jogo) | carro sem colisão ao dirigir, varredura em caixa |
+| Cabeça quadrada no lobby | malha perdida ao vestir o avatar | `finishHead` depois do `ApplyDescription` |
+| Alguém de fora com número ímpar | sorteio só com par | `teamSizes` |
+
+---
+
+## 31. Histórico
+
+1. **21/12, fatia 1:** dados, perfil, partida, lobby, HUD, assistir.
+2. **Fatia 2:** cidade colorida de studs → o dono achou "brainrot" → **remake sério**: prédios ocos, lobby fora do mapa, mínimo de 2.
+3. Interface planejada em HTML (lobby, partida, loja, inventário). Skins passam a ser rigs.
+4. Lobby refeito como estação. Trem em HTML e depois no jogo, com câmera que só entra e escurece.
+5. **22/12:** interface de placas de estação, boneco inteiro e parado, crítica do "adolescente de 16 anos".
+6. **Fatia 3:** R6 forçado, luta JJS, voo por toque duplo, celular; depois shift lock, corrida, Impulso, mira no ar, prender no soco.
+7. Buracos na rua, pegar carros, atravessar prédios, avatar próprio no lobby.
+8. Postura de voo e buracos de verdade. Animações R6 em HTML, suavizadas, e depois no jogo com melhora de luz.
+9. Prédios que queimam e desabam, otimização, 4 variantes novas com rigs do dono.
+10. 2 heróis novos (laser e magnetismo) no lugar dos 8 antigos (estão no git).
+11. Fatia 4 explicada e adiada. Menu de teste com bots.
+12. Carro voxel em HTML, plano de dirigir, animação de entrar, tudo no jogo.
+13. Queda do carro, detalhe configurável, cabeça redonda; depois carro que desliza ao raspar; depois times com qualquer número.
+
+`git log` tem um commit por etapa.
+
+---
+
+## 32. Arquivos salvos e páginas
+
+No celular dele, em `/sdcard/Download/`:
+- `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HvV_backup_27_antes_dos_ajustes_do_carro.rbxl`, `HvV_backup_26_antes_do_carro.rbxl`, e os backups anteriores.
+
+Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, animação https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy.
+Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

@@ -2,6 +2,9 @@
 DEV_NOTES — Heróis vs Variantes
 Read this first when a session restarts. Source of truth: git repo (folder game/ mirrors the place).
 
+The up-to-date reference is docs/JOGO.md (copy in the place: ServerStorage.GAME_DOC). This file is the diary:
+older rounds below describe things that changed later.
+
 STATUS
   Slice 1 (base, data, match, lobby, HUD, spectate): DONE.
   Slice 2 (city, traffic, pedestrians, destruction, news, minimap, day/night): DONE in edit mode.
