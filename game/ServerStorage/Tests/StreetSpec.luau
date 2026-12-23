@@ -187,6 +187,21 @@ return function(t: any)
 				TrashBin = "bin", Hydrant = "hydrant", StreetSign = "sign", Tree = "tree", Container = "container",
 			}
 			local seen = 0
+			t.ok(folder.StreetLamp.Head:FindFirstChild("NightLight") and folder.StreetLamp.Head:FindFirstChild("Wire"), "luz e fio do poste")
+			t.ok(CollectionService:HasTag(folder.StreetLamp.Head.NightLight, "NightLight"), "a luz acende à noite")
+			for _, n in { "ns.red", "ns.amber", "ns.green", "ew.red", "ew.amber", "ew.green" } do
+				t.ok(folder.TrafficLight:FindFirstChild(n), `semáforo sem {n}`)
+			end
+			for _, inst in folder:GetChildren() do
+				local solid = 0
+				for _, p in inst:GetDescendants() do
+					if p:IsA("BasePart") then
+						t.ok(p.Anchored, "ancorado")
+						solid += if p.CanCollide then 1 else 0
+					end
+				end
+				t.ok(solid > 0 or inst:IsA("BasePart"), `{inst.Name} sem nada sólido`)
+			end
 			for _, inst in folder:GetChildren() do
 				local prop = PropRules.read(inst)
 				t.ok(prop, `{inst.Name} não foi lida`)
@@ -202,27 +217,32 @@ return function(t: any)
 
 			Props.prepare(folder)
 			local lamp = folder.StreetLamp
+			local at, head = PropRules.read(lamp).at.Position, lamp.Head
+			local light = head.NightLight
+			local ready = Props.make("lamp", "near")
+			Props.test.give(ready)
 			Props.test.learn(lamp)
-			Props.step(lamp.Pole.Position)
+			Props.step(at)
 			local e = Props.test.entries[lamp]
-			t.ok(e and e.v, "coberta")
-			t.eq(lamp.Pole.Transparency, 1, "a simples some")
-			t.ok(lamp.Pole.CanCollide, "e continua sólida")
-			local late = lamp.Base:Clone()
+			t.ok(e and e.v == ready, "coberta pela detalhada")
+			t.eq(head.Transparency, 1, "a do mapa some")
+			t.eq(light.Parent, head, "a luz fica")
+			local late = head:Clone()
 			late.Name = "Late"
 			late.Transparency = 0
 			late.Parent = lamp
 			for _ = 1, 12 do
-				Props.step(lamp.Pole.Position)
+				Props.step(at)
 			end
 			t.eq(late.Transparency, 1, "um bloco que chega depois também some")
-			Props.step(lamp.Pole.Position + Vector3.new(0, 0, 900))
+			Props.step(at + Vector3.new(0, 0, 900))
 			t.eq(late.Transparency, 0, "e volta com os outros")
 			t.eq(e.v, nil, "longe, descoberta")
-			t.eq(lamp.Pole.Transparency, 0, "a simples volta")
-			Props.step(lamp.Pole.Position)
+			t.eq(head.Transparency, 0, "a do mapa volta")
+			Props.step(at)
+			t.eq(e.v, ready, "o mesmo modelo de novo")
 			Props.test.forget(lamp)
-			t.eq(lamp.Pole.Transparency, 0, "quebrada no servidor: nada fica no ar")
+			t.eq(head.Transparency, 0, "quebrada no servidor: nada fica no ar")
 			t.eq(#(folder:FindFirstChild("ClientProps") :: Instance):GetChildren(), 0, "nenhum modelo sobra")
 		end)
 		folder:Destroy()

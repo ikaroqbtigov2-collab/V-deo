@@ -1,6 +1,6 @@
 --!strict
--- Reads a plain prop of the map (CityKit) and says which detailed model stands in for it, where, how big and in what
--- colour. The plain one stays: it is what can be hit, broken and lit.
+-- Says which detailed model stands in for a prop of the map, where, how big and in what colour. The props carry it as
+-- attributes (`write`, by CityKit.skin); READ works it out from the plain blocks CityKit starts from.
 
 local PropRules = {}
 
@@ -98,10 +98,28 @@ PropRules.READ = READ
 
 PropRules.TAGS = { "StreetProp", "CargoBox" }
 
+function PropRules.write(m: Instance, prop: Prop)
+	m:SetAttribute("PropAt", prop.at)
+	m:SetAttribute("PropKind", prop.kind)
+	m:SetAttribute("PropScale", prop.scale)
+	m:SetAttribute("PropPaint", prop.paint)
+	m:SetAttribute("PropLabel", prop.label)
+end
+
 -- nil: no detailed model, or not all of its blocks have arrived yet.
 function PropRules.read(m: Instance): Prop?
 	local read = READ[m.Name]
-	return if read then read(m) else nil
+	if read == nil then
+		return nil
+	end
+	local at = m:GetAttribute("PropAt")
+	if typeof(at) == "CFrame" then
+		return {
+			kind = m:GetAttribute("PropKind") :: any, at = at, scale = m:GetAttribute("PropScale") :: any,
+			paint = m:GetAttribute("PropPaint") :: any, label = m:GetAttribute("PropLabel") :: any,
+		}
+	end
+	return read(m)
 end
 
 return PropRules

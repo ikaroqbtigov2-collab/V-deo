@@ -12,12 +12,13 @@ StreetConfig.Heavy = {
 	perFrame = { phone = 14, other = 30 } :: { [string]: number }, -- blocks built per frame, in the background
 }
 
--- What stands on the sidewalk (StreetPropController), by the setting "Gráficos".
+-- What stands on the sidewalk (StreetPropController), by the setting "Gráficos". Tired: on "Automático", a machine that
+-- does not keep up. The map itself has the light version of every prop; a container is one block until it is close.
 StreetConfig.Props = {
-	near = { Low = 0, Medium = 46, High = 72 } :: { [string]: number }, -- studs: every block
-	mid = { Low = 90, Medium = 150, High = 230 } :: { [string]: number }, -- studs: the light version; beyond it, the plain prop of the map
-	mostNear = { Low = 0, Medium = 5, High = 14 } :: { [string]: number },
-	mostMid = { Low = 24, Medium = 44, High = 90 } :: { [string]: number },
+	near = { Low = 0, Tired = 34, Medium = 60, High = 80 } :: { [string]: number }, -- studs: every block
+	mid = { Low = 90, Tired = 90, Medium = 150, High = 230 } :: { [string]: number }, -- studs: containers, the light version
+	mostNear = { Low = 0, Tired = 3, Medium = 8, High = 16 } :: { [string]: number },
+	mostMid = { Low = 10, Tired = 10, Medium = 24, High = 40 } :: { [string]: number },
 	hold = 8, -- studs further before a model goes back to the lighter one
 	every = 0.15, -- seconds between two looks at what is around
 	changes = 6, -- models placed per look

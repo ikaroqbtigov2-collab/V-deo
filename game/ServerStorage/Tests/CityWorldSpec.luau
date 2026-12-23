@@ -41,13 +41,13 @@ return function(t: any)
 	end
 	local regions = city.Regions
 
-	t.test("orçamento: até 35 mil peças no mundo, mais até 3 mil no trem", function()
+	t.test("orçamento: cerca de 45 mil peças no mundo, mais até 3 mil no trem", function()
 		-- the lobby train has its own budget: it is a visual model posed on each client
 		local platform = Workspace:FindFirstChild("Lobby") and Workspace.Lobby:FindFirstChild("Platform")
 		local train = platform and platform:FindFirstChild("Train")
 		local trainParts = if train then partCount(train) else 0
 		local total = partCount(Workspace) - trainParts
-		t.ok(total <= 35000, `{total} peças fora do trem`)
+		t.ok(total <= 45200, `{total} peças fora do trem`)
 		t.ok(trainParts <= 3000, `trem com {trainParts} peças`)
 		for _, id in CityLayout.RegionOrder do
 			t.ok(regions:FindFirstChild(id), `região {id} sem pasta`)

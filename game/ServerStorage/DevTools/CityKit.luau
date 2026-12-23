@@ -17,6 +17,12 @@
 --   TrafficLight intersection light (Model)            RescueSpot Attachment where a civilian can be in danger
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local City = ReplicatedStorage.Shared.City
+local BlockVisual = require(City.BlockVisual)
+local PropModel = require(City.PropModel) :: any
+local PropRules = require(City.PropRules)
 
 local Kit = {}
 
@@ -471,6 +477,78 @@ end
 -- Street props -------------------------------------------------------------------------------
 
 local METAL = rgb(38, 40, 44)
+local REACH = 5 -- studs from the sidewalk: blocks that start lower than this can be bumped into
+
+-- Turns a plain prop into the real one: the light version of its model (PropModel), as anchored blocks of the map.
+-- Keeps what other systems look for: "Head" with the lamp's light and wire, and the lamps of a traffic light by name.
+-- Up close each client covers it with the detailed version (StreetPropController).
+function Kit.skin(m: Model): Model
+	local prop = PropRules.read(m)
+	if prop == nil or m:GetAttribute("PropAt") then
+		return m
+	end
+	local keep: { Instance } = {}
+	local head = m:FindFirstChild("Head")
+	for _, d in if head then head:GetChildren() else {} do
+		table.insert(keep, d)
+	end
+	local wire: Vector3? = nil
+	for _, d in keep do
+		if d:IsA("Attachment") then
+			wire = d.WorldPosition
+		end
+	end
+	local v = BlockVisual.new(prop.kind, PropModel[prop.kind].far, false)
+	BlockVisual.paint(v, prop.paint or METAL)
+	for _, l in v.labels do
+		l.Text = prop.label or l.Text
+	end
+	BlockVisual.place(v, prop.at, prop.scale)
+	for name, list in v.lamps do
+		for _, l in list do
+			l.part.Name = name
+			-- as placed: green one way, red the other; the clients run them
+			local on = name == "ns.green" or name == "ew.red"
+			if on or not name:find("%.") then
+				l.part.Color = l.color
+			end
+			if on then
+				l.part.Material = Enum.Material.Neon
+			end
+			if name == "night" then
+				if #keep == 0 then
+					CollectionService:AddTag(l.part, "NightLight")
+				else
+					l.part.Name = "Head"
+					for _, d in keep do
+						d.Parent = l.part
+						if d:IsA("Attachment") and wire then
+							d.WorldPosition = wire
+						end
+					end
+				end
+			end
+		end
+	end
+	local before = 0
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			before += 1
+		end
+		d:Destroy()
+	end
+	for _, p in v.parts do
+		local low = p.Position.Y - p.Size.Y / 2 - prop.at.Position.Y
+		local solid = low < REACH and p.Transparency < 1
+		p.CanCollide = solid
+		p.CanQuery = solid
+		p.Parent = m
+	end
+	v.model:Destroy()
+	PropRules.write(m, prop)
+	Kit.partCount += #v.parts - before
+	return m
+end
 
 local function prop(parent: Instance, name: string): Model
 	local m = Kit.model(parent, name)
@@ -498,7 +576,7 @@ function Kit.lamp(parent: Instance, x: number, z: number, armDir: Vector3)
 	local a = Instance.new("Attachment")
 	a.Name = "Wire"
 	a.Parent = head
-	return m
+	return Kit.skin(m)
 end
 
 function Kit.tree(parent: Instance, x: number, z: number, leaf: Color3, scale: number)
@@ -508,6 +586,7 @@ function Kit.tree(parent: Instance, x: number, z: number, leaf: Color3, scale: n
 	Kit.part(m, "Canopy", Vector3.new(8, 4, 8) * scale, CFrame.new(x, 1 + h + 1.4 * scale, z), leaf, "wall", { top = "floor" })
 	Kit.part(m, "CanopyMid", Vector3.new(6, 3, 6) * scale, CFrame.new(x, 1 + h + 4.6 * scale, z) * CFrame.Angles(0, math.rad(45), 0), leaf:Lerp(Color3.new(0, 0, 0), 0.08), "wall", { top = "floor" })
 	Kit.part(m, "CanopyTop", Vector3.new(3, 2, 3) * scale, CFrame.new(x, 1 + h + 7 * scale, z), leaf:Lerp(Color3.new(0, 0, 0), 0.14), "wall", { top = "floor", decor = true })
+	Kit.skin(m)
 end
 
 -- Bare tree (cemetery): trunk and crooked branches.
@@ -531,18 +610,21 @@ function Kit.bench(parent: Instance, x: number, z: number, yaw: number)
 	for k = -1, 1, 2 do
 		Kit.part(m, "Leg", Vector3.new(0.4, 2.2, 2), base * CFrame.new(k * 2.6, 1.9, 0), METAL, "plain", { smooth = true, decor = true })
 	end
+	Kit.skin(m)
 end
 
 function Kit.bin(parent: Instance, x: number, z: number)
 	local m = prop(parent, "TrashBin")
 	Kit.part(m, "Bin", Vector3.new(1.8, 3, 1.8), CFrame.new(x, 2.5, z), rgb(36, 50, 42), "base")
 	Kit.part(m, "Lid", Vector3.new(2, 0.4, 2), CFrame.new(x, 4.2, z), METAL, "plain", { smooth = true, decor = true })
+	Kit.skin(m)
 end
 
 function Kit.hydrant(parent: Instance, x: number, z: number)
 	local m = prop(parent, "Hydrant")
 	Kit.part(m, "Body", Vector3.new(1.2, 2.4, 1.2), CFrame.new(x, 2.2, z), rgb(128, 36, 32), "base")
 	Kit.part(m, "Cap", Vector3.new(1.5, 0.5, 1.5), CFrame.new(x, 3.6, z), rgb(96, 30, 28), "plain", { decor = true })
+	Kit.skin(m)
 end
 
 function Kit.busStop(parent: Instance, x: number, z: number, yaw: number)
@@ -556,6 +638,7 @@ function Kit.busStop(parent: Instance, x: number, z: number, yaw: number)
 	Kit.part(m, "Seat", Vector3.new(7, 0.4, 1.4), base * CFrame.new(0, 2.8, 1), rgb(92, 68, 50), "trim")
 	local sp = Kit.part(m, "Sign", Vector3.new(3, 1.6, 0.3), base * CFrame.new(-4.7, 10.4, 1.6), rgb(30, 52, 78), "plain", { decor = true })
 	Kit.sign(sp, Enum.NormalId.Front, "ÔNIBUS", rgb(230, 228, 220))
+	Kit.skin(m)
 end
 
 function Kit.newsstand(parent: Instance, x: number, z: number, yaw: number, roof: Color3)
@@ -565,6 +648,7 @@ function Kit.newsstand(parent: Instance, x: number, z: number, yaw: number, roof
 	Kit.part(m, "Roof", Vector3.new(8, 0.6, 4.2), base * CFrame.new(0, 6.3, 0), roof, "roof")
 	local sp = Kit.part(m, "Sign", Vector3.new(6, 1.2, 0.3), base * CFrame.new(0, 7.2, -1.6), rgb(28, 30, 32), "plain", { decor = true })
 	Kit.sign(sp, Enum.NormalId.Front, "BANCA", rgb(220, 196, 130))
+	Kit.skin(m)
 end
 
 function Kit.streetSign(parent: Instance, x: number, z: number, text: string)
@@ -574,6 +658,7 @@ function Kit.streetSign(parent: Instance, x: number, z: number, text: string)
 	local sp = Kit.part(m, "Plate", Vector3.new(7, 1.4, 0.3), CFrame.new(x, 11.8, z), rgb(30, 70, 50), "plain", { decor = true })
 	Kit.sign(sp, Enum.NormalId.Front, text, rgb(236, 234, 226))
 	Kit.sign(sp, Enum.NormalId.Back, text, rgb(236, 234, 226))
+	Kit.skin(m)
 end
 
 function Kit.trafficLight(parent: Instance, x: number, z: number, armDir: Vector3)
@@ -587,6 +672,7 @@ function Kit.trafficLight(parent: Instance, x: number, z: number, armDir: Vector
 	Kit.part(m, "LampNS", Vector3.new(1.5, 1, 1.5), CFrame.new(ax + armDir.X * 4, 15, az + armDir.Z * 4), rgb(60, 200, 110), "plain", { decor = true, neon = true })
 	Kit.part(m, "HeadEW", Vector3.new(1.4, 3.6, 1.4), CFrame.new(x, 11, z), rgb(30, 32, 34), "trim", { decor = true })
 	Kit.part(m, "LampEW", Vector3.new(1.5, 1, 1.5), CFrame.new(x, 11, z), rgb(200, 50, 44), "plain", { decor = true, neon = true })
+	Kit.skin(m)
 end
 
 function Kit.container(parent: Instance, x: number, y: number, z: number, alongX: boolean, color: Color3)

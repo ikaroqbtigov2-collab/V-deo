@@ -54,7 +54,9 @@ end
 local function applyLamp(light: Instance)
 	if light:IsA("Light") then
 		light.Enabled = mode ~= "Day"
-		local head = light.Parent
+	end
+	if light:IsA("Light") or light:IsA("BasePart") then -- a part: a sign or a map that lights up without a light of its own
+		local head = if light:IsA("Light") then light.Parent else light
 		if head and head:IsA("BasePart") then
 			head.Material = if mode ~= "Day" then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end

@@ -222,14 +222,18 @@ end
 
 local lastNS, lastEW = "", ""
 
+local STATES = { red = "Red", amber = "Yellow", green = "Green" }
+
 local function paint(model: Instance, ns: string, ew: string)
-	local lampNS = model:FindFirstChild("LampNS") :: BasePart?
-	local lampEW = model:FindFirstChild("LampEW") :: BasePart?
-	if lampNS then
-		lampNS.Color = LIGHT_COLORS[ns]
-	end
-	if lampEW then
-		lampEW.Color = LIGHT_COLORS[ew]
+	for side, state in { ns = ns, ew = ew } do
+		for name, own in STATES do
+			local lamp = model:FindFirstChild(`{side}.{name}`)
+			if lamp and lamp:IsA("BasePart") then
+				local on = own == state
+				lamp.Color = if on then LIGHT_COLORS[own] else LIGHT_COLORS[own]:Lerp(Color3.new(), 0.74)
+				lamp.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			end
+		end
 	end
 end
 

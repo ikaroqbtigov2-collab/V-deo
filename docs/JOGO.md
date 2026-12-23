@@ -357,7 +357,7 @@ Números em `Config/LiftConfig`, regras puras em `Combat/LiftRules`, servidor em
 - +X é leste, +Z é sul. Quadra (0,0) é a prefeitura.
 - Só blocos, sem malha nem textura. Paleta sóbria. Relevo com SurfaceType: liso em parede, Inlet em moldura, Universal em base, Studs em piso, telhado e gramado.
 - **Prédios ocos:** laje por andar, pilares, painéis e vidros. Dá para atravessar quebrando os dois lados.
-- **Limite: 35 mil peças** fora do trem (hoje 34.998). ⚠ **Está no teto: tire antes de pôr.** Trem tem limite próprio de 3 mil.
+- **Limite: 45,2 mil peças** fora do trem (hoje 45.075). Era 35 mil; ele aprovou subir para trocar as peças da rua. ⚠ **Está quase no teto: tire antes de pôr.** Trem tem limite próprio de 3 mil.
 
 | Região (id) | Quadras | Marco |
 |---|---|---|
@@ -377,10 +377,12 @@ Refazer do zero, uma chamada por `run_luau`: `buildGround`, `buildStreets`, `bui
 Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, HeroOnlyPrompt, Civilian, CargoBox (contêiner).
 
 ### Peças da rua detalhadas
-Poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, árvore e contêiner têm modelo de verdade perto da câmera. Aprovadas em HTML (`ui/mockups/props/`).
-- **O mapa não mudou** (está no teto de peças): a peça simples continua lá, é ela que colide, quebra e tem a luz. Cada cliente desenha o modelo por cima (`StreetPropController`) e deixa a simples invisível só para si. Quebrou no servidor, o modelo some junto.
-- Dois níveis: perto (46 a 544 blocos) e leve (4 a 38, feito à mão em `longe.js`); além disso, a peça simples. Distâncias e quantidades em `Config/StreetConfig`, pelo ajuste Gráficos: Alto 72/230 studs e até 14 detalhadas; Médio 46/150 e 5; Baixo 0/90 e nenhuma.
-- `City/PropRules` lê a peça simples (tipo, lugar, frente, tamanho, cor, nome da rua). `City/BlockVisual` monta, pinta e acende os blocos. Contêineres têm a tag `CargoBox`.
+Poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, árvore e contêiner. Modelos aprovados em HTML (`ui/mockups/props/`), em dois níveis: **detalhado** (46 a 307 blocos) e **leve** (4 a 38, feito à mão em `longe.js`).
+- **O modelo leve É a peça do mapa** (aparece no editor e de longe): colide, quebra e tem a luz. `CityKit.skin` troca a peça simples por ele e guarda tipo, lugar, tamanho, cor e nome em atributos `Prop*`. Só o que começa abaixo de 5 studs é sólido. O contêiner continua um bloco só no mapa.
+- **De perto, cada cliente cobre com o detalhado** (`StreetPropController`) e deixa a do mapa invisível só para si. Quebrou no servidor, o detalhado some junto. Distância e quantidade em `Config/StreetConfig`: Alto 80 studs e 16; Médio 60 e 8; automático cansado 34 e 3; Baixo nenhuma.
+- Nomes que outros sistemas procuram: `Head` (lâmpada do poste, com `NightLight` e `Wire`), `ns.red`/`ew.green`... (lâmpadas do semáforo, `TrafficController`).
+- ⚠ Ele já reclamou que "o mapa não mudou nada" quando a novidade só aparecia no cliente, de perto. **O que é do mapa tem de aparecer no editor.**
+- `City/PropRules` lê os atributos (ou a peça simples, antes da troca) (tipo, lugar, frente, tamanho, cor, nome da rua). `City/BlockVisual` monta, pinta e acende os blocos. Contêineres têm a tag `CargoBox`.
 - Semáforo acende a cor certa dos dois lados e o sinal de pedestre; poste, ponto e banca acendem à noite.
 - Mudar um modelo: editar `ui/mockups/props/*.js`, `node tools/props_export.js`, que escreve `City/PropModel` e `City/HeavyModel`. ⚠ Filtrar o modelo de perto por tamanho de bloco abre buracos: use `longe.js`.
 - ⚠ O lugar usa streaming: um bloco da peça simples pode chegar depois dos outros (o controlador confere de novo).
@@ -814,6 +816,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 32. Peças da rua com modelo 3D de verdade (van, caminhão, ônibus, poste e mais nove), em HTML. Aprovadas.
 33. Tudo isso no jogo: van, caminhão e ônibus novos no trânsito, passageiros em número aleatório, peças da rua detalhadas perto da câmera; curvas suaves e rotas que não se atravessam mais.
 34. "O ponto de ônibus ficou do lado errado": estavam de costas para a rua, e 8 em calçadas onde o ônibus não passava. Virados, mudados de lugar, com teste.
+35. "O mapa não mudou nada": os modelos novos só apareciam jogando, de perto. Trocadas as peças da rua no mapa inteiro, árvores inclusive (45 mil peças, aprovado). O Rustudio dele fechou uma vez nesse dia, sem perder nada: erro interno (`panic`: "min > max, min = 54.0, max = 52.0"), 15 s depois do meu último comando. O jogo não usa nenhum limite desses. ⚠ Depois de um crash, `read_output` traz o motivo na segunda linha.
 
 `git log` tem um commit por etapa.
 
@@ -823,6 +826,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_mapa_novo.rbxl`: antes de trocar as peças da rua no mapa.
 - `Herois_vs_Variantes_antes_pontos_de_onibus.rbxl`: com os ônibus e as peças da rua, antes de virar os pontos.
 - `Herois_vs_Variantes_antes_pecas_da_rua.rbxl`: com as janelas e o Yourself, antes dos ônibus com passageiros e das peças da rua.
 - `Herois_vs_Variantes_antes_janelas_e_yourself.rbxl`: com o menu de animações, antes das janelas, do botão Skins e do roubo animado.

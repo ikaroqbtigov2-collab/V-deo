@@ -1,8 +1,8 @@
 --!strict
 -- The street furniture up close: lamps, traffic lights, bus stops, newsstands, benches, trees, containers and the rest.
--- The map keeps its plain props (few blocks: they are what is hit and broken, and all that is seen from afar). Around the
--- player each one is covered by a model from PropModel, light or detailed by distance, and the plain blocks turn
--- invisible on this machine only. When the server breaks a prop, its model goes with it.
+-- The map has the light version of each (CityKit.skin): it is what is hit and broken, and what is seen from afar. Around
+-- the player each one is covered by the detailed model from PropModel, and the blocks of the map turn invisible on this
+-- machine only. A container is a single block in the map, so it gets the light version here too. When the server breaks a prop, its model goes with it.
 -- Models are reused; the detailed ones are built in the background, a few blocks per frame.
 
 local CollectionService = game:GetService("CollectionService")
@@ -111,9 +111,14 @@ local function clear(e: Entry)
 	shown[e.inst] = nil
 end
 
+local function preset(): string
+	local level = Quality.level()
+	return if level == "Low" and Quality.auto() then "Tired" else level
+end
+
 -- Asks for a detailed model; when there are enough of them, one that waits unused makes room.
 local function order(kind: string)
-	local limit = CFG.mostNear[Quality.level()] + 4
+	local limit = CFG.mostNear[preset()] + 4
 	if table.find(orders, kind) then
 		return
 	end
@@ -246,7 +251,7 @@ local turn = 0
 
 -- One look around the player: which props get which model.
 function StreetPropController.step(focus: Vector3)
-	local level = Quality.level()
+	local level = preset()
 	local near, mid = CFG.near[level], CFG.mid[level]
 	local found: { Entry } = {}
 	local r = math.ceil(mid / CELL)
@@ -267,16 +272,16 @@ function StreetPropController.step(focus: Vector3)
 	table.sort(found, function(a, b)
 		return a.distance < b.distance
 	end)
-	local fine = 0
-	for i, e in found do
-		if i > CFG.mostMid[level] then
-			break
-		end
+	local fine, light = 0, 0
+	for _, e in found do
 		if fine < CFG.mostNear[level] and e.distance < near + (if e.level == "near" then CFG.hold else 0) then
 			fine += 1
 			e.want = "near"
-		else
+		elseif e.prop.kind == "container" and light < CFG.mostMid[level] then
+			light += 1
 			e.want = "mid"
+		elseif e.distance > near + CFG.hold and light >= CFG.mostMid[level] then
+			break
 		end
 	end
 	turn = (turn + 1) % LATE
@@ -292,8 +297,8 @@ function StreetPropController.step(focus: Vector3)
 	local changes = CFG.changes
 	for _, e in found do
 		if e.want and e.want ~= e.level then
-			-- while no detailed one is ready, the light one does
-			if not cover(e, e.want) and e.level == nil then
+			-- while no detailed one is ready, the light one does (the map has it, but for containers)
+			if not cover(e, e.want) and e.level == nil and e.prop.kind == "container" then
 				cover(e, "mid")
 			end
 			changes -= 1

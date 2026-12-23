@@ -132,7 +132,7 @@ local function sidewalkProps(parent: Instance, i: number, j: number, region: str
 		local yaw = math.deg(math.atan2(side.n.X, side.n.Z))
 		-- "busStop": an empty place; the stops stand where buses run, below
 		if kind == "newsstand" then
-			local q = c + side.n * (edge - 4.4) + side.a * along
+			local q = c + side.n * (edge - 4.55) + side.a * along
 			Kit.newsstand(parent, q.X, q.Z, yaw + 180, rgb(40, 44, 46))
 		elseif kind == "bench" then
 			local q = c + side.n * (edge - 4) + side.a * along
