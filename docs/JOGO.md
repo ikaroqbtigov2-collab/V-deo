@@ -94,7 +94,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Lobby | Fora do mapa. Lá o jogador é **ele mesmo** (avatar), sem voar e sem golpes |
 | Câmera do trem | **Só entra e escurece.** Sem imitar alguém andando |
 | Loja | O **personagem 3D de verdade**, não "uma foto estática" (pedido mais novo): inteiro, em pé no lugar, respirando, vira com o dedo. Não gira sozinho; nome, descrição, botão de detalhes e de skins. **É uma janela** (loja, inventário, ajustes), com o saguão em volta: ele não quer tela inteira, nem no celular deitado |
-| Skins | São **rigs diferentes**, não trocas de cor. **Sem aba de skins:** um botão "Skins" junto do boneco mostra só as daquele personagem. Todos têm a "Yourself" (o avatar do jogador), um pouco cara |
+| Skins | São **rigs diferentes**, não trocas de cor. **Sem aba de skins:** um botão "Skins" entre os golpes e o equipar/comprar mostra só as daquele personagem. Todos têm a "Yourself" (o avatar do jogador), um pouco cara |
 | Variantes | Não se compram (vêm no sorteio); as skins delas sim |
 | Luta | Fluida, "pique JJS": vítima presa na frente nos socos; no céu é arremessada e continua voando |
 | Voo | Corpo curva para onde voa; de lado e para trás, levita em pé |
@@ -482,7 +482,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 ## 17. Loja, inventário, skins, dinheiro
 
 **Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
-**Loja** (só no lobby), uma janela com o saguão atrás: à esquerda o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes") e um botão de ação. Abas Heróis, Variantes (sem comprar) e Emotes. **Botão "Skins"** no canto do boneco: a direita passa a mostrar as skins daquele personagem (Padrão, Yourself, outras que houver), com "Voltar". **Inventário:** a mesma janela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
+**Loja** (só no lobby), uma janela com o saguão atrás: à esquerda o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes") e um botão de ação. Abas Heróis, Variantes (sem comprar) e Emotes. **Botão "Skins"** entre "Golpes" e equipar/comprar (no PC, embaixo dos golpes e à esquerda do equipar): a direita passa a mostrar as skins daquele personagem (Padrão, Yourself, outras que houver), com "Voltar". **Inventário:** a mesma janela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).

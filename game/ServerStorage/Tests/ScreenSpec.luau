@@ -173,7 +173,13 @@ return function(t: any)
 					local root = parent:FindFirstChild("Shop") :: any
 					t.ok(look(root, view, `{name} {tab}`) >= 5, "botões")
 					t.eq(root:FindFirstChild("TabSkin", true), nil, "sem aba de skins")
-					t.eq((root:FindFirstChild("Skins", true) :: any).Visible, tab ~= "Emote", `{name} {tab}: botão Skins junto do boneco`)
+					local skins, action = root:FindFirstChild("Skins", true) :: any, root:FindFirstChild("Action", true) :: any
+					t.eq(skins ~= nil, tab ~= "Emote", `{name} {tab}: botão Skins`)
+					if skins then
+						t.ok(skins.Parent == action.Parent and skins.Position.X.Offset + skins.Size.X.Offset <= action.Position.X.Offset and skins.Position.Y == action.Position.Y, `{name}: logo antes de equipar`)
+						local moves, last = root:FindFirstChild("Moves", true) :: any, root:FindFirstChild("MoveG", true) :: any
+						t.ok(if moves then moves.Position.X.Offset + moves.Size.X.Offset <= skins.Position.X.Offset else last.Position.Y.Offset + last.Size.Y.Offset <= skins.Position.Y.Offset, `{name}: depois dos golpes`)
+					end
 				end
 				for tab, data in { Hero = Heroes, Variant = Variants } do
 					for id, def in data do

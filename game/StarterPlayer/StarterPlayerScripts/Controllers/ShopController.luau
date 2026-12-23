@@ -2,7 +2,7 @@
 -- The shop, a window over the lobby: on one side the character in the tailor's room (ShopSet), who can be turned and
 -- looked at up close, with the four moves and the one button that matters; on the other side what there is to choose from.
 -- Heróis, Variantes (they come from the draw: only their skins are sold), Emotes (in and out of the wheel). The button
--- "Skins" beside the figure shows the skins of that character: the usual look, "Yourself" and whatever else there is.
+-- "Skins", between the moves and the main button, shows the skins of that character: the usual look, "Yourself" and whatever else there is.
 -- "Inventory" is the same window with only what the player owns.
 -- The client only asks (ShopAction); prices, ownership and balance are decided by ShopService.
 
@@ -179,7 +179,7 @@ local function items(): { Item }
 		end
 	elseif tab == "Variant" then
 		for _, def in VARIANTS do
-			add(def.id, def.name, def.style, "Vem no sorteio", false, false, def, worn(def))
+			add(def.id, def.name, def.style, "No sorteio", false, false, def, worn(def))
 		end
 	else
 		local body = ShopController.emoteBody(snapshot.equippedHero)
@@ -201,7 +201,7 @@ end
 
 -- The one button ----------------------------------------------------------------------------------------
 
-type Action = { label: string, sub: string?, kind: string, run: (() -> ())? }
+type Action = { label: string, brief: string?, sub: string?, kind: string, run: (() -> ())? }
 
 local ask: (kind: string, name: string, price: number, onYes: () -> ()) -> ()
 
@@ -212,7 +212,7 @@ end
 local function buying(kind: string, what: string, def: any): Action
 	local short = if snapshot.free then 0 else def.price - snapshot.credits
 	if short > 0 then
-		return { label = `Faltam {Format.number(short)} créditos`, kind = "off" }
+		return { label = `Faltam {Format.number(short)} créditos`, brief = `Faltam {Format.number(short)}`, kind = "off" }
 	end
 	return {
 		label = if snapshot.free or def.price <= 0 then "Pegar de graça" else `Comprar por {Format.number(def.price)}`,
@@ -246,7 +246,7 @@ local function actionFor(id: string): Action
 				end,
 			}
 		elseif HeroData[whose.id] and not snapshot.ownedHeroes[whose.id] then
-			return { label = `Precisa do herói {whose.name}`, kind = "off" }
+			return { label = `Precisa do herói {whose.name}`, brief = "Falta o herói", kind = "off" }
 		end
 		return buying("Skin", `Skin de {whose.name}`, skin)
 	elseif tab == "Emote" then
@@ -286,7 +286,7 @@ end
 type Figure = { view: ViewportFrame, posed: RigPreview.Posed, emote: any? }
 type Screen = {
 	root: Frame, view: Kit.View, cash: TextLabel, marker: Frame, tabs: { [string]: TextButton },
-	room: ViewportFrame, camera: Camera, skins: TextButton, dark: Frame, info: Frame, side: Frame, grid: ScrollingFrame, sheet: Frame, askBox: Frame, toast: Frame,
+	room: ViewportFrame, camera: Camera, dark: Frame, info: Frame, side: Frame, grid: ScrollingFrame, sheet: Frame, askBox: Frame, toast: Frame,
 }
 local gui: ScreenGui? = nil
 local screen: Screen? = nil
@@ -465,7 +465,7 @@ local function renderInfo(item: Item?)
 	local bottom = f.Size.Y.Offset - Kit.by(v, 16, 12, 12)
 	local bh = Kit.by(v, 54, 48, 48)
 	local function main(x: number, bw: number)
-		local b = Kit.button(f, "Action", act.label, x, bottom - bh, bw, bh, act.kind, act.run, Kit.by(v, 20, 17, 18))
+		local b = Kit.button(f, "Action", if pc then act.label else act.brief or act.label, x, bottom - bh, bw, bh, act.kind, act.run, Kit.by(v, 20, 16, 18))
 		if act.sub and pc then
 			local l = b:FindFirstChild("Label") :: TextLabel
 			l.Size = UDim2.new(1, 0, 0, 30)
@@ -473,6 +473,18 @@ local function renderInfo(item: Item?)
 			local sub = Kit.text(b, "Sub", act.sub, 0, 28, 0, 18, { px = 14, color = l.TextColor3, align = CENTER })
 			sub.Size = UDim2.new(1, 0, 0, 18)
 		end
+	end
+	-- the skins of who stands there, and back
+	local function skins(x: number, bw: number)
+		Kit.button(f, "Skins", "Skins", x, bottom - bh, bw, bh, if skinsOf then "on" else "quiet", function()
+			if skinsOf then
+				skinsOf = nil
+			else
+				skinsOf = selected[tab]
+				selected.Skin = snapshot.equippedSkins[skinsOf :: string] or DEFAULT
+			end
+			render()
+		end, Kit.by(v, 18, 16, 17))
 	end
 	if tab == "Emote" then
 		local e = EmoteData.ById[item.id]
@@ -501,13 +513,15 @@ local function renderInfo(item: Item?)
 			end)
 			tap.Parent = m
 		end
-		main(pad, w)
+		skins(pad, 116)
+		main(pad + 122, w - 122)
 	else
-		local mw = 100
+		local mw, kw = Kit.by(v, 0, 74, 88), Kit.by(v, 0, 66, 78)
 		Kit.button(f, "Moves", "Golpes", pad, bottom - bh, mw, bh, "quiet", function()
 			s.sheet.Visible = not s.sheet.Visible
-		end, 17)
-		main(pad + mw + 6, w - mw - 6)
+		end, Kit.by(v, 17, 16, 17))
+		skins(pad + mw + 6, kw)
+		main(pad + mw + kw + 12, w - mw - kw - 12)
 		-- what each move does, over the list
 		s.sheet:ClearAllChildren()
 		local sw = s.sheet.Size.X.Offset
@@ -658,8 +672,6 @@ render = function()
 			selected[listed()] = item.id
 		end
 	end
-	s.skins.Visible = tab ~= "Emote" and item ~= nil
-	Kit.dress(s.skins, if skinsOf then "on" else "plain")
 	if shownCash == nil or shownCash == snapshot.credits then
 		s.cash.Text = Format.number(snapshot.credits)
 	else
@@ -824,7 +836,7 @@ function ShopController.mount(parent: Instance, view: Kit.View)
 	Kit.button(root, "Close", "X", xx, (rowH - 44) / 2, xw, 44, "quiet", ShopController.close)
 
 	-- left (top, on a standing phone): the room and what is said about who stands in it
-	local leftW = Kit.by(v, 470, 290, v.w)
+	local leftW = Kit.by(v, 470, 316, v.w)
 	local infoH = Kit.by(v, 290, 100, 106)
 	local y0 = headH + 3
 	local roomH = if port then math.floor(math.min(290, v.h * 0.37)) else v.h - y0 - infoH
@@ -850,16 +862,6 @@ function ShopController.mount(parent: Instance, view: Kit.View)
 		end, 22)
 		b.ZIndex = 3
 	end
-	local skins = Kit.button(root, "Skins", "Skins", 10, y0 + roomH - 54, Kit.by(v, 104, 84, 92), 44, "plain", function()
-		if skinsOf then
-			skinsOf = nil
-		else
-			skinsOf = selected[tab]
-			selected.Skin = snapshot.equippedSkins[skinsOf :: string] or DEFAULT
-		end
-		render()
-	end, Kit.by(v, 18, 16, 17))
-	skins.ZIndex = 3
 	local info = Kit.box(root, "Info", 0, y0 + roomH, leftW, infoH)
 
 	-- right: what there is
@@ -892,7 +894,7 @@ function ShopController.mount(parent: Instance, view: Kit.View)
 	toast.Visible = false
 
 	screen = {
-		root = stage, view = v, skins = skins, cash = cash, marker = marker, tabs = tabs, room = room, camera = cam, dark = dark,
+		root = stage, view = v, cash = cash, marker = marker, tabs = tabs, room = room, camera = cam, dark = dark,
 		info = info, side = side, grid = grid, sheet = sheet, askBox = askBox, toast = toast,
 	}
 	shownCash = nil
