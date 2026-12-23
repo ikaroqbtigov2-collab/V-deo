@@ -125,7 +125,7 @@ bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebra
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
-- Outras skins além da Yourself: precisam de rigs dele.
+- Outras skins além da Yourself e da Charlie: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
@@ -526,7 +526,7 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
-Os 2 heróis são grátis; à venda, só as 6 skins Yourself.
+Os 2 heróis são grátis; à venda, as 6 skins Yourself e a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500; corpos próprios ficam na tabela `RIGS` de `SkinData`).
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 **Yourself** (`avatar = true`, Especial, 2500, uma por personagem): quando o avatar carrega no corpo do saguão, o servidor guarda uma cópia sem scripts em `ReplicatedStorage.Avatars` (`CharacterBuilder.keepAvatar`, nome `Avatar_<id>`; some quando a pessoa sai). `CharacterBuilder.rigOf(dados, skin, id do jogador)` escolhe o rig em todo lugar: partida, loja, sorteio, entrada, fim de partida, menu de teste (boneco "você"). Golpes, vida e cor dos efeitos continuam do personagem. Se o Roblox não entregar o avatar, fica o corpo simples do saguão.
 
@@ -702,8 +702,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 260 testes, todos passando em 23/12/2026.
-City 25, CityWorld 11, Combat 26, Data 4, Debug 27, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 261 testes, todos passando em 23/12/2026.
+City 25, CityWorld 11, Combat 27, Data 4, Debug 27, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -784,7 +784,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
-**Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` → entrada em `SkinData.List` (`owner`, `ownerKind`, `rig`, raridade e preço). Aparece sozinha no botão Skins do personagem.
+**Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
 **Animação nova:** depois do clipe, pôr em `Config/AnimationData` (menu de teste; o ScreenSpec cobra) e refazer `builders/adminmenu.luau` se o grupo é novo.
 **Emote novo:** dança em `docs/animacoes` → `tools/export_dance.mjs` → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec.
 **Ajuste novo:** `ProfileSchema` (SETTINGS e padrão), `Types`, `SettingsController` (STEPS ou CYCLES), `builders/menus.luau`.
@@ -852,6 +852,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 36. Animações próprias de entrar e sair da van, do caminhão e do ônibus, em HTML. Aprovadas.
 37. Roubo próprio para a van, o caminhão e o ônibus, na mesma página. Aprovado.
 38. "Coloca tudo no jogo": van, caminhão e ônibus dirigidos e roubados, cada um com sua direção e suas animações. Na partida a entrada mostra só as variantes dos jogadores; a multidão ficou só no menu de teste.
+39. Primeira skin com corpo próprio: Charlie, do Ímã, com o rig que ele montou no workspace.
 
 `git log` tem um commit por etapa.
 
@@ -861,6 +862,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_skin_charlie.rbxl`: com van, caminhão e ônibus dirigidos, antes da skin Charlie.
 - `Herois_vs_Variantes_antes_dirigir_pesados.rbxl`: com o mapa novo, antes de dirigir van, caminhão e ônibus.
 - `Herois_vs_Variantes_antes_mapa_novo.rbxl`: antes de trocar as peças da rua no mapa.
 - `Herois_vs_Variantes_antes_pontos_de_onibus.rbxl`: com os ônibus e as peças da rua, antes de virar os pontos.

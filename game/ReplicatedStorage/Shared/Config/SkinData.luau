@@ -19,6 +19,13 @@ local RARITY_NAME: { [Types.Rarity]: string } = {
 	Legendary = "Lendária",
 }
 
+-- Skins with a body of their own, by whose they are: `rig` is the model's name in HeroRigs or VariantRigs.
+local RIGS: { [string]: { { id: string, name: string, theme: string, rarity: Types.Rarity, rig: string } } } = {
+	Magnet = {
+		{ id = "MagnetCharlie", name = "Charlie", theme = "O capacete, a capa e os golpes do Ímã, com a cabeça do Charlie.", rarity = "Rare", rig = "MagnetCharlie" },
+	},
+}
+
 -- Every hero and variant is a whole rig (its data's `rig`), so its skins are whole bodies too: another rig in
 -- ReplicatedStorage (`rig`), or the player's own avatar (`avatar`). Everybody has "Yourself".
 local list: { Types.SkinDef } = {}
@@ -31,6 +38,12 @@ for _, group in { { kind = "Hero", data = HeroData }, { kind = "Variant", data =
 		return a.order < b.order
 	end)
 	for _, def in owners do
+		for _, own in RIGS[def.id] or {} do
+			table.insert(list, {
+				id = own.id, owner = def.id, ownerKind = group.kind, name = own.name, theme = own.theme,
+				rarity = own.rarity, price = RARITY_PRICE[own.rarity], palette = def.palette, rig = own.rig,
+			})
+		end
 		table.insert(list, {
 			id = `Yourself_{def.id}`, owner = def.id, ownerKind = group.kind, name = "Yourself",
 			theme = `Você mesmo, com o seu avatar do Roblox e os golpes de {def.name}.`,

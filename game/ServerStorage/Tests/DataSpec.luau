@@ -37,7 +37,7 @@ return function(t: any)
 		for id, def in heroes do
 			t.ok(type(def.travel) == "string" and type(def.rig) == "string", `{id}: deslocamento e rig`)
 		end
-		t.eq(#skins.List, 6, "skins: uma Yourself por personagem")
+		t.eq(#skins.List, 7, "skins: uma Yourself por personagem e a Charlie do Ímã")
 	end)
 
 	t.test("preços e vidas batem com a tabela", function()

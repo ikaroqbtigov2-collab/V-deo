@@ -419,6 +419,33 @@ return function(t: any)
 		end
 	end)
 
+	t.test("skins com corpo próprio: o rig existe e veste inteiro, cada peça no lugar em que o dono pôs", function()
+		local SkinData = t.fresh(Shared.Config.SkinData)
+		local n = 0
+		for _, skin in SkinData.List do
+			if skin.rig then
+				n += 1
+				local def = HeroData[skin.owner] or VariantData[skin.owner]
+				t.eq(CharacterBuilder.rigOf(def, skin, 1), skin.rig, `{skin.id}: rig`)
+				local template = CharacterBuilder.template(skin.rig)
+				t.ok(template, `{skin.id}: falta o rig {skin.rig}`)
+				local rig = CharacterBuilder.rig("Match")
+				CharacterBuilder.wear(rig, template)
+				for _, d in template:GetChildren() do
+					if d:IsA("Accessory") then
+						local worn = rig:FindFirstChild(d.Name) :: BasePart
+						t.ok(worn, `{skin.id}: {d.Name} ficou de fora`)
+						local was = (template :: any).Head.CFrame:ToObjectSpace((d :: any).Handle.CFrame)
+						local is = (rig :: any).Head.CFrame:ToObjectSpace(worn.CFrame)
+						t.ok((was.Position - is.Position).Magnitude < 0.02, `{skin.id}: {d.Name} fora do lugar`)
+					end
+				end
+				rig:Destroy()
+			end
+		end
+		t.ok(n > 0, "há pelo menos uma")
+	end)
+
 	t.test("Yourself: o corpo da partida, da loja e das cenas veste o avatar do jogador", function()
 		local SkinData = t.fresh(Shared.Config.SkinData)
 		local uid = -77001 -- nobody's
@@ -426,6 +453,9 @@ return function(t: any)
 		local had = ReplicatedStorage:FindFirstChild("Avatars") ~= nil
 		local ok, err = pcall(function()
 			for _, skin in SkinData.List do
+				if not skin.avatar then
+					continue
+				end
 				local def = HeroData[skin.owner] or VariantData[skin.owner]
 				t.eq(CharacterBuilder.rigOf(def, skin, uid), def.rig, `{skin.id}: sem o avatar, o visual do personagem`)
 			end
@@ -471,6 +501,9 @@ return function(t: any)
 			end
 			t.eq(n, 1, "o novo toma o lugar do velho")
 			for _, skin in SkinData.List do
+				if not skin.avatar then
+					continue
+				end
 				local def = HeroData[skin.owner] or VariantData[skin.owner]
 				t.eq(CharacterBuilder.rigOf(def, skin, uid), name, `{skin.id}: com o avatar`)
 				t.eq(CharacterBuilder.rigOf(def, nil, uid), def.rig, `{skin.owner}: sem skin, o dele`)
