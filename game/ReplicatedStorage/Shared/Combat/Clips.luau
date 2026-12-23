@@ -344,5 +344,17 @@ Clips.ima_predios = { len = 178.476, loop = false, hit = 123.476, hold = 149.476
 	{ f = 149.476, p = {T={lean=41,forward=0.5,up=-1.1}, H={nod=-30}, RA={raise=58,spread=6,swing=14,forward=0.6,up=-0.4}, LA={raise=58,spread=6,swing=14,forward=0.6,up=-0.4}, RL={raise=-58,spread=9,root=1,ground=1}, LL={raise=46,spread=8,root=1,ground=1}} },
 	{ f = 178.476, p = {T={lean=10,twist=-25,up=-0.35}, H={nod=-2,turn=12}, RA={raise=150,swing=62,forward=0.15,right=-0.1}, LA={raise=138,swing=32,forward=0.2}, RL={twist=-25,raise=-16,spread=6,root=1,ground=1}, LL={twist=-10,raise=14,spread=4,root=1,ground=1}} },
 } }
+Clips.entrada = { len = 196, loop = false, hit = 52, hold = 59, leads = {RA=-1,LA=-3}, keys = {
+	{ f = 0, p = {T={lean=10,twist=-8}, H={nod=16}, RA={raise=-34,spread=34,up=-0.1}, LA={raise=-26,spread=42,up=-0.1}, RL={raise=46,spread=3,forward=0.25,up=0.7}, LL={raise=-10,spread=3}} },
+	{ f = 40, p = {T={lean=13,twist=-8}, H={nod=16}, RA={raise=-28,spread=34,up=-0.1}, LA={raise=-32,spread=42,up=-0.1}, RL={raise=46,spread=3,forward=0.25,up=0.7}, LL={raise=-10,spread=3}} },
+	{ f = 48, p = {T={lean=16,twist=-8}, H={nod=16}, RA={raise=20,spread=30,up=-0.1}, LA={raise=-40,spread=48,up=-0.1}, RL={raise=26,spread=3,forward=0.2,up=0.35}, LL={raise=-4,spread=3}} },
+	{ f = 52, p = {T={lean=26,twist=8,forward=0.1,up=-0.7}, H={nod=14}, RA={raise=34,spread=14}, LA={raise=-40,spread=40}, RL={raise=30,spread=6,root=1,ground=1}, LL={raise=-30,spread=5,root=1,ground=1}} },
+	{ f = 59, p = {T={lean=50,twist=16,tilt=4,forward=0.35,up=-1.3}, H={nod=6,turn=-8}, RA={raise=46,spread=8,swing=6,up=-0.35}, LA={raise=-48,spread=34,up=0.05}, RL={raise=44,spread=10,root=1,ground=1}, LL={raise=-52,spread=7,root=1,ground=1}} },
+	{ f = 74, p = {T={lean=49,twist=16,tilt=4,forward=0.35,up=-1.29}, H={nod=6,turn=-8}, RA={raise=46,spread=8,swing=6,up=-0.35}, LA={raise=-48,spread=34,up=0.05}, RL={raise=44,spread=10,root=1,ground=1}, LL={raise=-52,spread=7,root=1,ground=1}} },
+	{ f = 92, p = {T={lean=47,twist=16,tilt=4,forward=0.35,up=-1.26}, H={nod=-40,turn=-12}, RA={raise=46,spread=8,swing=6,up=-0.35}, LA={raise=-44,spread=34,up=0.05}, RL={raise=44,spread=10,root=1,ground=1}, LL={raise=-52,spread=7,root=1,ground=1}} },
+	{ f = 114, p = {T={lean=24,twist=10,forward=0.2,up=-0.6}, H={nod=-20,turn=-8}, RA={raise=16,spread=14,up=-0.12}, LA={raise=-20,spread=22}, RL={raise=24,spread=8,root=1,ground=1}, LL={raise=-30,spread=6,root=1,ground=1}} },
+	{ f = 138, p = {T={lean=1,twist=6,up=-0.08}, H={nod=3,turn=-5}, RA={raise=6,spread=13,swing=6,forward=0.06,up=-0.06}, LA={raise=3,spread=14,swing=6,forward=0.04,up=-0.06}, RL={raise=6,spread=8,root=1,ground=1}, LL={raise=-10,spread=7,root=1,ground=1}} },
+	{ f = 196, p = {T={twist=6,up=-0.05}, H={nod=1,turn=-5}, RA={raise=4,spread=13,swing=6,forward=0.06,up=-0.06}, LA={raise=5,spread=14,swing=6,forward=0.04,up=-0.06}, RL={raise=6,spread=8,root=1,ground=1}, LL={raise=-10,spread=7,root=1,ground=1}} },
+} }
 
 return Clips

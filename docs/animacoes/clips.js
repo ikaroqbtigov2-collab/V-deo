@@ -690,6 +690,46 @@ export function build(loco) {
 		c.hit = 90;
 		add(done(c));
 	}
+	// ---- the variants' entrance (Shared/Lobby/VariantEntrance): falls feet first, lands low on one fist, stands up
+	{
+		const c = clip('entrada', 'Voo', 'Entrada da variante', 'Cai em pé com os braços atrás do corpo, pousa baixo com um punho no chão, levanta o rosto primeiro e só depois o corpo. O corpo não passa do ponto e volta: ele freia e assenta.', { air: 0 });
+		const cair = {
+			Torso: { lean: 10, twist: -8 }, Head: { nod: 16 },
+			RightArm: { raise: -34, spread: 34, pos: { up: -0.1 } }, LeftArm: { raise: -26, spread: 42, pos: { up: -0.1 } },
+			RightLeg: { raise: 46, spread: 3, pos: { up: 0.7, forward: 0.25 } }, LeftLeg: { raise: -10, spread: 3 },
+		};
+		const chegar = merge(cair, {
+			Torso: { lean: 16 }, RightArm: { raise: 20, spread: 30 }, LeftArm: { raise: -40, spread: 48 },
+			RightLeg: { raise: 26, pos: { up: 0.35, forward: 0.2 } }, LeftLeg: { raise: -4 },
+		});
+		const toque = {
+			Torso: { lean: 26, twist: 8, pos: { up: -0.7, forward: 0.1 } }, Head: { nod: 14 },
+			RightArm: { raise: 34, spread: 14 }, LeftArm: { raise: -40, spread: 40 },
+			RightLeg: leg({ raise: 30, spread: 6 }), LeftLeg: leg({ raise: -30, spread: 5 }),
+		};
+		const fundo = {
+			Torso: { lean: 50, twist: 16, tilt: 4, pos: { up: -1.3, forward: 0.35 } }, Head: { nod: 6, turn: -8 },
+			RightArm: { raise: 46, spread: 8, swing: 6, pos: { up: -0.35 } }, LeftArm: { raise: -48, spread: 34, pos: { up: 0.05 } },
+			RightLeg: leg({ raise: 44, spread: 10 }), LeftLeg: leg({ raise: -52, spread: 7 }),
+		};
+		const olhar = merge(fundo, { Torso: { lean: 47, pos: { up: -1.26 } }, Head: { nod: -40, turn: -12 }, LeftArm: { raise: -44 } });
+		const meio = {
+			Torso: { lean: 24, twist: 10, pos: { up: -0.6, forward: 0.2 } }, Head: { nod: -20, turn: -8 },
+			RightArm: { raise: 16, spread: 14, pos: { up: -0.12 } }, LeftArm: { raise: -20, spread: 22 },
+			RightLeg: leg({ raise: 24, spread: 8 }), LeftLeg: leg({ raise: -30, spread: 6 }),
+		};
+		const dePe = {
+			Torso: { lean: 1, twist: 6, pos: { up: -0.08 } }, Head: { nod: 3, turn: -5 },
+			RightArm: { raise: 6, spread: 13, swing: 6, pos: { up: -0.06, forward: 0.06 } }, LeftArm: { raise: 3, spread: 14, swing: 6, pos: { up: -0.06, forward: 0.04 } },
+			RightLeg: leg({ raise: 6, spread: 8 }), LeftLeg: leg({ raise: -10, spread: 7 }),
+		};
+		c.key(0, cair).key(40, merge(cair, { Torso: { lean: 13 }, RightArm: { raise: -28 }, LeftArm: { raise: -32 } })).key(48, chegar).key(52, toque).key(59, fundo).key(74, merge(fundo, { Torso: { lean: 49, pos: { up: -1.29 } } })).key(92, olhar).key(114, meio).key(138, dePe)
+			.key(196, merge(dePe, { Torso: { lean: 0, pos: { up: -0.05 } }, Head: { nod: 1 }, RightArm: { raise: 4 }, LeftArm: { raise: 5 } }));
+		c.hit = 52; c.fixedTiming = true; c.maxGrow = 1; // the camera and the dust follow this clock
+		c.lead('RightArm', -1).lead('LeftArm', -3);
+		add(done(c));
+	}
+
 	return L;
 }
 

@@ -47,10 +47,6 @@ local function hud(): any
 	return if module and module:IsA("ModuleScript") then require(module) :: any else nil
 end
 
-function LiftController.isLifted(): boolean
-	return ride ~= nil or player:GetAttribute("Lifted") == true
-end
-
 local function allies(character: Model): { Model }
 	local out = {}
 	local team = character:GetAttribute("Team")

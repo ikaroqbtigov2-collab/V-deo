@@ -168,7 +168,7 @@ local function updateMap()
 		end
 	end
 	local title = find("MapTitle") :: TextLabel
-	title.Text = if alerting then `ALERTA: {CityLayout.Regions[region :: string].name}` else CityLayout.Regions[CityLayout.regionAt(pos)].name
+	title.Text = if alerting then `Alerta: {CityLayout.Regions[region :: string].name}` else CityLayout.Regions[CityLayout.regionAt(pos)].name
 end
 
 -- Rescue prompts: only heroes in a match can see them (the server checks again on trigger).

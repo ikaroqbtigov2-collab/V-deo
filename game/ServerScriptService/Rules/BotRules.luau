@@ -216,18 +216,6 @@ function BotRules.streetStep(pos: Vector3, goal: Vector3): Vector3
 	return if math.abs(pos.X - x) < math.abs(pos.Z - z) then at(x, pos.Z) else at(pos.X, z)
 end
 
--- Should it be in the air to reach a target at `offset`?
-function BotRules.wantsFlight(canFly: boolean, flying: boolean, offset: Vector3, blocked: boolean): boolean
-	if not canFly then
-		return false
-	end
-	local across = Vector3.new(offset.X, 0, offset.Z).Magnitude
-	if flying then
-		return blocked or across > 16 or math.abs(offset.Y) > 5
-	end
-	return blocked or across > 70 or offset.Y > 9
-end
-
 -- Where a walking bot goes next: the nearest crossing, and from there (or when `away`: it could not get
 -- there) one next to it, so it stays on the streets.
 function BotRules.nextCrossing(pos: Vector3, r: Random, away: boolean?): Vector3

@@ -220,10 +220,6 @@ local function clearAll()
 	table.clear(live)
 end
 
-function DebrisController.liveCount(): number
-	return #live
-end
-
 DebrisController.onBreaks = onBreaks
 DebrisController.clear = clearAll
 

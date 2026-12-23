@@ -1219,20 +1219,6 @@ function CombatService.setCheats(seat: Instance, own: Cheats?)
 	end
 end
 
--- The closest combatant `c` may hurt (bots pick their target with it).
-function CombatService.nearestEnemy(c: Combatant): (Combatant?, number)
-	local best, bestDist = nil, math.huge
-	for _, v in combatants do
-		if v.team ~= "Dummy" and CombatService.canDamage(c, v) then
-			local d = (v.root.Position - c.root.Position).Magnitude
-			if d < bestDist then
-				best, bestDist = v, d
-			end
-		end
-	end
-	return best, bestDist
-end
-
 local lastUpkeep = 0
 local function upkeep(dt: number)
 	lastUpkeep += dt

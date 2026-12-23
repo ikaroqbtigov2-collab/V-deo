@@ -120,7 +120,7 @@ menu de teste com bots, aberto a todos no beta.
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
 sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto,
-bots que voam, caçam e derrubam prédios.
+bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos.
 
 **Esperando o ok dele** (página https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ): animação de roubar o carro. O roubo já funciona, com a animação de
 entrar; depois do ok, levar `ui/mockups/carro/roubar.js` para o jogo (exportar como `tools/drive_pose_export.js` faz). Os pedestres da mesma página já estão no jogo.
@@ -129,19 +129,15 @@ entrar; depois do ok, levar `ui/mockups/carro/roubar.js` para o jogo (exportar c
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
-- Som: não existe som próprio. `AssetIds.Sounds` vazio, esperando IDs confirmados (inclusive motor do carro).
-- Loja: filtros, ordem por preço, versão para celular em pé.
-- Tutorial de 4 dicas (o perfil só guarda `tutorialDone`).
-- Entrada de 3 s das variantes, tela de vitória e destaques.
-- Estrutura de Robux desligada, com IDs vazios. Sem caixa aleatória paga.
-- Auditoria final. Fechar o menu de teste e zerar os perfis do beta (seção 21).
+- **Telas da fatia 4** (página `ui/mockups/fatia4/`, link na seção 32, **esperando o ok dele**): entrada das variantes, sorteio com figuras, fim de partida com destaques,
+  loja em tela cheia (filtros, ordem por preço, celular em pé, zoom) e 4 dicas da primeira vez. Já existem no jogo, prontos e sem ligação com a partida: `Lobby/VariantEntrance` (a entrada)
+  e `Lobby/ShopSet` (o cenário da loja). Depois do ok faltam: sinal do servidor para a entrada, salvamentos e prédios por jogador no `Result`, remote que grava `tutorialDone`, telas nos builders e testes.
+- Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
+- Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
 **⚠ Lacunas:**
-- **Golpes das variantes não quebram a cidade** (visto no código em 22/12, ainda não corrigido). O campo `destroy` no `AbilityKit` vale 1 a 8
-  (Queda Meteoro 5, Prédio Abaixo 8), mas vai direto como força para `DestructionService.impact`, que só quebra vidro a partir de 10 e
-  parede a partir de 35. As variantes quebram voando rápido, arremessando gente e carros. Conserto provável: converter para a escala 10 a 80.
-- **Ajustes que ainda não fazem nada:** "Efeitos sonoros" (não há som), "Música" (só controla a do emote, que ainda não tem ID) e **"Gráficos"** (nenhum código lê `quality`).
-  "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
+- **Sons escolhidos pelo nome oficial e pela duração; eu nunca os ouvi** (no modo edição não toca). Ele precisa ouvir no menu de teste, parte "Som", e dizer quais trocar.
+- "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
 - `AdminRules.UserIds` está vazio: com o menu fechado, o acesso depende do nick. Se ele trocar de nick, perde o acesso.
 - O repositório não chega ao GitHub. Se o contêiner sumir, sobra o que está no arquivo do lugar (seção 32).
 - 4 variantes na reserva esperam rig (seção 7).
@@ -232,7 +228,7 @@ Recargas: Q 6 s, E 8 s, R 10 s, G pago com a carga cheia.
 | Id | Q | E | R | G |
 |---|---|---|---|---|
 | Tyrant | Investida voadora: avanço 18 | Agarrar e arremessar: puxão 14, alcance 18, arremesso 95 | Palma sônica: área 15, raio 13 | Queda Meteoro: área 24, raio 22 |
-| Butcher | Soco carregado: 26, prepara .42 s | Arremessar carro: projétil 24, explode raio 10 | Pisão: área 17, raio 14 | Prédio Abaixo: área 22, raio 26 (⚠ não quebra prédio, ver seção 4) |
+| Butcher | Soco carregado: 26, prepara .42 s | Arremessar carro: projétil 24, explode raio 10 | Pisão: área 17, raio 14 | Prédio Abaixo: área 22, raio 26, e o prédio mais perto (até 30 studs) cai inteiro |
 | Comet | Rasante: avanço 12, vel. 120 | Golpes em sequência: 5 × 5, raio 7 | Giro no ar: 14, raio 10 | Barreira do Som: avanço 3 × 16, vel. 170 |
 | Ember | Raio dos olhos: projétil 14, vel. 240 | Explosão curta: 18, raio 10 | Rastro quente: 6 × 5, raio 9 | Sol Caído: 26, raio 22 |
 
@@ -390,6 +386,7 @@ Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, 
 - Prédio que cai causa 120 nos inimigos de quem derrubou (vale também para um bot; créditos, só para jogador).
 - **Contra lag:** 3 ms de cortes por quadro (o resto entra na fila), 90 peças removidas por quadro, mensagens a cada .1 s, 2600 pedaços soltos no máximo, destroços só no cliente (120 PC, 50 celular).
 - O estrago fica até o fim da partida e volta sozinho.
+- **Golpes das variantes** quebram pela força `destroy` do `AbilityKit` (20 a 80; `breakRadius` separa o raio que quebra do que fere). `topple = 30` no Prédio Abaixo chama `DestructionService.demolish` no prédio mais perto.
 - API: `impact(pos, raio, força, quem)`, `sweep(de, até, raio, força, quem)`, `pickBuildings`, `uproot`, `heap`, `resetAll`.
 
 ---
@@ -428,6 +425,7 @@ Ele fica em cima da laje, acenando com os dois braços. **Variante pode matá-lo
 `LightingService` sorteia por partida: Dia 45%, fim de tarde 30%, noite 25% (`CityConfig.Lighting.Presets` tem cada valor). Estilo Soft, névoa ao longe, saturação levemente baixa, Bloom fraco.
 À noite, 36% das janelas e os postes acendem (`NightController`). ⚠ Neon satura: manter cores de janela acinzentadas.
 `buildStreetWear`: marcas de pneu, remendos e bueiros no asfalto.
+**Ajuste Gráficos** (`Util/Quality`, `QualityController`): Leve desliga sombras, raios de sol e Bloom e corta partículas, destroços e pedestres; Bonito deixa tudo; Automático começa em Médio no celular e cai para Leve depois de 12 s abaixo de 26 quadros por segundo.
 
 ---
 
@@ -469,6 +467,8 @@ No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; o
 **Roleta de emotes:** relógio de estação: mostrador redondo no meio, ponteiro de latão, 8 placas em volta (raio 176). Abre por cima do jogo, no lobby e na partida; solta o mouse mesmo com shift lock (`MovementController.freeMouse`).
 Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 
+**Som** (`Config/SoundData`, `Audio/SoundRules`, `Audio/SoundKit`, `SoundController`): áudios públicos das bibliotecas oficiais do Roblox (ProSoundEffects e APM), tocados só no cliente. Música do saguão, da luta e do último minuto; cidade de dia e de noite; socos, golpes, vidro, desabamento, fogo, motor, trem, interface. Passos e pulos: `RbxCharacterSounds.client`. Cada som tem distância, limite de vozes e tom sorteado.
+
 ---
 
 ## 17. Loja, inventário, skins, dinheiro
@@ -478,6 +478,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
+**Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
 Hoje não há nada à venda: os 2 heróis são grátis e não há skins.
 **Skins:** preços Comum 600, Rara 1500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 
@@ -492,12 +493,12 @@ Guarda: créditos, heróis e skins comprados, equipados, emotes (`ownedEmotes`, 
 
 | Ajuste (chave) | Opções | Funciona? |
 |---|---|---|
-| Música (musicVolume) | 0 a 100% | só a música do emote, quando ela tiver ID |
-| Efeitos sonoros (sfxVolume) | 0 a 100% | ⚠ não, sem som |
+| Música (musicVolume) | 0 a 100% | sim (e a do emote, quando ela tiver ID) |
+| Efeitos sonoros (sfxVolume) | 0 a 100% | sim |
 | Tremor da câmera (cameraShake) | 0 a 100% | sim |
 | Sensibilidade do mouse (sensitivity) | 0,2 a 3 | ⚠ depende do motor |
 | Controles de toque (touchControls) | Automático, Ligados, Desligados | sim |
-| Gráficos (quality) | Automático, Leve, Bonito | ⚠ **não faz nada** |
+| Gráficos (quality) | Automático, Leve, Bonito | sim (seção 14) |
 | Detalhe dos carros (carDetail) | Automático (celular Médio, PC Máximo), Leve, Médio, Máximo | sim |
 | Distância do detalhe (carDistance) | 20 a 160, padrão 60 | sim |
 | Menos clarões na tela (reduceFlashes) | liga/desliga | sim |
@@ -511,7 +512,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - `ClipPlayer` interpola com cúbica monótona (contínua, nunca passa da pose: por isso não fica elástico). `Poses` diz qual clipe cada golpe usa.
 - Camadas: base (parado, andar, correr, pulo, queda, levitar, voar) < estado (canal, erguer carro, bloqueio, golpeado, arremessado) < ação (socos, esquiva, golpes). Troca sempre por transição.
 - As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
-- Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
+- Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, entrada (queda das variantes, tempo fixo), laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
 - **Emotes:** `docs/animacoes/danca.js` (página `danca.html`) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. 31,5 s, 160 batidas por minuto, corpo inteiro, repete sem tranco.
   Blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; cala nos últimos 1,9 s até recomeçar.
@@ -536,6 +537,7 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 - **Créditos e loja:** +1.000, +5.000, +20.000 (`EconomyConfig.TestGifts`, saldo até 1.000.000, não conta como ganho); Loja de graça (atributo `ShopFree`, vale até sair do jogo); Pegar tudo da loja; Zerar créditos e compras (toque duplo; ajustes e estatísticas ficam). **Isso grava no perfil de verdade.**
 - **Bots:** colocar qualquer personagem, até 5 por time; Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
+- **Som:** ouvir cada som do jogo, um por um.
 - **Cidade:** hora do dia, trazer um carro, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
 - ⚠ **Antes de lançar:** `OpenToAll = false` e trocar o nome do DataStore (seção 18), senão os créditos do beta continuam valendo.
@@ -582,10 +584,10 @@ No toque, encostar na tela **não** é soco; só o botão.
 Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalScript, `.luau` = ModuleScript, pasta = Folder.
 
 - **`ReplicatedStorage/Shared`**: `Config` (dados), `Combat`, `City`, `Character`, `Lobby`, `Ui`, `Vfx`, `Util` (Net, RateLimiter, Maid, Format, DataValidator), `Types`.
-- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
+- **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Robux, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Debug.
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Sound, Debug.
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -626,6 +628,7 @@ Horas em `Workspace:GetServerTimeNow()`.
 
 O cliente só pede. O servidor confere fase, time, distância, ângulo, recarga, atordoamento e tipo de cada argumento (inclusive NaN).
 Limites (rajada, por segundo): combate 14/9, voo 6/2, mira 24/22, loja 6/3, ajustes 10/5, pronto 2/.5, debug 12/5.
+**Auditoria de 23/12** (só leitura do código): todos os remotes têm limite e conferem tipo; compra e gasto acontecem no mesmo passo, sem dar para comprar duas vezes; limitadores e corpos são soltos quando alguém sai; sem API antiga. Nenhum problema sério aberto. Risco aceito enquanto for beta: o menu de teste é de todos.
 Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor confere velocidade e distância.
 
 ---
@@ -698,6 +701,11 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Emotes (nome, preço, música) | `Config/EmoteData` |
 | Modelo do carro | `ui/mockups/carro/carro.js` → `tools/car_export.js` |
 | Trem | `ui/mockups/trem/index.html` → `train_export.js` → `train_build.py` |
+| Sons (ID, volume, distância) | `Config/SoundData`; quando tocam: `Audio/SoundRules`, `SoundController` |
+| Gráficos leves ou bonitos | `Util/Quality`, `QualityController` |
+| Entrada das variantes | `Lobby/VariantEntrance`, clipe `entrada` |
+| Cenário da loja | `Lobby/ShopSet` |
+| Pacotes de Robux | `Config/RobuxConfig` |
 | Textos de notícia | `City/NewsRules` |
 
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
@@ -754,6 +762,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 25. "Arrume as pendências e coloque os pedestres": modelo da página no jogo, os mesmos pedestres para todos (servidor decide fuga e queda), civil do telhado pode ser morto. Civis ficavam afundados na laje: corrigido.
 26. "Deixe os bots mais inteligentes": bots voam como jogador, caçam, revezam, desviam, arremessam carro e derrubam prédios. Antes tinham teto de 220 studs e travavam nas torres de até 369.
 
+27. Fatia 4: ele preferiu áudios prontos a som sintetizado, então os sons são da biblioteca oficial do Roblox. Golpes das variantes passam a quebrar prédios, Gráficos funciona, Robux pronto e desligado, auditoria. As telas novas foram para uma página antes de entrar no jogo.
+
 `git log` tem um commit por etapa.
 
 ---
@@ -762,6 +772,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_fatia4.rbxl`: com os bots espertos, antes dos sons e da fatia 4.
 - `Herois_vs_Variantes_antes_bots_espertos.rbxl`: com os pedestres novos, antes dos bots que voam e caçam.
 - `Herois_vs_Variantes_antes_pedestres_novos.rbxl`: cidade viva com os pedestres antigos.
 - `Herois_vs_Variantes_antes_cidade_viva.rbxl`: antes do voo sem limite, da carona fácil e da cidade viva.
@@ -776,5 +787,6 @@ No celular dele, em `/sdcard/Download/`:
 Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, entrar e sair do carro https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
 emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
-pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`).
+pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
+entrada, sorteio, fim de partida, loja e dicas (link ainda não criado) (`ui/mockups/fatia4/`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

@@ -381,7 +381,7 @@ NEXT STEP
     shoot, circle, search, wreck, retreat, patrol) with the numbers of Rules/BotRules (Temper = character). A bot only
     knows about an enemy it sees or hears. Bots never use thrust, never drive; walkers follow the streets.
     Destruction hooks get the seat, not the player, so what a bot breaks is its own. BotBrain.base = street height (tests).
-  CombatService: Combatant.seat / onKnock, setCheats (immortal, free, strong), nearestEnemy; resetAll clears cheats.
+  CombatService: Combatant.seat / onKnock, setCheats (immortal, free, strong); resetAll clears cheats.
   Tests: DebugSpec copies the whole Services folder with a stand-in player. Physics and Humanoid.Died do not run
     in edit mode, so how bots move is only on the manual list.
 

@@ -14,7 +14,7 @@ local LobbyService = {}
 local lobby: Model
 local boardGui: SurfaceGui
 local scoreGui: SurfaceGui
-local news = "Bem-vindo à cidade! Prepare-se para a próxima partida."
+local news = "A próxima partida sai desta estação."
 local rng = Random.new()
 
 local function label(gui: Instance, name: string): TextLabel

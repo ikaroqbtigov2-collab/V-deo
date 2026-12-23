@@ -115,10 +115,6 @@ local function wrap(a: number): number
 	return (a + math.pi) % (math.pi * 2) - math.pi
 end
 
-function DriveController.isDriving(): boolean
-	return drive ~= nil
-end
-
 -- Pedals and wheel ------------------------------------------------------------------------------------
 
 local function down(...: Enum.KeyCode): boolean

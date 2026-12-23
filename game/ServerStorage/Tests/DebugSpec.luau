@@ -578,9 +578,6 @@ return function(t: any)
 		t.eq(slots(50, function(s: string)
 			return s ~= "G"
 		end), "Q", "sem especial")
-		t.ok(not BotRules.wantsFlight(false, false, Vector3.new(0, 50, 0), true), "quem não voa não voa")
-		t.ok(BotRules.wantsFlight(true, false, Vector3.new(0, 30, 0), false), "alvo no alto")
-		t.ok(not BotRules.wantsFlight(true, true, Vector3.new(5, 0, 0), false), "pousa perto do alvo")
 		local r = Random.new(3)
 		local at = Vector3.new(125, 3, 125)
 		for _ = 1, 40 do

@@ -316,10 +316,6 @@ local function boarding(character: Model): boolean
 	return since < (character:GetAttribute("LiftRun") or 0) + LiftPose.BOARD
 end
 
-function FlightController.isCruising(): boolean
-	return flying and cruising
-end
-
 local function step(dt: number)
 	if not flying then
 		return

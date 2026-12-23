@@ -295,8 +295,9 @@ local function onEliminated(p: Participant, announce: boolean)
 	publishParticipant(p)
 	publishCounts()
 	if announce then
-		local teamWord = if p.team == "Hero" then "O herói" else "A variante"
-		notifyAll("Elimination", `{teamWord} {p.characterName} ({p.name}) foi eliminado!`)
+		local what = if p.team == "Hero" then "fora da partida" else "derrotada"
+		local teamWord = if p.team == "Hero" then "Herói" else "Variante"
+		notifyAll("Elimination", `{teamWord} {what}: {p.characterName} ({p.name}).`)
 	end
 	if not p.left and not BotService.isBot(p.player) then
 		-- Back to the lobby to spectate (the client switches the camera to teammates).
@@ -403,7 +404,7 @@ local function enterResult(winner: Team?, reason: string?)
 		elseif reason == "AllHeroesOut" then "Os heróis ficaram sem vidas."
 		elseif reason == "TimeUp" then "O tempo acabou com variantes de pé."
 		else "A partida foi encerrada."
-	local headline = if winner then `{teamName} venceram!` else "Partida encerrada."
+	local headline = if winner then `{teamName} venceram.` else "Partida encerrada."
 	setPhase("Result", MatchConfig.ResultSeconds, `{headline} {reasonText}`)
 
 	local summary = {}
@@ -444,7 +445,7 @@ local function enterResult(winner: Team?, reason: string?)
 			break
 		end
 		local tag = if row.team == "Hero" then "[H]" else "[V]"
-		table.insert(lastResultLines, `{tag} {row.name} — {row.character} — +{row.earned}`)
+		table.insert(lastResultLines, `{tag} {row.name}, {row.character}: +{row.earned}`)
 	end
 	LobbyService.setScoreboard("Última partida", lastResultLines)
 	LobbyService.setNews(if winner then `{teamName} venceram a última partida.` else "A última partida terminou sem vencedor.")

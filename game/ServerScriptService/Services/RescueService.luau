@@ -132,7 +132,7 @@ function RescueService.trySave(player: Player, model: Model): boolean
 		hooks.reward(player)
 	end
 	if hooks.notify then
-		hooks.notify(player, `+{EconomyConfig.Rewards.SavePedestrian} Créditos: civil salvo!`)
+		hooks.notify(player, `+{EconomyConfig.Rewards.SavePedestrian} créditos, civil salvo`)
 	end
 	if hooks.news then
 		local who = player:GetAttribute("CharacterName")
