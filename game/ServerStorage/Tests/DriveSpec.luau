@@ -127,7 +127,7 @@ return function(t: any)
 			end
 			v.model:Destroy()
 		end
-		local shell = VehicleKit.build("car", 3, true)
+		local shell = VehicleKit.build("car", 3)
 		t.eq(shell:GetAttribute("Kind"), "car", "Kind")
 		t.ok(shell.PrimaryPart and #shell:GetChildren() == 6, "seis blocos invisíveis")
 		shell:Destroy()
@@ -214,7 +214,7 @@ return function(t: any)
 		local dynamic = hadDynamic or Instance.new("Folder")
 		dynamic.Name = "CityDynamic"
 		dynamic.Parent = Workspace
-		local car = VehicleKit.build("car", 3, true)
+		local car = VehicleKit.build("car", 3)
 		car:SetAttribute("VehicleId", "teste_sair")
 		for _, p in car:GetDescendants() do
 			if p:IsA("BasePart") then
@@ -778,7 +778,7 @@ return function(t: any)
 	-- meantime, the engine kicks it out and it falls over (it happened to the owner on every exit).
 	t.test("ao sair o jogador fica de pé: sem bater no próprio carro, sem peso torto e sem tombar", function()
 		local rig = CharacterBuilder.rig("Flare")
-		local car = VehicleKit.build("car", 5, true)
+		local car = VehicleKit.build("car", 5)
 		local chassis = car.PrimaryPart :: BasePart
 		local root = (rig :: any).HumanoidRootPart :: BasePart
 		local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid

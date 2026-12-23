@@ -133,6 +133,79 @@ return function(t: any)
 		t.ok(worst > 12, `menor distância {worst}`)
 	end)
 
+	t.test("rotas não dividem faixa parada: veículos de rotas diferentes quase nunca se atravessam", function()
+		local VehicleKit = t.fresh(City.VehicleKit)
+		local timelines = TrafficRules.allTimelines()
+		local list = TrafficRules.vehicles(timelines)
+		local hits = 0
+		for now = 0, 600, 2 do
+			local at: { { any } } = {}
+			for i, v in list do
+				local pos, dir = TrafficRules.vehicleAt(v, timelines, now)
+				local size = VehicleKit.Specs[v.kind].size
+				at[i] = { pos, if math.abs(dir.X) > 0.5 then Vector3.new(size.Z, 0, size.X) else size }
+			end
+			for a = 1, #list do
+				for b = a + 1, #list do
+					local d, room = at[a][1] - at[b][1], (at[a][2] + at[b][2]) / 2
+					if math.abs(d.X) < room.X and math.abs(d.Z) < room.Z then
+						hits += 1
+					end
+				end
+			end
+		end
+		t.ok(hits <= 4, `{hits} atravessamentos em 300 olhadas`)
+	end)
+
+	t.test("van, caminhão e ônibus no trânsito, e as curvas são feitas sem salto", function()
+		local timelines = TrafficRules.allTimelines()
+		local count: { [string]: number } = {}
+		for _, v in TrafficRules.vehicles(timelines) do
+			count[v.kind] = (count[v.kind] or 0) + 1
+			local lastPos: Vector3?, lastDir: Vector3? = nil, nil
+			for now = 0, math.min(timelines[v.route].period, 200), 0.1 do
+				local pos, dir = TrafficRules.place(v, timelines, now)
+				local lane = TrafficRules.vehicleAt(v, timelines, now)
+				t.ok((pos - lane).Magnitude < 9, "longe da faixa")
+				if lastPos and lastDir then
+					t.ok((pos - lastPos).Magnitude < 5.5, `{v.kind} pulou`)
+					t.ok(dir:Dot(lastDir) > 0.5, `{v.kind} virou de uma vez`)
+				end
+				lastPos, lastDir = pos, dir
+			end
+		end
+		for _, kind in { "car", "taxi", "van", "truck", "bus" } do
+			t.ok((count[kind] or 0) >= 3, `poucos: {kind}`)
+		end
+	end)
+
+	t.test("passageiros do ônibus: número aleatório, igual em todas as máquinas, cada um no seu lugar", function()
+		local Riders = t.fresh(City.Riders)
+		local seen: { [number]: boolean } = {}
+		for lap = 0, 200 do
+			local n = Riders.count("BigRing_0", lap)
+			t.ok(n >= 0 and n <= Riders.MOST, "fora do limite")
+			seen[n] = true
+			local people = Riders.inside("bus", "BigRing_0", lap)
+			t.eq(#people, n + 1, "passageiros e motorista")
+			t.eq(Riders.count("BigRing_0", lap), n, "sempre o mesmo na mesma volta")
+			for a = 1, #people do
+				t.eq(#people[a].frames, 6, "seis partes")
+				for b = a + 1, #people do
+					t.ok((people[a].at.Position - people[b].at.Position).Magnitude > 1.4, "dois no mesmo lugar")
+				end
+			end
+		end
+		local kinds = 0
+		for _ in seen do
+			kinds += 1
+		end
+		t.ok(kinds > 15, `só {kinds} lotações diferentes`)
+		t.ok(seen[0] and seen[Riders.MOST], "vazio e lotado também acontecem")
+		t.eq(#Riders.inside("van", "x", 0), 1, "motorista da van")
+		t.eq(#Riders.inside("truck", "x", 0), 1, "motorista do caminhão")
+	end)
+
 	t.test("calçadas e faixas: nós fora dos lotes, travessias sobre a rua", function()
 		local nodes, edges = CityLayout.pedGraph()
 		for _, n in nodes do

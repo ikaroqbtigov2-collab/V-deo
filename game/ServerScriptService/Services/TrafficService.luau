@@ -101,13 +101,14 @@ function TrafficService.take(id: string): Model?
 		end
 	end
 	local now = Workspace:GetServerTimeNow()
-	local pos, dir = TrafficRules.vehicleAt(v, timelines, now)
-	local model = VehicleKit.build(v.kind, v.colorIndex, true)
+	local pos, dir = TrafficRules.place(v, timelines, now)
+	local model = VehicleKit.build(v.kind, v.colorIndex)
 	local spec = VehicleKit.Specs[v.kind] or VehicleKit.Specs.car
 	local at = pos + Vector3.new(0, spec.pivotY + 0.05, 0)
 	model:PivotTo(CFrame.lookAt(at, at + dir))
 	model:SetAttribute("VehicleId", id)
 	model:SetAttribute("TakenAt", now)
+	model:SetAttribute("Lap", TrafficRules.lap(v, timelines, now)) -- the same passengers go on with it
 	if TrafficRules.driven(v) then
 		model:SetAttribute("DriverAt", model:GetPivot())
 	end

@@ -1,7 +1,8 @@
 --!strict
 -- Client traffic: every vehicle position comes from TrafficRules + GetServerTimeNow, so all
 -- players see the same traffic without any network. Only vehicles near the camera get a pooled
--- model (cars and taxis from CarController, more detailed the closer they are); all are moved with one
+-- model (cars and taxis from CarController, vans, trucks and buses from HeavyController, more detailed the closer they
+-- are); all are moved with one
 -- BulkMoveTo per frame. Vehicles the server took over (grabbed or
 -- hit: CityState Taken_<id>) are hidden while their physics copy exists.
 -- Close cars have someone at the wheel (PedKit); the parked ones are empty, stand still and are looked
@@ -25,10 +26,10 @@ local ResultSet = require(Shared:WaitForChild("Lobby"):WaitForChild("ResultSet")
 local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
 local CarController = require(script.Parent:WaitForChild("CarController"))
+local HeavyController = require(script.Parent:WaitForChild("HeavyController"))
 
 local TrafficController = {}
 
-type Slot = { model: Model, parts: { BasePart }, offsets: { CFrame }, pivotY: number, kind: string }
 -- seat: the driver's limbs from the chassis, for the steering angle `hand`
 type Driver = { fig: PedKit.Figure, seat: PedKit.Frames, hand: number }
 type Car = { v: CarVisual.Visual, pose: CarVisual.Pose, last: Vector3, look: Vector3, driver: Driver?, driven: boolean }
@@ -45,46 +46,10 @@ local parked = TrafficRules.parked()
 local PARKED_RANGE = if VfxKit.mobile then CityConfig.Traffic.ParkedDistance.phone else CityConfig.Traffic.ParkedDistance.other
 local PARKED_SHARE = 24 -- all of them are looked at once every this many frames
 local drivers: { [string]: { Driver } } = {} -- free ones, by look and level
-local pool: { [string]: { Slot } } = {}
-local active: { [string]: Slot } = {}
+local heavy: { [string]: Vector3 } = {} -- vans, trucks and buses drawn now, and where they were
 local cars: { [string]: Car } = {}
 local taken: { [string]: boolean } = {}
 local folder: Folder
-
-local function makeSlot(kind: string, colorIndex: number): Slot
-	local model = VehicleKit.build(kind, colorIndex, false)
-	local pivot = model:GetPivot()
-	local parts, offsets = {}, {}
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			table.insert(parts, d)
-			table.insert(offsets, pivot:ToObjectSpace(d.CFrame))
-		end
-	end
-	local spec = VehicleKit.Specs[kind] or VehicleKit.Specs.car
-	return { model = model, parts = parts, offsets = offsets, pivotY = spec.pivotY, kind = kind }
-end
-
-local function acquire(v: TrafficRules.Vehicle): Slot
-	local list = pool[v.kind]
-	local slot: Slot
-	if list and #list > 0 then
-		slot = table.remove(list) :: Slot
-	else
-		slot = makeSlot(v.kind, v.colorIndex)
-	end
-	-- recolour the body for this vehicle (pooled models are shared across ids)
-	if v.kind == "van" then
-		local color = VehicleKit.Colors[(v.colorIndex - 1) % #VehicleKit.Colors + 1]
-		for _, p in slot.parts do
-			if p.Name == "Chassis" or p.Name == "Cabin" then
-				p.Color = color
-			end
-		end
-	end
-	slot.model.Parent = folder
-	return slot
-end
 
 local function dismiss(car: Car)
 	local driver = car.driver
@@ -104,18 +69,10 @@ local function release(id: string)
 		dismiss(car)
 		CarController.giveBack(car.v)
 	end
-	local slot = active[id]
-	if slot == nil then
-		return
+	if heavy[id] then
+		heavy[id] = nil
+		HeavyController.release(id)
 	end
-	active[id] = nil
-	slot.model.Parent = nil
-	local list = pool[slot.kind]
-	if list == nil then
-		list = {}
-		pool[slot.kind] = list
-	end
-	table.insert(list, slot)
 end
 
 local moveParts: { BasePart } = {}
@@ -189,6 +146,15 @@ local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, dist
 	CarVisual.frames(car.v, root, car.pose, moveParts, moveCFrames)
 end
 
+local function moveHeavy(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, now: number)
+	local last = heavy[v.id]
+	heavy[v.id] = pos
+	HeavyController.draw(v.id, {
+		id = v.id, kind = v.kind, paint = v.colorIndex, root = CFrame.lookAt(pos, pos + dir), distance = CarController.distanceTo(pos + Vector3.new(0, 4, 0)),
+		lap = TrafficRules.lap(v, timelines, now), night = CarController.isNight(), braking = last ~= nil and (pos - last).Magnitude < 0.02,
+	}, moveParts, moveCFrames)
+end
+
 -- The parked ones this frame has to look at.
 local turn = 0
 local function stepParked(camPos: Vector3)
@@ -219,21 +185,14 @@ local function step()
 		local pos, dir = TrafficRules.vehicleAt(v, timelines, now)
 		local distance = (pos - camPos).Magnitude
 		local near = distance < range and (not free or (pos - RESULT_AT).Magnitude > ResultSet.CLEAR)
-		if near and not taken[v.id] and VehicleKit.voxel(v.kind) then
-			moveCar(v, pos, dir, CarController.distanceTo(pos))
-		elseif near and not taken[v.id] then
-			local slot = active[v.id]
-			if slot == nil then
-				slot = acquire(v)
-				active[v.id] = slot
+		if near and not taken[v.id] then
+			pos, dir = TrafficRules.place(v, timelines, now)
+			if VehicleKit.voxel(v.kind) then
+				moveCar(v, pos, dir, CarController.distanceTo(pos))
+			else
+				moveHeavy(v, pos, dir, now)
 			end
-			local at = pos + Vector3.new(0, slot.pivotY, 0)
-			local root = CFrame.lookAt(at, at + dir)
-			for k, p in slot.parts do
-				table.insert(moveParts, p)
-				table.insert(moveCFrames, root * slot.offsets[k])
-			end
-		elseif active[v.id] or cars[v.id] then
+		elseif heavy[v.id] or cars[v.id] then
 			release(v.id)
 		end
 	end
@@ -242,7 +201,7 @@ local function step()
 end
 
 -- How far the closest car drawn here is (for the car button), and whether someone drives it.
--- `wanted` (by kind): only those that can be driven, for example.
+-- `wanted` (by kind): only those that can be driven, for example; without it, vans, trucks and buses count too.
 function TrafficController.nearestCar(pos: Vector3, wanted: ((kind: string) -> boolean)?): (number, boolean)
 	local best, driven = math.huge, false
 	for _, car in cars do
@@ -252,6 +211,9 @@ function TrafficController.nearestCar(pos: Vector3, wanted: ((kind: string) -> b
 				best, driven = d, car.driven
 			end
 		end
+	end
+	if wanted == nil then
+		best = math.min(best, HeavyController.nearest(pos, CarController.TAKEN))
 	end
 	return best, driven
 end

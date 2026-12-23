@@ -6,6 +6,7 @@
 -- (CarVisual) that follows it: always the full one while someone holds or drives it, otherwise by distance.
 -- How detailed "close" is and how far it reaches is the player's choice (Ajustes: carDetail, carDistance).
 -- Detailed models are costly to build, so a few are made in the background and passed around.
+-- Vans, trucks and buses go to HeavyController.
 -- DriveController reports the own car (setOwn), so its wheels and lean match the driving exactly.
 
 local Players = game:GetService("Players")
@@ -23,6 +24,7 @@ local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
+local HeavyController = require(script.Parent:WaitForChild("HeavyController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local LOOK, FEEL = DriveConfig.Look, DriveConfig.Feel
@@ -53,6 +55,7 @@ type Entry = {
 	fx: { holder: Part, engine: ParticleEmitter, tyres: { ParticleEmitter } }?,
 	seen: boolean,
 	lean: number,
+	heavy: string?, -- a van, truck or bus: its name at HeavyController
 }
 
 local folder: Folder
@@ -126,6 +129,7 @@ function CarController.configure(detail: string, distance: number)
 	local name = if LOOK.levels[detail] then detail else LOOK.auto[DEVICE]
 	close = LOOK.levels[name]
 	reach = math.clamp(distance, LOOK.distance.min, LOOK.distance.max)
+	HeavyController.configure(close ~= "mid", reach)
 	most.detail = LOOK.held + (if close == "detail" then LOOK.detail[DEVICE] else 0)
 	ready.detail = if close == "detail" then LOOK.held + 1 else 1
 	most.near = if close == "mid" then 0 else LOOK.most[DEVICE].near
@@ -318,7 +322,13 @@ local function marks(e: Entry, sliding: boolean)
 	end
 end
 
+local TAKEN = "taken:" -- the server's copies, at HeavyController
+CarController.TAKEN = TAKEN
+
 local function drop(e: Entry)
+	if e.heavy then
+		HeavyController.release(e.heavy)
+	end
 	if e.v then
 		CarController.giveBack(e.v)
 		e.v = nil
@@ -347,11 +357,21 @@ function CarController.step(dt: number)
 		local m = model :: Model
 		local e = entries[m]
 		if e == nil then
-			e = { model = m, chassis = chassis, kind = kind, paint = m:GetAttribute("Paint") or 1, v = nil, pose = {}, marks = {}, fx = nil, seen = true, lean = 0 }
+			e = { model = m, chassis = chassis, kind = kind, paint = m:GetAttribute("Paint") or 1, v = nil, pose = {}, marks = {}, fx = nil, seen = true, lean = 0, heavy = nil }
 			entries[m] = e
 		end
 		e.seen = true
 		local distance = CarController.distanceTo(chassis.Position)
+		if not VehicleKit.voxel(kind) then
+			local id = m:GetAttribute("VehicleId")
+			local key = e.heavy or `{TAKEN}{id}`
+			e.heavy = key
+			HeavyController.draw(key, {
+				id = if type(id) == "string" then id else "", kind = kind, paint = e.paint, distance = distance, night = night,
+				root = chassis.CFrame * CFrame.new(0, -VehicleKit.Specs[kind].pivotY, 0), lap = m:GetAttribute("Lap") or 0,
+			}, parts, places)
+			continue
+		end
 		local held = distance < HELD_RANGE and (m:GetAttribute("Driven") or m:GetAttribute("Carried"))
 		local level = if held then "detail" else CarController.levelAt(distance, if e.v then e.v.level else nil)
 		local better = if e.v then CarController.swap(e.v, level, not held) else level
@@ -402,6 +422,7 @@ function CarController.prepare(parent: Instance)
 	folder = Instance.new("Folder")
 	folder.Name = "ClientCars"
 	folder.Parent = parent
+	HeavyController.prepare(folder)
 end
 
 function CarController.start()
@@ -434,6 +455,7 @@ function CarController.start()
 		end
 	end)
 	task.delay(2, stock)
+	HeavyController.start()
 end
 
 return CarController

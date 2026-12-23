@@ -6,7 +6,7 @@
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
 -- CarController = the cars on screen, DriveController = the own car, LiftController = riding along,
 -- CombatController = input + poses, EmoteController = the wheel + its music), then the
--- city: CityHudController (news + minimap), NightController, TrafficController,
+-- city: CityHudController (news + minimap), NightController, TrafficController, StreetPropController (lamps, benches, trees up close),
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
 -- Then SoundController: everything that is heard, from the same events.
 -- Last, DebugController: the test menu (nothing happens for whoever the server does not let in).
@@ -41,6 +41,7 @@ for _, name in {
 	"CityHudController",
 	"NightController",
 	"TrafficController",
+	"StreetPropController",
 	"PedestrianController",
 	"DebrisController",
 	"BuildingFxController",

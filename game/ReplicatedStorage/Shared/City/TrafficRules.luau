@@ -15,7 +15,9 @@ local TrafficRules = {}
 
 TrafficRules.CYCLE = 28
 TrafficRules.STOP_BEFORE = 30 -- stop line distance before an intersection centre (the bumper stays off the crosswalk)
-TrafficRules.SPEED = { car = 46, taxi = 50, bus = 34, van = 40 }
+TrafficRules.SPEED = { car = 46, taxi = 50, bus = 34, van = 40, truck = 38 }
+-- from the middle of a vehicle to its axles: it is on the lane there, so a long one turns a corner over its own length
+local AXLES = { car = 5, taxi = 5, van = 5, truck = 7, bus = 9 } :: { [string]: number }
 
 export type Key = { t: number, pos: Vector3, dir: Vector3 }
 export type Timeline = { period: number, keys: { Key }, route: string, kind: string }
@@ -175,10 +177,8 @@ function TrafficRules.vehicles(timelines: { Timeline }): { Vehicle }
 		stride -= stride % TrafficRules.CYCLE
 		stride = math.max(stride, minStride)
 		for v = 0, count - 1 do
-			local kind = tl.kind
-			if kind == "bus" and v % 2 == 1 then
-				kind = "car" -- mix cars into the bus ring
-			end
+			local mix = CityLayout.Routes[r].mix
+			local kind = if mix then mix[v % #mix + 1] else tl.kind
 			table.insert(out, { id = `{tl.route}_{v}`, route = r, offset = v * stride, kind = kind, colorIndex = (r * 3 + v) % 8 + 1 })
 		end
 	end
@@ -249,7 +249,8 @@ function TrafficRules.all(timelines: { Timeline }): { Vehicle }
 	return out
 end
 
--- Someone sits at the wheel of every car on a route (buses and vans keep theirs out of sight).
+-- Someone sits at the wheel of every car on a route and gets out when it is taken (those of a van, a truck or a bus
+-- stay inside: Riders).
 function TrafficRules.driven(v: Vehicle): boolean
 	return v.spot == nil and (v.kind == "car" or v.kind == "taxi")
 end
@@ -261,6 +262,53 @@ function TrafficRules.vehicleAt(v: Vehicle, timelines: { Timeline }, now: number
 	local tl = timelines[v.route]
 	local u = (now - v.offset) % tl.period
 	return TrafficRules.sample(tl, u)
+end
+
+-- The point `ahead` studs further along the way (behind when negative) from loop-local time u.
+local function along(tl: Timeline, u: number, ahead: number): Vector3
+	local keys = tl.keys
+	local pos = TrafficRules.sample(tl, u)
+	local step = if ahead > 0 then 1 else -1
+	local left = math.abs(ahead)
+	local k = 1
+	while k < #keys and keys[k + 1].t <= u do
+		k += 1
+	end
+	if step == 1 then
+		k += 1
+	end
+	for _ = 1, 12 do -- the keys of a wait share one place
+		if k > #keys then
+			k = 2 -- the last key is the first place again
+		elseif k < 1 then
+			k = #keys - 1
+		end
+		local d = keys[k].pos - pos
+		if d.Magnitude >= left then
+			return if d.Magnitude > 1e-3 then pos + d.Unit * left else pos
+		end
+		left -= d.Magnitude
+		pos = keys[k].pos
+		k += step
+	end
+	return pos
+end
+
+-- Where a vehicle is drawn, and where it looks: both axles on the lane, so corners are driven, not jumped.
+function TrafficRules.place(v: Vehicle, timelines: { Timeline }, now: number): (Vector3, Vector3)
+	if v.spot then
+		return v.spot.pos, v.spot.dir
+	end
+	local tl = timelines[v.route]
+	local u = (now - v.offset) % tl.period
+	local reach = AXLES[v.kind] or AXLES.car
+	local front, back = along(tl, u, reach), along(tl, u, -reach)
+	return (front + back) / 2, (front - back).Unit
+end
+
+-- Which lap of its route a vehicle is on: a bus takes other passengers on each (Riders).
+function TrafficRules.lap(v: Vehicle, timelines: { Timeline }, now: number): number
+	return if v.spot then 0 else math.floor((now - v.offset) / timelines[v.route].period)
 end
 
 return TrafficRules

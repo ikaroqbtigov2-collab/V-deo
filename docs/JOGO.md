@@ -115,12 +115,12 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
 voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 1 dança),
-menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, skin Yourself.
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
-sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto,
+van, caminhão e ônibus com passageiros, peças da rua detalhadas, sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto,
 bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas,
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
@@ -374,13 +374,16 @@ Números em `Config/LiftConfig`, regras puras em `Combat/LiftRules`, servidor em
 | Cemitério (Cemiterio) | 1 | Capela |
 
 Refazer do zero, uma chamada por `run_luau`: `buildGround`, `buildStreets`, `buildIntersectionsRow(-6..5)`, `buildBlock(i,j)` de cada quadra, `buildStreetWear("NS"/"EW")`, `buildMatchSpawns`.
-Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, HeroOnlyPrompt, Civilian.
+Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, HeroOnlyPrompt, Civilian, CargoBox (contêiner).
 
-### Peças da rua detalhadas (só em HTML, esperando o ok dele)
-`ui/mockups/props/`: van, caminhão, ônibus, poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, árvore e contêiner, no tamanho das peças de hoje (o caminhão é novo: hoje só existe a van).
-- `bloco.js` montagem em blocos, `veiculos.js` e `rua.js` modelos de perto, `longe.js` versão leve feita à mão, `antigo.js` como está no jogo, `cena.js` a página. Eixos do jogo: frente em −Z, Y 0 no chão.
-- Blocos perto/longe: van 848/32, caminhão 916/36, ônibus 1.229/35, poste 135/7, semáforo 222/18, ponto 194/12, banca 291/20, árvore 310/14, contêiner 230/38.
-- Para entrar no jogo: a cidade está no teto de peças, então o detalhe tem de ser **desenhado por cada cliente perto da câmera** (como `CarVisual`), com a peça simples do servidor invisível por baixo, para continuar quebrável. ⚠ Filtrar o modelo de perto por tamanho de bloco abre buracos: use `longe.js`.
+### Peças da rua detalhadas
+Poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, árvore e contêiner têm modelo de verdade perto da câmera. Aprovadas em HTML (`ui/mockups/props/`).
+- **O mapa não mudou** (está no teto de peças): a peça simples continua lá, é ela que colide, quebra e tem a luz. Cada cliente desenha o modelo por cima (`StreetPropController`) e deixa a simples invisível só para si. Quebrou no servidor, o modelo some junto.
+- Dois níveis: perto (46 a 544 blocos) e leve (4 a 38, feito à mão em `longe.js`); além disso, a peça simples. Distâncias e quantidades em `Config/StreetConfig`, pelo ajuste Gráficos: Alto 72/230 studs e até 14 detalhadas; Médio 46/150 e 5; Baixo 0/90 e nenhuma.
+- `City/PropRules` lê a peça simples (tipo, lugar, frente, tamanho, cor, nome da rua). `City/BlockVisual` monta, pinta e acende os blocos. Contêineres têm a tag `CargoBox`.
+- Semáforo acende a cor certa dos dois lados e o sinal de pedestre; poste, ponto e banca acendem à noite.
+- Mudar um modelo: editar `ui/mockups/props/*.js`, `node tools/props_export.js`, que escreve `City/PropModel` e `City/HeavyModel`. ⚠ Filtrar o modelo de perto por tamanho de bloco abre buracos: use `longe.js`.
+- ⚠ O lugar usa streaming: um bloco da peça simples pode chegar depois dos outros (o controlador confere de novo).
 
 ---
 
@@ -401,10 +404,18 @@ Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, 
 
 ## 13. Trânsito, pedestres, resgate, notícias
 
-**Trânsito:** 12 rotas fechadas de carros, táxis, vans e ônibus. A posição vem do relógio do servidor (`TrafficRules`), então não gasta rede. O cliente só desenha a até 700 studs.
+**Trânsito:** 12 rotas fechadas com 41 veículos: 19 carros, 5 táxis, 6 vans, 6 caminhões, 5 ônibus (`mix` de cada rota em `CityLayout.Routes`). A posição vem do relógio do servidor (`TrafficRules`), então não gasta rede. O cliente só desenha a até 700 studs.
 Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou batido, o servidor troca por um carro físico (`take`), no máximo 12, por 25 s; quem está em uso não é reciclado.
 
-**Carros vazios:** 585 parados no meio-fio (`TrafficRules.parked`), sempre os mesmos em toda máquina, só nas faixas que nenhuma rota usa, longe das esquinas. Não são peças do mapa: o
+Curva: `TrafficRules.place` põe os dois eixos na faixa, então o veículo vira andando. ⚠ Duas rotas na mesma faixa param no mesmo sinal, uma dentro da outra: por isso Commerce, WestSide e EastCross mudaram; ao mexer numa rota, rodar o `CitySpec`.
+
+**Van, caminhão e ônibus:** o servidor só tem o casco invisível (`VehicleKit`); `HeavyController` desenha, leve de longe e detalhado de perto (van 544, caminhão 654, ônibus 845 blocos), com rodas que giram e viram, faróis, luz de freio e luz de dentro à noite.
+O detalhado segue os ajustes de carro (`carDetail`, `carDistance` × 1,35); no máximo 3 vans, 2 caminhões e 2 ônibus detalhados de uma vez (1 de cada no celular). Podem ser erguidos e jogados; ninguém entra para dirigir.
+
+**Passageiros do ônibus** (`City/Riders`, puro): número **sorteado de 0 a 22 a cada volta** da rota (19 sentados, 3 em pé quando lota), igual para todos os jogadores sem gastar rede. Trocam no fim da volta, com o ônibus parado. Uns olham a janela, outros o celular. Van, caminhão e ônibus têm motorista.
+Se alguém ergue ou joga o ônibus, eles continuam dentro. Só aparecem no modelo detalhado.
+
+**Carros vazios:** 560 parados no meio-fio (`TrafficRules.parked`), sempre os mesmos em toda máquina, só nas faixas que nenhuma rota usa, longe das esquinas. Não são peças do mapa: o
 cliente desenha os que estão a até 320 studs (200 no celular), um pouco por quadro. Pegar, erguer, bater e dirigir funcionam igual aos do trânsito.
 
 **Motoristas:** desenhados pelo cliente nos carros próximos (níveis near e detail), com as mãos no volante. São os mesmos para o mesmo carro. Quando o servidor tira o carro do
@@ -608,7 +619,7 @@ Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalSc
 - **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Robux, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Emote, CityHud, Night, Traffic, StreetProp, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -657,13 +668,14 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 20 arquivos, 241 testes, todos passando em 23/12/2026.
-City 20, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 12, Drive 26, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 6, Screen 8, Shop 10, Sound 7, Train 7, Util 4, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 250 testes, todos passando em 23/12/2026.
+City 23, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 12, Drive 26, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 6, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
   só a ferramenta `delete_instances`. Rodar um grupo por vez e conferir a cena antes de salvar.
 - ⚠ `DebugSpec` leva ~32 s (bots lutam em tempo real). Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
+- **Sem o Rustudio:** `tools/sim/run.py` roda os módulos da cidade no `luau` de linha de comando com um motor de mentira (`shim.luau`); `scene.luau` monta a rua e `shot.js` a desenha. Serve para contas e para ver modelos; três testes de pedestres falham nele por limite dele. A prova é sempre o Rustudio.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação e rede ficam para o teste manual. Os testes de bots movem o corpo à mão.
 
 ---
@@ -722,7 +734,10 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Animação | `docs/animacoes/clips.js` → `tools/export_clips.mjs` |
 | Emotes (nome, preço, música) | `Config/EmoteData` |
 | Modelo do carro | `ui/mockups/carro/carro.js` → `tools/car_export.js` |
-| Peças da rua em 3D (ainda fora do jogo) | `ui/mockups/props/` (seção 11) |
+| Modelo de van, caminhão, ônibus e peças da rua | `ui/mockups/props/` → `node tools/props_export.js` (seção 11) |
+| Até onde a rua é detalhada, e quantos de uma vez | `Config/StreetConfig` |
+| Passageiros do ônibus: lugares, poses, quantos | `City/Riders` |
+| Que veículos andam em cada rota | `mix` em `City/CityLayout.Routes` |
 | Trem | `ui/mockups/trem/index.html` → `train_export.js` → `train_build.py` |
 | Sons (ID, volume, distância) | `Config/SoundData`; quando tocam: `Audio/SoundRules`, `SoundController` |
 | Gráficos leves ou bonitos | `Util/Quality`, `QualityController` |
@@ -785,7 +800,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 21. Reclamou que o personagem teleporta ao sair do carro: animação de sair na mesma página da de entrar (botão Entrar / Sair); depois do ok, no jogo, com salto quando o carro está andando.
 22. Ao sair do carro caía no chão bugado: o corpo batia no próprio carro por dentro. Corrigido (seção de dirigir) e com teste fixo.
 23. Montaria do Ímã sem limite de tempo; carona refeita para ser fácil (alcance 42, mão que fica estendida, pedir carona com T).
-24. Cidade viva: 90 pedestres, motoristas nos carros, 585 carros vazios no meio-fio, roubar com T, variantes derrubam pedestres. Modelo novo dos pedestres e animação de roubar em HTML.
+24. Cidade viva: 90 pedestres, motoristas nos carros, ~580 carros vazios no meio-fio, roubar com T, variantes derrubam pedestres. Modelo novo dos pedestres e animação de roubar em HTML.
 25. "Arrume as pendências e coloque os pedestres": modelo da página no jogo, os mesmos pedestres para todos (servidor decide fuga e queda), civil do telhado pode ser morto. Civis ficavam afundados na laje: corrigido.
 26. "Deixe os bots mais inteligentes": bots voam como jogador, caçam, revezam, desviam, arremessam carro e derrubam prédios. Antes tinham teto de 220 studs e travavam nas torres de até 369.
 
@@ -794,7 +809,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 29. "Uma parte no painel de debug pra tocar as animações": cenas em tela cheia (com o trem) e uma janela 3D com todos os movimentos.
 30. Roubo do carro animado no jogo; loja, inventário e ajustes voltam a ser janelas; a aba de skins vira botão junto do boneco; skin Yourself para os seis personagens.
 31. Segundo emote em HTML: Konton Boogie, de três vídeos dele. Falta ele aprovar para entrar no jogo.
-32. Peças da rua com modelo 3D de verdade (van, caminhão, ônibus, poste e mais nove), em HTML. Falta ele aprovar.
+32. Peças da rua com modelo 3D de verdade (van, caminhão, ônibus, poste e mais nove), em HTML. Aprovadas.
+33. Tudo isso no jogo: van, caminhão e ônibus novos no trânsito, passageiros em número aleatório, peças da rua detalhadas perto da câmera; curvas suaves e rotas que não se atravessam mais.
 
 `git log` tem um commit por etapa.
 
@@ -804,6 +820,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_pecas_da_rua.rbxl`: com as janelas e o Yourself, antes dos ônibus com passageiros e das peças da rua.
 - `Herois_vs_Variantes_antes_janelas_e_yourself.rbxl`: com o menu de animações, antes das janelas, do botão Skins e do roubo animado.
 - `Herois_vs_Variantes_antes_painel_animacoes.rbxl`: com as cinco telas, antes da parte de animações do menu.
 - `Herois_vs_Variantes_antes_telas_novas.rbxl`: com os sons, antes das cinco telas.

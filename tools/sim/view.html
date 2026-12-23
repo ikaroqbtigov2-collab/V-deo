@@ -1,0 +1,13 @@
+<body style="margin:0"><script type="module">
+import * as THREE from './three.module.min.js';
+const F=new URLSearchParams(location.search).get('f')||'scene.json',N=F.includes('night');
+const D=await (await fetch(F)).json();
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color(N?0x1a2230:0xb9c3c8);s.add(new THREE.HemisphereLight(0xf0f3f5,0x77766f,N?.7:2.4));const u=new THREE.DirectionalLight(0xfff2df,N?.3:3);u.position.set(-60,90,-80);u.castShadow=true;u.shadow.mapSize.set(4096,4096);Object.assign(u.shadow.camera,{left:-120,right:120,top:120,bottom:-120,far:400});u.shadow.normalBias=.04;s.add(u);
+const g=new THREE.Mesh(new THREE.BoxGeometry(400,1,60),new THREE.MeshStandardMaterial({color:0x8a8a86}));g.position.set(0,.5,33);const g2=new THREE.Mesh(new THREE.BoxGeometry(400,1,60),new THREE.MeshStandardMaterial({color:0x3b3d40}));g2.position.set(0,.1,-27);for(const m of[g,g2]){m.receiveShadow=true;s.add(m)}
+const B=new THREE.BoxGeometry(1,1,1),C=new THREE.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),M=new THREE.Matrix4(),V=new THREE.Vector3(),Q=new THREE.Quaternion(),S=new THREE.Vector3(),K=new THREE.Color();
+const set={};for(const d of D){const k=d[12]+'|'+d[13]+'|'+(d[11]>0?1:0);(set[k]??=[]).push(d)}
+for(const[k,l]of Object.entries(set)){const[c,n,t]=k.split('|').map(Number);const mt=n?new THREE.MeshBasicMaterial():new THREE.MeshStandardMaterial({roughness:.6,transparent:!!t,opacity:t?.5:1,depthWrite:!t});const m=new THREE.InstancedMesh(c?C:B,mt,l.length);l.forEach((d,i)=>{if(c){V.set(d[3],d[4],d[5]);S.set(d[0],d[1],d[2])}m.setMatrixAt(i,M.compose(V.set(d[3],d[4],d[5]),Q.set(d[6],d[7],d[8],d[9]),S.set(d[0],d[1],d[2])));m.setColorAt(i,K.set(d[10]))});m.castShadow=!t&&!n;m.receiveShadow=!n;m.frustumCulled=false;s.add(m)}
+const c=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,900);
+window.go=(p,t,f=40)=>{c.fov=f;c.updateProjectionMatrix();c.position.set(...p);c.lookAt(...t);r.render(s,c)};window.ok=1;
+</script>

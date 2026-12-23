@@ -13,6 +13,7 @@
 -- Tags used at runtime:
 --   WindowGlass  glass that lights up at night         Breakable  facade panel / glass / sign / awning
 --   StreetProp   whole street object (Model)           NightLight lights switched on at night
+--   CargoBox     a whole container (Part)
 --   TrafficLight intersection light (Model)            RescueSpot Attachment where a civilian can be in danger
 
 local CollectionService = game:GetService("CollectionService")
@@ -590,7 +591,7 @@ end
 
 function Kit.container(parent: Instance, x: number, y: number, z: number, alongX: boolean, color: Color3)
 	local size = if alongX then Vector3.new(20, 8.6, 8) else Vector3.new(8, 8.6, 20)
-	Kit.part(parent, "Container", size, CFrame.new(x, y + 4.3, z), color, "trim", { breakKind = "Panel" })
+	Kit.part(parent, "Container", size, CFrame.new(x, y + 4.3, z), color, "trim", { breakKind = "Panel", tags = { "CargoBox" } })
 end
 
 -- Port crane (landmark)

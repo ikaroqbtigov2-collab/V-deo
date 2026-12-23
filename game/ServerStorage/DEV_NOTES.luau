@@ -169,8 +169,10 @@ CITY (Slice 2)
     power >= 10 glass, >= 15 props, >= 35 panels; >= 30 also knocks cars. panic(pos, r) for fights.
   - News: NewsService.report(kind, pos, detail) kinds Destruction|Fight|Danger|Reveal|Rescue; min 12 s apart;
     variant still for 45 s -> Reveal. Slice 3 combat should call report("Fight", pos) on hero-vs-variant hits.
-  - TrafficRules.all = the vehicles on their routes + parked(): 585 empty cars at the kerb of lanes no route uses.
+  - TrafficRules.all = the vehicles on their routes + parked(): 560 empty cars at the kerb of lanes no route uses.
     A taken car that had a driver carries DriverAt; PedestrianService.carTaken lets the same person out.
+  - StreetPropController covers the plain StreetProp / CargoBox props with PropModel near the camera (PropRules reads them,
+    StreetConfig says how far); the plain ones stay for collisions and breaking. TrafficRules.place = both axles on the lane.
   - PedHits (pure) turns a variant's CombatFx events into zones that strike pedestrians; heroes never do.
   - Pedestrians: PedRules (pure) places everybody by the server clock; PedestrianService decides who flees and who
     falls and sends it (PedEvent); PedestrianController draws the closest ones (90 PC / 36 mobile). Figures: PedKit +
@@ -393,9 +395,10 @@ CARS AND DRIVING
   Model: tools/car_export.js writes Shared/City/CarModel (from the HTML car). CarVisual builds it in four
     levels (detail ~670 blocks welded in 10 groups, near ~310 in 5 without the inside, mid ~60, far ~15). Which one a
     car gets: CarController.levelAt / swap, from DriveConfig.Look and the settings carDetail (Auto = Medium on a
-    phone, High elsewhere) and carDistance (studs, 20-160). Held and driven cars are always "detail". VehicleKit.build(kind, colour, true) for car
-    and taxi is only an invisible shell (Chassis, Cabin, 4 Wheel); CarController draws the car around every shell in
-    Workspace.CityDynamic and lends models to TrafficController. Vans and buses are still VehicleKit's own.
+    phone, High elsewhere) and carDistance (studs, 20-160). Held and driven cars are always "detail". VehicleKit.build(kind, colour)
+    is only an invisible shell (Chassis, Cabin, 4 Wheel); CarController draws the car around every shell in
+    Workspace.CityDynamic and lends models to TrafficController. Vans, trucks and
+    buses: HeavyController (HeavyModel + BlockVisual; people inside from Riders, a random number per lap of the route).
   Movement: Shared/City/DriveRules (pure) with every number in Config/DriveConfig. The shell is welded to the
     driver's root (DriveWeld; "SeatWeld" is the engine's own name), so the driver's machine simulates it: DriveController sets the root's CFrame and
     velocity each Heartbeat (four rays for the height, probe() for walls), holds the camera, and feeds

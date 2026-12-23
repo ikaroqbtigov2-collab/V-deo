@@ -18,7 +18,7 @@ export type Frames = { CFrame } -- in PedKit.ORDER
 export type Figure = {
 	model: Model,
 	look: Look,
-	level: string, -- "near" (all the blocks) | "far" (about fifteen)
+	level: string, -- "near" (all the blocks) | "far" (about fifteen) | "rider" (far, with a face: seen through a window)
 	roots: { [number]: BasePart }, -- by limb; a figure without legs has none for them
 	offsets: { [number]: CFrame }, -- of each root from its R6 block
 	parts: { BasePart },
@@ -131,7 +131,7 @@ function PedKit.build(look: Look, level: string, seated: boolean?, pace: (() -> 
 		end
 	end
 	for _, b in list do
-		if (b.far or level == "near") and not (seated and (b.limb >= 5 or b.bag)) then
+		if (b.far or level == "near" or (level == "rider" and b.limb == INDEX.H and b.size.Magnitude < 0.36)) and not (seated and (b.limb >= 5 or b.bag)) then
 			add(block(b.size, palette[b.paint]), b.limb, CFrame.new(b.at), b.paint)
 		end
 	end
