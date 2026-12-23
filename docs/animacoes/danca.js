@@ -1,10 +1,8 @@
 // The dance emote, for an R6 body. Blocked by eye from the reference video (12 drawings a second); time is
 // counted in those drawings ("n"), so a key can be checked against the drawing with the same number.
-//
-// Space: studs, floor at y = 0, +x = the dancer's right (screen left from the front), -z = where they face.
-// The arm block is the FOREARM: every arm pose names the elbow end and the hand end, in torso space.
-// The leg block is the SHIN: a foot is a point on the floor and the block aims at the hip, sliding into it.
+// Space, keys and blocks: see emote.js, which turns these tables into poses.
 import * as THREE from './three.module.min.js';
+import { makeDance, PARTS } from './emote.js';
 
 export const VIDEO_FPS = 12;
 export const FPS = 60;
@@ -73,9 +71,6 @@ const sweep = (a, lean = 0, outward = 0.06, reach = -0.5) => {
 };
 
 // ---------------------------------------------------------------- keys
-// A key is [n, value]. The part travels to it, arrives at n, and rests there until it must leave for the
-// next one; keys closer together than the travel time flow into each other.
-
 // pelvis: x, y (2 = standing), z
 const PELVIS = [
 	[0, [0, 2, 0]], [6, [0, 1.95, 0]], [8, [0, 2.0, 0]], [10, [0, 1.94, 0]], [12, [0, 2, 0]], [15, [0, 1.94, 0]], [18, [-0.06, 1.99, 0]], [23, [-0.1, 1.97, 0]],
@@ -231,169 +226,9 @@ export const PARTS_OF_DANCE = [
 	{ n: 311, name: 'Giro', note: 'Os pulos viram o corpo aos poucos. O vídeo corta de costas; aqui a volta termina de frente, para o emote poder repetir.' },
 ];
 
-// ---------------------------------------------------------------- smooth tracks
-// Monotone cubic through the keys: speed is continuous, nothing overshoots a key, so nothing bounces.
-function slopes(ts, vs) {
-	const n = ts.length, m = new Array(n).fill(0);
-	for (let i = 1; i < n - 1; i++) {
-		const h0 = ts[i] - ts[i - 1], h1 = ts[i + 1] - ts[i];
-		const d0 = (vs[i] - vs[i - 1]) / h0, d1 = (vs[i + 1] - vs[i]) / h1;
-		if (d0 * d1 <= 0) continue;
-		const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
-		m[i] = (w1 + w2) / (w1 / d0 + w2 / d1);
-	}
-	return m;
-}
-const SETTLE = 0.94; // a part arrives at 94% and eases into the rest while it is held
-function track(keys, distance, { travel = 2.4, perStep = 55, lag = 0 } = {}) {
-	// keys: [n, numbers[]]
-	const ts = [], vs = [];
-	const put = (t, v) => {
-		if (ts.length && t - ts[ts.length - 1] < 0.15) return;
-		ts.push(t);
-		vs.push(v);
-	};
-	keys.forEach(([n, v], i) => {
-		const prev = keys[i - 1], next = keys[i + 1];
-		const need = next ? Math.max(travel, distance(v, next[1]) / perStep) : 0;
-		const leaves = next ? next[0] - need : n;
-		const held = next && leaves > n + 0.4;
-		if (held && prev) {
-			put(n, v.map((x, k) => prev[1][k] + (x - prev[1][k]) * SETTLE));
-			put(leaves, v);
-		} else if (held) {
-			put(n, v);
-			put(leaves, v);
-		} else put(n, v);
-	});
-	const t60 = ts.map(t => t * STEP + lag);
-	const width = vs[0].length, m = [];
-	for (let k = 0; k < width; k++) m.push(slopes(t60, vs.map(v => v[k])));
-	return f => {
-		const last = t60.length - 1;
-		if (f <= t60[0]) return vs[0].slice();
-		if (f >= t60[last]) return vs[last].slice();
-		let a = 0, b = last;
-		while (b - a > 1) {
-			const c = (a + b) >> 1;
-			if (t60[c] <= f) a = c;
-			else b = c;
-		}
-		const h = t60[b] - t60[a], s = (f - t60[a]) / h, s2 = s * s, s3 = s2 * s;
-		return vs[a].map((x, k) => (2 * s3 - 3 * s2 + 1) * x + (s3 - 2 * s2 + s) * h * m[k][a] + (3 * s2 - 2 * s3) * vs[b][k] + (s3 - s2) * h * m[k][b]);
-	};
-}
-const far = scale => (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i]))) * scale;
-
-// ---------------------------------------------------------------- arms: centre and turn of the block
-const UP = V(0, 1, 0);
-function blockTurn(dir, front) {
-	// the block hangs along dir (its -y); its front face stays as close to `front` as it can
-	const y = dir.clone().negate();
-	const z = front.clone().negate();
-	z.addScaledVector(y, -z.dot(y)).normalize();
-	const x = new THREE.Vector3().crossVectors(y, z);
-	return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-}
-const FACING = [187, 211.4, 369.6]; // here the arm faces front again, whatever turned it before
-const quarter = [0, 1, 2, 3].map(i => new THREE.Quaternion().setFromAxisAngle(UP, (i * Math.PI) / 2));
-function armKeys(side) {
-	const keys = [];
-	let last = null;
-	for (const [n, r, l] of HANDS) {
-		const p = side > 0 ? r : l;
-		if (p === null) continue;
-		const e = Array.isArray(ARM[p]) ? V(...ARM[p][0]) : p.e.clone();
-		const h = Array.isArray(ARM[p]) ? V(...ARM[p][1]) : p.h.clone();
-		e.x *= side;
-		h.x *= side;
-		const dir = h.clone().sub(e).normalize();
-		const c = e.add(h).multiplyScalar(0.5);
-		const flat = Math.abs(dir.z) > 0.72 || p.side;
-		// fore and aft swings keep the block's side facing out; the rest keep its front facing front
-		// while the fists roll the front of the forearm stays on top, so the block never spins on itself
-		const rolling = n > 190 && n < 209;
-		const front = rolling ? V(0, 1, 0.3) : flat ? new THREE.Vector3().crossVectors(V(1, 0, 0), dir.clone().negate()).negate() : V(0, 0, -1);
-		const base = blockTurn(dir, front);
-		let q = base;
-		if (last && !FACING.includes(n) && !rolling) {
-			// the block is square: of its four equal turns take the one nearest to where it was
-			let best = -1;
-			for (const s of quarter) {
-				const t = base.clone().multiply(s), d = Math.abs(t.dot(last));
-				if (d > best + 1e-4) (best = d), (q = t);
-			}
-		}
-		q = q.clone();
-		if (last && q.dot(last) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
-		last = q;
-		keys.push([n, [c.x, c.y, c.z, q.x, q.y, q.z, q.w]]);
-	}
-	return keys;
-}
-const turned = (a, b) => (2 * Math.acos(Math.min(1, Math.abs(a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6])))) / D + 14 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-
-const T = {
-	pelvis: track(PELVIS, far(90), { travel: 1.8, perStep: 40 }),
-	torso: track(TORSO, far(1), { travel: 2, perStep: 25 }),
-	head: track(HEAD, far(1), { travel: 2.2, perStep: 20, lag: 1.5 }),
-	rightArm: track(armKeys(1), turned, { travel: 1.9, lag: 1 }),
-	leftArm: track(armKeys(-1), turned, { travel: 1.9, lag: 1 }),
-	rightFoot: track(RIGHT_FOOT.map(k => [k[0], [...k[1], ...k[2]]]), far(60), { travel: 1.6 }),
-	leftFoot: track(LEFT_FOOT.map(k => [k[0], [...k[1], ...k[2]]]), far(60), { travel: 1.6 }),
-	rightYaw: track(RIGHT_YAW.map(k => [k[0], [k[1]]]), far(1), { travel: 1.8, perStep: 60 }),
-	leftYaw: track(LEFT_YAW.map(k => [k[0], [k[1]]]), far(1), { travel: 1.8, perStep: 60 }),
-};
-const smooth = s => s * s * (3 - 2 * s);
-function spinning(f) {
-	const n = f / STEP, [a, b, c, d] = SPIN;
-	if (n <= a || n >= d) return 0;
-	if (n < b) return smooth((n - a) / (b - a));
-	if (n > c) return 1 - smooth((n - c) / (d - c));
-	return 1;
-}
-
-// ---------------------------------------------------------------- the whole body at a frame (60 a second)
-const M = () => new THREE.Matrix4();
-const move = v => M().makeTranslation(v.x, v.y, v.z);
-const turn = (yaw, lean, tilt) => M().makeRotationY(yaw * D).multiply(M().makeRotationX(-lean * D)).multiply(M().makeRotationZ(-tilt * D));
-
-function legAt(foot, yaw, hip, frame, side) {
-	const f = V(foot[0], 0, foot[2]);
-	const aim = hip.clone().add(V(foot[3], foot[4], foot[5]).applyAxisAngle(UP, frame));
-	const sole = V(f.x, foot[1], f.z);
-	const dir = sole.clone().sub(aim).normalize();
-	const q = blockTurn(dir, V(0, 0, -1).applyAxisAngle(UP, yaw * D));
-	const m = M().makeRotationFromQuaternion(q);
-	const c = sole.clone().addScaledVector(dir, -1);
-	// the lowest corner of the shoe is what touches the floor
-	let low = Infinity;
-	for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) low = Math.min(low, V(x, -1, z).applyMatrix4(m).y);
-	c.y += Math.max(0, foot[1] - (c.y + low));
-	return move(c).multiply(m);
-}
-export function poseAt(f) {
-	const p = V(...T.pelvis(f)), [yaw, lean, tilt] = T.torso(f), h = T.head(f);
-	const torso = move(p).multiply(turn(yaw, lean, tilt)).multiply(M().makeTranslation(0, 1, 0));
-	const parts = { Torso: torso };
-	parts.Head = torso.clone().multiply(M().makeTranslation(0, 1, 0)).multiply(turn(h[0], h[1], h[2])).multiply(M().makeTranslation(0, 0.5, 0));
-	for (const [name, side] of [['RightArm', 'rightArm'], ['LeftArm', 'leftArm']]) {
-		const a = T[side](f);
-		const q = new THREE.Quaternion(a[3], a[4], a[5], a[6]).normalize();
-		parts[name] = torso.clone().multiply(M().compose(V(a[0], a[1], a[2]), q, V(1, 1, 1)));
-	}
-	const w = spinning(f), body = yaw * D;
-	for (const [name, t, y, side] of [['RightLeg', 'rightFoot', 'rightYaw', 1], ['LeftLeg', 'leftFoot', 'leftYaw', -1]]) {
-		const foot = T[t](f), fy = T[y](f)[0];
-		if (w > 0) {
-			// a planted foot keeps its own direction; a lifted one goes round with the body
-			const around = V(foot[0], 0, foot[2]).applyAxisAngle(UP, (side < 0 ? fy : yaw) * D).add(V(p.x, 0, p.z));
-			foot[0] += (around.x - foot[0]) * w;
-			foot[2] += (around.z - foot[2]) * w;
-		}
-		const hip = p.clone().add(V(side * 0.5, 0, 0).applyAxisAngle(UP, body));
-		parts[name] = legAt(foot, side > 0 && w > 0 ? fy + (yaw - fy) * w : fy, hip, body, side);
-	}
-	return parts;
-}
-export const PARTS = ['Torso', 'Head', 'RightArm', 'LeftArm', 'RightLeg', 'LeftLeg'];
+export { PARTS };
+export const poseAt = makeDance({
+	step: STEP, pelvis: PELVIS, torso: TORSO, head: HEAD, poses: ARM, hands: HANDS,
+	rightFoot: RIGHT_FOOT, leftFoot: LEFT_FOOT, rightYaw: RIGHT_YAW, leftYaw: LEFT_YAW,
+	facing: [187, 211.4, 369.6], rolling: [190, 209], spin: SPIN,
+});

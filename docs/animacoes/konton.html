@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konton Boogie</title>
+<meta name="claude:search" content="Animação 3D do emote Konton Boogie num boneco R6 de blocos, 25 segundos em laço: apontar, palmas no alto com pulinhos, calcanhar para o lado, mãos no queixo, cotovelos, dedos em V, chutes, giro e dedo para cima. A pessoa toca, pausa, pula para uma parte, muda a velocidade e a câmera, liga a batida e pode abrir um dos três vídeos de referência ao lado, sincronizado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pagina.css">
+</head>
+<body>
+<div id="load">Montando a cena</div>
+<div id="stage"></div>
+<div id="top" class="plate">
+<h1>Konton Boogie</h1>
+<p id="now"></p>
+<p id="note"></p>
+<p id="credit">Dança dos vídeos de @hiroskar64 e aula de @marilumique</p>
+</div>
+<div id="ref" class="plate" hidden><video id="video" playsinline preload="auto"></video></div>
+<div id="bar" class="plate">
+<div id="time"><button id="play">Pausar</button><input id="scrub" type="range" min="0" step="0.5" value="0" aria-label="Momento da dança"><span id="clock"></span></div>
+<div class="line" id="parts" role="group" aria-label="Partes da dança"></div>
+<div class="line" id="views" role="group" aria-label="Câmera"><button data-view="frente">Frente</button><button data-view="tres">De canto</button><button data-view="lado">Lado</button><button data-view="costas">Câmera do jogo</button><button data-view="volta">Girar em volta</button></div>
+<div class="line" id="opts" role="group" aria-label="Opções"><button data-speed=".25">0,25×</button><button data-speed=".5">0,5×</button><button data-speed="1">Normal</button><button id="beat" aria-pressed="false">Batida</button><label class="pick"><span id="pickText">Abrir o vídeo ao lado</span><input id="file" type="file" accept="video/*"></label></div>
+</div>
+<script type="module">
+import * as dance from './konton.js';
+import { page } from './pagina.js';
+page({
+	dance,
+	beat: { every: 25.287 / 80, first: 0.28, until: 99, bar: 4 },
+	videos: [
+		{ length: 79.9, at: 25.287, rate: 1, end: 50.57 }, // de dia
+		{ length: 91.5, at: 29.96, rate: 1, end: 50.6 }, // de noite: depois disso ele chuta mais vezes e termina de outro jeito
+		{ length: 47.8, at: -4, rate: 1.98, end: 36.9 }, // a aula: mais lenta, espelhada, começa nas palmas no alto e chuta mais vezes no fim
+	],
+});
+</script>
+</body>
+</html>

@@ -525,6 +525,9 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - **Emotes:** `docs/animacoes/danca.js` (página `danca.html`) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. 31,5 s, 160 batidas por minuto, corpo inteiro, repete sem tranco.
   Blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; cala nos últimos 1,9 s até recomeçar.
+  As contas de pose são de `docs/animacoes/emote.js` (as duas danças usam); a página é `pagina.js` + `pagina.css`; cada dança é só a tabela de poses (`danca.js`, `konton.js`).
+- **Konton Boogie** (`konton.js`, página `konton.html`): só em HTML, esperando o ok dele. 25,3 s em laço, 13 partes, 94,9 batidas por minuto, contada em oitavos de batida (320 por volta).
+  Blocada a olho dos três vídeos dele (a volta 2 do vídeo de dia manda). Para o jogo falta: exportador aceitar outra dança (hoje só lê `danca.js`), entrada em `EmoteData`, preço e música.
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`, `sair.js` e `roubar.js`; precisa do three.js em `.cjs`).
   A saída vem de `ui/mockups/carro/sair.js` (mesmo cálculo de pose da entrada) pelo mesmo exportador; o salto usa os clipes da carona.
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
@@ -783,6 +786,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 28. "Coloque tudo no jogo": as cinco telas entram no jogo. A entrada foi refeita ao vivo no motor, igual à página de quadrinhos que ele mandou.
 29. "Uma parte no painel de debug pra tocar as animações": cenas em tela cheia (com o trem) e uma janela 3D com todos os movimentos.
 30. Roubo do carro animado no jogo; loja, inventário e ajustes voltam a ser janelas; a aba de skins vira botão junto do boneco; skin Yourself para os seis personagens.
+31. Segundo emote em HTML: Konton Boogie, de três vídeos dele. Falta ele aprovar para entrar no jogo.
 
 `git log` tem um commit por etapa.
 
@@ -809,6 +813,7 @@ No celular dele, em `/sdcard/Download/`:
 
 Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v4, entrar e sair do carro https://claude.ai/artifact/UjaV4vncZ1BLwEnBEJkFcy,
 emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`),
+Konton Boogie https://claude.ai/artifact/AbhSctemPNo9rrTg2kfAYs (`docs/animacoes/konton.html`),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
 entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`).
