@@ -16,6 +16,12 @@ local MatchConfig = {
 	MatchSeconds = 600,
 	ResultSeconds = 12,
 
+	-- The arrival of the variants opens a match (VariantEntrance, on every participant's screen at once).
+	-- Nobody can hurt anybody until it is over, and the match clock starts after it.
+	EntranceDelay = 1.6, -- the teleport and the new bodies settle behind the black screen
+	EntranceSeconds = 5.6, -- VariantEntrance.SECONDS
+	EntranceAfter = 1, -- the picture comes back before the first punch
+
 	HeroLives = 3,
 	HeroRespawnSeconds = 15,
 	LobbyRespawnSeconds = 3,

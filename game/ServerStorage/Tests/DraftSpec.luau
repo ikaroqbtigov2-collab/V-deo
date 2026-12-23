@@ -108,10 +108,4 @@ return function(t: any)
 		t.ok(repeatRate < 0.4, `taxa de repetição alta demais: {repeatRate}`)
 		t.ok(repeatRate > 0.1, `taxa de repetição baixa demais: {repeatRate}`)
 	end)
-
-	t.test("roleta termina no resultado", function()
-		local reel = VariantPicker.rouletteReel(variantIds, "Comet", 14, Random.new(1))
-		t.eq(#reel, 14, "tamanho")
-		t.eq(reel[14], "Comet", "último")
-	end)
 end

@@ -282,6 +282,11 @@ local function inMatch(): boolean
 	return hooks.phase ~= nil and hooks.phase() == "Match"
 end
 
+-- The arrival of the variants is on the screens: the fight has not begun.
+local function truce(): boolean
+	return hooks.truce ~= nil and hooks.truce()
+end
+
 -- May `a` hurt `b`?
 function CombatService.canDamage(a: Combatant, b: Combatant): boolean
 	if a == b or not alive(b) then
@@ -293,7 +298,7 @@ function CombatService.canDamage(a: Combatant, b: Combatant): boolean
 	if a.team == "Lobby" or b.team == "Lobby" or a.team == "Dummy" then
 		return false
 	end
-	return a.team ~= b.team and inMatch()
+	return a.team ~= b.team and inMatch() and not truce()
 end
 
 local function allies(a: Combatant, b: Combatant): boolean
@@ -1164,6 +1169,9 @@ local WALKING = { M1 = true, Block = true, Dash = true, Fly = true } -- not at t
 function CombatService.act(character: Model, action: string, a: any, b: any, d: any)
 	local c = combatants[character]
 	if c == nil or not alive(c) or ((c.driving or c.lifted) and WALKING[action]) then
+		return
+	end
+	if c.team ~= "Lobby" and c.team ~= "Dummy" and inMatch() and truce() then
 		return
 	end
 	if action == "M1" then

@@ -230,6 +230,12 @@ function ProfileService.start()
 		if profile == nil then
 			return
 		end
+		if key == "tutorialDone" then -- the tips of the first match were seen (or are wanted again)
+			if type(value) == "boolean" then
+				profile.tutorialDone = value
+			end
+			return
+		end
 		local valid, clean = ProfileSchema.validateSetting(key, value)
 		if not valid then
 			return

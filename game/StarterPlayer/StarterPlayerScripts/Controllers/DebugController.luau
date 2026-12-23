@@ -17,6 +17,10 @@ local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local SoundData = require(Shared:WaitForChild("Config"):WaitForChild("SoundData"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
+local EntranceController = require(script.Parent:WaitForChild("EntranceController"))
+local DrawController = require(script.Parent:WaitForChild("DrawController"))
+local ResultController = require(script.Parent:WaitForChild("ResultController"))
+local TipsController = require(script.Parent:WaitForChild("TipsController"))
 
 local player = Players.LocalPlayer
 local C = Theme.color
@@ -56,6 +60,15 @@ local answerToken = 0
 local armed: { [string]: number } = {} -- buttons waiting for the second press, until when
 local ARM_SECONDS = 3
 local TWICE = { Stop = "Encerrar para todos", StartOver = "Zerar créditos e compras" }
+-- The full screens, played here for this player only.
+local SCREENS: { [string]: () -> () } = {
+	SeeEntrance = EntranceController.preview,
+	SeeDraw = function()
+		DrawController.play(({ "Tyrant", "Butcher", "Comet", "Ember" })[math.random(1, 4)])
+	end,
+	SeeResult = ResultController.preview,
+	SeeTips = TipsController.again,
+}
 local TOGGLES = { "Immortal", "Free", "Strong", "Endless", "BotsImmortal", "ShopFree" }
 
 -- What the big button does in this state: go in alone, go into the running match, or leave it (pure; tested).
@@ -284,6 +297,9 @@ local function press(b: TextButton)
 	elseif b.Name == "SoundBack" or b.Name == "SoundPlay" or b.Name == "SoundNext" then
 		hear(if b.Name == "SoundBack" then -1 elseif b.Name == "SoundNext" then 1 else 0)
 		render()
+	elseif SCREENS[b.Name] then
+		DebugController.toggle() -- it would sit on top of the picture
+		SCREENS[b.Name]()
 	elseif b.Name == "StartNow" then
 		ask("StartNow")
 	elseif b.Name == "Respawn" then

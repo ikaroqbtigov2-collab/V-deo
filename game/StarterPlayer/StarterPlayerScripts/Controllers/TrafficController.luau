@@ -21,6 +21,7 @@ local VehicleKit = require(City:WaitForChild("VehicleKit"))
 local CarVisual = require(City:WaitForChild("CarVisual"))
 local PedKit = require(City:WaitForChild("PedKit"))
 local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
+local ResultSet = require(Shared:WaitForChild("Lobby"):WaitForChild("ResultSet"))
 local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
 local CarController = require(script.Parent:WaitForChild("CarController"))
@@ -119,6 +120,7 @@ end
 
 local moveParts: { BasePart } = {}
 local moveCFrames: { CFrame } = {}
+local RESULT_AT = ResultSet.SITE.Position
 
 local SPIN = math.pi * 2
 local CAR_Y = VehicleKit.Specs.car.pivotY
@@ -210,12 +212,13 @@ local function step()
 	local camPos = camera.CFrame.Position
 	local now = Workspace:GetServerTimeNow()
 	local range = CityConfig.Traffic.RenderDistance
+	local free = Workspace:GetAttribute("ResultScene") == true -- the winners stand on an avenue
 	table.clear(moveParts)
 	table.clear(moveCFrames)
 	for _, v in vehicles do
 		local pos, dir = TrafficRules.vehicleAt(v, timelines, now)
 		local distance = (pos - camPos).Magnitude
-		local near = distance < range
+		local near = distance < range and (not free or (pos - RESULT_AT).Magnitude > ResultSet.CLEAR)
 		if near and not taken[v.id] and VehicleKit.voxel(v.kind) then
 			moveCar(v, pos, dir, CarController.distanceTo(pos))
 		elseif near and not taken[v.id] then

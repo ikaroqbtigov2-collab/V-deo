@@ -104,9 +104,36 @@ return function(t: any)
 	end)
 
 	t.test("recompensa de fim de partida", function()
-		local win = MatchRules.endRewards(EconomyConfig.Rewards, "Hero", "Hero")
-		local lose = MatchRules.endRewards(EconomyConfig.Rewards, "Variant", "Hero")
-		t.eq(win, 200, "participar + vencer")
-		t.eq(lose, 50, "só participar")
+		local function sum(keys: { string }): number
+			local n = 0
+			for _, key in keys do
+				t.ok(EconomyConfig.Rewards[key], `{key} tem valor`)
+				n += EconomyConfig.Rewards[key]
+			end
+			return n
+		end
+		t.eq(sum(MatchRules.endRewards("Hero", "Hero")), 200, "participar + vencer")
+		t.eq(sum(MatchRules.endRewards("Variant", "Hero")), 50, "só participar")
+		t.eq(sum(MatchRules.endRewards("Hero", nil)), 50, "sem vencedor")
+	end)
+
+	t.test("o que cada um ganhou: as linhas somam o total e zeram na partida seguinte", function()
+		local Economy = t.fresh(ServerScriptService.Services.EconomyService)
+		local seat = Instance.new("Folder")
+		Economy.note(seat, "Elimination", 1, 60)
+		Economy.note(seat, "Elimination", 1, 60)
+		Economy.note(seat, "Participation", 1, 50)
+		local lines, total = Economy.breakdown(seat)
+		t.eq(total, 170, "total")
+		t.eq(Economy.countOf(seat, "Elimination"), 2, "contagem")
+		local added = 0
+		for _, line in lines do
+			added += line.paid
+		end
+		t.eq(added, total, "as linhas somam o total")
+		Economy.resetMatch()
+		local _, after = Economy.breakdown(seat)
+		t.eq(after, 0, "zerou")
+		seat:Destroy()
 	end)
 end

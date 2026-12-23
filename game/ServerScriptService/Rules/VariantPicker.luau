@@ -19,14 +19,4 @@ function VariantPicker.pick(variantIds: { string }, count: number, rng: Random):
 	return out
 end
 
--- Fake names shown by the roulette before it lands on `result` (purely cosmetic).
-function VariantPicker.rouletteReel(variantIds: { string }, result: string, length: number, rng: Random): { string }
-	local reel = {}
-	for i = 1, length - 1 do
-		reel[i] = variantIds[rng:NextInteger(1, #variantIds)]
-	end
-	reel[length] = result
-	return reel
-end
-
 return VariantPicker

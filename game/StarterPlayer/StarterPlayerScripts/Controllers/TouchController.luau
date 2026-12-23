@@ -252,25 +252,38 @@ local function releaseStick()
 	end
 end
 
+local function letGo()
+	releaseStick()
+	for name in held do
+		if held[name] then
+			held[name] = false
+			actionEvent:Fire(name, false)
+		end
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Move(Vector3.zero, false)
+	end
+end
+
+-- A full screen is open (Cover): the buttons are away, but this is still a phone to the HUD.
+local function refreshCover()
+	local covered = player:GetAttribute("Covered") == true
+	gui.Enabled = active and not covered
+	if covered and active then
+		letGo()
+	end
+end
+
 local function setActive(on: boolean)
 	if on == active then
 		return
 	end
 	active = on
-	gui.Enabled = on
+	refreshCover()
 	if not on then
-		releaseStick()
-		for name in held do
-			if held[name] then
-				held[name] = false
-				actionEvent:Fire(name, false)
-			end
-		end
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid:Move(Vector3.zero, false)
-		end
+		letGo()
 	end
 	player:SetAttribute("TouchControls", on) -- read by the HUD for its phone layout
 end
@@ -532,6 +545,7 @@ function TouchController.start()
 		end
 	end)
 	UserInputService.LastInputTypeChanged:Connect(TouchController.refresh)
+	player:GetAttributeChangedSignal("Covered"):Connect(refreshCover)
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)

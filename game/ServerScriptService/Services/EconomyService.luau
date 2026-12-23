@@ -12,6 +12,44 @@ local EconomyService = {}
 local destructionThisMatch: { [Player]: number } = {}
 local paused = false
 
+-- What each participant did in this match and what it paid: the lines of the result screen.
+-- Kept in a test match too (there it pays 0).
+export type Tally = { count: { [string]: number }, paid: { [string]: number } }
+local tallies: { [Instance]: Tally } = {}
+
+local LINES = { "Participation", "Win", "Elimination", "Assist", "SavePedestrian", "Destruction" } -- in this order
+
+function EconomyService.note(who: Instance, key: string, count: number, paid: number)
+	local t = tallies[who]
+	if t == nil then
+		t = { count = {}, paid = {} }
+		tallies[who] = t
+	end
+	t.count[key] = (t.count[key] or 0) + count
+	t.paid[key] = (t.paid[key] or 0) + paid
+end
+
+function EconomyService.countOf(who: Instance, key: string): number
+	local t = tallies[who]
+	return t and t.count[key] or 0
+end
+
+-- { key, count, paid } of everything that paid something, and the sum.
+function EconomyService.breakdown(who: Instance): ({ { key: string, count: number, paid: number } }, number)
+	local out, total = {}, 0
+	local t = tallies[who]
+	if t then
+		for _, key in LINES do
+			local paid = t.paid[key] or 0
+			if paid > 0 then
+				table.insert(out, { key = key, count = t.count[key] or 0, paid = paid })
+				total += paid
+			end
+		end
+	end
+	return out, total
+end
+
 local function validAmount(amount: number): boolean
 	return type(amount) == "number" and amount == amount and amount >= 1 and amount <= EconomyConfig.MaxSingleGrant
 end
@@ -43,11 +81,17 @@ function EconomyService.reward(player: Player, rewardKey: string): number
 		warn(`[EconomyService] unknown reward {rewardKey}`)
 		return 0
 	end
-	return EconomyService.grant(player, amount, rewardKey)
+	local paid = EconomyService.grant(player, amount, rewardKey)
+	EconomyService.note(player, rewardKey, 1, paid)
+	return paid
 end
 
--- Destruction credits for variants, capped per match.
-function EconomyService.rewardDestruction(player: Player, points: number): number
+-- Destruction credits for variants, capped per match. `fell`: a whole building came down.
+function EconomyService.rewardDestruction(player: Player, points: number, fell: boolean?): number
+	EconomyService.note(player, "Broken", points, 0)
+	if fell then
+		EconomyService.note(player, "Buildings", 1, 0)
+	end
 	local used = destructionThisMatch[player] or 0
 	local room = EconomyConfig.DestructionCapPerMatch - used
 	local amount = math.min(math.floor(points), room)
@@ -56,6 +100,7 @@ function EconomyService.rewardDestruction(player: Player, points: number): numbe
 	end
 	local granted = EconomyService.grant(player, amount, "Destruction")
 	destructionThisMatch[player] = used + granted
+	EconomyService.note(player, "Destruction", 1, granted)
 	return granted
 end
 
@@ -92,10 +137,12 @@ end
 
 function EconomyService.resetMatch()
 	table.clear(destructionThisMatch)
+	table.clear(tallies)
 end
 
 function EconomyService.forget(player: Player)
 	destructionThisMatch[player] = nil
+	tallies[player] = nil
 end
 
 return EconomyService

@@ -190,6 +190,19 @@ local function bake(id: string): { Pose }
 	return frames
 end
 
+-- One pose written as key entries (degrees and studs, like Clips), for scenes that are not clips.
+function ClipPlayer.pose(entries: { [string]: { [string]: number } }): Pose
+	local e: { [string]: { [string]: number } } = {}
+	for _, part in ClipPlayer.PARTS do
+		local full = {}
+		for _, name in CHANNELS do
+			full[name] = channel(entries[part] or {}, name)
+		end
+		e[part] = full
+	end
+	return compose(e)
+end
+
 function ClipPlayer.exists(id: string): boolean
 	return Clips[id] ~= nil
 end

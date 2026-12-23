@@ -112,6 +112,16 @@ function RigPreview.stand(parent: Instance)
 	m.Parent = parent
 end
 
+-- Its width over its height, also before it has been drawn once.
+local function aspectOf(view: ViewportFrame): number
+	local abs = view.AbsoluteSize
+	if abs.Y > 0 then
+		return abs.X / abs.Y
+	end
+	local size = view.Size
+	return if size.X.Offset > 0 and size.Y.Offset > 0 then size.X.Offset / size.Y.Offset else 372 / 236
+end
+
 -- Puts a still rig in a ViewportFrame with a fitted camera; replaces the previous one.
 function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }?, flies: boolean?, rigName: string?): Model
 	local old = view:FindFirstChild("PreviewRig")
@@ -128,8 +138,7 @@ function RigPreview.show(view: ViewportFrame, palette: Palette, look: { string }
 	end
 	local rig = RigPreview.build(palette, CFrame.Angles(0, YAW, 0), look, flies, rigName)
 	local cf, size = rig:GetBoundingBox()
-	local abs = view.AbsoluteSize
-	local aspect = if abs.Y > 0 then abs.X / abs.Y else 372 / 236
+	local aspect = aspectOf(view)
 	local cam = camera :: Camera
 	cam.FieldOfView = FOV
 	cam.CFrame = RigPreview.fit(cf.Position, size, aspect, FOV)
@@ -198,8 +207,7 @@ function RigPreview.showPosed(view: ViewportFrame, palette: Palette, rigName: st
 	local base = CFrame.Angles(0, YAW, 0)
 	local rig = RigPreview.show(view, palette, nil, false, rigName)
 	local cam = view:FindFirstChild("PreviewCamera") :: Camera
-	local abs = view.AbsoluteSize
-	local aspect = if abs.Y > 0 then abs.X / abs.Y else view.Size.X.Offset / math.max(view.Size.Y.Offset, 1)
+	local aspect = aspectOf(view)
 	if close then
 		cam.CFrame = RigPreview.fit(Vector3.new(0, 4, 0), BUST, aspect, FOV)
 	else
@@ -236,8 +244,7 @@ function RigPreview.live(view: ViewportFrame, palette: Palette, look: { string }
 	local posed = RigPreview.poser(rig, CFrame.Angles(0, YAW, 0))
 	posed.set(RigPreview.idle(0))
 	RigPreview.stand(view)
-	local abs = view.AbsoluteSize
-	local aspect = if abs.Y > 0 then abs.X / abs.Y else 372 / 236
+	local aspect = aspectOf(view)
 	local r, height = RigPreview.room(rig);
 	(view:FindFirstChild("PreviewCamera") :: Camera).CFrame = RigPreview.around(r, height, aspect, FOV, PITCH)
 	return posed

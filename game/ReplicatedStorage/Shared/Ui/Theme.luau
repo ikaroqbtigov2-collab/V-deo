@@ -61,4 +61,17 @@ Theme.motion = {
 	ghost = 0.4,
 }
 
+-- A UIGradient (Rotation 90) that gives a plate of height `h` its darker bottom lip. It multiplies
+-- the plate's BackgroundColor3, so hover tweens on the colour keep the lip in step. Used by builders/*.luau.
+function Theme.lipSequence(h: number): ColorSequence
+	local cut = math.clamp(1 - Theme.lip / math.max(h, Theme.lip * 2), 0.5, 0.995)
+	local white, edge = Color3.new(1, 1, 1), Color3.new(0.55, 0.55, 0.55)
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, white),
+		ColorSequenceKeypoint.new(cut - 0.001, white),
+		ColorSequenceKeypoint.new(cut, edge),
+		ColorSequenceKeypoint.new(1, edge),
+	})
+end
+
 return Theme

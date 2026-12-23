@@ -1,5 +1,7 @@
 --!strict
--- Round loop: Intermission (30 s) -> Draft (8 s) -> Match (10 min) -> Result (12 s).
+-- Round loop: Intermission (30 s) -> Draft (16 s) -> Match (10 min) -> Result (12 s).
+-- A match opens with the arrival of the variants: everybody watches the same scene and nobody can be hurt
+-- until MatchState.TruceUntil.
 -- Owns teams, lives, respawns, eliminations, victory and the full cleanup between matches.
 -- Every rule decision is delegated to the pure modules in ServerScriptService.Rules.
 -- A participant sits in a "seat": a Player, or a bot's seat (a Folder made by BotService that takes the
@@ -47,6 +49,7 @@ type Participant = {
 	alive: boolean,
 	eliminated: boolean,
 	left: boolean,
+	back: boolean?, -- already in the lobby, from the result screen
 	hits: { [Seat]: number },
 	earned: number,
 	eliminations: number,
@@ -58,6 +61,7 @@ local rng = Random.new()
 local state: Folder
 local phase = "Intermission"
 local phaseEndsAt = 0
+local truceUntil = 0 -- server time; nobody can be hurt before it (the arrival of the variants)
 local waitingSince = 0
 local participants: { [Seat]: Participant } = {}
 local sandbox: { endless: boolean }? = nil -- a test match is on
@@ -89,6 +93,18 @@ local function bodyOf(seat: Seat): Model?
 		return BotService.body(seat)
 	end
 	return seat.Character
+end
+
+-- Who somebody looks like, for the figures of the entrance and of the result.
+local function face(p: Participant): { [string]: any }
+	local skin = p.player:GetAttribute(`Skin_{p.characterId}`)
+	return {
+		uid = if p.player:IsA("Player") then p.player.UserId else 0,
+		name = p.name,
+		team = p.team,
+		id = p.characterId,
+		skin = if type(skin) == "string" then skin else nil,
+	}
 end
 
 local function newParticipant(seat: Seat, team: Team, id: string): Participant
@@ -140,7 +156,7 @@ local function setPhase(newPhase: string, duration: number?, status: string)
 	state:SetAttribute("Phase", newPhase)
 	state:SetAttribute("PhaseEndsAt", phaseEndsAt)
 	state:SetAttribute("StatusText", status)
-	Net.get("MatchEvent"):FireAllClients("Phase", { phase = newPhase, endsAt = phaseEndsAt, status = status })
+	Net.get("MatchEvent"):FireAllClients("Phase", { phase = newPhase, endsAt = phaseEndsAt, status = status, starts = truceUntil })
 	firePhase(newPhase)
 end
 
@@ -410,8 +426,9 @@ local function enterResult(winner: Team?, reason: string?)
 	local summary = {}
 	for player, p in participants do
 		if sandbox == nil and not p.left and player.Parent then
-			local amount, _ = MatchRules.endRewards(EconomyConfig.Rewards, p.team, winner)
-			p.earned += EconomyService.grant(player, amount, "MatchEnd")
+			for _, key in MatchRules.endRewards(p.team, winner) do
+				EconomyService.reward(player, key)
+			end
 			local profile = ProfileService.get(player)
 			if profile then
 				profile.stats.matches += 1
@@ -424,20 +441,25 @@ local function enterResult(winner: Team?, reason: string?)
 				end
 			end
 		end
-		table.insert(summary, {
-			name = p.name,
-			team = p.team,
-			character = p.characterName,
-			earned = p.earned,
-			eliminations = p.eliminations,
-			survived = not p.eliminated and not p.left,
-			left = p.left,
-		})
+		local pay, total = EconomyService.breakdown(player)
+		p.earned = math.max(p.earned, total)
+		local row = face(p)
+		row.character = p.characterName
+		row.earned = p.earned
+		row.pay = pay
+		row.eliminations = p.eliminations
+		row.assists = EconomyService.countOf(player, "Assist")
+		row.saves = EconomyService.countOf(player, "SavePedestrian")
+		row.buildings = EconomyService.countOf(player, "Buildings")
+		row.broken = EconomyService.countOf(player, "Broken")
+		row.survived = not p.eliminated and not p.left
+		row.left = p.left
+		table.insert(summary, row)
 	end
 	table.sort(summary, function(a, b)
 		return a.earned > b.earned
 	end)
-	Net.get("MatchEvent"):FireAllClients("Result", { winner = winner, reason = reason, players = summary })
+	Net.get("MatchEvent"):FireAllClients("Result", { winner = winner, reason = reason, players = summary, endsAt = phaseEndsAt })
 
 	lastResultLines = { if winner then `Vencedor: {teamName}` else "Sem vencedor", "" }
 	for i, row in summary do
@@ -460,7 +482,7 @@ local function cleanupMatch()
 		if BotService.isBot(player) then
 			continue
 		end
-		if not p.left and player.Parent then
+		if not p.left and not p.back and player.Parent then
 			table.insert(toRespawn, player)
 		end
 		if player.Parent then
@@ -479,8 +501,38 @@ local function cleanupMatch()
 	firePhase("Cleanup")
 end
 
-local function enterMatch()
-	setPhase("Match", MatchConfig.MatchSeconds, "As variantes chegaram à cidade.")
+-- The variants of the match, in one order for everyone (tested).
+function MatchService.arrivals(): { any }
+	local out = {}
+	for _, p in participants do
+		if p.team == "Variant" and not p.left then
+			table.insert(out, face(p))
+		end
+	end
+	table.sort(out, function(a, b)
+		return if a.id == b.id then a.name < b.name else a.id < b.id
+	end)
+	return out
+end
+
+function MatchService.truce(): boolean
+	return phase == "Match" and now() < truceUntil
+end
+
+-- `opened`: with the arrival of the variants (a test match goes straight in).
+local function enterMatch(opened: boolean)
+	local list = if opened then MatchService.arrivals() else {}
+	local intro = 0
+	if #list > 0 then
+		intro = MatchConfig.EntranceDelay + MatchConfig.EntranceSeconds + MatchConfig.EntranceAfter
+		state:SetAttribute("EntranceAt", now() + MatchConfig.EntranceDelay)
+	end
+	truceUntil = now() + intro
+	state:SetAttribute("TruceUntil", truceUntil)
+	if #list > 0 then -- before the phase: the train's black screen must know that a scene comes
+		Net.get("MatchEvent"):FireAllClients("Entrance", { at = now() + MatchConfig.EntranceDelay, list = list })
+	end
+	setPhase("Match", MatchConfig.MatchSeconds + intro, "As variantes chegaram à cidade.")
 	LobbyService.setNews("Cidade: variantes à solta. Heróis a caminho.")
 	local variantParts = spawnParts("Variant")
 	local shuffled = TeamDraft.selectParticipants(variantParts, #variantParts, rng)
@@ -528,12 +580,7 @@ local function enterDraft(variantCount: number, heroCount: number): boolean
 		table.insert(variantNames, player.DisplayName)
 		publishParticipant(p)
 		player:SetAttribute("TrainDoor", TrainTimeline.doorFor("Variant", i))
-		local reel = VariantPicker.rouletteReel(sortedVariantIds, def.id, 14, rng)
-		local reelNames = {}
-		for j, id in reel do
-			reelNames[j] = VariantData[id].name
-		end
-		Net.get("MatchEvent"):FireClient(player, "Roulette", { reel = reelNames, result = def.name, resultId = def.id })
+		Net.get("MatchEvent"):FireClient(player, "Roulette", { id = def.id })
 	end
 
 	for heroSlot, player in heroPlayers do
@@ -598,7 +645,7 @@ function MatchService.tick()
 		end
 	elseif phase == "Draft" then
 		if t >= phaseEndsAt then
-			enterMatch()
+			enterMatch(true)
 		end
 	elseif phase == "Match" then
 		if sandbox then
@@ -713,7 +760,7 @@ function MatchService.startTest(player: Player, team: Team, id: string): (boolea
 	sandbox = { endless = true }
 	EconomyService.setPaused(true)
 	participants[player] = newParticipant(player, team, id)
-	enterMatch()
+	enterMatch(false)
 	phaseEndsAt = 0 -- no clock
 	state:SetAttribute("PhaseEndsAt", 0)
 	publishTotals()
@@ -758,6 +805,17 @@ function MatchService.leave(player: Player): (boolean, string)
 	publishTotals()
 	spawnInLobby(player)
 	return true, "Você voltou ao saguão."
+end
+
+-- "Voltar ao lobby" on the result screen: no need to wait for the others.
+function MatchService.toLobby(player: Player)
+	local p = participants[player]
+	if phase ~= "Result" or p == nil or p.left or p.back then
+		return
+	end
+	p.back = true
+	clearPlayerMatchAttributes(player)
+	spawnInLobby(player)
 end
 
 -- A new body with full health, at `at` or at a spawn of the team; in the lobby, at the lobby's.
@@ -980,6 +1038,12 @@ function MatchService.start()
 			task.spawn(onPlayerLoaded, player)
 		end
 	end
+
+	Net.get("Match").OnServerEvent:Connect(function(player: Player, action: unknown)
+		if action == "Lobby" then
+			MatchService.toLobby(player) -- once per match, so it needs no rate limit
+		end
+	end)
 
 	enterIntermission()
 	task.spawn(function()

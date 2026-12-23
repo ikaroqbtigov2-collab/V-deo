@@ -127,18 +127,9 @@ function MatchRules.pickSafeSpawn(spawns: { Vector3 }, threats: { Vector3 }, rng
 	return bestIndex
 end
 
--- Credits a participant earns at the end of a match (destruction is granted live, capped).
-function MatchRules.endRewards(
-	rewards: { Participation: number, Win: number },
-	team: Winner,
-	winner: Winner?
-): (number, { string })
-	local total, lines = rewards.Participation, { "Participação" }
-	if winner ~= nil and team == winner then
-		total += rewards.Win
-		table.insert(lines, "Vitória")
-	end
-	return total, lines
+-- What a participant is paid for at the end of a match (keys of EconomyConfig.Rewards; destruction is granted live, capped).
+function MatchRules.endRewards(team: Winner, winner: Winner?): { string }
+	return if winner ~= nil and team == winner then { "Participation", "Win" } else { "Participation" }
 end
 
 -- Who gets elimination / assist credit. `hits` maps attacker id -> last hit time.

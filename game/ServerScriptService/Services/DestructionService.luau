@@ -719,7 +719,7 @@ local function collapse(b: Building, floor: number)
 		hooks.news("Collapse", (lo + hi) / 2, b.label)
 	end
 	if b.by and hooks.reward and b.by:GetAttribute("Team") == "Variant" then
-		hooks.reward(b.by, CFG.PointsPerBreak.Collapse)
+		hooks.reward(b.by, CFG.PointsPerBreak.Collapse, true)
 	end
 	if #colors > 0 then
 		table.insert(rubble, {
@@ -1097,9 +1097,9 @@ function DestructionService.start()
 		send = function(kind: string, payload: any)
 			remote:FireAllClients(kind, payload)
 		end,
-		reward = function(player: Instance, points: number)
+		reward = function(player: Instance, points: number, fell: boolean?)
 			if player:IsA("Player") then -- bots earn nothing
-				EconomyService.rewardDestruction(player, points)
+				EconomyService.rewardDestruction(player, points, fell)
 			end
 		end,
 		news = NewsService.report,

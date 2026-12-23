@@ -98,7 +98,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "AdminMenu"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
-gui.DisplayOrder = 18 -- above the HUD, under the shop and the settings
+gui.DisplayOrder = 18 -- above the HUD, under the settings and the full screens
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function()
 	(gui :: any).ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
@@ -253,6 +253,11 @@ row({ { "Time_Day", "Dia" }, { "Time_Sunset", "Entardecer" }, { "Time_Night", "N
 row({ { "Car", "Trazer um carro" }, { "Civilian", "Chamar um civil" } })
 row({ { "Ignite", "Incendiar um prédio" }, { "Demolish", "Derrubar um prédio" } })
 row({ { "Repair", "Consertar os prédios" } })
+y += 12
+
+heading("Telas, só para você")
+row({ { "SeeEntrance", "Entrada" }, { "SeeDraw", "Sorteio" } })
+row({ { "SeeResult", "Fim de partida" }, { "SeeTips", "Dicas" } })
 y += 12
 
 heading("Som")

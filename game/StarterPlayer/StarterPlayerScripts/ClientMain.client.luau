@@ -1,6 +1,7 @@
 --!strict
 -- Client entry point. Start order: HudController (owns the HUD), ShopController + SettingsController
--- (menus), QualityController (how much is drawn), TrainController (lobby train + boarding shot), SpectateController, the fight
+-- (menus), QualityController (how much is drawn), EntranceController (the variants arrive), DrawController (who became
+-- which variant), TrainController (lobby train + boarding shot), ResultController (end of a match), TipsController (first match), SpectateController, the fight
 -- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
 -- CarController = the cars on screen, DriveController = the own car, LiftController = riding along,
@@ -21,7 +22,11 @@ for _, name in {
 	"ShopController",
 	"SettingsController",
 	"QualityController",
+	"EntranceController",
+	"DrawController",
 	"TrainController",
+	"ResultController",
+	"TipsController",
 	"SpectateController",
 	"TouchController",
 	"MovementController",

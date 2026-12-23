@@ -92,6 +92,7 @@ local NewsService = require(Services:WaitForChild("NewsService")) :: any
 local TrafficService = require(Services:WaitForChild("TrafficService")) :: any
 require(Services:WaitForChild("CombatService")).setHooks({
 	phase = MatchService.getPhase,
+	truce = MatchService.truce,
 	reportHit = MatchService.reportHit,
 	impact = DestructionService.impact,
 	sweep = DestructionService.sweep,

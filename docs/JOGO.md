@@ -106,6 +106,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Quem dirige | **Todos.** Antes era só quem não erguia carro; depois pediu que quem ergue também dirija |
 | Botões do carro (celular) | Longe do direcional, longe dos ataques e **fora de onde o polegar arrasta a câmera** (metade direita da tela). Só na beira de cima |
 | Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
+| Entrada das variantes | Como a página dupla de quadrinhos que ele mandou: muitas voando em formação para a câmera, uma enorme embaixo à esquerda com a mão estendida, rasgos verde-amarelos no céu, drones. **Ao vivo no motor, nunca vídeo** |
 | Fotos | Ao trocar os heróis, disse que não precisava "printar" eles |
 
 ---
@@ -114,13 +115,13 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
 voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 1 dança),
-menu de teste com bots, aberto a todos no beta.
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja em tela cheia, dicas).
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
 sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto,
-bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos.
+bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas.
 
 **Esperando o ok dele** (página https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ): animação de roubar o carro. O roubo já funciona, com a animação de
 entrar; depois do ok, levar `ui/mockups/carro/roubar.js` para o jogo (exportar como `tools/drive_pose_export.js` faz). Os pedestres da mesma página já estão no jogo.
@@ -129,9 +130,6 @@ entrar; depois do ok, levar `ui/mockups/carro/roubar.js` para o jogo (exportar c
 - Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
-- **Telas da fatia 4** (página `ui/mockups/fatia4/`, link na seção 32, **esperando o ok dele**): entrada das variantes, sorteio com figuras, fim de partida com destaques,
-  loja em tela cheia (filtros, ordem por preço, celular em pé, zoom) e 4 dicas da primeira vez. Já existem no jogo, prontos e sem ligação com a partida: `Lobby/VariantEntrance` (a entrada)
-  e `Lobby/ShopSet` (o cenário da loja). Depois do ok faltam: sinal do servidor para a entrada, salvamentos e prédios por jogador no `Result`, remote que grava `tutorialDone`, telas nos builders e testes.
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
@@ -151,9 +149,11 @@ Fases (`MatchService`, números em `Config/MatchConfig`):
 | Fase | Duração | O que acontece |
 |---|---|---|
 | Intermission / "Intervalo" | 30 s com servidor cheio; senão até **60 s** | espera gente. Reconfere a cada 5 s |
-| Draft / "Sorteio" | **16 s** | sorteia times e variantes, roleta, pódios, trem, teletransporte |
-| Match / "Partida" | **600 s** | luta |
-| Result / "Resultado" | 12 s | placar, créditos, depois limpeza geral |
+| Draft / "Sorteio" | **16 s** | sorteia times e variantes, tela do sorteio (só quem virou variante), pódios, trem, teletransporte |
+| Match / "Partida" | **600 s** + 8,2 s | entrada das variantes em trégua, depois luta |
+| Result / "Resultado" | 12 s | vencedores, destaques, créditos linha a linha, depois limpeza geral |
+
+**Entrada das variantes** (`Lobby/VariantEntrance`, `EntranceController`): começa 1,6 s depois do teletransporte e dura 5,6 s. O servidor manda quem são (`MatchEvent "Entrance"`) e segura a **trégua** até `MatchState.TruceUntil`: ninguém bate nem apanha. Cada cliente monta os rigs e posa quadro a quadro; é função do tempo, então todos veem o mesmo. Quem chega mais de 2,4 s atrasado vai direto para o jogo. "Pular" só vale para quem apertou. O sinal de "Partida", o som e as dicas esperam o fim da trégua. A cidade embaixo da cena é pedida ao streaming já no sorteio. Partida do menu de teste não tem entrada.
 
 **Times** (`MatchRules.teamSizes`): mínimo 2 pessoas, máximo 10. Todos jogam; no ímpar, **a pessoa a mais é herói**.
 
@@ -173,6 +173,8 @@ e assiste aos vivos do time (`SpectateController`, Q/E ou botões). Sair conta c
 variantes vencem.
 
 **Crédito:** último a bater em 10 s leva a eliminação; os outros da janela levam assistência.
+
+**O que cada um ganhou:** `EconomyService.note` anota por participante e `breakdown` devolve as linhas; `MatchRules.endRewards` diz se é só participar ou também vencer. O `Result` leva linhas, eliminações, salvamentos, prédios e quebras de cada um. "Voltar ao lobby" (`Match "Lobby"`) leva a pessoa antes dos outros.
 
 **Limpeza** (evento de fase "Cleanup"): cidade restaurada, trânsito, resgates, luz de dia, efeitos, bots, atributos, todos no lobby.
 
@@ -459,11 +461,16 @@ Animações em `Ui/Motion` (respeita redução de movimento). O único brilho em
 |---|---|---|
 | HUD, Transition, TouchControls, ShiftLock, AimMarker | `builders/hud.luau` | HudController, CityHudController, TouchController, TrainController |
 | EmoteWheel e o botão dela (`ShiftLock.Holder.EmoteToggle`) | `builders/hud.luau` | EmoteController |
-| Shop, Settings | `builders/menus.luau` | ShopController (aba Emotes: ShopEmotes), SettingsController |
+| Settings | `builders/menus.luau` | SettingsController |
+| Shop, Draw, Entrance, Result, Tips | montadas na hora com `Ui/Kit` | ShopController, DrawController, EntranceController, ResultController, TipsController |
 | AdminMenu (ReplicatedStorage) | `builders/adminmenu.luau` | DebugController |
 
 HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes, última partida. HUD da partida: times e tempo, minimapa, vida, vidas, carga, 4 golpes, calor (Fulgor), velocidade e lataria (dirigindo), respawn, avisos.
 No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; os botões do carro ficam na beira de cima, ao lado do placar: "Entrar no carro" / "Sair do carro" no mesmo lugar e "Pegar carro" / "Arremessar" ao lado (`TouchController.carSpots`). Eles só valem com um toque de verdade: dedo que arrasta mais de 14 px ou demora mais de 0,7 s não aperta (`bindTap`). Notícia e shift lock ficam abaixo dessa fileira.
+**Telas cheias** (`Ui/Kit`): três palcos, PC 1280×720, celular deitado 844×390 e em pé 390×844; `Kit.view` escolhe e escala sem esticar, e tudo fica fora do recorte da câmera do celular. `Ui/Cover.set(motivo, ligado)` esconde HUD, toque, shift lock e menu de teste (atributo `Covered`); some só quando nenhum motivo sobra. Vigiadas por `ScreenSpec` em 6 tamanhos.
+**Sorteio:** a fita com as 4 variantes freia sozinha em 3,4 s e para na sorteada; depois nome, vida e golpes. Acaba em 8 s, antes da câmera do trem (9 s).
+**Fim de partida:** vencedores ao vivo na avenida (`Lobby/ResultSet`), três destaques (só do que alguém fez), "Você ganhou" linha a linha, tabela com a própria linha em creme. Só para quem jogou; o trânsito some perto da cena (atributo `ResultScene` do Workspace, só no cliente).
+**Dicas:** 4 (3 para quem não dirige), uma por vez, com anel no botão de verdade, na primeira partida depois da entrada. Guardadas em `tutorialDone`. "Rever" em Ajustes.
 **Roleta de emotes:** relógio de estação: mostrador redondo no meio, ponteiro de latão, 8 placas em volta (raio 176). Abre por cima do jogo, no lobby e na partida; solta o mouse mesmo com shift lock (`MovementController.freeMouse`).
 Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 
@@ -474,7 +481,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 ## 17. Loja, inventário, skins, dinheiro
 
 **Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
-**Loja** (só no lobby): lista, personagem 3D em pé num piso redondo, respirando (`Lobby/RigPreview.live`; o grande vira com o dedo ou o mouse, os cartões só respiram; com movimento reduzido ficam parados), detalhes dos golpes, skins. Mostra variantes sem botão de comprar. **Inventário:** heróis e skins já comprados, para equipar.
+**Loja** (só no lobby), tela cheia: o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes") e um botão de ação. Abas Heróis, Variantes (sem comprar), Skins (por personagem, só as minhas, por preço) e Emotes. **Inventário:** a mesma tela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
@@ -537,6 +544,7 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 - **Créditos e loja:** +1.000, +5.000, +20.000 (`EconomyConfig.TestGifts`, saldo até 1.000.000, não conta como ganho); Loja de graça (atributo `ShopFree`, vale até sair do jogo); Pegar tudo da loja; Zerar créditos e compras (toque duplo; ajustes e estatísticas ficam). **Isso grava no perfil de verdade.**
 - **Bots:** colocar qualquer personagem, até 5 por time; Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
+- **Telas, só para você:** Entrada, Sorteio, Fim de partida, Dicas, sem precisar de partida.
 - **Som:** ouvir cada som do jogo, um por um.
 - **Cidade:** hora do dia, trazer um carro, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
@@ -587,7 +595,7 @@ Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalSc
 - **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Robux, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Train, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Sound, Debug.
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car, Drive, Lift, Combat, Emote, CityHud, Night, Traffic, Pedestrian, Debris, BuildingFx, Sound, Debug.
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -605,20 +613,21 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | Nome | Direção | Conteúdo |
 |---|---|---|
 | Notify | S→C | tipo, texto (Warning, Elimination, Info) |
-| MatchEvent | S→C | Phase, Draft, Roulette, Result, Profile |
+| MatchEvent | S→C | Phase, Draft, Roulette (id), Entrance (at, list), Result, Profile |
+| Match | C→S | Lobby (sair do resultado antes dos outros) |
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Reset |
 | PedEvent | S→C | All (quem chega ou partida nova), State (quem fugiu, caiu ou voltou), Extra (motorista expulso, civil do telhado) |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
 | CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
-| SetSetting, ClientReady | C→S | ajuste; pronto |
+| SetSetting, ClientReady | C→S | ajuste, ou `tutorialDone`; pronto |
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
-**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, EmoteWheel (ids separados por vírgula).
+**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
 **Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step" ou "leap"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
-**`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt.
+**`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt, EntranceAt, TruceUntil.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
 Horas em `Workspace:GetServerTimeNow()`.
 
@@ -635,7 +644,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 19 arquivos, 227 testes, todos passando em 23/12/2026.
+`ServerStorage/Tests`, rodam no **modo edição**: 20 arquivos, 234 testes, todos passando em 23/12/2026.
 City 19, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Scene 5, Shop 9, Sound 7, Train 6, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -703,7 +712,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Trem | `ui/mockups/trem/index.html` → `train_export.js` → `train_build.py` |
 | Sons (ID, volume, distância) | `Config/SoundData`; quando tocam: `Audio/SoundRules`, `SoundController` |
 | Gráficos leves ou bonitos | `Util/Quality`, `QualityController` |
-| Entrada das variantes | `Lobby/VariantEntrance`, clipe `entrada` |
+| Entrada das variantes | `Lobby/VariantEntrance` (formação `slots`, rasgos `TEARS`, poses `POSES`); tempos no servidor: `MatchConfig.Entrance*` |
+| Fim de partida, sorteio, dicas | `ResultController` e `Lobby/ResultSet`, `DrawController`, `TipsController` |
 | Cenário da loja | `Lobby/ShopSet` |
 | Pacotes de Robux | `Config/RobuxConfig` |
 | Textos de notícia | `City/NewsRules` |
@@ -730,6 +740,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | **Arremessado do carro ao raspar** | muito provavelmente a física empurrava e o servidor expulsava (visto no código, não em jogo) | carro sem colisão ao dirigir, varredura em caixa |
 | Cabeça quadrada no lobby | malha perdida ao vestir o avatar | `finishHead` depois do `ApplyDescription` |
 | Alguém de fora com número ímpar | sorteio só com par | `teamSizes` |
+
+- Os montadores de interface pararam porque uma faxina tirou `Theme.lipSequence`: quem usa `Ui/Theme` também são os `builders/`, procurar lá antes de apagar.
 
 ---
 
@@ -763,6 +775,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 26. "Deixe os bots mais inteligentes": bots voam como jogador, caçam, revezam, desviam, arremessam carro e derrubam prédios. Antes tinham teto de 220 studs e travavam nas torres de até 369.
 
 27. Fatia 4: ele preferiu áudios prontos a som sintetizado, então os sons são da biblioteca oficial do Roblox. Golpes das variantes passam a quebrar prédios, Gráficos funciona, Robux pronto e desligado, auditoria. As telas novas foram para uma página antes de entrar no jogo.
+28. "Coloque tudo no jogo": as cinco telas entram no jogo. A entrada foi refeita ao vivo no motor, igual à página de quadrinhos que ele mandou.
 
 `git log` tem um commit por etapa.
 
@@ -772,6 +785,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_telas_novas.rbxl`: com os sons, antes das cinco telas.
 - `Herois_vs_Variantes_antes_fatia4.rbxl`: com os bots espertos, antes dos sons e da fatia 4.
 - `Herois_vs_Variantes_antes_bots_espertos.rbxl`: com os pedestres novos, antes dos bots que voam e caçam.
 - `Herois_vs_Variantes_antes_pedestres_novos.rbxl`: cidade viva com os pedestres antigos.

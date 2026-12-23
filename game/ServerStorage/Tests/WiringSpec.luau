@@ -31,12 +31,12 @@ return function(t: any)
 		t.ok(hud, "StarterGui.HUD não existe")
 		local controllers = StarterPlayer.StarterPlayerScripts.Controllers
 		for _, script in controllers:GetChildren() do
-			-- these bind their own ScreenGuis (Shop, Settings, Transition); checked in the next test
-			local ownGui = script.Name == "ShopController" or script.Name == "SettingsController" or script.Name == "TrainController"
+			-- these bind their own ScreenGuis (Settings, Transition); checked in the next test
+			local ownGui = script.Name == "SettingsController" or script.Name == "TrainController"
 				or script.Name == "TouchController" -- TouchControls, checked in the next test
 				or script.Name == "CombatController" or script.Name == "FlightController" -- world lookups only
 				or script.Name == "MovementController" -- StarterGui.ShiftLock, checked in CombatSpec
-				or script.Name == "EmoteController" or script.Name == "ShopEmotes" -- EmoteWheel and Shop, next test
+				or script.Name == "EmoteController" -- EmoteWheel, next test
 			if script:IsA("ModuleScript") and not ownGui then
 				for _, name in lookedUpNames(script.Source) do
 					if name ~= "HUD" and name ~= "Humanoid" then
@@ -47,9 +47,9 @@ return function(t: any)
 		end
 	end)
 
-	t.test("loja, ajustes e transição têm tudo que os controladores procuram", function()
+	t.test("ajustes, toque, roleta e transição têm tudo que os controladores procuram", function()
 		local controllers = StarterPlayer.StarterPlayerScripts.Controllers
-		for _, pair in { { "ShopController", "Shop", "el" }, { "SettingsController", "Settings", "sel" }, { "TouchController", "TouchControls", "find" }, { "ShopEmotes", "Shop", "part" }, { "EmoteController", "EmoteWheel", "part" } } do
+		for _, pair in { { "SettingsController", "Settings", "sel" }, { "TouchController", "TouchControls", "find" }, { "EmoteController", "EmoteWheel", "part" } } do
 			local gui = StarterGui:FindFirstChild(pair[2])
 			t.ok(gui, `StarterGui.{pair[2]} não existe`)
 			local src = (controllers:FindFirstChild(pair[1]) :: any).Source :: string
@@ -66,7 +66,7 @@ return function(t: any)
 				end
 			end
 		end
-		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes", "touchControls", "carDetail", "carDistance" } do
+		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes", "touchControls", "carDetail", "carDistance", "tips" } do
 			t.ok(StarterGui.Settings:FindFirstChild(`Row_{key}`, true), `ajuste {key} sem linha`)
 		end
 		local tr = StarterGui:FindFirstChild("Transition")

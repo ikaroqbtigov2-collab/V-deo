@@ -28,7 +28,6 @@ local HudController = require(script.Parent:WaitForChild("HudController"))
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 local ShopController = require(script.Parent:WaitForChild("ShopController"))
-local ShopEmotes = require(script.Parent:WaitForChild("ShopEmotes"))
 
 local player = Players.LocalPlayer
 
@@ -112,7 +111,7 @@ end
 
 local function fill()
 	local ids = wheel()
-	local body = ShopEmotes.body(player:GetAttribute("EquippedHero"))
+	local body = ShopController.emoteBody(player:GetAttribute("EquippedHero"))
 	for i = 1, EmoteData.SLOTS do
 		local slot = part(`Slot{i}`) :: TextButton
 		local def = EmoteData.ById[ids[i]]
@@ -160,8 +159,7 @@ function EmoteController.close()
 end
 
 function EmoteController.open()
-	local shop = player:FindFirstChild("PlayerGui") and (player :: any).PlayerGui:FindFirstChild("Shop")
-	if open or player:GetAttribute("AtWheel") or player:GetAttribute("Lifted") or (shop and shop.Enabled) then
+	if open or player:GetAttribute("Covered") or player:GetAttribute("AtWheel") or player:GetAttribute("Lifted") then
 		return
 	end
 	open = true

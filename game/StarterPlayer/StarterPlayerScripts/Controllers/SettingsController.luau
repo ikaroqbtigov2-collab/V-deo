@@ -53,6 +53,7 @@ local CYCLES: { [string]: { { value: any, name: string } } } = {
 local gui: ScreenGui
 local changedEvent = Instance.new("BindableEvent")
 SettingsController.changed = changedEvent.Event
+SettingsController.tips = nil :: (() -> string)?
 
 local function sel(name: string): any
 	local found = gui:FindFirstChild(name, true)
@@ -102,7 +103,7 @@ local function fit()
 	end
 	local size = camera.ViewportSize
 	local fitScale = sel("SettingsWindow"):FindFirstChild("Fit") :: UIScale
-	fitScale.Scale = math.clamp(math.min(size.X / 960, size.Y / 440), 0.55, 1.3)
+	fitScale.Scale = math.clamp(math.min(size.X / 960, size.Y / 450), 0.55, 1.3)
 end
 
 function SettingsController.open()
@@ -170,6 +171,22 @@ function SettingsController.start()
 			set(key, options[at % #options + 1].value)
 		end)
 	end
+	-- not a setting: the tips of the first match, again (TipsController sets SettingsController.tips)
+	local tips = sel("Row_tips"):FindFirstChild("Toggle") :: TextButton
+	local tipsLabel = tips:FindFirstChild("Label") :: TextLabel
+	tipsLabel.Text = "Rever"
+	tips.Activated:Connect(function()
+		if SettingsController.tips == nil then
+			return
+		elseif SettingsController.tips() == "now" then
+			SettingsController.close()
+		else
+			tipsLabel.Text = "Na partida"
+			task.delay(2, function()
+				tipsLabel.Text = "Rever"
+			end)
+		end
+	end)
 	Net.get("MatchEvent").OnClientEvent:Connect(function(kind: string, payload: any)
 		if kind == "Profile" and type(payload) == "table" and type(payload.settings) == "table" then
 			for key, value in payload.settings do

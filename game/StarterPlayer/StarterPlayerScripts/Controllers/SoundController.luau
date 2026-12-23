@@ -192,7 +192,12 @@ function SoundController.onMatch(kind: string, p: any)
 		return
 	end
 	if kind == "Phase" and p.phase == "Match" then
-		SoundKit.play("MatchStart")
+		local wait = (tonumber(p.starts) or 0) - Workspace:GetServerTimeNow() -- after the arrival of the variants
+		if wait > 0.05 and wait < 30 then
+			task.delay(wait, SoundKit.play, "MatchStart")
+		else
+			SoundKit.play("MatchStart")
+		end
 	elseif kind == "Result" then
 		local team = player:GetAttribute("Team")
 		local won = if team == "Variant" then p.winner == "Variant" else p.winner == "Hero"

@@ -53,7 +53,7 @@ STRUCTURE
                                               per group); groups LobbyStatus, MatchTop,
                                               NewsBanner, CreditsPanel, Nav (LOJA/INVENTÁRIO/AJUSTES), Character
                                               (name, health, lives, charge, Slot1..4), Controls, LastMatch,
-                                              Minimap, Toasts, Banner, Roulette, ResultPanel, Warning, Respawn,
+                                              Minimap, Toasts, Banner, Warning, Respawn,
                                               Spectate. Transition = boarding black + "Partida" card.
   ReplicatedStorage.Shared.Ui.Theme           UI tokens: enamel / lip / well / cream / muted / brass ("amber")
                                               / hero / variant; Roboto Condensed; radius 2; lip gradient.
@@ -107,7 +107,8 @@ MATCHSTATE extra: TrainArriveAt (server time the draw started = train timeline t
 
 REMOTES
   S2C Notify(kind, text)         kinds: Warning, Elimination, Info
-  S2C MatchEvent(kind, payload)  kinds: Phase, Draft, Roulette, Result, Profile
+  S2C MatchEvent(kind, payload)  kinds: Phase, Draft, Roulette, Entrance, Result, Profile
+  C2S Match(action)              "Lobby": leave the result screen before the others
   S2C CityEvent(kind, payload)   kinds: Breaks {from, power, list}, Panic {pos, radius}, Reset {}
   C2S ClientReady()              rate 2 burst / 0.5 per s
   C2S SetSetting(key, value)     validated by ProfileSchema.SETTINGS, rate 10 burst / 5 per s

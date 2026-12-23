@@ -22,7 +22,6 @@ local HeroData = require(Config:WaitForChild("HeroData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Maid = require(Shared:WaitForChild("Util"):WaitForChild("Maid"))
-local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
@@ -38,7 +37,6 @@ local state: Instance
 local toastPool: { Frame } = {}
 local activeToasts = 0
 local bannerToken = 0
-local rouletteToken = 0
 local warningToken = 0
 local phaseStartedAt = 0
 local characterMaid = Maid.new()
@@ -250,41 +248,6 @@ local function showWarning(text: string)
 	panel.Visible = true
 	task.delay(10, function()
 		if token == warningToken then
-			panel.Visible = false
-		end
-	end)
-end
-
--- Roulette -------------------------------------------------------------------------------------
-
-local function playRoulette(reel: { string }, result: string, resultId: string?)
-	rouletteToken += 1
-	local token = rouletteToken
-	local panel = find("Roulette") :: Frame
-	local nameLabel = find("RouletteName") :: TextLabel
-	local styleLabel = find("RouletteStyle") :: TextLabel
-	panel.Visible = true
-	nameLabel.TextColor3 = C.text
-	styleLabel.Text = ""
-	task.spawn(function()
-		for i, name in reel do
-			if token ~= rouletteToken then
-				return
-			end
-			nameLabel.Text = name
-			SoundKit.play("Tick")
-			nameLabel.Position = UDim2.fromOffset(32, 44)
-			Motion.to(nameLabel, 0.05, { Position = UDim2.fromOffset(32, 36) })
-			task.wait(0.06 + (i / #reel) ^ 3 * 0.35) -- slows down near the end
-		end
-		nameLabel.Text = result
-		SoundKit.play("VariantDrawn")
-		nameLabel.TextColor3 = C.redText
-		nameLabel.Position = UDim2.fromOffset(32, 36)
-		local def = resultId and (VariantData :: any)[resultId]
-		styleLabel.Text = if def then def.style else ""
-		task.wait(2.5)
-		if token == rouletteToken then
 			panel.Visible = false
 		end
 	end)
@@ -582,7 +545,7 @@ local function refreshClock()
 	local t = now()
 	local timer = find("TimerLabel") :: TextLabel
 	if type(endsAt) == "number" and endsAt > 0 then
-		local left = endsAt - t
+		local left = if phase == "Match" then math.min(endsAt - t, MatchConfig.MatchSeconds) else endsAt - t -- still during the arrival
 		timer.Text = Format.clock(left)
 		timer.TextColor3 = if phase == "Match" and left <= 60 then C.redText else C.amber
 	else
@@ -605,10 +568,6 @@ local function refreshPhase()
 	local name = if type(phase) == "string" then (MatchConfig.PhaseNames :: any)[phase] else nil
 	local elPhaseLabel = find("PhaseLabel") :: TextLabel
 	elPhaseLabel.Text = name or "Partida"
-	if phase ~= "Result" then
-		local elResultPanel = find("ResultPanel") :: Frame
-		elResultPanel.Visible = false
-	end
 	refreshStatus()
 end
 
@@ -665,99 +624,51 @@ local function refreshMode()
 	refreshCharacter()
 end
 
--- Result -----------------------------------------------------------------------------------------
+-- Last match -------------------------------------------------------------------------------------
 
-local function showResult(payload: any)
-	local winner = payload.winner
-	local reason = payload.reason
-	local title = if winner == "Hero" then "Heróis venceram" elseif winner == "Variant" then "Variantes venceram" else "Fim de partida"
-	local reasonText = if reason == "AllVariantsDown"
-		then "Todas as variantes foram derrotadas."
-		elseif reason == "AllHeroesOut" then "Os heróis ficaram sem vidas."
-		elseif reason == "TimeUp" then "O tempo acabou com variantes de pé."
-		else "A partida foi encerrada."
-	local color = C.text
-	local rule = find("ResultRule") :: Frame
-	rule.BackgroundColor3 = if winner == "Hero" then T.hero elseif winner == "Variant" then T.variant else T.amber
-	local elResultTitle = find("ResultTitle") :: TextLabel
-	elResultTitle.Text = title
-	elResultTitle.TextColor3 = color
-	local elResultReason = find("ResultReason") :: TextLabel
-	elResultReason.Text = reasonText
-
-	local rows = find("ResultRows") :: Frame
-	local template = find("ResultRowTemplate") :: Frame
-	for _, c in rows:GetChildren() do
-		if c:IsA("Frame") and c ~= template then
-			c:Destroy()
-		end
-	end
-	local earned, played = 0, false
+-- The lobby's plate about the match that just ended (the full result screen: ResultController).
+local function showLastMatch(payload: any)
+	local winner, mine = payload.winner, nil
 	if type(payload.players) == "table" then
-		for i, r in payload.players do
-			if type(r) ~= "table" then
-				continue
-			end
-			if r.name == player.DisplayName then
-				earned = tonumber(r.earned) or 0
-				played = true
-			end
-			if i <= 10 then
-				local row = template:Clone()
-				row.Name = `Row{i}`
-				row.LayoutOrder = i
-				row.Visible = true;
-				(row:FindFirstChild("Team") :: Frame).BackgroundColor3 = if r.team == "Variant" then T.variant else T.hero;
-				(row:FindFirstChild("RowName") :: TextLabel).Text = tostring(r.name or "");
-				(row:FindFirstChild("RowChar") :: TextLabel).Text = tostring(r.character or "") .. (if r.left then " (saiu)" else "");
-				(row:FindFirstChild("RowEarned") :: TextLabel).Text = `+{Format.number(tonumber(r.earned) or 0)}`
-				row.Parent = rows
-				-- rows arrive one after another, after the title
-				row.BackgroundTransparency = 1
-				for _, d in row:GetDescendants() do
-					if d:IsA("TextLabel") then
-						d.TextTransparency = 1
-					end
-				end
-				task.delay(0.25 + i * 0.05, function()
-					Motion.to(row, 0.18, { BackgroundTransparency = 0 })
-					for _, d in row:GetDescendants() do
-						if d:IsA("TextLabel") then
-							Motion.to(d, 0.18, { TextTransparency = 0 })
-						end
-					end
-				end)
+		for _, r in payload.players do
+			if type(r) == "table" and r.uid == player.UserId then
+				mine = tonumber(r.earned) or 0
 			end
 		end
 	end
-	local elResultEarned = find("ResultEarned") :: TextLabel
-	elResultEarned.Text = if played then `Você ganhou +{Format.number(earned)} créditos` else "Você assistiu desta vez."
-	local elResultPanel = find("ResultPanel") :: Frame
-	elResultPanel.Visible = true
-	local resultPlate = elResultPanel:FindFirstChild("Panel") :: Frame
-	resultPlate.Position = UDim2.fromOffset(0, 20)
-	Motion.to(resultPlate, 0.3, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
 	local lastTeam = find("LastMatch"):FindFirstChild("Team", true) :: Frame?
 	if lastTeam then
 		lastTeam.BackgroundColor3 = if winner == "Variant" then T.variant else T.hero
 	end
-
 	local elLastMatchText = find("LastMatchText") :: TextLabel
 	elLastMatchText.Text = if winner == "Hero" then "Heróis venceram" elseif winner == "Variant" then "Variantes venceram" else "Sem vencedor"
 	local elLastMatchSub = find("LastMatchSub") :: TextLabel
-	elLastMatchSub.Text = if played then `Você ganhou +{Format.number(earned)} créditos` else "Você assistiu desta vez"
+	elLastMatchSub.Text = if mine then `Você ganhou +{Format.number(mine)} créditos` else "Você assistiu desta vez"
 	refreshMode()
 end
 
 -- Server events --------------------------------------------------------------------------------
 
-local function onMatchEvent(kind: string, payload: any)
+local onMatchEvent: (kind: string, payload: any) -> ()
+onMatchEvent = function(kind: string, payload: any)
 	if type(payload) ~= "table" then
 		return
 	end
 	if kind == "Phase" then
 		local phase = payload.phase
 		if phase == "Match" then
+			-- after the arrival of the variants, not under it
+			local starts = tonumber(payload.starts) or 0
+			if starts > now() + 0.05 then
+				local again = table.clone(payload)
+				again.starts = 0
+				task.delay(starts - now(), function()
+					if state:GetAttribute("Phase") == "Match" and state:GetAttribute("PhaseEndsAt") == payload.endsAt then
+						onMatchEvent(kind, again)
+					end
+				end)
+				return
+			end
 			local team = player:GetAttribute("Team")
 			if team == "Variant" then
 				showBanner("Destrua a cidade", "Resista até o fim do tempo.", T.variant, 3)
@@ -774,12 +685,8 @@ local function onMatchEvent(kind: string, payload: any)
 		elseif team ~= "Variant" then
 			showBanner("Partida completa", "Você assiste a esta rodada.", nil, 3)
 		end
-	elseif kind == "Roulette" then
-		if type(payload.reel) == "table" and type(payload.result) == "string" then
-			playRoulette(payload.reel, payload.result, if type(payload.resultId) == "string" then payload.resultId else nil)
-		end
 	elseif kind == "Result" then
-		showResult(payload)
+		showLastMatch(payload)
 	end
 end
 
@@ -808,7 +715,7 @@ function HudController.start()
 	local playerGui = player:WaitForChild("PlayerGui")
 	gui = playerGui:WaitForChild("HUD") :: ScreenGui
 	state = ReplicatedStorage:WaitForChild("MatchState")
-	for _, name in { "ToastTemplate", "Banner", "Roulette", "Warning", "ResultPanel", "ResultRowTemplate" } do
+	for _, name in { "ToastTemplate", "Banner", "Warning" } do
 		local el = find(name) :: GuiObject
 		el.Visible = false
 	end

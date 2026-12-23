@@ -194,9 +194,8 @@ return function(t: any)
 		end
 	end)
 
-	t.test("telas e ligações: aba, roleta, botão, serviço e remoto", function()
-		local shop, wheel = StarterGui:FindFirstChild("Shop"), StarterGui:FindFirstChild("EmoteWheel")
-		t.ok(shop and shop:FindFirstChild("TabEmotes", true) and shop:FindFirstChild("EmoteAside", true), "aba Emotes na loja")
+	t.test("telas e ligações: roleta, botão, serviço e remoto", function()
+		local wheel = StarterGui:FindFirstChild("EmoteWheel")
 		for i = 1, EmoteData.SLOTS do
 			local slot = wheel and wheel:FindFirstChild(`Slot{i}`, true)
 			t.ok(slot and slot:FindFirstChild("SlotView") and slot:FindFirstChild("SlotName") and slot:FindFirstChild("SlotEmpty"), `lugar {i}`)

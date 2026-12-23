@@ -492,41 +492,6 @@ text(bp, "BannerText", "Intervalo", UDim2.fromOffset(28, 14), UDim2.new(1, -52, 
 text(bp, "BannerSub", "", UDim2.fromOffset(28, 54), UDim2.new(1, -52, 0, 22), t(SZ.body, C.muted, LEFT))
 banner.Visible = false
 
--- Variant roulette (centre) ----------------------------------------------------------------------
-
-local roulette = group("Roulette", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(400, 128))
-local rp = plate(roulette, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 128)
-box(rp, "Rule", UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.variant)
-text(rp, "RouletteTitle", "Sua variante", UDim2.fromOffset(32, 14), UDim2.new(1, -56, 0, 18), t(SZ.body, C.muted, LEFT, W.label))
-local rname = text(rp, "RouletteName", "...", UDim2.fromOffset(32, 36), UDim2.new(1, -56, 0, 46), t(SZ.display + 4, C.cream, LEFT, W.number))
-rname.ClipsDescendants = true
-text(rp, "RouletteStyle", "", UDim2.fromOffset(32, 86), UDim2.new(1, -56, 0, 22), t(SZ.body, C.cream, LEFT))
-roulette.Visible = false
-
--- Result (centre, Result phase) ------------------------------------------------------------------
-
-local result = group("ResultPanel", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(540, 384))
-local rs = plate(result, "Panel", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 384)
-box(rs, "ResultRule", UDim2.fromOffset(0, 0), UDim2.new(0, 6, 1, 0), C.amber)
-text(rs, "ResultTitle", "Heróis venceram", UDim2.fromOffset(34, 18), UDim2.new(1, -58, 0, 40), t(SZ.display, C.cream, LEFT, W.number))
-text(rs, "ResultReason", "", UDim2.fromOffset(34, 58), UDim2.new(1, -58, 0, 20), t(SZ.body, C.muted, LEFT))
-text(rs, "ResultEarned", "", UDim2.fromOffset(34, 84), UDim2.new(1, -58, 0, 24), t(SZ.title, C.amber, LEFT, W.number))
-local header = box(rs, "ResultHeader", UDim2.fromOffset(34, 122), UDim2.new(1, -58, 0, 18))
-text(header, "H1", "Jogador", UDim2.fromOffset(16, 0), UDim2.fromOffset(180, 18), t(SZ.caption, C.muted, LEFT))
-text(header, "H2", "Personagem", UDim2.fromOffset(204, 0), UDim2.fromOffset(150, 18), t(SZ.caption, C.muted, LEFT))
-text(header, "H3", "Créditos", UDim2.new(1, -100, 0, 0), UDim2.fromOffset(92, 18), t(SZ.caption, C.muted, RIGHT))
-local rows = box(rs, "ResultRows", UDim2.fromOffset(34, 144), UDim2.new(1, -58, 1, -162))
-rows.ClipsDescendants = true
-list(rows, Enum.FillDirection.Vertical, 4)
-local row = box(rows, "ResultRowTemplate", UDim2.new(), UDim2.new(1, 0, 0, 26), C.well)
-corner(row, 2)
-box(row, "Team", UDim2.fromScale(0, 0), UDim2.new(0, 6, 1, 0), C.hero)
-text(row, "RowName", "", UDim2.fromOffset(16, 0), UDim2.fromOffset(180, 26), t(SZ.body, C.cream, LEFT, W.label))
-text(row, "RowChar", "", UDim2.fromOffset(204, 0), UDim2.fromOffset(150, 26), t(SZ.caption, C.muted, LEFT))
-text(row, "RowEarned", "", UDim2.new(1, -100, 0, 0), UDim2.fromOffset(92, 26), t(SZ.body, C.amber, RIGHT, W.number))
-row.Visible = false
-result.Visible = false
-
 -- Profile / server warning (top centre, under the status) ----------------------------------------
 
 local warning = group("Warning", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 96), UDim2.fromOffset(520, 54))

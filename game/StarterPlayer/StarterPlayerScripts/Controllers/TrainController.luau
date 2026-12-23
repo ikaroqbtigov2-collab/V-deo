@@ -3,7 +3,8 @@
 -- MatchState.TrainArriveAt (server time) with TrainTimeline, so it is smooth and costs no network.
 -- Participants also get the boarding shot: one straight camera move into their door
 -- (player attribute TrainDoor, set by MatchService), the screen darkens as the camera goes in,
--- a "Partida" card holds over the black while the server teleports them, then it fades back in.
+-- a "Partida" card holds over the black while the server teleports them; then the arrival of the variants
+-- (EntranceController) plays, and it fades back in.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,10 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrainTimeline = require(Shared:WaitForChild("Lobby"):WaitForChild("TrainTimeline"))
 local MatchConfig = require(Shared:WaitForChild("Config"):WaitForChild("MatchConfig"))
+
+local Cover = require(Shared:WaitForChild("Ui"):WaitForChild("Cover"))
+local EntranceController = require(script.Parent:WaitForChild("EntranceController"))
+local ShopController = require(script.Parent:WaitForChild("ShopController"))
 
 local player = Players.LocalPlayer
 
@@ -47,8 +52,7 @@ local bulkOk = true
 
 -- Boarding shot state
 local transition: ScreenGui?
-local hud: ScreenGui?
-local mode: "idle" | "boarding" | "black" | "out" = "idle"
+local mode: "idle" | "boarding" | "black" | "scene" | "out" = "idle"
 local startCF = CFrame.identity
 local blackSince = 0
 local outSince = 0
@@ -250,23 +254,8 @@ local function hideCharacter()
 	end
 end
 
-local function restoreCamera()
-	local camera = Workspace.CurrentCamera
-	if camera == nil then
-		return
-	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	camera.CameraType = Enum.CameraType.Custom
-	if humanoid then
-		camera.CameraSubject = humanoid
-	end
-end
-
 local function setHud(enabled: boolean)
-	if hud then
-		(hud :: ScreenGui).Enabled = enabled
-	end
+	Cover.set("train", not enabled)
 end
 
 local function inCity(): boolean
@@ -278,14 +267,15 @@ end
 local function startOut()
 	mode = "out"
 	outSince = os.clock()
-	restoreCamera()
+	overlay(1, 0)
+	Cover.giveBackCamera()
 	showCharacter()
 	setHud(true)
 end
 
 local function cancel()
 	mode = "idle"
-	restoreCamera()
+	Cover.giveBackCamera()
 	showCharacter()
 	setHud(true)
 	overlay(0, 0)
@@ -303,6 +293,7 @@ local function updateBoarding(t: number)
 	if mode == "idle" then
 		if endCF and phase == "Draft" and t >= T.CAM0 and t < T.TELEPORT then
 			mode = "boarding"
+			ShopController.close()
 			startCF = camera.CFrame
 			camera.CameraType = Enum.CameraType.Scriptable
 			setTitle()
@@ -333,9 +324,17 @@ local function updateBoarding(t: number)
 	if mode == "black" then
 		overlay(1, T.title(t))
 		local ready = phase == "Match" and player:GetAttribute("InMatch") == true and inCity()
-		if ready or os.clock() - blackSince > BLACK_TIMEOUT or phase == "Intermission" then
+		if ready and EntranceController.play(startOut) then
+			mode = "scene" -- it has its own black, and calls startOut when it ends
+			showCharacter()
+			overlay(0, 0)
+		elseif ready or os.clock() - blackSince > BLACK_TIMEOUT or phase == "Intermission" then
 			startOut()
 		end
+		return
+	end
+
+	if mode == "scene" then
 		return
 	end
 
@@ -351,7 +350,6 @@ function TrainController.start()
 	state = ReplicatedStorage:WaitForChild("MatchState")
 	local playerGui = player:WaitForChild("PlayerGui")
 	transition = playerGui:WaitForChild("Transition", 10) :: ScreenGui?
-	hud = playerGui:FindFirstChild("HUD") :: ScreenGui?
 	overlay(0, 0)
 
 	task.spawn(function()
@@ -374,7 +372,7 @@ function TrainController.start()
 
 	player.CharacterAdded:Connect(function()
 		table.clear(hidden) -- a new character starts visible
-		if mode == "black" and Workspace.CurrentCamera then
+		if (mode == "black" or mode == "scene") and Workspace.CurrentCamera then
 			(Workspace.CurrentCamera :: Camera).CameraType = Enum.CameraType.Scriptable
 		end
 	end)
