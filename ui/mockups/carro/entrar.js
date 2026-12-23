@@ -112,7 +112,7 @@ function solve(f) {
 }
 // The seat moves the root in the game: joints relative to a root that follows BODY's place and heading.
 function root(f) { const h = pchip(BODY, 4, f)*D; return new THREE.Matrix4().makeBasis(V3(-Math.sin(h), 0, Math.cos(h)), V3(0, 1, 0), V3(-Math.cos(h), 0, -Math.sin(h))).setPosition(pchip(BODY, 1, f), pchip(BODY, 2, f), pchip(BODY, 3, f)); }
-return { LEN, PHASES, BODY, HANDS, FEET, ARM_IN, solve, root, doorAngle, wheelTurn };
+return { LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, HANDS, FEET, ARM_IN, solve, root, doorAngle, wheelTurn };
 }
 return { ...make({ LEN, PHASES, BODY, LOOK, DOOR, LEG_UP, ARM_IN, HANDS, FEET, wheelTurn }), make, REST, LOOK, DOOR, LEG_UP };
 })();

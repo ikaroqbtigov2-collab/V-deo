@@ -1,11 +1,11 @@
-// Checks the ways in and out of van, truck and bus (ui/mockups/veiculos/poses.js) without a browser.
-// Usage: node tools/anim_check.mjs [van,truck,bus] [v]   (v = every overlap, not only the largest)
+// Checks the ways in, out and the theft of van, truck and bus (ui/mockups/veiculos/) without a browser.
+// Usage: node tools/anim_check.mjs [van,truck,bus] [v|n] [entrar,sair,roubar,motorista]   (v = every overlap, not only the largest)
 // slides, speeds, seams, feet, and body blocks inside vehicle blocks
 import * as THREE from '../docs/animacoes/three.module.min.js';
 import * as V from '../ui/mockups/props/veiculos.js';
 import fs from 'fs';
 globalThis.THREE = THREE;
-const U = new URL('../ui/mockups/', import.meta.url).pathname, src = ['carro/entrar.js', 'veiculos/poses.js'].map(f => fs.readFileSync(U + f, 'utf8')).join('\n');
+const U = new URL('../ui/mockups/', import.meta.url).pathname, src = ['carro/entrar.js', 'veiculos/poses.js', 'veiculos/roubar.js'].map(f => fs.readFileSync(U + f, 'utf8')).join('\n');
 const { P, E } = new Function('THREE', src + '\nreturn {P:VEICULOS, E:ENTRAR};')(THREE);
 const only = process.argv[2] ? process.argv[2].split(',') : ['van', 'truck', 'bus'], verbose = process.argv[3] === 'v';
 const SIZE = { Torso:[2, 2, 1], Head:[1.2, 1.2, 1.2], 'Left Arm':[1, 2, 1], 'Right Arm':[1, 2, 1], 'Left Leg':[1, 2, 1], 'Right Leg':[1, 2, 1] };
@@ -14,8 +14,9 @@ const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2], cross = (a, b) => [a[1]
 function depth(A, B) { const d = [0, 1, 2].map(i => B.c[i] - A.c[i]); let min = 9; const ax = [...A.a, ...B.a]; for (const x of A.a) for (const y of B.a) { const c = cross(x, y), l = Math.hypot(...c); if (l > .05) ax.push(c.map(v => v/l)); }
   for (const n of ax) { const r = A.h.reduce((s, h, i) => s + h*Math.abs(dot(A.a[i], n)), 0) + B.h.reduce((s, h, i) => s + h*Math.abs(dot(B.a[i], n)), 0), o = r - Math.abs(dot(d, n)); if (o <= 0) return 0; min = Math.min(min, o); } return min; }
 const toV = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);                       // solver space -> vehicle space (x = right, -z = forward)
-for (const k of only) for (const way of ['entrar', 'sair']) {
-  const clip = P[k][way], model = V[k](), hits = {}, slide = {}, speed = {}, turn = {}, fixed = [], moving = [];
+const ways = (process.argv[4] || 'entrar,sair,roubar,motorista').split(',');
+for (const k of only) for (const way of ways) {
+  const clip = way === 'motorista' ? { ...P[k].roubar.man, solve:f => ({ ...P[k].roubar.man.solve(f), door:P[k].roubar.doorAngle(f)*Math.PI/180 }) } : P[k][way], model = V[k](), hits = {}, slide = {}, speed = {}, turn = {}, fixed = [], moving = [];
   for (const b of model.blocks) { if (b.lamp && b.s[0]*b.s[1]*b.s[2] < .01) continue; const q = new THREE.Quaternion(...(b.q || [0, 0, 0, 1])), m = new THREE.Matrix4().compose(new THREE.Vector3(...b.p), q, new THREE.Vector3(1, 1, 1)), h = b.s.map(v => v/2), g = b.g || ''; if (/^(door|leafA)/.test(g)) moving.push({ g, m, h }); else { const o = model.groups[g]; if (o) m.premultiply(new THREE.Matrix4().makeTranslation(...o)); fixed.push({ o:obb(m, h), n:`${b.p.map(v => v.toFixed(1))}|${b.s.map(v => v.toFixed(1))}` }); } }
   let last = null;
   for (let f = 0; f <= clip.LEN; f += 1) {
@@ -28,6 +29,7 @@ for (const k of only) for (const way of ['entrar', 'sair']) {
       if (f % 2) continue; const B = obb(m, SIZE[n].map(v => v/2 - .06));
       for (const o of list) { const d2 = Math.hypot(o.o.c[0] - B.c[0], o.o.c[1] - B.c[1], o.o.c[2] - B.c[2]), R = Math.hypot(...o.o.h) + Math.hypot(...B.h); if (d2 > R) continue; const d = depth(B, o.o); if (d > .12) { const h = hits[n + ' × ' + o.n] ||= { a:f, z:f, d:0 }; h.z = f; if (d > h.d) h.d = d, h.f = f; } }
     }
+    if (way === 'roubar' && !(f % 2)) { const m = P[k].roubar.man.solve(f).parts; for (const n in r.parts) for (const q in m) { const d = depth(obb(r.parts[n], SIZE[n].map(v => v/2 - .06)), obb(m[q], SIZE[q].map(v => v/2 - .06))); if (d > .12) { const h = hits[n + ' × MAN ' + q] ||= { a:f, z:f, d:0 }; h.z = f; if (d > h.d) h.d = d, h.f = f; } } }
     last = now;
   }
   console.log(`\n== ${k} ${way} (${clip.LEN})`);
