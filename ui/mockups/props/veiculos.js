@@ -1,5 +1,5 @@
 // The big street vehicles: delivery van, box truck and city bus. Block kit and axes: see bloco.js.
-import { C, P, kit, skins, wheel, well, turn } from './bloco.js';
+import { C, P, kit, skins, split, wheel, well, turn } from './bloco.js';
 
 const tail = (K, x0, x1, y0, y1, z, c, name) => K.lamp(Math.abs(x1 - x0), y1 - y0, .12, (x0 + x1)/2, (y0 + y1)/2, z, c, name);
 const plate = (K, x, y, z, back) => { K.b(x - .85, x + .85, y - .25, y + .25, z - .03, z + .03, C.trim); K.text(1.6, .42, x, y, z + (back ? .04 : -.04), back ? Math.PI : 0, 'HVV 2B26', '#1d2024', { bg:'#cfccc2' }); };
@@ -17,7 +17,7 @@ export function van() {
   const rows = [[.82, 1.2, 3.42, C.trim], [1.2, 1.75, 3.6, P(.88)], [1.75, 2.3, 3.7, P(.94)], [2.3, 2.62, 3.76, C.trim], [2.62, 3.3, 3.72, P(.98)], [3.3, 3.75, 3.72, P(1)], [3.75, 4.2, 3.7, P(1.02)], [4.2, 4.45, 3.7, P(1.07)]];
   for (let y = 4.45; y < 6.7; y += .46) rows.push([y, y + .46, lean(y + .23), P(1.01)]);
   rows.push([6.75, 7.2, lean(7), P(1.02)], [7.2, 7.62, 3.4, P(1.05)], [7.62, 7.95, 3.2, P(1.09)]);
-  skins(K, { rows, front, rear, arches:AX, long:6, nip:(z, y) => z < front(y) + .35 && y < 4.2 ? .2 : z > 7.55 ? .1 : 0,
+  skins(K, { rows, front, rear, arches:AX, long:6, cuts:[-5.55, -2], nip:(z, y) => z < front(y) + .35 && y < 4.2 ? .2 : z > 7.55 ? .1 : 0,
     hole:(z, y, s) => (y > 4.2 && y < 7.2 && z < front(y) + .42) || (y > WIN[0] && y < WIN[1] && z < -2.1) });
   // windscreen pillars, windscreen, rubber
   const slope = Math.atan(.74), y0 = 4.24, y1 = 7.16;
@@ -70,7 +70,12 @@ export function van() {
   for (const z of [-1.85, 2.5]) run(1.25, 7.3, 1.1, (a, e) => { const x = a > 4.4 ? lean((a + e)/2) : 3.7; b(x - .1, x + .012, a, e, z - .02, z + .02, C.dark); });
   b(3.7, 3.8, 3.66, 3.92, -1.65, -1.05, C.dark); b(3.76, 3.86, 3.76, 3.88, -1.63, -1.07, C.trim);
   for (const [p, q, a, e] of [[-1.55, -.75, 2.8, 2.84], [-1.55, -.75, 3.5, 3.54], [-1.55, -1.51, 2.8, 3.54], [-.79, -.75, 2.8, 3.54]]) b(-3.76, -3.68, a, e, p, q, C.dark);
-  for (const a of AX) { well(K, { ...a, r:1.7, half:3.7, deep:2.1, lip:C.trim }); both(s => b(s*2.6, s*3.5, .55, 1.5, a.z + 1.72, a.z + 1.8, C.rubber)); }
+  split(K, 'door', [-3.72, 0, -5.55], (x, y, z) => x < -3 && y > 1.2 && y < 6.85 && z > -5.56 && z < -2.01);
+  K.part('door', [-3.72, 0, -5.55], () => {                                                                      // its inside: trim, armrest, handle, edges
+    b(-3.44, -3.36, 3.2, 4.38, -5.4, -2.1, C.liner); b(-3.44, -3.36, 1.32, 3.2, -3.3, -2.1, C.liner); b(-3.4, -3.3, 1.5, 2.3, -3.2, -2.2, C.dash);
+    b(-3.36, -3.12, 3.3, 3.5, -4.2, -2.6, C.dash); b(-3.36, -3.22, 3.86, 4.0, -4.4, -3.9, C.steel, { m:'M' }); b(-3.4, -3.34, 3.75, 4.1, -4.55, -3.8, C.trim); b(-3.68, -3.42, 1.25, 4.45, -2.1, -2.03, C.trim);
+  });
+  for (const a of AX) { well(K, { ...a, r:1.7, half:3.7, deep:a.z < 0 ? 2.5 : 2.1, lip:C.trim }); both(s => b(s*2.6, s*3.5, .55, 1.5, a.z + 1.72, a.z + 1.8, C.rubber)); }
   // roof
   b(-3.1, 3.1, 7.9, 8.08, -2.5, 7.6, P(1.12)); b(-2.7, 2.7, 8.08, 8.16, -2.0, 7.3, P(1.14)); b(-3.2, 3.2, 7.2, 7.8, -2.9, -2.2, P(1.05)); bar([0, 7.2, -3.42], [0, 7.98, -2.42], 6.3, P(1.1), { t2:.14 });
   for (let i = 0; i < 6; i++) b(-2.6, 2.6, 8.16, 8.23, -1.4 + i*1.6, -1.05 + i*1.6, P(1.05));
@@ -99,13 +104,21 @@ export function van() {
   // inside: floor, bulkhead, dash, wheel, two seats
   b(-3.3, 3.3, 1.1, 1.3, -7.2, 7.7, C.floor); b(-3.3, 3.3, 1.3, 7.3, -1.5, -1.35, C.liner); b(-3.2, 3.2, 3.2, 4.1, -5.9, -5.0, C.dash); b(-3.0, 3.0, 4.1, 4.22, -5.6, -5.1, 0x34373b);
   for (const x of [-1.6, 1.6]) { b(x - .9, x + .9, 2.3, 2.75, -3.9, -2.2, C.seat); b(x - .9, x + .9, 2.75, 5.0, -2.4, -1.95, C.seatHi); b(x - .45, x + .45, 5.05, 5.65, -2.35, -2.0, C.seat); }
-  for (let i = 0; i < 12; i++) { const a = i/12*Math.PI*2; at(.32, .1, .1, -1.6 + Math.sin(a)*.6, 4.25 + Math.cos(a)*.56, -4.7 + Math.cos(a)*.24, C.dark, { q:turn('z', -a) }); } bar([-1.6, 4.25, -4.7], [-1.6, 3.7, -5.3], .14, C.dash);
+  steering(K, [-1.6, 4.25, -4.7], .6, .405, .1); bar([-1.6, 4.22, -4.74], [-1.6, 3.7, -5.3], .14, C.dash);
   // underneath
   both(s => b(s*1.1, s*1.4, .95, 1.25, -7.2, 7.5, C.iron)); for (const z of [-6.6, -2.4, .4, 2.6, 7]) b(-1.4, 1.4, .98, 1.18, z - .12, z + .12, C.iron);
   for (const a of AX) b(-2.9, 2.9, 1.28, 1.52, a.z - .14, a.z + .14, C.steelDark); at(.9, .7, .9, 0, 1.38, 4.9, C.iron); K.bar([0, 1.3, -3], [0, 1.34, 4.5], .2, C.steelDark);
   b(-3.0, -1.5, .75, 1.2, -.6, 1.8, C.trim); K.cyl('y', 2.4, .5, 0, .85, 6.5, C.tyre, { m:'V' }); K.cyl('z', .22, 2.2, 2.6, .85, 7.1, C.steel, { m:'M' }); K.cyl('z', .6, 1.8, 1.9, .95, .8, C.steelDark, { m:'M' });
   AX.forEach((a, i) => both(s => wheel(K, { name:`wheel${i*2 + (s < 0 ? 1 : 0)}`, x:s*3.05, y:1.4, z:a.z, r:1.4, w:.95, out:s, holes:9 })));
   return K;
+}
+
+// Steering wheel at `c`, leaning back by `tilt` from upright: rim, three spokes, hub.
+function steering(K, c, r, tilt, t) {
+  const p = (a, k) => [c[0] + Math.sin(a)*k, c[1] + Math.cos(a)*k*Math.cos(tilt), c[2] - Math.cos(a)*k*Math.sin(tilt)], n = 16;
+  for (let i = 0; i < n; i++) K.bar(p(i/n*Math.PI*2, r), p((i + 1.12)/n*Math.PI*2, r), t, C.dark);
+  for (const a of [Math.PI/2, -Math.PI/2, Math.PI]) K.bar(p(a, .1), p(a, r), t*.8, C.dash);
+  K.at(.34, .3, .12, ...c, C.trim, { q:turn('x', -tilt) });
 }
 
 // ---- box truck -------------------------------------------------------------------------------------------
@@ -117,7 +130,7 @@ export function truck() {
   const rows = [[1.7, 2.3, 3.62, P(.86)], [2.3, 2.95, 3.72, P(.92)], [2.95, 3.6, 3.76, P(.97)], [3.6, 4.25, 3.76, P(1)], [4.25, 4.7, 3.74, P(1.05)]];
   for (let i = 0; i < 6; i++) rows.push([4.7 + i*.45, 5.15 + i*.45, lean(4.92 + i*.45), P(1.01)]);
   rows.push([7.4, 7.9, 3.5, P(1.03)], [7.9, 8.3, 3.36, P(1.07)]);
-  skins(K, { rows, front, rear:back, arches:[F], nip:(z, y) => z < front(y) + .3 ? .22 : 0, hole:(z, y) => (y > 4.7 && y < 7.7 && z < front(y) + .42) || (y > 4.7 && y < 7.4 && z < -7.0) });
+  skins(K, { rows, front, rear:back, arches:[F], cuts:[-10.35, -6.55], nip:(z, y) => z < front(y) + .3 ? .22 : 0, hole:(z, y) => (y > 4.7 && y < 7.7 && z < front(y) + .42) || (y > 4.7 && y < 7.4 && z < -7.0) });
   // cab front
   run(1.7, 4.7, .5, (a, z, i) => { if (a > 3.9 || a < 2.2) b(-3.52, 3.52, a, z, -11.0, -10.6, P(.92 + i*.03)); });
   const y0 = 4.74, y1 = 7.66, sl = Math.atan(.27), zm = front((y0 + y1)/2) + .06;
@@ -143,19 +156,24 @@ export function truck() {
     run(4.7, 7.4, .45, (a, z) => { const y = (a + z)/2, x = lean(y) - .2; b(s*(x - .03), s*(x + .03), a, z, front(y) + .44, -7.1, C.glass, { m:'G' }); });
     b(s*3.4, s*3.62, 4.7, 7.4, -7.1, -6.95, C.trim); b(s*3.54, s*3.8, 4.64, 4.74, -10.4, -6.95, C.rubber); b(s*3.4, s*3.6, 7.34, 7.44, -10.0, -6.95, C.rubber);
     for (const z of [-10.35, -6.55]) b(s*3.68, s*3.785, 3.3, 4.7, z - .03, z + .03, C.dark); b(s*3.68, s*3.785, 3.28, 3.34, -6.6, -6.05, C.dark);
-    b(s*3.74, s*3.84, 4.0, 4.24, -7.35, -6.75, C.dark); b(s*3.8, s*3.9, 4.08, 4.2, -7.32, -6.78, C.trim); b(s*3.74, s*3.86, 5.2, 7.2, -6.72, -6.6, C.trim);
-    for (const y of [1.25, 1.95]) { b(s*2.9, s*3.7, y, y + .1, -10.2, -9.7, C.steelDark, { m:'M' }); for (let i = 0; i < 4; i++) b(s*2.95, s*3.68, y + .1, y + .13, -10.14 + i*.12, -10.09 + i*.12, C.steel, { m:'M' }); }
+    b(s*3.74, s*3.84, 4.0, 4.24, -7.35, -6.75, C.dark); b(s*3.8, s*3.9, 4.08, 4.2, -7.32, -6.78, C.trim); b(s*3.8, s*3.94, 4.3, 7.2, -6.44, -6.3, C.galv, { m:'M' }); for (const y of [4.4, 7.1]) b(s*3.6, s*3.88, y - .08, y + .08, -6.46, -6.28, C.trim);
+    for (const y of [1.25, 1.95]) { b(s*2.9, s*3.95, y, y + .1, -10.32, -9.62, C.steelDark, { m:'M' }); for (let i = 0; i < 5; i++) b(s*2.95, s*3.92, y + .1, y + .13, -10.26 + i*.13, -10.2 + i*.13, C.steel, { m:'M' }); }
     for (let i = 0; i < 4; i++) b(s*3.74, s*3.79, 3.0 + i*.17, 3.08 + i*.17, -6.6, -6.0, C.dark);
     bar([s*3.45, 7.3, -10.0], [s*4.3, 7.15, -10.55], .1, C.trim); bar([s*3.7, 5.0, -10.5], [s*4.3, 5.1, -10.6], .1, C.trim); bar([s*4.3, 7.15, -10.55], [s*4.3, 5.1, -10.6], .1, C.trim);
     b(s*4.08, s*4.56, 5.75, 7.0, -10.72, -10.42, C.trim); b(s*4.12, s*4.52, 5.82, 6.93, -10.42, -10.38, 0x59656c, { m:'M' }); b(s*4.08, s*4.56, 5.15, 5.62, -10.72, -10.46, C.trim); b(s*4.12, s*4.52, 5.2, 5.57, -10.46, -10.42, 0x59656c, { m:'M' });
     K.lamp(.06, .16, .34, s*3.8, 3.9, -9.6, C.amber, 'turn');
   });
   plate(K, 0, 1.6, -11.24); for (const x of [-2.5, -.2, 2.1]) wiper(K, x, 4.72, -10.98, 1.5, .8, .2);
-  well(K, { ...F, half:3.72, deep:2.2, lip:C.trim });
+  split(K, 'door', [-3.74, 0, -10.35], (x, y, z) => x < -3.2 && x > -4 && y > 2.3 && y < 7.45 && z > -10.25 && z < -6.56);
+  K.part('door', [-3.74, 0, -10.35], () => {
+    b(-3.46, -3.38, 3.5, 4.62, -10.2, -6.65, C.liner); b(-3.42, -3.32, 3.6, 4.1, -9.9, -7.0, C.dash); b(-3.38, -3.14, 4.1, 4.28, -9.2, -7.4, C.dash);
+    b(-3.36, -3.2, 4.4, 4.54, -8.9, -8.3, C.steel, { m:'M' }); b(-3.7, -3.42, 3.4, 4.7, -6.64, -6.57, C.trim);
+  });
+  well(K, { ...F, half:3.72, deep:2.6, lip:C.trim });
   // cab back wall, inside
   b(-3.5, 3.5, 1.9, 7.9, -5.9, -5.72, P(.9)); b(-3.4, 3.4, 2.4, 2.6, -10.6, -5.9, C.floor); b(-3.4, 3.4, 3.6, 4.6, -10.6, -9.8, C.dash); b(-1.0, 1.0, 2.6, 3.4, -9.6, -6.2, C.trim);
   for (const x of [-2.0, 2.0]) { b(x - .9, x + .9, 3.2, 3.65, -8.4, -6.7, C.seat); b(x - .9, x + .9, 3.65, 5.9, -6.8, -6.35, C.seatHi); b(x - .45, x + .45, 5.95, 6.5, -6.75, -6.4, C.seat); }
-  for (let i = 0; i < 12; i++) { const a = i/12*Math.PI*2; at(.36, .1, .1, -2 + Math.sin(a)*.68, 4.75 + Math.cos(a)*.4, -9.4 + Math.cos(a)*.52, C.dark, { q:turn('z', -a) }); } bar([-2, 4.75, -9.4], [-2, 4.2, -9.8], .14, C.dash);
+  steering(K, [-2, 4.75, -9.4], .67, .915, .11); bar([-2, 4.72, -9.44], [-2, 4.2, -9.8], .14, C.dash);
   // air intake
   b(2.5, 3.3, 3.2, 8.9, -5.62, -5.2, C.trim); b(2.4, 3.4, 8.9, 9.4, -5.68, -5.15, C.trim); for (let i = 0; i < 4; i++) b(2.44, 3.36, 8.96 + i*.1, 9.0 + i*.1, -5.72, -5.66, C.iron);
   // chassis
@@ -233,12 +251,12 @@ export function bus() {
   // the shut doors: two leaves each, glass, rubber, handrail behind, sensor and lamp over them
   for (const [d0, d1] of DOOR) {
     const m = (d0 + d1)/2;
-    for (const [p, q] of [[d0, m], [m, d1]]) {
+    for (const [p, q] of [[d0, m], [m, d1]]) K.part(`leaf${d0 < -10 ? 'A' : 'B'}${p < m && q <= m ? 0 : 1}`, [3.9, 0, p < m && q <= m ? d0 : d1], () => {
       b(3.82, 3.98, 1.15, 1.75, p + .05, q - .05, P(.8)); b(3.82, 3.98, 8.0, 8.35, p + .05, q - .05, P(.8)); b(3.82, 3.98, 4.5, 4.75, p + .05, q - .05, C.trim);
       for (const z of [p + .11, q - .11]) b(3.82, 3.98, 1.15, 8.35, z - .08, z + .08, C.trim); b(3.86, 3.92, 1.75, 4.5, p + .15, q - .15, C.glass, { m:'G' }); b(3.86, 3.92, 4.75, 8.0, p + .15, q - .15, C.glass, { m:'G' });
       b(3.96, 4.04, 3.0, 5.4, (p < m && q <= m ? q - .32 : p + .26), (p < m && q <= m ? q - .26 : p + .32), 0xa4843c, { m:'M' });
-    }
-    b(3.8, 4.02, 1.15, 8.4, m - .05, m + .05, C.rubber); b(3.7, 4.16, 8.36, 8.52, d0, d1, P(.92)); b(3.0, 4.14, .98, 1.12, d0, d1, C.steelDark, { m:'M' }); b(4.0, 4.16, 1.12, 1.18, d0, d1, 0xa4843c);
+    });
+    K.part(`leaf${d0 < -10 ? 'A' : 'B'}1`, [3.9, 0, d1], () => b(3.8, 4.02, 1.15, 8.35, m - .05, m + .05, C.rubber)); b(3.7, 4.16, 8.36, 8.52, d0, d1, P(.92)); b(3.0, 4.14, .98, 1.12, d0, d1, C.steelDark, { m:'M' }); b(4.0, 4.16, 1.12, 1.18, d0, d1, 0xa4843c);
     for (const z of [d0, d1]) b(3.7, 4.2, 1.1, 8.5, z - .07, z + .07, C.trim); K.lamp(.06, .16, .5, 4.18, 8.62, m, 0xe9e4d4, 'marker');
   }
   // face: screen in two, sign with the line, lamps, bumper, mirrors like ears
@@ -272,8 +290,12 @@ export function bus() {
   bar([2.6, 9.88, -13.4], [2.6, 11.1, -12.6], .06, C.rubber);
   for (const a of [F, R]) well(K, { ...a, half:4.18, deep:2.5, lip:C.trim });
   // inside: floor, driver's place, seats in pairs, poles and rails
-  b(-3.9, 3.9, 1.3, 1.6, -15.6, 15.6, C.floor); b(-3.8, 3.8, 2.6, 3.9, -15.6, -14.7, C.dash); b(-3.6, -.6, 1.6, 4.3, -12.3, -12.15, C.liner);
-  b(-3.0, -1.4, 2.4, 2.9, -13.8, -12.6, C.seat); b(-3.0, -1.4, 2.9, 5.4, -12.7, -12.35, C.seatHi); for (let i = 0; i < 14; i++) { const a = i/14*Math.PI*2; at(.36, .1, .1, -2.2 + Math.sin(a)*.76, 4.35 + Math.cos(a)*.36, -14.2 + Math.cos(a)*.66, C.dark, { q:turn('z', -a) }); }
+  b(-3.9, 2.5, 1.3, 1.6, -15.6, 15.6, C.floor); b(2.5, 3.9, 1.3, 1.6, -15.6, -14.7, C.floor); b(2.5, 3.9, 1.3, 1.6, -11.9, 15.6, C.floor);       // the front door has a step down
+  b(2.5, 3.9, .9, 1.06, -14.7, -11.9, C.steelDark, { m:'M' }); b(2.42, 2.54, 1.06, 1.62, -14.7, -11.9, 0xa4843c); for (let i = 0; i < 9; i++) b(2.7 + i*.13, 2.76 + i*.13, 1.06, 1.09, -14.6, -12, C.steel, { m:'M' });
+  b(4.16, 4.26, 3.5, 4.3, -15.2, -14.86, C.trim); K.lamp(.08, .2, .2, 4.27, 4.06, -15.03, 0x3f7a4e, 'button'); b(4.24, 4.3, 3.62, 3.82, -15.13, -14.93, C.red);      // buttons: outside and at the driver's place
+  b(-1.15, -.45, 3.9, 4.05, -15.1, -14.6, C.trim); K.lamp(.18, .08, .18, -.95, 4.08, -14.75, 0x3f7a4e, 'button'); b(-.72, -.54, 4.04, 4.11, -14.84, -14.66, C.red);
+  b(-3.8, 2.3, 2.6, 3.9, -15.6, -14.7, C.dash); b(2.3, 3.8, 1.6, 2.6, -15.6, -15.15, C.dash); b(-3.6, -.6, 1.6, 4.3, -12.3, -12.15, C.liner);
+  b(-3.0, -1.4, 2.4, 2.9, -13.8, -12.6, C.seat); b(-3.0, -1.4, 2.9, 5.4, -12.7, -12.35, C.seatHi); steering(K, [-2.2, 4.4, -14.5], .75, .998, .12); bar([-2.2, 4.37, -14.53], [-2.2, 3.7, -14.95], .16, C.dash);
   for (let z = -10.4; z < 14.5; z += 2.45) for (const x of [-3.2, -1.95, 1.95, 3.2]) {
     if (x > 0 && z > -3.4 && z < 3.2) continue;
     b(x - .55, x + .55, 2.7, 3.0, z - .55, z + .6, 0x3b4a58); b(x - .55, x + .55, 3.0, 4.9, z + .5, z + .72, 0x45566a); b(x - .5, x + .5, 4.9, 5.0, z + .52, z + .7, 0xa4843c); b(x - .12, x + .12, 1.6, 2.7, z - .1, z + .1, C.steelDark);

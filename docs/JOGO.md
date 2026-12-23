@@ -412,7 +412,7 @@ Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou b
 Curva: `TrafficRules.place` põe os dois eixos na faixa, então o veículo vira andando. ⚠ Duas rotas na mesma faixa param no mesmo sinal, uma dentro da outra: por isso Commerce, WestSide e EastCross mudaram; ao mexer numa rota, rodar o `CitySpec`.
 
 **Van, caminhão e ônibus:** o servidor só tem o casco invisível (`VehicleKit`); `HeavyController` desenha, leve de longe e detalhado de perto (van 544, caminhão 654, ônibus 845 blocos), com rodas que giram e viram, faróis, luz de freio e luz de dentro à noite.
-O detalhado segue os ajustes de carro (`carDetail`, `carDistance` × 1,35); no máximo 3 vans, 2 caminhões e 2 ônibus detalhados de uma vez (1 de cada no celular). Podem ser erguidos e jogados; ninguém entra para dirigir.
+O detalhado segue os ajustes de carro (`carDetail`, `carDistance` × 1,35); no máximo 3 vans, 2 caminhões e 2 ônibus detalhados de uma vez (1 de cada no celular). Podem ser erguidos e jogados; ninguém entra para dirigir. As animações de entrar e sair de cada um já existem **só na página** (seção 19), esperando o ok dele.
 
 **Pontos de ônibus:** 11, em `TrafficRules.busStops`: abertos para a rua, na calçada do lado em que o ônibus passa. Quatro ficam onde uma rota termina a volta: ali o ônibus espera encostado. Nos outros ele passa sem parar. O construtor usa a mesma lista, e os pedestres desviam por trás (`PedRules`).
 
@@ -552,6 +552,14 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`, `sair.js` e `roubar.js`; precisa do three.js em `.cjs`).
   A saída vem de `ui/mockups/carro/sair.js` (mesmo cálculo de pose da entrada) pelo mesmo exportador; o salto usa os clipes da carona.
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
+
+**Van, caminhão e ônibus** (página `ui/mockups/veiculos/`, poses em `poses.js`, o mesmo cálculo de `carro/entrar.js`; ainda fora do jogo):
+- **Van** (entrar 5,2 s, sair 4,6 s): abre a porta, apoia a mão no banco, sobe de um impulso só e puxa a porta. Sai empurrando o banco, desce e fecha pela beira.
+- **Caminhão** (6,2 s / 5,9 s): segura a alça e a porta, sobe os dois degraus e gira para o banco. Desce de costas, de frente para a cabine, e recua trazendo a porta.
+- **Ônibus** (6,4 s / 5,9 s): botão ao lado da porta, as folhas dobram para dentro, sobe o degrau pelo corrimão, atravessa até o posto e fecha pelo botão do painel. Entra pelo lado direito (calçada).
+- São tempos da página; no jogo o carro toca cerca de 2 a 3 vezes mais rápido, e estes devem seguir a mesma ideia.
+- Para isso `props/veiculos.js` ganhou porta com forro (`door`), folhas (`leafA0/A1/B0/B1`), degrau e botões do ônibus, degraus maiores no caminhão e volantes redondos. **O jogo ainda usa o modelo anterior**: ao levar, rodar `tools/props_export.js` e ensinar o `HeavyController` a mexer os grupos novos.
+- `node tools/anim_check.mjs` mede deslizamento dos membros, giro por quadro e o que atravessa o veículo.
 
 ---
 
@@ -817,6 +825,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 33. Tudo isso no jogo: van, caminhão e ônibus novos no trânsito, passageiros em número aleatório, peças da rua detalhadas perto da câmera; curvas suaves e rotas que não se atravessam mais.
 34. "O ponto de ônibus ficou do lado errado": estavam de costas para a rua, e 8 em calçadas onde o ônibus não passava. Virados, mudados de lugar, com teste.
 35. "O mapa não mudou nada": os modelos novos só apareciam jogando, de perto. Trocadas as peças da rua no mapa inteiro, árvores inclusive (45 mil peças, aprovado). O Rustudio dele fechou uma vez nesse dia, sem perder nada: erro interno (`panic`: "min > max, min = 54.0, max = 52.0"), 15 s depois do meu último comando. O jogo não usa nenhum limite desses. ⚠ Depois de um crash, `read_output` traz o motivo na segunda linha.
+36. Animações próprias de entrar e sair da van, do caminhão e do ônibus, em HTML. Falta ele aprovar; no jogo também falta poder dirigir os três.
 
 `git log` tem um commit por etapa.
 
@@ -850,5 +859,6 @@ Konton Boogie https://claude.ai/artifact/AbhSctemPNo9rrTg2kfAYs (`docs/animacoes
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
 entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`),
-peças da rua https://claude.ai/artifact/NPK7btic31WB5Phkim1E7D (`ui/mockups/props/`).
+peças da rua https://claude.ai/artifact/NPK7btic31WB5Phkim1E7D (`ui/mockups/props/`),
+entrar e sair da van, do caminhão e do ônibus https://claude.ai/artifact/J8L6u2Kk2o6kxudv41fwyc (`ui/mockups/veiculos/`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

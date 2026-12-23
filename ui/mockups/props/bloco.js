@@ -55,21 +55,29 @@ export function kit() {
 
 // Side skins of a vehicle: rows from the sill up, cut by wheel arches and holes, joined while nothing changes.
 //   rows [y0, y1, half width, colour];  front(y), rear(y) limits;  arches [{ z, y, r }];  hole(z, y) true = open;  nip(z, y) corners in plan
-export function skins(K, { rows, front, rear, arches = [], hole = () => false, nip = () => 0, step = .2, long = 2.3, t = .32, sides = [-1, 1] }) {
+//   cuts  places along z where a panel must end (the edges of a door)
+export function skins(K, { rows, front, rear, arches = [], hole = () => false, nip = () => 0, step = .2, long = 2.3, t = .32, sides = [-1, 1], cuts = [] }) {
+  const near = (z, w) => { const c = cuts.find(c => Math.abs(c - z) <= w/2 + 1e-6); return c ?? z; };
   const top = z => { let y = 0; for (const a of arches) { const d = Math.abs(z - a.z); if (d < a.r) y = Math.max(y, a.y + Math.sqrt(a.r*a.r - d*d)); } return y; };
   for (const [y0, y1, half, c] of rows) for (const s of sides) {
     const ym = (y0 + y1)/2, z0 = front(ym), z1 = rear(ym), n = Math.round((z1 - z0)/step), w = (z1 - z0)/n;
     let from = 0, prev = null;
     for (let i = 0; i <= n; i++) {
       const z = z0 + (i + .5)*w, now = i === n || hole(z, ym, s) ? null : { y:Math.max(y0, Math.round(top(z)/.1)*.1), i:nip(z, ym) };
-      if (prev && (!now || Math.abs(now.y - prev.y) > .01 || now.i !== prev.i || (i - from)*w > long)) {
-        if (prev.y < y1 - .02) K.b(s*(half - prev.i - t), s*(half - prev.i), prev.y, y1, z0 + from*w, z0 + i*w, c);
+      if (prev && (!now || Math.abs(now.y - prev.y) > .01 || now.i !== prev.i || (i - from)*w > long || cuts.includes(near(z0 + i*w, w)))) {
+        if (prev.y < y1 - .02) K.b(s*(half - prev.i - t), s*(half - prev.i), prev.y, y1, near(z0 + from*w, w), near(z0 + i*w, w), c);
         from = i;
       }
       if (!prev) from = i;
       prev = now;
     }
   }
+}
+
+// Blocks already placed that move together from now on (a door): `test(x, y, z)` looks at each centre, `at` is the hinge.
+export function split(K, name, at, test) {
+  K.groups[name] = at;
+  for (const o of K.blocks) if (!o.g && test(...o.p)) { o.g = name; o.p = o.p.map((v, i) => v - at[i]); }
 }
 
 // Road wheel, axis X, round parts like the car's in the game. `out` = side the rim shows (+1 right).
