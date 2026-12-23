@@ -134,6 +134,7 @@ local function wearAvatar(player: Player, character: Model)
 				end
 			end
 			CharacterBuilder.finishHead(character)
+			CharacterBuilder.keepAvatar(character, player.UserId)
 		end
 	end)
 end
@@ -160,6 +161,9 @@ function CharacterService.prepare(player: any, character: Model): Model
 		-- the lobby shows the player, not a hero: a plain body, then their own avatar on top
 		stripAvatar(character)
 		CharacterBuilder.plain(character)
+		if player:IsA("Player") and player.UserId > 0 and CharacterBuilder.template(CharacterBuilder.avatarName(player.UserId)) == nil then
+			CharacterBuilder.keepAvatar(character, player.UserId) -- until (or unless) the avatar arrives
+		end
 		wearAvatar(player, character)
 		character:SetAttribute("Skin", nil)
 	else
@@ -170,9 +174,9 @@ function CharacterService.prepare(player: any, character: Model): Model
 		if skin and skin.owner ~= info.id then
 			skin = nil
 		end
-		local template = CharacterBuilder.template(if def then (def :: any).rig else nil)
+		local template = CharacterBuilder.template(if def then CharacterBuilder.rigOf(def, skin, if player:IsA("Player") then player.UserId else nil) else nil)
 		if template then
-			CharacterBuilder.wear(character, template) -- variants: a whole rig
+			CharacterBuilder.wear(character, template) -- a whole rig: the character's, the skin's or the player's avatar
 		elseif def then
 			CharacterBuilder.dress(character, if skin then skin.palette else def.palette, flies, if skin then skin.look else nil)
 		end
@@ -262,6 +266,9 @@ function CharacterService.start()
 		watch(player)
 	end
 	Players.PlayerAdded:Connect(watch)
+	Players.PlayerRemoving:Connect(function(player)
+		CharacterBuilder.forgetAvatar(player.UserId)
+	end)
 end
 
 return CharacterService

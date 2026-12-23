@@ -154,6 +154,32 @@ return function(t: any)
 		t.ok(widest > 0.8 and math.abs(DrivePose.doorIn(DrivePose.ENTER)) < 0.02, "abre e fecha")
 	end)
 
+	t.test("roubar o carro: ladrão e motorista contínuos, porta abre e fecha, acaba no volante", function()
+		for _, one in { { DrivePose.STEAL, function(x) return DrivePose.steal(x, STILL) end }, { DrivePose.PULLED, DrivePose.pulled } } :: { any } do
+			local before = one[2](0)
+			for i = 1, math.ceil(one[1] * 60) do
+				local pose = one[2](i / 60)
+				for name, cf in pose do
+					local was = before[name] :: CFrame
+					local _, angle = (was:Inverse() * cf):ToAxisAngle()
+					t.ok((was.Position - cf.Position).Magnitude < 0.6 and angle < math.rad(30), `quadro {i} {name}: {(was.Position - cf.Position).Magnitude}, {math.deg(angle)}`)
+				end
+				before = pose
+			end
+		end
+		local seated = DrivePose.seated(STILL)
+		for name, cf in DrivePose.steal(DrivePose.STEAL, STILL) do
+			t.ok((cf.Position - (seated[name] :: CFrame).Position).Magnitude < 0.02, `{name} no volante`)
+		end
+		local widest = 0
+		for i = 0, 140 do
+			widest = math.max(widest, math.abs(DrivePose.doorSteal(i / 60)))
+		end
+		t.ok(widest > 0.8 and math.abs(DrivePose.doorSteal(DrivePose.STEAL)) < 0.02 and math.abs(DrivePose.doorSteal(0)) < 0.02, "abre e fecha")
+		local E = (require(ReplicatedStorage.Shared.Config.DriveConfig) :: any).Enter
+		t.ok(E.stealControl > E.control and E.stealControl <= DrivePose.STEAL and E.stealSettle >= E.stealControl, "o volante responde no fim da cena")
+	end)
+
 	t.test("sair do carro: do banco até ficar em pé ao lado, sem salto, e a porta abre e fecha", function()
 		for _, side in { -1, 1 } do
 			local home = DrivePose.spot(side)
@@ -336,6 +362,7 @@ return function(t: any)
 						return VehicleKit.voxel(kind) and car == nil
 					end)
 					model:PivotTo(CFrame.new(AT + at))
+					model:SetAttribute("DriverAt", nil) -- it has been standing there, empty
 					return model
 				end,
 				-- the driver's machine moves the car `studs` forward over `seconds`
@@ -491,6 +518,46 @@ return function(t: any)
 			me.root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
 			l.Combat.act(me.character, "Drive")
 			t.ok(me.driving and me.driving:GetAttribute("VehicleId") == still, "entra no que está estacionado")
+		end)
+	end)
+
+	t.test("roubar: pela porta do motorista ele é puxado, pela outra é empurrado, carro vazio só abre", function()
+		lab(function(l)
+			local rules = (require :: any)(ReplicatedStorage.Shared.City.TrafficRules)
+			local function try(side: number, spot: boolean): (any, any)
+				l.Traffic.reset()
+				for _, v in l.Traffic.vehicles() do
+					if (v.spot ~= nil) == spot and (spot or rules.driven(v)) then
+						local pos, dir = l.Traffic.positionOf(v.id)
+						local cf = if dir then CFrame.lookAt(pos, pos + dir) else CFrame.new(pos)
+						local me = l.body("Flare", "Hero", Vector3.new(-6, 3, 0))
+						me.root.CFrame = CFrame.new((cf * CFrame.new(side * 5, 0, 0)).Position + Vector3.new(0, 2, 0))
+						l.Combat.act(me.character, "Drive")
+						if me.driving and me.driving:GetAttribute("VehicleId") == v.id then
+							local x = me.driving.PrimaryPart.CFrame:PointToObjectSpace(cf * Vector3.new(side * 5, 0, 0)).X
+							return me, if x > 0 then 1 else -1
+						end
+						if me.driving then
+							l.Combat.act(me.character, "Drive")
+						end
+					end
+				end
+				return nil, nil
+			end
+			local seen = {}
+			for _, side in { -1, 1 } do
+				local me, at = try(side, false)
+				t.ok(me, `lado {side}: entrou`)
+				if me then
+					seen[at] = true
+					t.eq(me.character:GetAttribute("DriveSide"), at, "pela porta mais perto")
+					t.eq(me.character:GetAttribute("DriveSteal"), if at == -1 then true else nil, `lado {at}: cena do roubo`)
+					t.eq(me.driving:GetAttribute("DoorOut"), if at == -1 then "steal" else nil, `lado {at}: porta`)
+				end
+			end
+			t.ok(seen[-1] and seen[1], "os dois lados")
+			local me = try(-1, true)
+			t.ok(me and me.character:GetAttribute("DriveSteal") == nil and me.driving:GetAttribute("DoorOut") == nil, "vazio: entra normal")
 		end)
 	end)
 

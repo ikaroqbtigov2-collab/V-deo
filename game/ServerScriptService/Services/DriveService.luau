@@ -6,9 +6,10 @@
 -- simulates it (DriveController), like walking or flying. Here the server decides everything that matters:
 -- who gets in, whether the movement is possible, what the car breaks, whom it runs over, how much it stands.
 --
--- Attributes on the character: Driving, DriveAt (server time), DriveSide (-1 left door, 1 right), DriveCar
+-- Attributes on the character: Driving, DriveAt (server time), DriveSide (-1 left door, 1 right), DriveSteal
+-- (the driver has to be pulled out first), DriveCar
 -- (VehicleId); after getting out with the button ExitAt (server time), ExitSide, ExitKind ("step" | "leap") and
--- ExitCar, from which RigAnimator shows the body coming out. On the car: Carried (nobody else may take it), Driven, Life (0..1), DoorAt, DoorSide, DoorOut (ExitKind),
+-- ExitCar, from which RigAnimator shows the body coming out. On the car: Carried (nobody else may take it), Driven, Life (0..1), DoorAt, DoorSide, DoorOut (ExitKind, or "steal"),
 -- Broken. Events (CombatFx): CarBump, CarKick and CarExit to the driver, CarBroken to everyone.
 -- CombatService calls in through its hooks (enterCar, leaveCar, carAbsorb, carKick, stealCar, carDriver).
 
@@ -36,6 +37,7 @@ export type Drive = {
 	chassis: BasePart,
 	weld: Weld,
 	since: number,
+	settle: number, -- seconds before the button lets out again
 	last: Vector3, -- where the car was at the last check
 	good: CFrame, -- the car at the last movement that was possible
 	allowance: number, -- studs (DriveRules.allow)
@@ -108,7 +110,12 @@ function DriveService.enter(c: Combatant): boolean
 	if model == nil or chassis == nil then
 		return false
 	end
-	local side = if chassis.CFrame:PointToObjectSpace(c.root.Position).X > 0.5 then 1 else -1
+	-- a car that was driving along until this moment still has its driver
+	local taken = model:GetAttribute("TakenAt")
+	local someone = model:GetAttribute("DriverAt") ~= nil and type(taken) == "number" and Workspace:GetServerTimeNow() - taken < 0.05
+	-- by the driver's door, unless clearly on the other side: from there the driver is pushed out
+	local side = if chassis.CFrame:PointToObjectSpace(c.root.Position).X > (if someone then 2.5 else 0.5) then 1 else -1
+	local steal = someone and side == -1
 	chassis.AssemblyLinearVelocity = Vector3.zero
 	chassis.AssemblyAngularVelocity = Vector3.zero
 	-- level again: a car that lies a little crooked would be driven crooked
@@ -123,7 +130,7 @@ function DriveService.enter(c: Combatant): boolean
 	end)
 
 	local d: Drive = {
-		c = c, model = model, chassis = chassis, weld = weld, since = t, last = chassis.Position, good = chassis.CFrame,
+		c = c, model = model, chassis = chassis, weld = weld, since = t, settle = if steal then ENTER.stealSettle else ENTER.settle, last = chassis.Position, good = chassis.CFrame,
 		allowance = DriveRules.fullAllowance(), trail = { { t = t, at = chassis.Position } }, speed = 0,
 		dir = chassis.CFrame.LookVector, backs = 0, backAt = 0, wallAt = 0, met = {},
 	}
@@ -132,12 +139,13 @@ function DriveService.enter(c: Combatant): boolean
 	model:SetAttribute("Carried", true)
 	model:SetAttribute("Driven", true)
 	model:SetAttribute("Life", life(model))
-	model:SetAttribute("DoorOut", nil)
+	model:SetAttribute("DoorOut", if steal then "steal" else nil)
 	model:SetAttribute("DoorSide", side)
 	model:SetAttribute("DoorAt", t)
 	c.character:SetAttribute("ExitAt", nil)
 	c.character:SetAttribute("DriveCar", model:GetAttribute("VehicleId"))
 	c.character:SetAttribute("DriveSide", side)
+	c.character:SetAttribute("DriveSteal", if steal then true else nil)
 	c.character:SetAttribute("DriveAt", t)
 	c.character:SetAttribute("Driving", true)
 	return true
@@ -179,7 +187,7 @@ end
 -- why: "left" | "eject" (up through the roof) | "thrown" | "broken" | "down" | "reset"
 function DriveService.leave(c: Combatant, why: string): boolean
 	local d = drives[c]
-	if d == nil or (why == "left" and now() < d.since + ENTER.settle) then
+	if d == nil or (why == "left" and now() < d.since + d.settle) then
 		return false
 	end
 	drives[c], byModel[d.model] = nil, nil

@@ -96,14 +96,50 @@ local function set(key: string, value: any)
 	end
 end
 
+-- A window under Roblox's own buttons with the game around it, on any screen of `x` by `y` pixels: its scale, its size in
+-- its own units, and how far under the middle of the screen it stands (pure; tested).
+function SettingsController.layout(x: number, y: number): (number, number, number, number)
+	local one = (x - 64) / 912 < 0.78 -- too narrow for two columns that fingers can use
+	local top, bottom = 60, 14 -- pixels kept free
+	local w = if one then 472 else 912
+	local scale = math.clamp(math.min((x - (if one then 20 else 64)) / w, if one then (if x > y then 0.9 else 1.3) else math.max((y - top - bottom) / 420, 0.86)), 0.5, 1.3)
+	local h = math.min(if one then 760 else 420, (y - top - bottom) / scale)
+	return scale, w, math.floor(h), math.floor((top - bottom) / 2)
+end
+
+local home = UDim2.fromScale(0.5, 0.5)
+
+-- Puts the window of `root` (the Settings gui) in its place on a screen of `x` by `y`; returns where it stands.
+function SettingsController.place(root: Instance, x: number, y: number): UDim2
+	local function part(name: string): any
+		return root:FindFirstChild(name, true)
+	end
+	local window = part("SettingsWindow") :: Frame
+	local list = part("Rows") :: ScrollingFrame
+	local scale, w, h, down = SettingsController.layout(x, y);
+	(window:FindFirstChild("Fit") :: UIScale).Scale = scale
+	window.Size = UDim2.fromOffset(w, h)
+	local at = UDim2.new(0.5, 0, 0.5, down)
+	window.Position = at
+	local one = w < 912 -- one column
+	for _, row in list:GetChildren() do
+		if row:IsA("Frame") then
+			local column, place = row:GetAttribute("Column") :: number, row:GetAttribute("Place") :: number
+			row.Position = UDim2.fromOffset(24 + (if one then 0 else (column - 1) * 440), 18 + (place - 1 + (if one then (column - 1) * 5 else 0)) * 60)
+		end
+	end
+	local note = part("CarNote") :: TextLabel
+	note.Position = UDim2.fromOffset(40, if one then 620 else 320)
+	note.Size = UDim2.fromOffset(w - 80, if one then 60 else 20)
+	list.CanvasSize = UDim2.fromOffset(0, if one then 690 else 350)
+	return at
+end
+
 local function fit()
 	local camera = Workspace.CurrentCamera
-	if camera == nil then
-		return
+	if camera and gui then
+		home = SettingsController.place(gui, camera.ViewportSize.X, camera.ViewportSize.Y)
 	end
-	local size = camera.ViewportSize
-	local fitScale = sel("SettingsWindow"):FindFirstChild("Fit") :: UIScale
-	fitScale.Scale = math.clamp(math.min(size.X / 960, size.Y / 450), 0.55, 1.3)
 end
 
 function SettingsController.open()
@@ -115,7 +151,7 @@ function SettingsController.open()
 	fit()
 	render()
 	if not wasOpen then
-		Motion.open(sel("SettingsWindow") :: Frame, UDim2.fromScale(0.5, 0.5))
+		Motion.open(sel("SettingsWindow") :: Frame, home)
 	end
 end
 
@@ -126,7 +162,7 @@ function SettingsController.close()
 	end
 	closing += 1
 	local token = closing
-	Motion.close(sel("SettingsWindow") :: Frame, UDim2.fromScale(0.5, 0.5), function()
+	Motion.close(sel("SettingsWindow") :: Frame, home, function()
 		if token == closing then
 			gui.Enabled = false
 		end

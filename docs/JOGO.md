@@ -93,8 +93,8 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Fluxo | Coisa visual nova: **primeiro em HTML**, ele vê, depois vai para o jogo (trem, UI, animações, carro) |
 | Lobby | Fora do mapa. Lá o jogador é **ele mesmo** (avatar), sem voar e sem golpes |
 | Câmera do trem | **Só entra e escurece.** Sem imitar alguém andando |
-| Loja | O **personagem 3D de verdade**, não "uma foto estática" (pedido mais novo): inteiro, em pé no lugar, respirando, vira com o dedo. Não gira sozinho; nome, descrição, botão de detalhes e de skins |
-| Skins | São **rigs diferentes**, não trocas de cor |
+| Loja | O **personagem 3D de verdade**, não "uma foto estática" (pedido mais novo): inteiro, em pé no lugar, respirando, vira com o dedo. Não gira sozinho; nome, descrição, botão de detalhes e de skins. **É uma janela** (loja, inventário, ajustes), com o saguão em volta: ele não quer tela inteira, nem no celular deitado |
+| Skins | São **rigs diferentes**, não trocas de cor. **Sem aba de skins:** um botão "Skins" junto do boneco mostra só as daquele personagem. Todos têm a "Yourself" (o avatar do jogador), um pouco cara |
 | Variantes | Não se compram (vêm no sorteio); as skins delas sim |
 | Luta | Fluida, "pique JJS": vítima presa na frente nos socos; no céu é arremessada e continua voando |
 | Voo | Corpo curva para onde voa; de lado e para trás, levita em pé |
@@ -115,19 +115,17 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
 voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 1 dança),
-menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja em tela cheia, dicas).
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, skin Yourself.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
 sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto,
-bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas.
-
-**Esperando o ok dele** (página https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ): animação de roubar o carro. O roubo já funciona, com a animação de
-entrar; depois do ok, levar `ui/mockups/carro/roubar.js` para o jogo (exportar como `tools/drive_pose_export.js` faz). Os pedestres da mesma página já estão no jogo.
+bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas,
+roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
-- Skins novas: precisam de rigs dele. `SkinData.List` está **vazia**.
+- Outras skins além da Yourself: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
@@ -296,8 +294,10 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
 - Máxima **78**, ré 24, calçada e grama 70%. Para comparar: correr a pé 28, trânsito 46.
 - Freio de mão derrapa. Curva fechada devagar, aberta rápido. Carroceria inclina sem mola.
 - **Roubar ou achar vazio:** todo carro e táxi do trânsito tem motorista; os do meio-fio estão vazios. O mesmo botão (T) entra nos dois e muda de texto
-  ("Roubar o carro" / "Entrar no carro"; no PC a tecla aparece a menos de 9 studs). No roubo o motorista desce pela porta que o ladrão não usa e foge para a calçada (seção 13).
-- Entrar: .62 s até responder. Sair: T, após .9 s. Um motorista, sem passageiro.
+  ("Roubar o carro" / "Entrar no carro"; no PC a tecla aparece a menos de 9 studs). **Roubo** (`DrivePose.steal/pulled/doorSteal`): pela porta do motorista o ladrão abre,
+  puxa o motorista, solta, senta e fecha (2,1 s; o carro responde em 1,62 s, `Enter.stealControl`); o motorista sai tropeçando e corre para a calçada (seção 13). Do lado direito o ladrão
+  entra por ali e empurra o motorista pela outra porta. Atributos: `DriveSteal` no personagem, `DoorOut = "steal"` no carro.
+- Entrar em carro vazio: .62 s até responder. Sair: T, após .9 s. Um motorista, sem passageiro.
   - **Devagar** (menos de 12 studs/s): abre a porta, põe o pé fora, levanta e fecha (1,25 s). Com .62 s já está de pé e pode andar (a porta
     fecha sozinha). **Andando:** abre e salta pela porta, cai agachado; ele e o carro guardam 70% da velocidade (`DriveConfig.Leave`).
   - Porta tapada: sai pela outra. As duas tapadas: atrás ou em cima, sem animação. R do Fulgor, carro destruído ou tomado: pelo teto, como antes.
@@ -467,7 +467,8 @@ Animações em `Ui/Motion` (respeita redução de movimento). O único brilho em
 
 HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes, última partida. HUD da partida: times e tempo, minimapa, vida, vidas, carga, 4 golpes, calor (Fulgor), velocidade e lataria (dirigindo), respawn, avisos.
 No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; os botões do carro ficam na beira de cima, ao lado do placar: "Entrar no carro" / "Sair do carro" no mesmo lugar e "Pegar carro" / "Arremessar" ao lado (`TouchController.carSpots`). Eles só valem com um toque de verdade: dedo que arrasta mais de 14 px ou demora mais de 0,7 s não aperta (`bindTap`). Notícia e shift lock ficam abaixo dessa fileira.
-**Telas cheias** (`Ui/Kit`): três palcos, PC 1280×720, celular deitado 844×390 e em pé 390×844; `Kit.view` escolhe e escala sem esticar, e tudo fica fora do recorte da câmera do celular. `Ui/Cover.set(motivo, ligado)` esconde HUD, toque, shift lock e menu de teste (atributo `Covered`); some só quando nenhum motivo sobra. Vigiadas por `ScreenSpec` em 6 tamanhos.
+**Janelas:** loja, inventário e ajustes deixam o jogo à vista em volta e começam abaixo dos botões do Roblox (52 px ou mais): `ShopController.window`, `SettingsController.layout`. Ajustes tem duas colunas, ou uma na tela estreita, e rola se faltar altura. O menu de teste encolhe no celular em pé.
+**Telas que se constroem sozinhas** (`Ui/Kit`): três palcos, PC 1280×720, celular deitado 844×390 e em pé 390×844; `Kit.view` escolhe e escala sem esticar, e tudo fica fora do recorte da câmera do celular. `Ui/Cover.set(motivo, ligado)` esconde HUD, toque, shift lock e menu de teste (atributo `Covered`); some só quando nenhum motivo sobra. Vigiadas por `ScreenSpec` em 6 tamanhos.
 **Sorteio:** a fita com as 4 variantes freia sozinha em 3,4 s e para na sorteada; depois nome, vida e golpes. Acaba em 8 s, antes da câmera do trem (9 s).
 **Fim de partida:** vencedores ao vivo na avenida (`Lobby/ResultSet`), três destaques (só do que alguém fez), "Você ganhou" linha a linha, tabela com a própria linha em creme. Só para quem jogou; o trânsito some perto da cena (atributo `ResultScene` do Workspace, só no cliente).
 **Dicas:** 4 (3 para quem não dirige), uma por vez, com anel no botão de verdade, na primeira partida depois da entrada. Guardadas em `tutorialDone`. "Rever" em Ajustes.
@@ -481,13 +482,14 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 ## 17. Loja, inventário, skins, dinheiro
 
 **Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
-**Loja** (só no lobby), tela cheia: o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes") e um botão de ação. Abas Heróis, Variantes (sem comprar), Skins (por personagem, só as minhas, por preço) e Emotes. **Inventário:** a mesma tela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
+**Loja** (só no lobby), uma janela com o saguão atrás: à esquerda o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes") e um botão de ação. Abas Heróis, Variantes (sem comprar) e Emotes. **Botão "Skins"** no canto do boneco: a direita passa a mostrar as skins daquele personagem (Padrão, Yourself, outras que houver), com "Voltar". **Inventário:** a mesma janela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
-Hoje não há nada à venda: os 2 heróis são grátis e não há skins.
-**Skins:** preços Comum 600, Rara 1500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
+Os 2 heróis são grátis; à venda, só as 6 skins Yourself.
+**Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
+**Yourself** (`avatar = true`, Especial, 2500, uma por personagem): quando o avatar carrega no corpo do saguão, o servidor guarda uma cópia sem scripts em `ReplicatedStorage.Avatars` (`CharacterBuilder.keepAvatar`, nome `Avatar_<id>`; some quando a pessoa sai). `CharacterBuilder.rigOf(dados, skin, id do jogador)` escolhe o rig em todo lugar: partida, loja, sorteio, entrada, fim de partida, menu de teste (boneco "você"). Golpes, vida e cor dos efeitos continuam do personagem. Se o Roblox não entregar o avatar, fica o corpo simples do saguão.
 
 ---
 
@@ -523,7 +525,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - **Emotes:** `docs/animacoes/danca.js` (página `danca.html`) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. 31,5 s, 160 batidas por minuto, corpo inteiro, repete sem tranco.
   Blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; cala nos últimos 1,9 s até recomeçar.
-- Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`).
+- Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`, `sair.js` e `roubar.js`; precisa do three.js em `.cjs`).
   A saída vem de `ui/mockups/carro/sair.js` (mesmo cálculo de pose da entrada) pelo mesmo exportador; o salto usa os clipes da carona.
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
 
@@ -546,7 +548,7 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
 - **Animações, só para você**, sem precisar de partida:
   - *Cenas em tela cheia:* Entrada das variantes, Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
-  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 53 movimentos em Movimento, Luta, Golpes, Carro, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
+  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 54 movimentos em Movimento, Luta, Golpes, Carro, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
 - **Som:** ouvir cada som do jogo, um por um.
 - **Cidade:** hora do dia, trazer um carro, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
@@ -627,8 +629,8 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
 **Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
-**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
-**Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step" ou "leap"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
+**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
+**Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step", "leap" ou "steal"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt, EntranceAt, TruceUntil.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
 Horas em `Workspace:GetServerTimeNow()`.
@@ -646,8 +648,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 20 arquivos, 236 testes, todos passando em 23/12/2026.
-City 19, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Scene 5, Shop 9, Sound 7, Train 6, Util 4, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 20 arquivos, 241 testes, todos passando em 23/12/2026.
+City 20, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 12, Drive 26, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 6, Screen 8, Shop 10, Sound 7, Train 7, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -722,7 +724,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
-**Skin nova:** precisa de rig inteiro; hoje `SkinData` foi feito para peças, então a montagem por rig ainda será escrita.
+**Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` → entrada em `SkinData.List` (`owner`, `ownerKind`, `rig`, raridade e preço). Aparece sozinha no botão Skins do personagem.
 **Animação nova:** depois do clipe, pôr em `Config/AnimationData` (menu de teste; o ScreenSpec cobra) e refazer `builders/adminmenu.luau` se o grupo é novo.
 **Emote novo:** dança em `docs/animacoes` → `tools/export_dance.mjs` → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec.
 **Ajuste novo:** `ProfileSchema` (SETTINGS e padrão), `Types`, `SettingsController` (STEPS ou CYCLES), `builders/menus.luau`.
@@ -780,6 +782,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 27. Fatia 4: ele preferiu áudios prontos a som sintetizado, então os sons são da biblioteca oficial do Roblox. Golpes das variantes passam a quebrar prédios, Gráficos funciona, Robux pronto e desligado, auditoria. As telas novas foram para uma página antes de entrar no jogo.
 28. "Coloque tudo no jogo": as cinco telas entram no jogo. A entrada foi refeita ao vivo no motor, igual à página de quadrinhos que ele mandou.
 29. "Uma parte no painel de debug pra tocar as animações": cenas em tela cheia (com o trem) e uma janela 3D com todos os movimentos.
+30. Roubo do carro animado no jogo; loja, inventário e ajustes voltam a ser janelas; a aba de skins vira botão junto do boneco; skin Yourself para os seis personagens.
 
 `git log` tem um commit por etapa.
 
@@ -789,6 +792,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_janelas_e_yourself.rbxl`: com o menu de animações, antes das janelas, do botão Skins e do roubo animado.
 - `Herois_vs_Variantes_antes_painel_animacoes.rbxl`: com as cinco telas, antes da parte de animações do menu.
 - `Herois_vs_Variantes_antes_telas_novas.rbxl`: com os sons, antes das cinco telas.
 - `Herois_vs_Variantes_antes_fatia4.rbxl`: com os bots espertos, antes dos sons e da fatia 4.

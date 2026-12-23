@@ -23,8 +23,8 @@ export type Who = { palette: any, rig: string? }
 -- What is on the stage at one moment. Poses are in the space of a root at y = 3 in the middle.
 export type Moment = { self: ClipPlayer.Pose, mate: ClipPlayer.Pose?, car: CFrame?, carPose: CarVisual.Pose? }
 -- radius, height: what the camera must show. floor: 0 = none. side: how far round the camera starts, radians, + = to the
--- left of whoever stands there.
-export type Act = { seconds: number, side: number, radius: number, height: number, floor: number, car: boolean, mate: boolean, at: (t: number) -> Moment }
+-- left of whoever stands there. leaves: the other one runs out of the picture.
+export type Act = { seconds: number, side: number, radius: number, height: number, floor: number, car: boolean, mate: boolean, leaves: boolean?, at: (t: number) -> Moment }
 
 local FPS = 60
 local REST = 0.45 -- standing before and after a one-shot, so the repeat has no jump
@@ -96,6 +96,23 @@ local function carAct(id: string): Act
 				carPose = { doors = { [door] = DrivePose.doorIn(since) } },
 			}
 		end)
+	elseif id == "steal" then
+		local a = act(before + DrivePose.STEAL + sat, function(t)
+			local since = math.clamp(t - before, 0, DrivePose.STEAL)
+			local late = t - before - DrivePose.PULLED
+			local mate = DrivePose.pulled(math.clamp(t - before, 0, DrivePose.PULLED))
+			local other = from(seat, mate)
+			if late > 0 then -- runs on the way he was going
+				local at = (seat * mate.T).Position
+				local look = (seat * mate.T).LookVector
+				local way = Vector3.new(look.X, 0, look.Z).Unit
+				local flat = Vector3.new(at.X, 3, at.Z) + way * 17 * late
+				other = ClipPlayer.lerp(from(CFrame.new(way * 17 * late), other), from(CFrame.lookAt(flat, flat + way), ClipPlayer.sample("correr", late * FPS)), smooth(late / 0.24))
+			end
+			return { self = from(seat, DrivePose.steal(since, {})), mate = other, car = CHASSIS, carPose = { doors = { [door] = DrivePose.doorSteal(since) } } }
+		end)
+		a.mate, a.leaves, a.radius = true, true, 10
+		return a
 	elseif id == "exit" then
 		return act(sat + DrivePose.EXIT + before, function(t)
 			local since = math.clamp(t - sat, 0, DrivePose.EXIT)

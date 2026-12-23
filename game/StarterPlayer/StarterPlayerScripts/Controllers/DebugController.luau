@@ -32,7 +32,7 @@ local TipsController = require(script.Parent:WaitForChild("TipsController"))
 local player = Players.LocalPlayer
 local C = Theme.color
 local KEY = Enum.KeyCode.F2
-local HOME = UDim2.new(1, -12, 0, 12)
+local home = UDim2.new(1, -12, 0, 12)
 
 local DebugController = {}
 
@@ -272,8 +272,14 @@ local function fit()
 	-- shorter screens get a shorter panel (it scrolls) before they get a smaller one
 	local touch = player:GetAttribute("TouchControls") == true
 	local scale = math.clamp(size.Y / 720, if touch then 1 else 0.85, 1.3) -- fingers need the full size
+	scale = math.min(scale, (size.X - 24) / 400) -- a phone standing is narrower than the panel
+	local top = if size.X < size.Y then 60 else 12 -- there it would lie under Roblox's own buttons
+	home = UDim2.new(1, -12, 0, top)
 	parts.Panel.Fit.Scale = scale
-	parts.Panel.Size = UDim2.fromOffset(400, math.min(690, (size.Y - 24) / scale))
+	parts.Panel.Size = UDim2.fromOffset(400, math.min(690, (size.Y - top - 12) / scale))
+	if parts.Panel:GetAttribute("Closing") == nil then
+		parts.Panel.Position = home
+	end
 	-- a phone has the stick in the bottom left corner: the button goes to the middle
 	parts.Open.AnchorPoint = Vector2.new(if touch then 0.5 else 0, 1)
 	parts.Open.Position = if touch then UDim2.new(0.5, 0, 1, -6) else UDim2.new(0, 20, 1, -20)
@@ -293,7 +299,7 @@ function DebugController.toggle()
 		local token = closing
 		AnimationController.show(false)
 		panel:SetAttribute("Closing", true)
-		Motion.close(panel, HOME, function()
+		Motion.close(panel, home, function()
 			if token == closing then
 				panel.Visible = false
 				panel:SetAttribute("Closing", nil)
@@ -306,7 +312,7 @@ function DebugController.toggle()
 	render()
 	panel.Visible = true
 	MovementController.setLocked(false) -- the mouse is needed now
-	Motion.open(panel, HOME)
+	Motion.open(panel, home)
 	AnimationController.show(true)
 	ask("Sync")
 end

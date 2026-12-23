@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local City = Shared:WaitForChild("City")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
+local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
 local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
@@ -347,7 +348,7 @@ local function show(d: Drawn, now: number, clock: number)
 	-- the way they face turns with them, except in the air
 	local yaw = math.atan2(-dir.X, -dir.Z)
 	local turn = (yaw - d.yaw + math.pi) % (2 * math.pi) - math.pi
-	d.yaw = if first or mode == "down" then yaw else d.yaw + turn * (1 - math.exp(-dt * (if mode == "run" then 14 else 8)))
+	d.yaw = if first or mode == "down" or mode == "pull" then yaw else d.yaw + turn * (1 - math.exp(-dt * (if mode == "run" then 14 else 8)))
 	local walkingPhone = mode == "walk" and d.texting
 	local pose = if walkingPhone then "text" else mode
 	if pose ~= d.mode then
@@ -357,6 +358,9 @@ local function show(d: Drawn, now: number, clock: number)
 	local frames: PedKit.Frames
 	if mode == "down" then
 		frames = PedKit.hit(since, st.far, st.drop)
+	elseif mode == "pull" and extra and extra.pull then
+		frames = {}
+		PedKit.fromPose((CFrame.new(pos) * CFrame.Angles(0, yaw, 0)):ToObjectSpace(extra.pull * DrivePose.SEAT), DrivePose.pulled(since), frames)
 	elseif mode == "run" or mode == "walk" then
 		frames = PedKit.step(pose, along)
 	elseif d.near then

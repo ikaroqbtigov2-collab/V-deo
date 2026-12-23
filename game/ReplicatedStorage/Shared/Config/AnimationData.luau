@@ -79,6 +79,7 @@ local Groups: { Group } = {
 		list = {
 			{ name = "Entrar no carro", kind = "car", id = "enter" },
 			{ name = "Entrar pela outra porta", kind = "car", id = "enterRight" },
+			{ name = "Roubar o carro", kind = "car", id = "steal" },
 			{ name = "Dirigir", kind = "car", id = "drive" },
 			{ name = "Sair do carro", kind = "car", id = "exit" },
 			{ name = "Sair com o carro andando", kind = "car", id = "leap" },

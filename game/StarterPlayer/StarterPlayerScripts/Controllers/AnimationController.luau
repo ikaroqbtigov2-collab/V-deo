@@ -2,16 +2,20 @@
 -- The test menu's window for the moves of the bodies (Config/AnimationData, Lobby/AnimationStage): which one, how fast, on
 -- whom, seen from where. Runs only while the menu is open and the window is on screen; nothing leaves this client.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AnimationData = require(Shared:WaitForChild("Config"):WaitForChild("AnimationData"))
+local CharacterBuilder = require(Shared:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 local AnimationStage = require(Shared:WaitForChild("Lobby"):WaitForChild("AnimationStage"))
 local RigPreview = require(Shared:WaitForChild("Lobby"):WaitForChild("RigPreview"))
+
+local player = Players.LocalPlayer
 
 local AnimationController = {}
 
@@ -42,6 +46,20 @@ for _, data in { HeroData, VariantData } :: { any } do
 		return a.name < b.name
 	end)
 	table.move(list, 1, #list, #people + 1, people)
+end
+
+do
+	local def = (HeroData :: any).Flare
+	table.insert(people, { id = "Yourself", name = "você", palette = def.palette, rig = def.rig })
+end
+
+-- The player's own avatar is there too, once the server has it.
+local function person(k: number): Person
+	local p = people[k]
+	if p.id ~= "Yourself" then
+		return p
+	end
+	return { id = p.id, name = p.name, palette = p.palette, rig = CharacterBuilder.rigOf(p, { avatar = true }, if player then player.UserId else nil) }
 end
 
 local function group(): AnimationData.Group
@@ -81,7 +99,7 @@ local function rebuild()
 	end
 	clear()
 	local act = AnimationStage.act(group().list[index])
-	stage = AnimationStage.new(view, act, people[who], people[who % #people + 1])
+	stage = AnimationStage.new(view, act, person(who), person(who % #people + 1))
 	clock = 0
 	aim()
 end

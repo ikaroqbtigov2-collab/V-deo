@@ -156,16 +156,39 @@ return function(t: any)
 		end)
 	end)
 
-	t.test("loja: todas as abas em todos os tamanhos, com saldo e sem", function()
+	t.test("loja: uma janela em todos os tamanhos, cada aba e as skins de cada um, com saldo e sem", function()
+		local Heroes, Variants = require(Shared.Config.HeroData) :: any, require(Shared.Config.VariantData) :: any
 		local Shop = t.fresh(Controllers.ShopController)
 		onEach(function(parent, view, name)
-			Shop.mount(parent, view, 0, 0)
+			Shop.mount(parent, view)
+			local x, y, w, h = Shop.window(view)
+			local clear = y * view.scale
+			t.ok(clear >= 52, `{name}: a janela fica embaixo dos botões do Roblox ({clear})`)
+			t.ok(x >= 8 and x + w <= view.w - 8 and y + h + 4 <= view.h, `{name}: sobra tela em volta ({x}, {y}, {w}, {h})`)
+			t.ok(w * h <= view.w * view.h * 0.86, `{name}: não ocupa a tela inteira`)
 			for _, credits in { 0, 5000 } do
 				Shop.feed({ credits = credits, ownedHeroes = { "Flare" }, equippedHero = "Flare", ownedSkins = {}, equippedSkins = {}, ownedEmotes = {}, emoteWheel = {} }, nil)
-				for _, tab in { "Hero", "Variant", "Skin", "Emote" } do
+				for _, tab in { "Hero", "Variant", "Emote" } do
 					Shop.show(tab)
 					local root = parent:FindFirstChild("Shop") :: any
 					t.ok(look(root, view, `{name} {tab}`) >= 5, "botões")
+					t.eq(root:FindFirstChild("TabSkin", true), nil, "sem aba de skins")
+					t.eq((root:FindFirstChild("Skins", true) :: any).Visible, tab ~= "Emote", `{name} {tab}: botão Skins junto do boneco`)
+				end
+				for tab, data in { Hero = Heroes, Variant = Variants } do
+					for id, def in data do
+						Shop.show(tab, id, true)
+						local root = parent:FindFirstChild("Shop") :: any
+						look(root, view, `{name} skins de {id}`)
+						t.eq((root:FindFirstChild("SkinsTitle", true) :: any).Text, `Skins de {def.name}`, "de quem são")
+						local seen = {}
+						for _, d in root:GetDescendants() do
+							if d:IsA("TextLabel") then
+								seen[d.Text] = true
+							end
+						end
+						t.ok(seen["Padrão"] and seen["Yourself"], `{name} {id}: a padrão e a Yourself`)
+					end
 				end
 			end
 			Shop.step(1 / 60)
@@ -188,7 +211,7 @@ return function(t: any)
 				local tan = math.tan(math.rad(15))
 				for i = 0, 60 do
 					local m = act.at(act.seconds * i / 60)
-					for _, p in { m.self, m.mate } do
+					for _, p in { m.self, if act.leaves then nil else m.mate } do
 						local at = CFrame.new(0, 3, 0) * p.T
 						t.ok(at.Position == at.Position and at.Y > 0.4, `{move.name}: corpo em {at.Position}`)
 						local seen = cam:PointToObjectSpace(at.Position)
@@ -202,6 +225,34 @@ return function(t: any)
 		end
 		for id in require(Shared.Combat.Clips) :: any do
 			t.ok(listed[id], `clipe {id} fora do menu`)
+		end
+	end)
+
+	t.test("ajustes: a janela cabe embaixo dos botões do Roblox, e o que não cabe rola", function()
+		local Settings = t.fresh(Controllers.SettingsController)
+		for _, s in SCREENS do
+			local W, H = s[1], s[2]
+			local scale, w, h, down = Settings.layout(W, H)
+			local top, bottom = H / 2 + down - h * scale / 2, H / 2 + down + h * scale / 2
+			t.ok(top >= 52 and bottom <= H - 6, `{W}x{H}: de {top} a {bottom}`)
+			t.ok(w * scale <= W - 16, `{W}x{H}: largura {w * scale}`)
+			t.ok(44 * scale >= 31, `{W}x{H}: botões grandes o bastante ({44 * scale})`)
+			local copy = StarterGui.Settings:Clone()
+			copy.Enabled = false
+			copy.Name = "SettingsSpec"
+			copy.Parent = StarterGui
+			Settings.place(copy, W, H)
+			local list = copy:FindFirstChild("Rows", true) :: ScrollingFrame
+			local taken: { [string]: boolean } = {}
+			for _, row in list:GetChildren() do
+				if row:IsA("Frame") then
+					local at = `{row.Position.X.Offset} {row.Position.Y.Offset}`
+					t.ok(not taken[at], `{W}x{H}: {row.Name} por cima de outra`)
+					taken[at] = true
+					t.ok(row.Position.X.Offset + row.Size.X.Offset <= w and row.Position.Y.Offset + row.Size.Y.Offset <= list.CanvasSize.Y.Offset, `{W}x{H}: {row.Name} dentro`)
+				end
+			end
+			copy:Destroy()
 		end
 	end)
 end

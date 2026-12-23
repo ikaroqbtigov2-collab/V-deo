@@ -10,6 +10,7 @@
 local CityLayout = require(script.Parent.CityLayout)
 local PedKit = require(script.Parent.PedKit)
 local TrafficRules = require(script.Parent.TrafficRules)
+local DrivePose = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("DrivePose"))
 local CityConfig = require(script.Parent.Parent:WaitForChild("Config"):WaitForChild("CityConfig"))
 
 local CFG = CityConfig.Pedestrians
@@ -36,7 +37,8 @@ export type State = {
 	far: number, drop: number,
 }
 export type Down = { at: number, x: number, z: number, far: number, drop: number, pos: Vector3 }
-export type Extra = { look: PedKit.Look, at: number, points: { Vector3 }, down: Down? }
+-- `pull`: the car a thief drags them out of (DrivePose.pulled), before the first step of their own.
+export type Extra = { look: PedKit.Look, at: number, points: { Vector3 }, down: Down?, pull: CFrame? }
 
 PedRules.EXTRAS = 100000 -- their ids start here
 PedRules.FADE = 0.8
@@ -367,12 +369,13 @@ end
 
 local OUT = 0.42 -- seconds from the seat to the street
 
--- The driver leaves the car at `car` by the door on `side`, runs to the sidewalk and away along it.
-function PedRules.driver(look: PedKit.Look, car: CFrame, side: number, now: number): Extra
+-- The driver leaves the car at `car` by the door on `side`, runs to the sidewalk and away along it. `pulled`: a thief at
+-- the driver's door drags them out.
+function PedRules.driver(look: PedKit.Look, car: CFrame, side: number, now: number, pulled: boolean?): Extra
 	local function ground(at: Vector3): Vector3
 		return Vector3.new(at.X, PedRules.groundY(at) + PedKit.FEET, at.Z)
 	end
-	local beside = car * Vector3.new(side * 5.2, 0, 1.2)
+	local beside = if pulled then car * DrivePose.SEAT * DrivePose.pulled(DrivePose.PULLED).T.Position else car * Vector3.new(side * 5.2, 0, 1.2)
 	local toward = beside + car.RightVector * side * 4
 	local i, j = CityLayout.blockAt(toward)
 	i, j = math.clamp(i, -N, N), math.clamp(j, -N, N)
@@ -386,7 +389,11 @@ function PedRules.driver(look: PedKit.Look, car: CFrame, side: number, now: numb
 		goal = c + Vector3.new(math.clamp(dx, -line, line), 0, math.sign(dz) * line)
 		along = Vector3.new(if goal.X > c.X then -1 else 1, 0, 0)
 	end
-	return { look = look, at = now, points = { car * Vector3.new(side * 1.2, 0.6, -0.4), ground(beside), ground(goal), ground(goal + along * 90) } }
+	return { look = look, at = now, pull = if pulled then car else nil, points = { car * Vector3.new(side * 1.2, 0.6, -0.4), ground(beside), ground(goal), ground(goal + along * 90) } }
+end
+
+local function outBy(ex: Extra): number
+	return if ex.pull then DrivePose.PULLED else OUT
 end
 
 local function extraEnd(ex: Extra): number
@@ -398,11 +405,11 @@ local function extraEnd(ex: Extra): number
 	for k = 2, #ex.points - 1 do
 		length += (ex.points[k + 1] - ex.points[k]).Magnitude
 	end
-	return ex.at + OUT + length / CFG.RunSpeed
+	return ex.at + outBy(ex) + length / CFG.RunSpeed
 end
 PedRules.extraEnd = extraEnd
 
--- Same answer as `where`.
+-- Same answer as `where`; also "pull", while a thief has hold of them.
 function PedRules.extraWhere(ex: Extra, now: number): (Vector3, Vector3, string, number, number)
 	local down = ex.down
 	if down then
@@ -410,12 +417,18 @@ function PedRules.extraWhere(ex: Extra, now: number): (Vector3, Vector3, string,
 	end
 	local t = math.max(now - ex.at, 0)
 	local p = ex.points
-	if t < OUT then
+	local out = outBy(ex)
+	if ex.pull and t < out then
+		local torso = ex.pull * DrivePose.SEAT * DrivePose.pulled(t).T
+		local at, dir = torso.Position, Vector3.new(torso.LookVector.X, 0, torso.LookVector.Z)
+		return Vector3.new(at.X, PedRules.groundY(at) + PedKit.FEET, at.Z), dir.Unit, "pull", 0, t
+	end
+	if t < out then
 		local k = t / OUT
 		local way = p[2] - p[1]
 		return p[1]:Lerp(p[2], k * (2 - k)), Vector3.new(way.X, 0, way.Z).Unit, "run", 0, t
 	end
-	local s = (t - OUT) * CFG.RunSpeed
+	local s = (t - out) * CFG.RunSpeed
 	local left = s
 	for k = 2, #p - 1 do
 		local way = p[k + 1] - p[k]

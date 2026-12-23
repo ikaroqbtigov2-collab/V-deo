@@ -14,6 +14,8 @@ type Pose = ClipPlayer.Pose
 DrivePose.SEAT = CFrame.new(DriveFrames.seat) -- the root, from the chassis centre
 DrivePose.ENTER = DriveFrames.seconds
 DrivePose.EXIT = DriveFrames.exit.seconds -- opens, gets out, shuts the door
+DrivePose.STEAL = DriveFrames.steal.seconds -- a car with somebody in it: opens, pulls them out, sits down, shuts the door
+DrivePose.PULLED = DriveFrames.pulled.seconds -- of the driver: from the wheel to running, on the same clock
 DrivePose.FREE = 0.62 -- of those, until both feet are on the road: from here the player may walk off
 DrivePose.SPOT = CFrame.new(DriveFrames.exit.spot) -- where the root stands on the left side, from the chassis centre
 DrivePose.LEAP = 0.26 -- out of a moving car: from the seat to the root
@@ -60,6 +62,7 @@ local function read(rows: string): { Frame }
 end
 
 local frames, away = read(DriveFrames.rows), read(DriveFrames.exit.rows)
+local theft, victim = read(DriveFrames.steal.rows), read(DriveFrames.pulled.rows)
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
@@ -88,6 +91,11 @@ end
 
 function DrivePose.doorOut(t: number): number
 	local _, door = at(away, t / DrivePose.EXIT)
+	return door
+end
+
+function DrivePose.doorSteal(t: number): number
+	local _, door = at(theft, t / DrivePose.STEAL)
 	return door
 end
 
@@ -142,6 +150,18 @@ function DrivePose.enter(t: number, side: number, s: Sway): Pose
 		pose = mirrored(pose)
 	end
 	return ClipPlayer.lerp(pose, DrivePose.seated(s), smooth((k - 0.62) / 0.36))
+end
+
+-- Taking the car from its driver, always by the driver's door, `t` seconds after it began.
+function DrivePose.steal(t: number, s: Sway): Pose
+	local k = t / DrivePose.STEAL
+	return ClipPlayer.lerp(at(theft, k), DrivePose.seated(s), smooth((k - 0.82) / 0.17))
+end
+
+-- The driver on the same clock: from the wheel to the street, already stumbling into a run in the end.
+function DrivePose.pulled(t: number): Pose
+	local pose = at(victim, t / DrivePose.PULLED)
+	return pose
 end
 
 local function placed(p: Pose, by: CFrame): Pose

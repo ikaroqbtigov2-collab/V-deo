@@ -24,10 +24,28 @@ return function(t: any)
 
 	t.test("skins antigas (peças sobre o corpo velho) não vendem mais", function()
 		local p = profile(100000)
-		t.eq(#SkinData.List, 0, "nenhuma à venda")
 		for _, id in { "TyrantObsidian", "RookieNightShift" } do
 			t.eq((ShopService.check(p, false, "Buy", "Skin", id)), false, `{id}: compra recusada`)
 			t.eq((ShopService.check(p, false, "Equip", "Skin", id)), false, `{id}: não equipa`)
+		end
+	end)
+
+	t.test("cada herói e cada variante tem a Yourself, um pouco cara", function()
+		local VariantData = require(ReplicatedStorage.Shared.Config.VariantData) :: any
+		for kind, data in { Hero = HeroData :: any, Variant = VariantData } do
+			for id in data do
+				local p = profile(2500)
+				local skin = SkinData.ById[`Yourself_{id}`]
+				t.ok(skin and skin.avatar and skin.name == "Yourself" and skin.owner == id and skin.ownerKind == kind, `{id} tem`)
+				t.eq(skin.price, 2500, `{id}: preço`)
+				p.ownedHeroes[id] = kind == "Hero"
+				t.ok((ShopService.check(p, false, "Buy", "Skin", skin.id)), `{id}: compra`)
+				p.credits = 2499
+				t.eq((ShopService.check(p, false, "Buy", "Skin", skin.id)), false, `{id}: sem saldo não`)
+				p.ownedSkins[skin.id] = true
+				t.ok((ShopService.check(p, false, "Equip", "Skin", skin.id)), `{id}: equipa`)
+				t.ok((ShopService.check(p, false, "Equip", "SkinDefault", id)), `{id}: volta à padrão`)
+			end
 		end
 	end)
 

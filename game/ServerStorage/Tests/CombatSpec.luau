@@ -419,34 +419,87 @@ return function(t: any)
 		end
 	end)
 
-	t.test("skins são rigs: cada skin tem peças que existem e mudam a figura", function()
+	t.test("Yourself: o corpo da partida, da loja e das cenas veste o avatar do jogador", function()
 		local SkinData = t.fresh(Shared.Config.SkinData)
-		for _, skin in SkinData.List do
-			t.ok(skin.look and #skin.look >= 2, `{skin.id}: peças próprias`)
-			for _, piece in skin.look or {} do
-				t.ok(CharacterBuilder.PIECES[piece] ~= nil, `{skin.id}: peça {piece} existe`)
+		local uid = -77001 -- nobody's
+		local name = CharacterBuilder.avatarName(uid)
+		local had = ReplicatedStorage:FindFirstChild("Avatars") ~= nil
+		local ok, err = pcall(function()
+			for _, skin in SkinData.List do
+				local def = HeroData[skin.owner] or VariantData[skin.owner]
+				t.eq(CharacterBuilder.rigOf(def, skin, uid), def.rig, `{skin.id}: sem o avatar, o visual do personagem`)
 			end
-		end
-		local plain = CharacterBuilder.rig("Plain")
-		CharacterBuilder.dress(plain, HeroData.Flare.palette, false)
-		local base = #plain:GetChildren()
-		plain:Destroy()
-		for _, skin in SkinData.List do
-			local rig = CharacterBuilder.rig(skin.id)
-			CharacterBuilder.dress(rig, skin.palette, skin.ownerKind == "Variant", skin.look)
-			t.ok(#rig:GetChildren() > base + 1, `{skin.id}: figura diferente`)
-			for _, part in rig:GetDescendants() do
-				if part:IsA("BasePart") then
-					t.ok(part.Material == Enum.Material.SmoothPlastic or part.Material == Enum.Material.Plastic, `{skin.id}.{part.Name}: material`)
+			-- a lobby body as the engine leaves it: clothes, a hat welded by the handle, a face, scripts, not clonable
+			local body = CharacterBuilder.rig("Lobby")
+			for _, d in body:GetChildren() do
+				if d:IsA("BasePart") and d:GetAttribute("Costume") then
+					d:Destroy()
 				end
 			end
-			if table.find(skin.look or {}, "Mantle") then
-				t.ok(rig:FindFirstChild("Cape") == nil, `{skin.id}: manto no lugar da capa`)
+			CharacterBuilder.setHead(body, true)
+			local green = Color3.fromRGB(10, 200, 30);
+			(body:FindFirstChild("Torso") :: BasePart).Color = green
+			local head = body:FindFirstChild("Head") :: BasePart
+			local face = Instance.new("Decal")
+			face.Name = "face"
+			face.Parent = head
+			Instance.new("Shirt", body)
+			Instance.new("LocalScript", body)
+			local hat = Instance.new("Accessory")
+			hat.Name = "Hat"
+			local handle = Instance.new("Part")
+			handle.Name = "Handle"
+			handle.Size = Vector3.new(1, 1, 1)
+			handle.Parent = hat
+			local weld = Instance.new("Weld")
+			weld.Name = "AccessoryWeld"
+			weld.Part0, weld.Part1, weld.C1 = handle, head, CFrame.new(0, 0.6, 0)
+			weld.Parent = handle
+			hat.Parent = body
+			body:SetAttribute("Team", "Lobby")
+			body.Archivable = false
+			local kept = CharacterBuilder.keepAvatar(body, uid)
+			t.ok(kept and kept.Name == name, "guardado")
+			t.eq(body.Archivable, false, "o corpo do jogador fica como estava")
+			t.eq((kept :: any):FindFirstChildWhichIsA("LuaSourceContainer", true), nil, "sem script")
+			t.eq((kept :: any):FindFirstChildOfClass("Humanoid"), nil, "só o visual")
+			t.eq((kept :: any):GetAttribute("Team"), nil, "sem os atributos da partida")
+			CharacterBuilder.keepAvatar(body, uid)
+			local n = 0
+			for _, d in (kept :: any).Parent and {} or (ReplicatedStorage :: any).Avatars:GetChildren() do
+				n += if d.Name == name then 1 else 0
 			end
-			rig:Destroy()
+			t.eq(n, 1, "o novo toma o lugar do velho")
+			for _, skin in SkinData.List do
+				local def = HeroData[skin.owner] or VariantData[skin.owner]
+				t.eq(CharacterBuilder.rigOf(def, skin, uid), name, `{skin.id}: com o avatar`)
+				t.eq(CharacterBuilder.rigOf(def, nil, uid), def.rig, `{skin.owner}: sem skin, o dele`)
+				local rig = CharacterBuilder.rig("Match")
+				CharacterBuilder.wear(rig, CharacterBuilder.template(def.rig)) -- as if they had worn the character first
+				CharacterBuilder.wear(rig, CharacterBuilder.template(name))
+				t.ok((rig:FindFirstChild("Torso") :: BasePart).Color == green, `{skin.id}: cor`)
+				t.ok(rig:FindFirstChildOfClass("Shirt") and (rig:FindFirstChild("Head") :: any):FindFirstChild("face"), `{skin.id}: roupa e rosto`)
+				local worn = rig:FindFirstChild("Hat") :: BasePart
+				local at = (rig:FindFirstChild("Head") :: BasePart).CFrame * CFrame.new(0, 0.6, 0)
+				t.ok(worn and (worn.Position - at.Position).Magnitude < 0.01, `{skin.id}: chapéu na cabeça`)
+				local costume = 0
+				for _, d in rig:GetChildren() do
+					costume += if d:GetAttribute("Costume") then 1 else 0
+				end
+				t.eq(costume, 1, `{skin.id}: nada do traje do personagem sobra`)
+				rig:Destroy()
+			end
+			body:Destroy()
+		end)
+		CharacterBuilder.forgetAvatar(uid)
+		local folder = ReplicatedStorage:FindFirstChild("Avatars")
+		t.eq(folder and folder:FindFirstChild(name), nil, "quem sai leva o avatar")
+		if folder and not had then
+			folder:Destroy()
 		end
+		t.ok(ok, tostring(err))
 		local cs = (ServerScriptService.Services.CharacterService :: any).Source :: string
-		t.ok(string.find(cs, "Skin_", 1, true) and string.find(cs, "skin.look", 1, true), "o personagem veste a skin equipada")
+		t.ok(string.find(cs, "Skin_", 1, true) and string.find(cs, "rigOf", 1, true), "o personagem veste a skin equipada")
 	end)
 
 	t.test("shift lock e marca de mira prontos", function()

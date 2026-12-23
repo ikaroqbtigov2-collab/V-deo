@@ -4,7 +4,7 @@
 export type Team = "Hero" | "Variant"
 export type Phase = "Intermission" | "Draft" | "Match" | "Result"
 export type Slot = "Q" | "E" | "R" | "G"
-export type Rarity = "Common" | "Rare" | "Legendary"
+export type Rarity = "Common" | "Rare" | "Special" | "Legendary"
 
 export type AbilityDef = {
 	id: string,
@@ -58,6 +58,8 @@ export type SkinDef = {
 	price: number,
 	palette: Palette,
 	look: { string }?, -- extra costume pieces (CharacterBuilder.PIECES)
+	rig: string?, -- a whole body of its own
+	avatar: boolean?, -- the player's own Roblox avatar (CharacterBuilder.keepAvatar)
 }
 
 export type Settings = {

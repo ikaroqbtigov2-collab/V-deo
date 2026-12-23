@@ -292,7 +292,7 @@ function ResultController.show(payload: any, preview: boolean?)
 	for _, r in rows do
 		local data = if r.team == "Variant" then VariantData[r.id] else HeroData[r.id]
 		if r.team == winner and not r.left and data then
-			table.insert(whos, EntranceController.look(data, r.skin))
+			table.insert(whos, EntranceController.look(data, r.skin, r.uid))
 		end
 	end
 

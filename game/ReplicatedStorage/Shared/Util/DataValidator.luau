@@ -172,10 +172,11 @@ function DataValidator.validate(heroData: any, variantData: any, skinData: any, 
 				table.insert(errors, `{where}: índice ById desatualizado`)
 			end
 		end
-		for key in heroData do
-			local n = perOwner[key] or 0
-			if n ~= 0 and n < 2 then
-				table.insert(errors, `Herói {key} tem {n} skin (nenhuma, ou pelo menos 2)`)
+		for _, data in { heroData, variantData } do
+			for key in data do
+				if (perOwner[key] or 0) == 0 then
+					table.insert(errors, `{key} não tem skin`)
+				end
 			end
 		end
 	end

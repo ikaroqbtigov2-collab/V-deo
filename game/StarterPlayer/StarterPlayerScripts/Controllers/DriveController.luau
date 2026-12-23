@@ -57,6 +57,7 @@ type Drive = {
 	model: Model,
 	chassis: BasePart,
 	since: number,
+	control: number, -- seconds until the car answers
 	s: DriveRules.State,
 	heading: number, -- radians around Y
 	slope: CFrame, -- how the road tilts the car
@@ -615,7 +616,7 @@ local function begin(character: Model)
 	glide = nil
 	drive = {
 		character = character, humanoid = humanoid, root = root, model = model, chassis = chassis,
-		since = os.clock(), s = DriveRules.new(), heading = heading, slope = CFrame.identity, climb = 0, lift = 0,
+		since = os.clock(), control = if character:GetAttribute("DriveSteal") then ENTER.stealControl else ENTER.control, s = DriveRules.new(), heading = heading, slope = CFrame.identity, climb = 0, lift = 0,
 		grounded = true, road = true, spin = 0, drop = { 0, 0, 0, 0 }, wallAt = 0, touchAt = 0, push = Vector3.zero, solid = solid,
 		view = {
 			yaw = math.atan2(-eye.X, -eye.Z), pitch = 0, turnedAt = -math.huge, distance = CAM.distance, fov = fovBefore,
@@ -653,7 +654,7 @@ local function step(dt: number)
 	clearGhosts(false)
 	unsolid(d)
 	local s = d.s
-	local ready = os.clock() - d.since > ENTER.control
+	local ready = os.clock() - d.since > d.control
 	local input: DriveRules.Input = if ready then DriveController.input() else { throttle = 0, steer = 0, handbrake = false }
 
 	feelGround(d, dt)

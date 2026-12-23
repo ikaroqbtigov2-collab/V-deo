@@ -24,6 +24,38 @@ return function(t: any)
 		t.eq(#CityLayout.blocks(), 121, "11 x 11 quarteirões")
 	end)
 
+	t.test("motorista puxado: sai do banco com o ladrão e corre para a calçada sem salto", function()
+		local PedRules = t.fresh(City.PedRules)
+		local DrivePose = require(ReplicatedStorage.Shared.Combat.DrivePose) :: any
+		local n = 0
+		for _, tl in TrafficRules.allTimelines() do
+			n += 1
+			if n % 40 ~= 1 then
+				continue
+			end
+			local pos, dir = TrafficRules.sample(tl, 7)
+			local car = CFrame.lookAt(pos, pos + dir)
+			local ex = PedRules.driver({ model = 1, paint = 1 } :: any, car, -1, 100, true)
+			local was = nil
+			local modes = {}
+			for i = 0, 60 * 6 do
+				local at, look, mode = PedRules.extraWhere(ex, 100 + i / 60)
+				if mode == "gone" then
+					break
+				end
+				modes[mode] = true
+				t.ok(look.Magnitude > 0.9 and at == at, "olhando para algum lugar")
+				t.ok(was == nil or (at - was).Magnitude < 1.2, `carro {n} quadro {i} ({mode}): {was and (at - was).Magnitude}`)
+				was = at
+			end
+			t.ok(modes.pull and modes.run, "puxado e depois corre")
+			local seat = (car * DrivePose.SEAT * DrivePose.pulled(0).T).Position
+			local first = PedRules.extraWhere(ex, 100)
+			t.ok(((first - seat) * Vector3.new(1, 0, 1)).Magnitude < 0.05, "começa no banco")
+		end
+		t.ok(n > 0, "havia carros")
+	end)
+
 	t.test("rotas dos carros nunca entram em lotes e ficam na rua", function()
 		local bad = 0
 		for _, tl in TrafficRules.allTimelines() do

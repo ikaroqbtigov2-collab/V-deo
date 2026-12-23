@@ -367,7 +367,7 @@ function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?,
 	end
 end
 
-local RIG_FOLDERS = { "HeroRigs", "VariantRigs" }
+local RIG_FOLDERS = { "HeroRigs", "VariantRigs", "Avatars" }
 
 -- Whole rigs (VariantData.rig): the finished bodies made in Studio, kept in ReplicatedStorage.
 function CharacterBuilder.template(name: string?): Model?
@@ -384,6 +384,73 @@ function CharacterBuilder.template(name: string?): Model?
 	return nil
 end
 
+-- The players' own avatars ------------------------------------------------------------------------------
+
+function CharacterBuilder.avatarName(userId: number): string
+	return `Avatar_{userId}`
+end
+
+local KEEP = { "BasePart", "Accessory", "Clothing", "ShirtGraphic", "CharacterMesh", "BodyColors" }
+
+-- Server: remembers how a player's lobby body looks, as a template everybody can `wear` (the skin "Yourself").
+function CharacterBuilder.keepAvatar(character: Model, userId: number): Model?
+	local storage = game:GetService("ReplicatedStorage")
+	local folder = storage:FindFirstChild("Avatars")
+	if folder == nil then
+		folder = Instance.new("Folder")
+		folder.Name = "Avatars"
+		folder.Parent = storage
+	end
+	local was = character.Archivable
+	character.Archivable = true -- the engine makes players' bodies impossible to clone
+	local copy = character:Clone()
+	character.Archivable = was
+	if copy == nil then
+		return nil
+	end
+	for _, d in copy:GetChildren() do
+		local keep = false
+		for _, class in KEEP do
+			keep = keep or d:IsA(class)
+		end
+		if not keep then
+			d:Destroy()
+		end
+	end
+	for name in copy:GetAttributes() do
+		copy:SetAttribute(name, nil)
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("LuaSourceContainer") or d:IsA("Sound") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	copy.Name = CharacterBuilder.avatarName(userId)
+	CharacterBuilder.forgetAvatar(userId)
+	copy.Parent = folder
+	return copy
+end
+
+function CharacterBuilder.forgetAvatar(userId: number)
+	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Avatars")
+	local old = folder and folder:FindFirstChild(CharacterBuilder.avatarName(userId))
+	if old then
+		old:Destroy()
+	end
+end
+
+-- The rig of a character (its data) with a skin on, for the player `userId`. An avatar that is not here (its owner
+-- left) leaves the character's own look; one that did not load is the plain body the lobby shows.
+function CharacterBuilder.rigOf(data: any, skin: any, userId: number?): string?
+	if skin and skin.avatar then
+		local name = CharacterBuilder.avatarName(userId or 0)
+		return if CharacterBuilder.template(name) then name else data.rig
+	end
+	return if skin and skin.rig then skin.rig else data.rig
+end
+
 local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 
 -- Gives an R6 body the whole look of a template rig: skin colours, head shape, face, clothes and
@@ -391,7 +458,7 @@ local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg
 -- handles become plain costume parts (no Accessory: the engine would weld them a second time).
 function CharacterBuilder.wear(model: Model, template: Model)
 	for _, d in model:GetChildren() do
-		if (d:IsA("BasePart") and d:GetAttribute("Costume")) or d:IsA("Clothing") or d:IsA("BodyColors") then
+		if (d:IsA("BasePart") and d:GetAttribute("Costume")) or d:IsA("Clothing") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") or d:IsA("BodyColors") then
 			d:Destroy()
 		end
 	end
@@ -426,8 +493,19 @@ function CharacterBuilder.wear(model: Model, template: Model)
 		end
 	end
 	for _, d in template:GetChildren() do
-		if d:IsA("Clothing") then
+		if d:IsA("Clothing") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") or d:IsA("BodyColors") then
 			d:Clone().Parent = model
+		elseif d:IsA("BasePart") and d:GetAttribute("Costume") then -- drawn pieces (a plain body's eyes)
+			local weld = d:FindFirstChildWhichIsA("Weld")
+			local onto = if weld and weld.Part0 then model:FindFirstChild(weld.Part0.Name) else nil
+			if weld and onto and onto:IsA("BasePart") then
+				local piece = d:Clone()
+				local w = piece:FindFirstChildWhichIsA("Weld") :: Weld
+				w.Part0, w.Part1 = onto, piece
+				piece.CFrame = onto.CFrame * w.C0 * w.C1:Inverse()
+				piece.Anchored = false
+				piece.Parent = model
+			end
 		elseif d:IsA("Accessory") then
 			local handle = d:FindFirstChild("Handle")
 			local weld = handle and handle:FindFirstChildWhichIsA("Weld")

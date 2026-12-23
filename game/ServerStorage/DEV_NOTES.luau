@@ -241,6 +241,7 @@ FIGHT (Slice 3)
     hero / variant with the equipped skin. catchFalls puts anyone under Y -40 back on a street / lobby spawn.
   Training dummies: anchored root moved by CombatService (moveDummy / stepDummies): held, thrown with
     gravity and drag, back home after Dummy.returnAfter. Their Stand is a sibling part, not jointed.
+  (Newer: a skin is a whole rig, or the player's avatar kept in ReplicatedStorage.Avatars: CharacterBuilder.rigOf / keepAvatar.)
   Skins as rigs: SkinData LOOKS gives each skin 2+ CharacterBuilder.PIECES (Cap, Hood, Helmet, Crown,
     Horns, Visor, Goggles, Headband, Headphones, Halo, Scarf, Vest, BigMark, Mantle, Coat, Backpack,
     Bandolier, Chain, Speakers, Tires, Pads, Gauntlets, Shield, Stripes, Plates). ProfileService publishes
@@ -416,7 +417,8 @@ CARS AND DRIVING
   Phone: the car buttons sit in a row at the top edge (TouchController.carSpots) and answer only to a tap that does not slide (bindTap); one long press
     counts once (Enter.settle on the server, lastDown on the client).
   Poses: DrivePose + DriveFrames (tools/drive_pose_export.js, from the HTML animation); RigAnimator's "drive" layer
-    reads the character attributes Driving, DriveAt, DriveSide.
+    reads the character attributes Driving, DriveAt, DriveSide, DriveSteal (thief at the driver's door: DrivePose.steal;
+    the car has DoorOut = "steal" and PedestrianService drags the driver out along DrivePose.pulled).
   Test menu: "Trazer um carro" (Cidade). Tests: DriveSpec.
   Not tested in game: how it feels, network delay in crashes, phone steering.
 

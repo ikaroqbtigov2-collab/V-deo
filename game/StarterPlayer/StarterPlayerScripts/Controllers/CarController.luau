@@ -275,14 +275,16 @@ local function doors(e: Entry, now: number)
 	local at = e.model:GetAttribute("DoorAt")
 	e.pose.doors = nil
 	local taken = e.model:GetAttribute("TakenAt")
-	if e.model:GetAttribute("DriverAt") and type(taken) == "number" and now - taken < DrivePose.LEAP_DOOR then
+	if e.model:GetAttribute("DoorOut") ~= "steal" and e.model:GetAttribute("DriverAt") and type(taken) == "number" and now - taken < DrivePose.LEAP_DOOR then
 		e.pose.doors = { [if CarController.wayOut(e.model) == 1 then "frontRight" else "frontLeft"] = DrivePose.doorLeap(math.max(now - taken, 0)) }
 	end
 	if type(at) == "number" then
 		local t = now - at
 		local out = e.model:GetAttribute("DoorOut")
 		local swing, seconds = DrivePose.doorIn, DrivePose.ENTER
-		if out == "step" then
+		if out == "steal" then
+			swing, seconds = DrivePose.doorSteal, DrivePose.STEAL
+		elseif out == "step" then
 			swing, seconds = DrivePose.doorOut, DrivePose.EXIT
 		elseif out then
 			swing, seconds = DrivePose.doorLeap, DrivePose.LEAP_DOOR

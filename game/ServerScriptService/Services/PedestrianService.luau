@@ -135,7 +135,7 @@ function PedestrianService.sweep(at: Vector3, radius: number, look: Vector3, bur
 	end
 	for id, extra in extras do
 		local pos, _, mode = PedRules.extraWhere(extra, now)
-		if mode == "run" and reached(pos) then
+		if (mode == "run" or mode == "pull") and reached(pos) then
 			throw(extra, pos)
 			hooks.send("Extra", id, extra)
 		end
@@ -209,9 +209,9 @@ end
 
 -- The driver of a car somebody took -------------------------------------------------------------------------
 
--- `side`: the door they are thrown out of, -1 left, 1 right.
-function PedestrianService.driverOut(vehicleId: string, car: CFrame, side: number)
-	addExtra(PedRules.driver(PedKit.lookOf(vehicleId), car, side, clock()))
+-- `side`: the door they are thrown out of, -1 left, 1 right. `pulled`: by a thief at that door.
+function PedestrianService.driverOut(vehicleId: string, car: CFrame, side: number, pulled: boolean?)
+	addExtra(PedRules.driver(PedKit.lookOf(vehicleId), car, side, clock(), pulled))
 end
 
 -- TrafficService: a car left its lane. The service that asked for it decides the thief's door right after.
@@ -219,6 +219,10 @@ function PedestrianService.carTaken(model: Model)
 	task.defer(function()
 		local at, id = model:GetAttribute("DriverAt"), model:GetAttribute("VehicleId")
 		if typeof(at) == "CFrame" and type(id) == "string" then
+			if model:GetAttribute("DoorOut") == "steal" then -- the thief is at their door, and the car stands still
+				PedestrianService.driverOut(id, model:GetPivot(), -1, true)
+				return
+			end
 			local other = model:GetAttribute("Driven") and model:GetAttribute("DoorSide") == -1
 			PedestrianService.driverOut(id, at, if other then 1 else -1)
 		end

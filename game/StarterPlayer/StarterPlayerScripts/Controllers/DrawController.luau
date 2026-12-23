@@ -72,7 +72,7 @@ function DrawController.build(gui: Instance, view: Kit.View, id: string, skinOf:
 	local nameH = Kit.by(view, 38, 26, 38)
 	for k = 1, count do
 		local who = VariantData[DrawController.card(k, id)]
-		local look = EntranceController.look(who, skinOf(who.id))
+		local look = EntranceController.look(who, skinOf(who.id), if player then player.UserId else nil)
 		local f = Kit.box(band, `Card{k}`, 0, 0, cw - 3, ch, C.enamel)
 		local window = Kit.window(f, "Figure", 0, 0, cw - 3, ch - nameH, C.enamel)
 		local posed = RigPreview.showPosed(window, look.palette, look.rig, true)

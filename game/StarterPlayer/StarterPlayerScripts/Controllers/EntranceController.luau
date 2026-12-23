@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
+local CharacterBuilder = require(Shared:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local SkinData = require(Shared:WaitForChild("Config"):WaitForChild("SkinData"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData")) :: any
@@ -59,11 +60,11 @@ function EntranceController.faces(list: any): { Face }
 	return out
 end
 
--- How somebody looks: their character with the skin they wear.
-function EntranceController.look(data: any, skinId: string?): { palette: any, rig: string?, look: { string }? }
+-- How somebody looks: their character with the skin they wear. `uid`: whose avatar it is, if the skin is that.
+function EntranceController.look(data: any, skinId: string?, uid: number?): { palette: any, rig: string?, look: { string }? }
 	local skin: any = if skinId then SkinData.ById[skinId] else nil
 	if skin and skin.owner == data.id then
-		return { palette = skin.palette or data.palette, rig = skin.rig or data.rig, look = skin.look }
+		return { palette = skin.palette or data.palette, rig = CharacterBuilder.rigOf(data, skin, uid), look = skin.look }
 	end
 	return { palette = data.palette, rig = data.rig }
 end
@@ -106,7 +107,7 @@ function EntranceController.run(list: { Face }, at: number, onDone: () -> ())
 	end
 	local whos, crowd = {}, {}
 	for i, f in list do
-		whos[i] = EntranceController.look(VariantData[f.id], f.skin)
+		whos[i] = EntranceController.look(VariantData[f.id], f.skin, f.uid)
 	end
 	for _, def in VariantData do
 		table.insert(crowd, { palette = def.palette, rig = def.rig, id = def.id })

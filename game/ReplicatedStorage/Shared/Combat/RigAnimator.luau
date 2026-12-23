@@ -291,7 +291,7 @@ local function keepPlace(rig: Rig, t: number)
 	rig.lastRoot = now
 end
 
--- The driver, from the character's attributes: Driving, DriveAt (server time), DriveSide.
+-- The driver, from the character's attributes: Driving, DriveAt (server time), DriveSide, DriveSteal.
 local function driverPose(rig: Rig, vel: Vector3, dt: number, st: number): Pose
 	local sway = rig.localSway
 	if sway == nil then -- someone else's car: from how it turns
@@ -304,7 +304,11 @@ local function driverPose(rig: Rig, vel: Vector3, dt: number, st: number): Pose
 		sway = own
 	end
 	local since = st - (rig.model:GetAttribute("DriveAt") or 0)
-	if since < DrivePose.ENTER then
+	if rig.model:GetAttribute("DriveSteal") then
+		if since < DrivePose.STEAL then
+			return DrivePose.steal(math.max(since, 0), sway :: DrivePose.Sway)
+		end
+	elseif since < DrivePose.ENTER then
 		return DrivePose.enter(math.max(since, 0), rig.model:GetAttribute("DriveSide") or -1, sway :: DrivePose.Sway)
 	end
 	return DrivePose.seated(sway :: DrivePose.Sway)
