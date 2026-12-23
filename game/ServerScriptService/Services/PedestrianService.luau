@@ -19,6 +19,9 @@ local CityLayout = require(City:WaitForChild("CityLayout"))
 local PedHits = require(City:WaitForChild("PedHits"))
 local PedKit = require(City:WaitForChild("PedKit"))
 local PedRules = require(City:WaitForChild("PedRules"))
+local DriveRules = require(City:WaitForChild("DriveRules"))
+local VehicleKit = require(City:WaitForChild("VehicleKit"))
+local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 
 local CFG = CityConfig.Pedestrians
@@ -200,18 +203,26 @@ end
 -- Variants that fly low or drive over people. The way since the last look counts, so that speed does not skip anybody.
 local function ram(character: Model, root: BasePart)
 	local v = root.AssemblyLinearVelocity
-	local radius = PedHits.ram(v, character:GetAttribute("Flying") == true, character:GetAttribute("Driving") == true)
+	local driving, kind = character:GetAttribute("Driving") == true, character:GetAttribute("CarKind")
+	local big = driving and type(kind) == "string" and not VehicleKit.voxel(kind)
+	local radius = PedHits.ram(v, character:GetAttribute("Flying") == true, driving, big)
 	if radius <= 0 then
 		return
 	end
-	PedestrianService.sweep(root.Position, radius, v, false, math.clamp(v.Magnitude / 60, 0.7, 1.5), root.Position - v * SWEEP)
+	local at = root.Position
+	if big then -- the end of it that goes first: the driver sits far from the middle
+		local ahead = if v:Dot(root.CFrame.LookVector) >= 0 then 1 else -1
+		local half = (VehicleKit.Specs[kind] or VehicleKit.Specs.car).size.Z / 2
+		at = (root.CFrame * DrivePose.of(kind).SEAT:Inverse() * CFrame.new(0, 0, -ahead * (half - 3))).Position
+	end
+	PedestrianService.sweep(at, radius, v, false, math.clamp(v.Magnitude / 60, 0.7, 1.5), at - v * SWEEP)
 end
 
 -- The driver of a car somebody took -------------------------------------------------------------------------
 
 -- `side`: the door they are thrown out of, -1 left, 1 right. `pulled`: by a thief at that door.
-function PedestrianService.driverOut(vehicleId: string, car: CFrame, side: number, pulled: boolean?)
-	addExtra(PedRules.driver(PedKit.lookOf(vehicleId), car, side, clock(), pulled))
+function PedestrianService.driverOut(vehicleId: string, car: CFrame, side: number, pulled: boolean?, kind: string?)
+	addExtra(PedRules.driver(PedKit.lookOf(vehicleId), car, side, clock(), pulled, kind))
 end
 
 -- TrafficService: a car left its lane. The service that asked for it decides the thief's door right after.
@@ -219,12 +230,12 @@ function PedestrianService.carTaken(model: Model)
 	task.defer(function()
 		local at, id = model:GetAttribute("DriverAt"), model:GetAttribute("VehicleId")
 		if typeof(at) == "CFrame" and type(id) == "string" then
+			local kind = model:GetAttribute("Kind")
 			if model:GetAttribute("DoorOut") == "steal" then -- the thief is at their door, and the car stands still
-				PedestrianService.driverOut(id, model:GetPivot(), -1, true)
+				PedestrianService.driverOut(id, model:GetPivot(), DrivePose.of(kind).SIDE, true, kind)
 				return
 			end
-			local other = model:GetAttribute("Driven") and model:GetAttribute("DoorSide") == -1
-			PedestrianService.driverOut(id, at, if other then 1 else -1)
+			PedestrianService.driverOut(id, at, DriveRules.wayOut(kind, model:GetAttribute("Driven"), model:GetAttribute("DoorSide")), nil, kind)
 		end
 	end)
 end

@@ -6,7 +6,7 @@
 -- (CarVisual) that follows it: always the full one while someone holds or drives it, otherwise by distance.
 -- How detailed "close" is and how far it reaches is the player's choice (Ajustes: carDetail, carDistance).
 -- Detailed models are costly to build, so a few are made in the background and passed around.
--- Vans, trucks and buses go to HeavyController.
+-- Vans, trucks and buses go to HeavyController, with the same pose: lean, wheels, doors, smoke and rubber are done here.
 -- DriveController reports the own car (setOwn), so its wheels and lean match the driving exactly.
 
 local Players = game:GetService("Players")
@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local City = Shared:WaitForChild("City")
 local CarVisual = require(City:WaitForChild("CarVisual"))
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
+local DriveRules = require(City:WaitForChild("DriveRules"))
 local DriveConfig = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig"))
 local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
 local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"))
@@ -27,7 +28,7 @@ local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 local HeavyController = require(script.Parent:WaitForChild("HeavyController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
-local LOOK, FEEL = DriveConfig.Look, DriveConfig.Feel
+local LOOK = DriveConfig.Look
 local DEVICE = if VfxKit.mobile then "phone" else "other"
 local LIGHTER = { detail = "near", near = "mid", mid = "far" } :: { [string]: string }
 local RANK = { far = 1, mid = 2, near = 3, detail = 4 } :: { [string]: number }
@@ -40,6 +41,7 @@ local most = { detail = 0, near = 0, mid = LOOK.most[DEVICE].mid, far = 40 } :: 
 local ready = { detail = 0, near = 0, mid = LOOK.ready.mid, far = LOOK.ready.far } :: { [string]: number }
 local HELD_RANGE = 120 -- studs: a car somebody holds or drives has everything up to here
 local PIVOT = VehicleKit.Specs.car.pivotY
+local ENGINE_AT = { van = Vector3.new(0, 1.5, -7.2), truck = Vector3.new(0, 1.4, -9.6), bus = Vector3.new(0, 1.6, 15.2) } :: { [string]: Vector3 }
 
 local CarController = {}
 
@@ -223,6 +225,8 @@ local function smoke(e: Entry, engine: number, tyres: boolean)
 			return
 		end
 		local holder = VfxKit.holder("CarSmoke", folder)
+		local spec = VehicleKit.Specs[e.kind] or VehicleKit.Specs.car
+		local w = spec.wheels
 		local function at(offset: Vector3, layer: VfxKit.Layer): ParticleEmitter
 			local emitter = VfxKit.emitter(VfxKit.attach(holder, offset), layer)
 			emitter.Enabled = false
@@ -230,8 +234,8 @@ local function smoke(e: Entry, engine: number, tyres: boolean)
 		end
 		fx = {
 			holder = holder,
-			engine = at(Vector3.new(0, 1.1, -5.6), ENGINE),
-			tyres = { at(Vector3.new(2.9, -2.1, 5.4), TYRE), at(Vector3.new(-2.9, -2.1, 5.4), TYRE) },
+			engine = at(ENGINE_AT[e.kind] or Vector3.new(0, 1.1, -5.6), ENGINE),
+			tyres = { at(Vector3.new(w.x, 0.25 - spec.pivotY, w.rear + 0.5), TYRE), at(Vector3.new(-w.x, 0.25 - spec.pivotY, w.rear + 0.5), TYRE) },
 		}
 		e.fx = fx
 	end
@@ -256,10 +260,11 @@ local function readPose(e: Entry, dt: number): (boolean, boolean)
 	local v = cf:VectorToObjectSpace(e.chassis.AssemblyLinearVelocity)
 	local yaw = -e.chassis.AssemblyAngularVelocity.Y
 	local p = e.pose
+	local FEEL = DriveConfig.of(e.kind).Feel
 	local driven = e.model:GetAttribute("Driven") == true
 	local rolling = cf.UpVector.Y > 0.6 and (driven or not e.model:GetAttribute("Carried"))
 	if rolling then
-		p.spin = ((p.spin or 0) - v.Z * dt / 1.3) % (math.pi * 2)
+		p.spin = ((p.spin or 0) - v.Z * dt / ((VehicleKit.Specs[e.kind] or VehicleKit.Specs.car).wheels.size / 2)) % (math.pi * 2)
 	end
 	local steer = if driven and math.abs(v.Z) > 3 then math.clamp(math.atan(yaw * FEEL.wheelbase / -v.Z), -FEEL.steerMax, FEEL.steerMax) else 0
 	p.steer = towards(p.steer or 0, steer, dt, 9)
@@ -272,26 +277,27 @@ end
 
 -- The door somebody dragged into this uses: not the one the new driver comes in by. -1 left, 1 right.
 function CarController.wayOut(model: Model): number
-	return if model:GetAttribute("Driven") and model:GetAttribute("DoorSide") == -1 then 1 else -1
+	return DriveRules.wayOut(model:GetAttribute("Kind"), model:GetAttribute("Driven"), model:GetAttribute("DoorSide"))
 end
 
 local function doors(e: Entry, now: number)
+	local seat = DrivePose.of(e.kind)
 	local at = e.model:GetAttribute("DoorAt")
 	e.pose.doors = nil
 	local taken = e.model:GetAttribute("TakenAt")
-	if e.model:GetAttribute("DoorOut") ~= "steal" and e.model:GetAttribute("DriverAt") and type(taken) == "number" and now - taken < DrivePose.LEAP_DOOR then
-		e.pose.doors = { [if CarController.wayOut(e.model) == 1 then "frontRight" else "frontLeft"] = DrivePose.doorLeap(math.max(now - taken, 0)) }
+	if e.model:GetAttribute("DoorOut") ~= "steal" and e.model:GetAttribute("DriverAt") and type(taken) == "number" and now - taken < seat.LEAP_DOOR then
+		e.pose.doors = { [if CarController.wayOut(e.model) == 1 then "frontRight" else "frontLeft"] = seat.doorLeap(math.max(now - taken, 0)) }
 	end
 	if type(at) == "number" then
 		local t = now - at
 		local out = e.model:GetAttribute("DoorOut")
-		local swing, seconds = DrivePose.doorIn, DrivePose.ENTER
+		local swing, seconds = seat.doorIn, seat.ENTER
 		if out == "steal" then
-			swing, seconds = DrivePose.doorSteal, DrivePose.STEAL
+			swing, seconds = seat.doorSteal, seat.STEAL
 		elseif out == "step" then
-			swing, seconds = DrivePose.doorOut, DrivePose.EXIT
+			swing, seconds = seat.doorOut, seat.EXIT
 		elseif out then
-			swing, seconds = DrivePose.doorLeap, DrivePose.LEAP_DOOR
+			swing, seconds = seat.doorLeap, seat.LEAP_DOOR
 		end
 		if t >= 0 and t < seconds then
 			local side = if e.model:GetAttribute("DoorSide") == 1 then "frontRight" else "frontLeft"
@@ -304,12 +310,14 @@ end
 
 local function marks(e: Entry, sliding: boolean)
 	local cf = e.chassis.CFrame
-	for i, x in { 2.98, -2.98 } do
+	local spec = VehicleKit.Specs[e.kind] or VehicleKit.Specs.car
+	local w = spec.wheels
+	for i, x in { w.x, -w.x } do
 		if not sliding then
 			e.marks[i] = nil
 			continue
 		end
-		local at = cf * Vector3.new(x, 0.03 - PIVOT, 4.9)
+		local at = cf * Vector3.new(x, 0.03 - spec.pivotY, w.rear)
 		local last = e.marks[i]
 		if last == nil then
 			e.marks[i] = at
@@ -362,13 +370,31 @@ function CarController.step(dt: number)
 		end
 		e.seen = true
 		local distance = CarController.distanceTo(chassis.Position)
+		local broken = m:GetAttribute("Broken") == true
+		local sliding, braking = false, false
+		local mine = own ~= nil and own.model == m
+		if own and mine then
+			e.pose = table.clone(own.state.pose)
+			sliding, braking = own.state.sliding and own.state.grounded, own.state.braking
+		else
+			sliding, braking = readPose(e, dt)
+		end
+		doors(e, now)
+		if distance < 220 then
+			local life = m:GetAttribute("Life")
+			local hurt = if broken then 1 elseif type(life) == "number" and life < DriveConfig.Car.smokeAt then 1 - life / DriveConfig.Car.smokeAt * 0.8 else 0
+			smoke(e, hurt, sliding)
+			marks(e, sliding)
+		end
 		if not VehicleKit.voxel(kind) then
 			local id = m:GetAttribute("VehicleId")
 			local key = e.heavy or `{TAKEN}{id}`
 			e.heavy = key
+			e.pose.tilt = DrivePose.of(kind).TILT
 			HeavyController.draw(key, {
-				id = if type(id) == "string" then id else "", kind = kind, paint = e.paint, distance = distance, night = night,
-				root = chassis.CFrame * CFrame.new(0, -VehicleKit.Specs[kind].pivotY, 0), lap = m:GetAttribute("Lap") or 0,
+				id = if type(id) == "string" then id else "", kind = kind, paint = e.paint, distance = distance, night = night, braking = braking,
+				root = chassis.CFrame * CFrame.new(0, -VehicleKit.Specs[kind].pivotY, 0), lap = m:GetAttribute("Lap") or 0, pose = e.pose,
+				held = m:GetAttribute("Driven") == true or m:GetAttribute("Carried") == true, empty = true, broken = broken,
 			}, parts, places)
 			continue
 		end
@@ -383,28 +409,11 @@ function CarController.step(dt: number)
 			end
 		end
 		local v = e.v :: CarVisual.Visual
-		local broken = m:GetAttribute("Broken") == true
 		CarVisual.dress(v, kind, e.paint, broken)
-
-		local sliding, braking = false, false
-		local mine = own ~= nil and own.model == m
-		if own and mine then
-			e.pose = table.clone(own.state.pose)
-			sliding, braking = own.state.sliding and own.state.grounded, own.state.braking
-		else
-			sliding, braking = readPose(e, dt)
-		end
-		doors(e, now)
 		if v.level == "detail" or v.level == "near" then
 			CarVisual.setLights(v, night and not broken, braking, mine)
 		end
 		CarVisual.frames(v, chassis.CFrame, e.pose, parts, places)
-		if distance < 220 then
-			local life = m:GetAttribute("Life")
-			local hurt = if broken then 1 elseif type(life) == "number" and life < DriveConfig.Car.smokeAt then 1 - life / DriveConfig.Car.smokeAt * 0.8 else 0
-			smoke(e, hurt, sliding)
-			marks(e, sliding)
-		end
 	end
 	for _, e in entries do
 		if not e.seen then

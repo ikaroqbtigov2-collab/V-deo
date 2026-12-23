@@ -1,6 +1,7 @@
 --!strict
--- Driving, server side. Every fighter gets into the nearest car, and out of it, with the "Drive" action; who cannot
--- lift cars (car = "drive" in HeroData / VariantData) may use the car button ("Grab") for it too.
+-- Driving, server side. Every fighter gets into the nearest car, van, truck or bus, and out of it, with the "Drive"
+-- action; who cannot lift cars (car = "drive" in HeroData / VariantData) may use the car button ("Grab") for it too.
+-- "Car" below means any of them: the numbers come from DriveConfig.of(kind), the seat and times from DrivePose.of(kind).
 --
 -- The car's shell is welded to the driver's root, so it moves with the character and the driver's own machine
 -- simulates it (DriveController), like walking or flying. Here the server decides everything that matters:
@@ -8,7 +9,7 @@
 --
 -- Attributes on the character: Driving, DriveAt (server time), DriveSide (-1 left door, 1 right), DriveSteal
 -- (the driver has to be pulled out first), DriveCar
--- (VehicleId); after getting out with the button ExitAt (server time), ExitSide, ExitKind ("step" | "leap") and
+-- (VehicleId), CarKind (which kind it was, also after getting out); after getting out with the button ExitAt (server time), ExitSide, ExitKind ("step" | "leap") and
 -- ExitCar, from which RigAnimator shows the body coming out. On the car: Carried (nobody else may take it), Driven, Life (0..1), DoorAt, DoorSide, DoorOut (ExitKind, or "steal"),
 -- Broken. Events (CombatFx): CarBump, CarKick and CarExit to the driver, CarBroken to everyone.
 -- CombatService calls in through its hooks (enterCar, leaveCar, carAbsorb, carKick, stealCar, carDriver).
@@ -26,13 +27,16 @@ local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local TrafficService = require(script.Parent:WaitForChild("TrafficService"))
 
-local ENTER, LEAVE, CAR, HIT, CHECK = DriveConfig.Enter, DriveConfig.Leave, DriveConfig.Car, DriveConfig.Hit, DriveConfig.Check
+local ENTER, LEAVE, HIT, CHECK = DriveConfig.Enter, DriveConfig.Leave, DriveConfig.Hit, DriveConfig.Check -- what is the same for all
 
 local DriveService = {}
 
 type Combatant = CombatService.Combatant
 export type Drive = {
 	c: Combatant,
+	k: DriveConfig.Kind, -- its numbers
+	pose: DrivePose.Seat,
+	half: Vector3, -- of its size
 	model: Model,
 	chassis: BasePart,
 	weld: Weld,
@@ -88,12 +92,12 @@ end
 -- Getting in ------------------------------------------------------------------------------------
 
 -- Not called SeatWeld: that name belongs to the engine's seats, whose weld goes when the character jumps.
-local function fasten(c: Combatant, chassis: BasePart): Weld
+local function fasten(c: Combatant, chassis: BasePart, seat: CFrame): Weld
 	local weld = Instance.new("Weld")
 	weld.Name = "DriveWeld"
 	weld.Part0 = c.root
 	weld.Part1 = chassis
-	weld.C0 = DrivePose.SEAT:Inverse()
+	weld.C0 = seat:Inverse()
 	weld.Parent = chassis
 	return weld
 end
@@ -104,18 +108,20 @@ function DriveService.enter(c: Combatant): boolean
 		return false
 	end
 	local model = TrafficService.grab(c.root.Position, ENTER.range, function(kind: string, car: Model?): boolean
-		return VehicleKit.voxel(kind) and (car == nil or (not car:GetAttribute("Broken") and (car:GetPivot().UpVector.Y > 0.5)))
-	end)
+		return car == nil or (not car:GetAttribute("Broken") and car:GetPivot().UpVector.Y > 0.5)
+	end, DriveRules.reach)
 	local chassis = model and model.PrimaryPart
 	if model == nil or chassis == nil then
 		return false
 	end
+	local kind = model:GetAttribute("Kind")
+	local k, pose = DriveConfig.of(kind), DrivePose.of(kind)
 	-- a car that was driving along until this moment still has its driver
 	local taken = model:GetAttribute("TakenAt")
 	local someone = model:GetAttribute("DriverAt") ~= nil and type(taken) == "number" and Workspace:GetServerTimeNow() - taken < 0.05
 	-- by the driver's door, unless clearly on the other side: from there the driver is pushed out
-	local side = if chassis.CFrame:PointToObjectSpace(c.root.Position).X > (if someone then 2.5 else 0.5) then 1 else -1
-	local steal = someone and side == -1
+	local side = if k.Doors == 1 then pose.SIDE elseif chassis.CFrame:PointToObjectSpace(c.root.Position).X > (if someone then 2.5 else 0.5) then 1 else -1
+	local steal = someone and side == pose.SIDE
 	chassis.AssemblyLinearVelocity = Vector3.zero
 	chassis.AssemblyAngularVelocity = Vector3.zero
 	-- level again: a car that lies a little crooked would be driven crooked
@@ -123,15 +129,16 @@ function DriveService.enter(c: Combatant): boolean
 	local flat = Vector3.new(look.X, 0, look.Z)
 	chassis.CFrame = CFrame.lookAt(chassis.Position, chassis.Position + (if flat.Magnitude > 0.01 then flat else Vector3.zAxis))
 	shell(model, true)
-	c.root.CFrame = chassis.CFrame * DrivePose.SEAT
-	local weld = fasten(c, chassis)
+	c.root.CFrame = chassis.CFrame * pose.SEAT
+	local weld = fasten(c, chassis, pose.SEAT)
 	pcall(function()
 		chassis:SetNetworkOwner(c.player)
 	end)
 
 	local d: Drive = {
-		c = c, model = model, chassis = chassis, weld = weld, since = t, settle = if steal then ENTER.stealSettle else ENTER.settle, last = chassis.Position, good = chassis.CFrame,
-		allowance = DriveRules.fullAllowance(), trail = { { t = t, at = chassis.Position } }, speed = 0,
+		c = c, k = k, pose = pose, half = (VehicleKit.Specs[kind] or VehicleKit.Specs.car).size / 2,
+		model = model, chassis = chassis, weld = weld, since = t, settle = if steal then k.Enter.stealSettle else k.Enter.settle, last = chassis.Position, good = chassis.CFrame,
+		allowance = DriveRules.fullAllowance(k.Feel), trail = { { t = t, at = chassis.Position } }, speed = 0,
 		dir = chassis.CFrame.LookVector, backs = 0, backAt = 0, wallAt = 0, met = {},
 	}
 	drives[c], byModel[model] = d, d
@@ -144,6 +151,7 @@ function DriveService.enter(c: Combatant): boolean
 	model:SetAttribute("DoorAt", t)
 	c.character:SetAttribute("ExitAt", nil)
 	c.character:SetAttribute("DriveCar", model:GetAttribute("VehicleId"))
+	c.character:SetAttribute("CarKind", kind)
 	c.character:SetAttribute("DriveSide", side)
 	c.character:SetAttribute("DriveSteal", if steal then true else nil)
 	c.character:SetAttribute("DriveAt", t)
@@ -153,7 +161,7 @@ end
 
 -- Getting out -----------------------------------------------------------------------------------
 
--- The first free place around the car (and which of DriveConfig.Exits it is).
+-- The first free place around the car (and which of its Exits it is).
 local function wayOut(d: Drive, first: number?): (CFrame, number)
 	local look = d.chassis.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
@@ -161,8 +169,8 @@ local function wayOut(d: Drive, first: number?): (CFrame, number)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Exclude
 	overlap.FilterDescendantsInstances = { d.c.character, d.model }
-	local last = #DriveConfig.Exits
-	for i, offset in DriveConfig.Exits do
+	local last = #d.k.Exits
+	for i, offset in d.k.Exits do
 		if first and i < first then
 			continue
 		end
@@ -200,11 +208,11 @@ function DriveService.leave(c: Combatant, why: string): boolean
 	local velocity = d.dir * d.speed
 	local upright = d.chassis.CFrame.UpVector.Y > 0.3
 	local alive = c.character.Parent ~= nil
-	local spot, exit = wayOut(d, if why == "eject" or why == "broken" or not upright then #DriveConfig.Exits else nil)
+	local spot, exit = wayOut(d, if why == "eject" or why == "broken" or not upright then #d.k.Exits else nil)
 	d.weld:Destroy()
 	local side = if d.chassis.CFrame:PointToObjectSpace(spot.Position).X > 0 then 1 else -1
 	local kind: string? = nil -- by a door, with an animation
-	if why == "left" and exit <= 2 then
+	if why == "left" and exit <= d.k.Doors then
 		kind = if d.speed >= LEAVE.leapFrom then "leap" else "step"
 	end
 	local out = velocity * 0.6 + Vector3.new(0, if why == "eject" then 58 else 46, 0)
@@ -221,7 +229,7 @@ function DriveService.leave(c: Combatant, why: string): boolean
 		c.character:SetAttribute("ExitCar", d.model:GetAttribute("VehicleId"))
 		c.character:SetAttribute("ExitAt", if kind then t else nil)
 		if kind then -- both hands busy until the feet are on the road
-			c.state.busyUntil = math.max(c.state.busyUntil, t + (if kind == "step" then DrivePose.FREE else DrivePose.LEAP))
+			c.state.busyUntil = math.max(c.state.busyUntil, t + (if kind == "step" then d.pose.FREE else d.pose.LEAP))
 		end
 		c.character:SetAttribute("Driving", nil)
 		c.character:SetAttribute("DriveCar", nil)
@@ -260,7 +268,7 @@ local function breakCar(d: Drive)
 	DriveService.leave(c, "broken")
 	fx:FireAllClients("CarBroken", { car = model, pos = d.chassis.Position })
 	d.chassis.AssemblyLinearVelocity += Vector3.new(0, 26, 0)
-	CombatService.harm(c, CAR.brokenDamage)
+	CombatService.harm(c, d.k.Car.brokenDamage)
 end
 
 -- The bodywork takes its share of a hit on the driver; returns what is left for them.
@@ -269,9 +277,9 @@ function DriveService.absorb(c: Combatant, amount: number): number
 	if d == nil then
 		return amount
 	end
-	local left = life(d.model) * CAR.health
+	local left = life(d.model) * d.k.Car.health
 	local car, rest = DriveRules.share(amount, left)
-	d.model:SetAttribute("Life", math.max((left - car) / CAR.health, 0))
+	d.model:SetAttribute("Life", math.max((left - car) / d.k.Car.health, 0))
 	if left - car <= 0.5 then
 		task.defer(function()
 			if drives[c] == d then
@@ -285,7 +293,7 @@ end
 -- What the driving itself costs. It leaves the car smoking, never in pieces.
 local function wear(d: Drive, amount: number)
 	local left = life(d.model)
-	d.model:SetAttribute("Life", math.max(left - amount / CAR.health, math.min(left, CAR.wornTo)))
+	d.model:SetAttribute("Life", math.max(left - amount / d.k.Car.health, math.min(left, d.k.Car.wornTo)))
 end
 
 -- A strong hit pushes the car instead of throwing the driver.
@@ -318,11 +326,11 @@ end
 -- What it meets on the way ------------------------------------------------------------------------
 
 local function people(d: Drive, t: number)
-	local amount = DriveRules.runOver(d.speed)
+	local amount = DriveRules.runOver(d.speed, d.k.Hit)
 	if amount <= 0 then
 		return
 	end
-	for _, v in CombatService.inBox(d.chassis.CFrame + d.dir * d.speed * 0.04, HIT.reach, d.c.character) do
+	for _, v in CombatService.inBox(d.chassis.CFrame + d.dir * d.speed * 0.04, d.k.Hit.reach, d.c.character) do
 		if t < (d.met[v] or 0) + HIT.again or not CombatService.canDamage(d.c, v) then
 			continue
 		end
@@ -339,65 +347,63 @@ local function people(d: Drive, t: number)
 	end
 end
 
--- The other car flies off with part of the speed; this one loses the rest.
+-- The other car flies off with part of the speed; this one loses the rest. A bus hardly moves for a car.
 local function bumpCar(d: Drive, other: Model, t: number)
 	local body = other.PrimaryPart
 	if body == nil or t < (d.met[other] or 0) + 0.5 then
 		return
 	end
 	d.met[other] = t
+	local mine, its = d.k.Car.mass, DriveConfig.of(other:GetAttribute("Kind")).Car.mass
+	local share, keep = DriveRules.meet(mine, its)
 	local away = body.Position - d.chassis.Position
 	local flat = Vector3.new(away.X, 0, away.Z)
 	local out = if flat.Magnitude > 0.1 then flat.Unit else d.dir
-	local push = d.speed * HIT.carPush
-	body.AssemblyLinearVelocity = (d.dir * 0.75 + out * 0.45) * push + Vector3.new(0, HIT.carLift * math.clamp(d.speed / 50, 0, 1.4), 0)
+	local push = d.speed * HIT.carPush * share
+	body.AssemblyLinearVelocity = (d.dir * 0.75 + out * 0.45) * push + Vector3.new(0, HIT.carLift * share * math.clamp(d.speed / 50, 0, 1.4), 0)
 	local spin = d.dir:Cross(out).Y
-	body.AssemblyAngularVelocity = Vector3.new(0, spin * d.speed * 0.05, 0)
+	body.AssemblyAngularVelocity = Vector3.new(0, spin * d.speed * 0.05 * share, 0)
 	TrafficService.keep(other)
 	if d.c.player then
-		fx:FireClient(d.c.player, "CarBump", { keep = HIT.carKeep, pos = d.chassis.Position + out * 6, power = d.speed })
+		fx:FireClient(d.c.player, "CarBump", { keep = keep, pos = d.chassis.Position + out * math.min(6, d.half.Z), power = d.speed })
 	end
 	if d.speed > 20 then
-		wear(d, HIT.carDamage * d.speed / 50)
+		wear(d, HIT.carDamage * d.speed / 50 * math.clamp(its / mine, 0.4, 2))
 	end
-end
-
-local function touches(d: Drive, pos: Vector3, halfLength: number): boolean
-	local p = (d.chassis.CFrame + d.dir * d.speed * 0.05):PointToObjectSpace(pos)
-	return math.abs(p.X) < 7.4 and math.abs(p.Z) < 8.5 + halfLength and math.abs(p.Y) < 6
 end
 
 local function traffic(d: Drive, t: number)
 	if d.speed < 5 then
 		return
 	end
-	local id, pos = TrafficService.nearestVehicle(d.chassis.Position, 26)
-	if id and pos and touches(d, pos + Vector3.new(0, 2.35, 0), 5) then
+	local cf = d.chassis.CFrame + d.dir * d.speed * 0.05
+	for _, id in TrafficService.touching(cf, d.half, 0.3) do
 		local other = TrafficService.take(id)
 		if other then
 			bumpCar(d, other, t)
 		end
 	end
-	for _, other in TrafficService.loose(d.chassis.Position, 18) do
+	for _, other in TrafficService.loose(d.chassis.Position, d.half.Z + 20) do
 		if not drives[d.c] then
 			return
 		end
-		if other ~= d.model and other.PrimaryPart and touches(d, other.PrimaryPart.Position, 5) then
+		local body = other.PrimaryPart
+		if other ~= d.model and body and DriveRules.overlap(cf, d.half, body.CFrame, body.Size / 2, 0.3) then
 			bumpCar(d, other, t)
 		end
 	end
 end
 
 local function buildings(d: Drive, from: Vector3, t: number)
-	local power = DriveRules.power(d.speed)
+	local power = DriveRules.power(d.speed, d.k.Hit)
 	if power < HIT.minPower or hooks.sweep == nil then
 		return
 	end
-	local nose = d.dir * 7
-	local broken = hooks.sweep(from + nose, d.chassis.Position + nose + d.dir * d.speed * 0.12, HIT.radius, power, d.c.player)
+	local nose = d.dir * (d.half.Z - 1.3)
+	local broken = hooks.sweep(from + nose, d.chassis.Position + nose + d.dir * d.speed * 0.12, d.k.Hit.radius, power, d.c.player)
 	if broken > 0 and power >= HIT.wallPower and t > d.wallAt + 0.5 then
 		d.wallAt = t
-		wear(d, HIT.wallDamage)
+		wear(d, d.k.Hit.wallDamage)
 	end
 end
 
@@ -413,7 +419,7 @@ local function putBack(d: Drive, t: number)
 		return
 	end
 	d.backAt = t
-	d.c.root.CFrame = d.good * DrivePose.SEAT
+	d.c.root.CFrame = d.good * d.pose.SEAT
 	d.c.root.AssemblyLinearVelocity = Vector3.zero
 	if d.c.player then
 		fx:FireClient(d.c.player, "CarBack", { at = d.good })
@@ -428,7 +434,7 @@ local function measure(d: Drive, t: number, pos: Vector3)
 	end
 	local first = d.trail[1]
 	local flat = (pos - first.at) * Vector3.new(1, 0, 1)
-	d.speed = math.min(flat.Magnitude / math.max(t - first.t, 1e-2), DriveConfig.Feel.maxSpeed)
+	d.speed = math.min(flat.Magnitude / math.max(t - first.t, 1e-2), d.k.Feel.maxSpeed)
 end
 
 -- One look at every driven car.
@@ -446,13 +452,13 @@ function DriveService.check(dt: number)
 			continue
 		elseif d.weld.Parent == nil or d.weld.Part0 ~= c.root or d.weld.Part1 ~= d.chassis then
 			d.weld:Destroy() -- whatever undid it, the driver stays in the car
-			d.weld = fasten(c, d.chassis)
+			d.weld = fasten(c, d.chassis, d.pose.SEAT)
 		end
 		local pos = d.chassis.Position
 		local from = d.last
 		local moved = pos - from
 		if t > d.since + 0.5 then -- getting in moved the root, so the first moment does not count
-			local ok, left = DriveRules.allow(d.allowance, moved.Magnitude, dt)
+			local ok, left = DriveRules.allow(d.allowance, moved.Magnitude, dt, d.k.Feel)
 			d.allowance = left
 			if not ok then
 				putBack(d, t)

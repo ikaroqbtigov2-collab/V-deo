@@ -227,7 +227,7 @@ row({ { "SeeTrain", "Trem chegando" }, { "SeeBoarding", "Embarque" }, { "SeeTrai
 row({ { "SeeResult", "Fim de partida" }, { "SeeWheel", "Roleta de emotes" } })
 row({ { "SeeTips", "Dicas do começo" } })
 y += 10
-note("Personagens e carros. Arraste para virar")
+note("Personagens e veículos. Arraste para virar")
 local groups, kinds = {}, #AnimationData
 for i, g in AnimationData do
 	table.insert(groups, { `Anim_{g.id}`, g.name })
@@ -282,7 +282,8 @@ y += 12
 
 heading("Cidade")
 row({ { "Time_Day", "Dia" }, { "Time_Sunset", "Entardecer" }, { "Time_Night", "Noite" } })
-row({ { "Car", "Trazer um carro" }, { "Civilian", "Chamar um civil" } })
+row({ { "Bring_car", "Carro" }, { "Bring_van", "Van" }, { "Bring_truck", "Caminhão" }, { "Bring_bus", "Ônibus" } })
+row({ { "Civilian", "Chamar um civil" } })
 row({ { "Ignite", "Incendiar um prédio" }, { "Demolish", "Derrubar um prédio" } })
 row({ { "Repair", "Consertar os prédios" } })
 y += 12

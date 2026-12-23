@@ -97,25 +97,32 @@ function EntranceController.plates(root: Instance, view: Kit.View, list: { Face 
 	return out
 end
 
--- Runs a scene that began at server time `at`. `onDone` is called once, with the screen black.
-function EntranceController.run(list: { Face }, at: number, onDone: () -> ())
+-- The small ones behind them in the test menu: every variant, over and over.
+local function everyone(): { VariantEntrance.Who }
+	local out = {}
+	for _, def in VariantData do
+		table.insert(out, { palette = def.palette, rig = def.rig, id = def.id })
+	end
+	table.sort(out, function(a, b)
+		return a.id < b.id
+	end)
+	return out :: any
+end
+
+-- Runs a scene that began at server time `at`. `onDone` is called once, with the screen black. A match shows only who is
+-- in `list`, each of them once; `crowded` (the test menu) fills the sky behind them.
+function EntranceController.run(list: { Face }, at: number, onDone: () -> (), crowded: boolean?)
 	EntranceController.stop()
 	local camera = Workspace.CurrentCamera
 	if camera == nil or #list == 0 then
 		onDone()
 		return
 	end
-	local whos, crowd = {}, {}
+	local whos = {}
 	for i, f in list do
 		whos[i] = EntranceController.look(VariantData[f.id], f.skin, f.uid)
 	end
-	for _, def in VariantData do
-		table.insert(crowd, { palette = def.palette, rig = def.rig, id = def.id })
-	end
-	table.sort(crowd, function(a, b)
-		return a.id < b.id
-	end)
-	local scene = VariantEntrance.new(Workspace, SITE, whos, crowd, Quality.pick(4, 7, VariantEntrance.EXTRAS))
+	local scene = VariantEntrance.new(Workspace, SITE, whos, if crowded then everyone() else nil, Quality.pick(4, 7, VariantEntrance.EXTRAS))
 
 	local gui = Kit.screen("Entrance", 60)
 	local view = Kit.now(gui)
@@ -215,7 +222,7 @@ function EntranceController.play(onDone: () -> ()): boolean
 	return true
 end
 
--- The test menu: the scene with one of each variant, for this player only.
+-- The test menu: the whole formation, with one of each variant in front, for this player only.
 function EntranceController.preview()
 	if running then
 		return
@@ -228,7 +235,7 @@ function EntranceController.preview()
 		return a.id < b.id
 	end)
 	list[1].uid = player.UserId
-	EntranceController.run(list, now() + 0.2, Cover.giveBackCamera)
+	EntranceController.run(list, now() + 0.2, Cover.giveBackCamera, true)
 end
 
 function EntranceController.start()

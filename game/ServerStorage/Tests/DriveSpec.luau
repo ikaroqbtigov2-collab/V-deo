@@ -357,9 +357,9 @@ return function(t: any)
 					return c
 				end,
 				-- a car taken out of the traffic and put here
-				car = function(at: Vector3): Model
+				car = function(at: Vector3, big: string?): Model
 					local model = Traffic.grab(Vector3.zero, 1e5, function(kind: string, car: Model?)
-						return VehicleKit.voxel(kind) and car == nil
+						return car == nil and (if big then kind == big else VehicleKit.voxel(kind))
 					end)
 					model:PivotTo(CFrame.new(AT + at))
 					model:SetAttribute("DriverAt", nil) -- it has been standing there, empty
@@ -559,6 +559,211 @@ return function(t: any)
 			local me = try(-1, true)
 			t.ok(me and me.character:GetAttribute("DriveSteal") == nil and me.driving:GetAttribute("DoorOut") == nil, "vazio: entra normal")
 		end)
+	end)
+
+	-- Vans, trucks and buses --------------------------------------------------------------------------
+
+	local BIG = { "van", "truck", "bus" }
+
+	t.test("van, caminhão e ônibus: cada um mais lento, mais pesado e com curva mais aberta que o carro", function()
+		local last, turn, hit, life = FEEL.maxSpeed, math.huge, DriveRules.runOver(50), CAR.health
+		for _, kind in { "car", "van", "truck", "bus" } do
+			local K = DriveConfig.of(kind)
+			local s, c = DriveRules.new(), DriveRules.new(30)
+			for _ = 1, 60 * 14 do
+				DriveRules.step(s, { throttle = 1, steer = 0, handbrake = false }, ROAD, 1 / 60, K.Feel)
+			end
+			for _ = 1, 60 do
+				DriveRules.step(c, { throttle = 0.4, steer = 1, handbrake = false }, ROAD, 1 / 60, K.Feel)
+				t.ok(math.abs(c.roll) <= K.Feel.rollMax + 1e-6, `{kind}: inclina no limite`)
+			end
+			t.ok(s.forward > K.Feel.maxSpeed * 0.93 and s.forward <= K.Feel.maxSpeed + 0.01, `{kind}: máxima {s.forward}`)
+			t.ok(K.Feel.maxSpeed <= last and c.yaw < turn and c.yaw > 0.3, `{kind}: vira {c.yaw}`)
+			t.ok(DriveRules.runOver(50, K.Hit) >= hit and K.Car.health >= life, `{kind}: bate e aguenta`)
+			last, turn, hit, life = K.Feel.maxSpeed, c.yaw, DriveRules.runOver(50, K.Hit), K.Car.health
+		end
+		t.eq(DriveConfig.of("nada").Feel.maxSpeed, FEEL.maxSpeed, "tipo desconhecido vale carro")
+		local push, keep = DriveRules.meet(4, 1)
+		local weak, stopped = DriveRules.meet(1, 4)
+		t.ok(push > 1 and keep > 0.9 and weak < 0.6 and stopped < 0.4, "o ônibus empurra o carro, o carro mal move o ônibus")
+		for state, text in { enter = "Entrar no caminhão", steal = "Roubar o caminhão", exit = "Sair do caminhão" } do
+			t.eq(DriveConfig.say(state, "truck"), text, state)
+		end
+		t.eq(DriveConfig.say("enter", nil), "Entrar no carro", "carro")
+	end)
+
+	t.test("van, caminhão e ônibus: entrar, roubar e sair sem salto, portas abrem e fecham", function()
+		for _, kind in BIG do
+			local P, K = DrivePose.of(kind), DriveConfig.of(kind)
+			local function smoothly(name: string, seconds: number, at: (number) -> any): any
+				local before = at(0)
+				for i = 1, math.ceil(seconds * 60) do
+					local pose = at(i / 60)
+					for part, cf in pose do
+						local was = before[part] :: CFrame
+						local _, angle = (was:Inverse() * cf):ToAxisAngle()
+						t.ok((was.Position - cf.Position).Magnitude < 0.62 and angle < math.rad(30), `{kind} {name} quadro {i} {part}: {(was.Position - cf.Position).Magnitude} {math.deg(angle)}`)
+					end
+					before = pose
+				end
+				return before
+			end
+			local function door(name: string, seconds: number, at: (number) -> number)
+				local widest = 0
+				for i = 0, math.ceil(seconds * 60) do
+					widest = math.max(widest, math.abs(at(i / 60)))
+				end
+				t.ok(widest > 0.8 and math.abs(at(0)) < 0.03 and math.abs(at(seconds)) < 0.03, `{kind} porta {name}: {widest}, {at(0)}, {at(seconds)}`)
+			end
+			local seated = P.seated(STILL)
+			for _, side in if K.Doors == 1 then { P.SIDE } else { -1, 1 } do
+				for part, cf in smoothly("entrar", P.ENTER, function(x) return P.enter(x, side, STILL) end) do
+					t.ok((cf.Position - (seated[part] :: CFrame).Position).Magnitude < 0.03, `{kind}: {part} acaba no volante`)
+				end
+				local out = smoothly("sair", P.EXIT, function(x) return P.exit(x, side) end)
+				t.ok(out.T.Position.Magnitude < 0.06 and out.T.UpVector.Y > 0.998, `{kind}: sai em pé`)
+				local start = P.spot(side) * P.exit(0, side).T
+				t.ok((start.Position - (P.SEAT * seated.T).Position).Magnitude < 0.4, `{kind}: sai do banco`)
+				local exit = K.Exits[if K.Doors == 1 then 1 elseif side == -1 then 1 else 2]
+				t.ok((exit - P.spot(side).Position).Magnitude < 0.02, `{kind}: o servidor põe a raiz onde a animação acaba {exit} {P.spot(side).Position}`)
+			end
+			for part, cf in smoothly("roubar", P.STEAL, function(x) return P.steal(x, STILL) end) do
+				t.ok((cf.Position - (seated[part] :: CFrame).Position).Magnitude < 0.03, `{kind}: {part} no volante depois do roubo`)
+			end
+			smoothly("puxado", P.PULLED, P.pulled)
+			door("entrar", P.ENTER, P.doorIn)
+			door("sair", P.EXIT, P.doorOut)
+			door("roubar", P.STEAL, P.doorSteal)
+			t.ok(K.Enter.control <= P.ENTER and K.Enter.stealControl <= P.STEAL and K.Enter.stealSettle >= K.Enter.stealControl, `{kind}: o volante responde no fim da cena`)
+			t.ok(P.STEAL > DrivePose.STEAL and P.ENTER > DrivePose.ENTER, `{kind}: não é a cena do carro`)
+			local v = VehicleKit.Specs[kind].size
+			t.ok(math.abs(P.SEAT.X) < v.X / 2 - 0.5 and math.abs(P.SEAT.Z) < v.Z / 2, `{kind}: banco dentro da cabine`)
+		end
+	end)
+
+	t.test("van, caminhão e ônibus: entra pela porta, dirige, sai do lado certo", function()
+		for _, kind in BIG do
+			lab(function(l)
+				local P, K = DrivePose.of(kind), DriveConfig.of(kind)
+				local model = l.car(Vector3.new(0, VehicleKit.Specs[kind].pivotY, 0), kind)
+				local chassis = model.PrimaryPart :: BasePart
+				local back = l.body("Flare", "Hero", Vector3.new(0, 3, VehicleKit.Specs[kind].size.Z / 2 + 9))
+				l.Combat.act(back.character, "Drive")
+				t.eq(back.driving, nil, `{kind}: pela traseira não entra`)
+				local door = K.board[1]
+				local me = l.body("Flare", "Hero", Vector3.new(door.X * 1.25, 3, door.Z))
+				l.Combat.act(me.character, "Drive")
+				t.eq(me.driving, model, `{kind}: entrou`)
+				t.eq(me.character:GetAttribute("CarKind"), kind, "CarKind")
+				t.eq(me.character:GetAttribute("DriveSide"), P.SIDE, `{kind}: porta`)
+				t.ok((chassis.CFrame:ToObjectSpace(me.root.CFrame).Position - P.SEAT.Position).Magnitude < 0.05, `{kind}: no banco`)
+				l.wait(P.ENTER)
+				l.go(me, 40, 1)
+				t.eq(me.driving, model, `{kind}: continua dirigindo`)
+				t.ok(math.abs(l.Drive.of(me).speed - 40) < 4, `{kind}: velocidade {l.Drive.of(me).speed}`)
+				l.wait(2)
+				l.go(me, 0.01, 0.5)
+				l.Combat.act(me.character, "Drive")
+				t.eq(me.driving, nil, `{kind}: saiu`)
+				t.eq(me.character:GetAttribute("ExitKind"), "step", "com calma")
+				t.eq(me.character:GetAttribute("ExitSide"), P.SIDE, `{kind}: lado`)
+				t.ok((chassis.CFrame:PointToObjectSpace(me.root.Position) - P.spot(P.SIDE).Position).Magnitude < 0.2, `{kind}: ao lado da porta`)
+				t.eq(me.character:GetAttribute("CarKind"), kind, "a animação de sair sabe de onde ele saiu")
+				l.Combat.act(me.character, "M1")
+				t.ok(not l.Combat.free(me.character), "de mãos ocupadas")
+				l.wait(P.FREE + 0.05)
+				t.ok(l.Combat.free(me.character), "livre de pé")
+			end)
+		end
+	end)
+
+	t.test("van, caminhão e ônibus: no trânsito dá para roubar pela porta do motorista", function()
+		lab(function(l)
+			local rules = (require :: any)(ReplicatedStorage.Shared.City.TrafficRules)
+			for _, kind in BIG do
+				l.Traffic.reset()
+				local P, K = DrivePose.of(kind), DriveConfig.of(kind)
+				local done, tried = false, 0
+				for _, v in l.Traffic.vehicles() do
+					if v.kind == kind and rules.driven(v) and not done then
+						tried += 1
+						local pos, dir = l.Traffic.positionOf(v.id)
+						local cf = CFrame.lookAt(pos, pos + dir)
+						local me = l.body("Flare", "Hero", Vector3.new(0, 3, 0))
+						me.root.CFrame = CFrame.new((cf * CFrame.new(K.board[1])).Position + Vector3.new(0, 1, 0))
+						l.Combat.act(me.character, "Drive")
+						if me.driving and me.driving:GetAttribute("VehicleId") == v.id then
+							done = true
+							t.eq(me.character:GetAttribute("DriveSteal"), true, `{kind}: cena do roubo`)
+							t.eq(me.driving:GetAttribute("DoorOut"), "steal", `{kind}: porta`)
+							t.eq(me.character:GetAttribute("DriveSide"), P.SIDE, `{kind}: lado`)
+							l.wait(0.5)
+							l.Combat.act(me.character, "Drive")
+							t.ok(me.driving, `{kind}: no meio da cena o botão não faz sair`)
+						end
+						me.root.CFrame = CFrame.new(AT) -- out of the way of the next try
+					end
+				end
+				t.ok(done, `{kind}: roubado ({tried} tentativas)`)
+			end
+		end)
+	end)
+
+	t.test("van, caminhão e ônibus: o golpe na traseira acerta o motorista, e o carro voa quando batem nele", function()
+		lab(function(l)
+			local model = l.car(Vector3.new(0, VehicleKit.Specs.bus.pivotY, 0), "bus")
+			local door = DriveConfig.of("bus").board[1]
+			local me = l.body("Flare", "Hero", Vector3.new(door.X, 3, door.Z))
+			l.Combat.act(me.character, "Drive")
+			t.eq(me.driving, model, "no ônibus")
+			local function hits(z: number): boolean
+				for _, x in l.Combat.inBox(CFrame.new(AT + Vector3.new(6.5, 3, z)), Vector3.new(5, 5, 5)) do
+					if x == me then
+						return true
+					end
+				end
+				return false
+			end
+			t.ok(hits(14), "golpe na traseira do ônibus")
+			t.ok(not hits(30), "longe dele não")
+			local other = l.car(Vector3.new(0, 2.35, -48))
+			l.wait(2)
+			l.go(me, 40, 1)
+			t.ok((other.PrimaryPart :: BasePart).AssemblyLinearVelocity.Magnitude > 30, "o carro da frente voa")
+			t.eq(me.driving, model, "e o ônibus segue")
+		end)
+	end)
+
+	t.test("na tela a van abre a porta, gira o volante e as rodas; tudo finito", function()
+		local Block = t.fresh(Shared.City.BlockVisual)
+		local Visual = t.fresh(Shared.City.HeavyVisual)
+		local Models = require(Shared.City.HeavyModel) :: any
+		for _, kind in BIG do
+			local v = Block.new(kind, Models[kind].near, true)
+			local function at(pose: any): { [string]: CFrame }
+				local parts, places, out = {}, {}, {}
+				Visual.frames(v, kind, CFrame.new(AT), pose, parts, places)
+				t.eq(#parts, #v.groups, "um lugar para cada peça")
+				for i, g in v.groups do
+					local cf = places[i]
+					t.ok(cf.Position == cf.Position and (cf.Position - AT).Magnitude < 22, `{kind} {g.name}`)
+					out[g.name] = cf
+				end
+				return out
+			end
+			local shut = at({})
+			local P = DrivePose.of(kind)
+			local open = at({ hand = 1, steer = 0.4, spin = 1, tilt = P.TILT, doors = { frontLeft = 1, frontRight = 1 } })
+			for name, cf in open do
+				local _, angle = (shut[name]:Inverse() * cf):ToAxisAngle()
+				t.ok(name == "body" or angle > 0.3 or not (name:find("wheel") or name:find("door") or name:find("leafA") or name == "steer"), `{kind}: {name} se mexe ({angle})`)
+			end
+			-- a door that opens goes away from the vehicle, not into it
+			local swung = if kind == "bus" then "leafA0" else "door"
+			local moved = (AT - open[swung].Position):Dot(Vector3.xAxis) - (AT - shut[swung].Position):Dot(Vector3.xAxis)
+			t.ok(kind == "bus" or moved > 0.2, `{kind}: a porta abre para fora ({moved})`)
+			v.model:Destroy()
+		end
 	end)
 
 	t.test("quem levanta carro arranca o inimigo do volante", function()
@@ -779,7 +984,7 @@ return function(t: any)
 	t.test("ao sair o jogador fica de pé: sem bater no próprio carro, sem peso torto e sem tombar", function()
 		local rig = CharacterBuilder.rig("Flare")
 		local car = VehicleKit.build("car", 5)
-		local chassis = car.PrimaryPart :: BasePart
+		local bus = VehicleKit.build("bus", 5)
 		local root = (rig :: any).HumanoidRootPart :: BasePart
 		local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
 		local attrs: { [string]: any } = { InMatch = true, Team = "Hero", CharacterId = "Flare" }
@@ -820,22 +1025,29 @@ return function(t: any)
 				heavy += if p:IsA("BasePart") and not p.Massless then 1 else 0
 			end
 			rig.Parent = folder
-			for _, p in car:GetDescendants() do
-				if p:IsA("BasePart") then
-					p.Anchored = true
-				end
-			end
 			root.Anchored = true
-			car:SetAttribute("VehicleId", "spec")
-			car:SetAttribute("Driven", true)
-			car.Parent = dynamic
-			for _, case in { "step", "leap", "hit" } do
-				car:PivotTo(CFrame.new(AT + Vector3.new(0, 2.35, 900)))
-				root.CFrame = chassis.CFrame * DrivePose.SEAT
+			for id, m in { spec = car, specBus = bus } do
+				for _, p in m:GetDescendants() do
+					if p:IsA("BasePart") then
+						p.Anchored = true
+					end
+				end
+				m:SetAttribute("VehicleId", id)
+				m:SetAttribute("Driven", true)
+				m:PivotTo(CFrame.new(AT + Vector3.new(if m == bus then 60 else 0, VehicleKit.Specs[if m == bus then "bus" else "car"].pivotY, 900)))
+				m.Parent = dynamic
+			end
+			for _, case in { "step", "leap", "hit", "ônibus" } do
+				local big = case == "ônibus"
+				local vehicle = if big then bus else car
+				local chassis = vehicle.PrimaryPart :: BasePart
+				local pose = DrivePose.of(if big then "bus" else "car")
+				root.CFrame = chassis.CFrame * pose.SEAT
 				local weld = Instance.new("Weld")
 				weld.Name = "DriveWeld"
 				weld.Parent = chassis
-				rig:SetAttribute("DriveCar", "spec")
+				rig:SetAttribute("DriveCar", vehicle:GetAttribute("VehicleId"))
+				rig:SetAttribute("CarKind", if big then "bus" else "car")
 				rig:SetAttribute("DriveAt", Workspace:GetServerTimeNow() - 5)
 				rig:SetAttribute("Driving", true)
 				local t0 = os.clock()
@@ -845,7 +1057,7 @@ return function(t: any)
 				until control.current() or os.clock() - t0 > 2
 				t.ok(control.current(), `{case}: no volante`)
 				weld:Destroy()
-				local spot = chassis.CFrame * DrivePose.spot(-1)
+				local spot = chassis.CFrame * pose.spot(pose.SIDE)
 				local kind = if case == "leap" then "leap" else "step"
 				rig:SetAttribute("Driving", nil)
 				control.step(1 / 60)
@@ -853,12 +1065,12 @@ return function(t: any)
 				t.ok(humanoid.PlatformStand and attrs.GettingOut, `{case}: seguro enquanto sai`)
 				t0 = os.clock()
 				local hit, tilt, clash = false, 0, 0
-				while os.clock() - t0 < (if case == "step" then DrivePose.EXIT + 0.5 else 0.8) do
+				while os.clock() - t0 < (if case == "step" or big then pose.EXIT + 0.5 else 0.8) do
 					task.wait()
 					control.step(1 / 60)
 					local e = os.clock() - t0
 					tilt = math.max(tilt, 1 - root.CFrame.UpVector.Y)
-					if kind == "step" and e < DrivePose.FREE and not hit then
+					if kind == "step" and e < pose.FREE and not hit then
 						clash += if (rig :: any).Torso.CanCollide or (rig :: any).Head.CanCollide then 1 else 0
 						t.ok((rig :: any).Torso.Massless, `{case}: sem peso fora do lugar`)
 					end
@@ -890,6 +1102,7 @@ return function(t: any)
 		controllers:Destroy()
 		folder:Destroy()
 		car:Destroy()
+		bus:Destroy()
 		if not hadDynamic then
 			dynamic:Destroy()
 		end

@@ -48,6 +48,7 @@ local HeatRules = require(Combat:WaitForChild("HeatRules"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
+local VehicleKit = require(Shared:WaitForChild("City"):WaitForChild("VehicleKit"))
 local LiftRules = require(Combat:WaitForChild("LiftRules"))
 
 local Abilities = script.Parent:WaitForChild("Abilities")
@@ -346,6 +347,22 @@ local function publishCharge(c: Combatant)
 	end
 end
 
+-- A van, a truck or a bus is long: a hit anywhere on it is a hit on its driver, who may sit far from there.
+local function bigOne(c: Combatant): BasePart?
+	local model = c.driving
+	return if model and not VehicleKit.voxel(model:GetAttribute("Kind")) then model.PrimaryPart else nil
+end
+
+local function distanceTo(c: Combatant, from: Vector3): number
+	local body = bigOne(c)
+	if body == nil then
+		return (c.root.Position - from).Magnitude
+	end
+	local p, half = body.CFrame:PointToObjectSpace(from), body.Size / 2 + Vector3.new(0, 2, 0)
+	local near = Vector3.new(math.clamp(p.X, -half.X, half.X), math.clamp(p.Y, -half.Y, half.Y), math.clamp(p.Z, -half.Z, half.Z))
+	return (p - near).Magnitude
+end
+
 -- Characters whose parts touch a box / sphere (other than `except`).
 local function inBox(cf: CFrame, size: Vector3, except: Model?): { Combatant }
 	local params = OverlapParams.new()
@@ -355,6 +372,11 @@ local function inBox(cf: CFrame, size: Vector3, except: Model?): { Combatant }
 	for _, part in Workspace:GetPartBoundsInBox(cf, size, params) do
 		local model = part:FindFirstAncestorOfClass("Model")
 		while model and combatants[model] == nil do
+			local driver = if model:GetAttribute("Driven") and hooks.carDriver then hooks.carDriver(model) else nil
+			if driver and bigOne(driver) and driver.character ~= except then
+				model = driver.character
+				break
+			end
 			model = model:FindFirstAncestorOfClass("Model")
 		end
 		if model and not seen[model] then
@@ -370,7 +392,7 @@ CombatService.inBox = inBox
 local function inRadius(center: Vector3, radius: number, except: Model?): { Combatant }
 	local out = {}
 	for model, c in combatants do
-		if model ~= except and alive(c) and (c.root.Position - center).Magnitude <= radius + 1.5 then
+		if model ~= except and alive(c) and distanceTo(c, center) <= radius + 1.5 then
 			table.insert(out, c)
 		end
 	end

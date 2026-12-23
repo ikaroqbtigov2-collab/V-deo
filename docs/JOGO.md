@@ -106,7 +106,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Quem dirige | **Todos.** Antes era só quem não erguia carro; depois pediu que quem ergue também dirija |
 | Botões do carro (celular) | Longe do direcional, longe dos ataques e **fora de onde o polegar arrasta a câmera** (metade direita da tela). Só na beira de cima |
 | Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
-| Entrada das variantes | Como a página dupla de quadrinhos que ele mandou: muitas voando em formação para a câmera, uma enorme embaixo à esquerda com a mão estendida, rasgos verde-amarelos no céu, drones. **Ao vivo no motor, nunca vídeo** |
+| Entrada das variantes | Como a página dupla de quadrinhos que ele mandou: muitas voando em formação para a câmera, uma enorme embaixo à esquerda com a mão estendida, rasgos verde-amarelos no céu, drones. **Ao vivo no motor, nunca vídeo**. Na partida, **só as variantes de quem está no time**, uma vez cada; a multidão repetida é só do menu de teste |
 | Fotos | Ao trocar os heróis, disse que não precisava "printar" eles |
 
 ---
@@ -115,12 +115,12 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
 voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 1 dança),
-menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas.
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
-van, caminhão e ônibus com passageiros, peças da rua detalhadas, sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto,
+van, caminhão e ônibus com passageiros, peças da rua detalhadas, sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto, dirigir e roubar van, caminhão e ônibus, entrada só com as variantes dos jogadores,
 bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas,
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
@@ -151,7 +151,7 @@ Fases (`MatchService`, números em `Config/MatchConfig`):
 | Match / "Partida" | **600 s** + 8,2 s | entrada das variantes em trégua, depois luta |
 | Result / "Resultado" | 12 s | vencedores, destaques, créditos linha a linha, depois limpeza geral |
 
-**Entrada das variantes** (`Lobby/VariantEntrance`, `EntranceController`): começa 1,6 s depois do teletransporte e dura 5,6 s. O servidor manda quem são (`MatchEvent "Entrance"`) e segura a **trégua** até `MatchState.TruceUntil`: ninguém bate nem apanha. Cada cliente monta os rigs e posa quadro a quadro; é função do tempo, então todos veem o mesmo. Quem chega mais de 2,4 s atrasado vai direto para o jogo. "Pular" só vale para quem apertou. O sinal de "Partida", o som e as dicas esperam o fim da trégua. A cidade embaixo da cena é pedida ao streaming já no sorteio. Partida do menu de teste não tem entrada.
+**Entrada das variantes** (`Lobby/VariantEntrance`, `EntranceController`): começa 1,6 s depois do teletransporte e dura 5,6 s. O servidor manda quem são (`MatchEvent "Entrance"`) e segura a **trégua** até `MatchState.TruceUntil`: ninguém bate nem apanha. Cada cliente monta os rigs e posa quadro a quadro; é função do tempo, então todos veem o mesmo. Quem chega mais de 2,4 s atrasado vai direto para o jogo. "Pular" só vale para quem apertou. O sinal de "Partida", o som e as dicas esperam o fim da trégua. A cidade embaixo da cena é pedida ao streaming já no sorteio. Partida do menu de teste não tem entrada. **Na partida aparecem só as variantes dos jogadores do time**, uma vez cada (`run` sem multidão; com 5 variantes e 4 tipos, um tipo se repete, porque são dois jogadores). A multidão atrás (`crowded`) só existe em `preview`, do menu de teste.
 
 **Times** (`MatchRules.teamSizes`): mínimo 2 pessoas, máximo 10. Todos jogam; no ímpar, **a pessoa a mais é herói**.
 
@@ -290,7 +290,7 @@ Levar golpe forte (> 40) derruba o carro. Só na partida.
 
 ### Dirigir (todos)
 Quem voa precisa pousar antes. Com um carro nas mãos não entra em outro.
-Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveConfig`; contas puras em `City/DriveRules`.
+Carros, táxis, **vans, caminhões e ônibus**. No carro vale até 15 studs em volta; nos grandes, a mesma conta parte da porta da frente. Números em `Config/DriveConfig`; contas puras em `City/DriveRules`. Os itens abaixo são do carro; o que muda nos grandes está em "Veículos grandes".
 - Máxima **78**, ré 24, calçada e grama 70%. Para comparar: correr a pé 28, trânsito 46.
 - Freio de mão derrapa. Curva fechada devagar, aberta rápido. Carroceria inclina sem mola.
 - **Roubar ou achar vazio:** todo carro e táxi do trânsito tem motorista; os do meio-fio estão vazios. O mesmo botão (T) entra nos dois e muda de texto
@@ -321,6 +321,24 @@ Carros e táxis (vans e ônibus não), até 15 studs. Números em `Config/DriveC
 - Sai do carro quando: T, R, vida zero, lataria zero por inimigo, carro tomado, fim da partida, 5 devoluções seguidas, queda abaixo de Y −30.
 - **Diagnóstico:** se alguém for arremessado, o servidor escreve `[DriveService] ... out of the car: <motivo>` no Output. Pedir um print.
 - ⚠ O nome `SeatWeld` é do motor e some no pulo: por isso a solda se chama `DriveWeld`.
+
+**Veículos grandes** (`DriveConfig.Kinds`; `DriveConfig.of(tipo)` junta com os números do carro; poses em `DrivePose.of(tipo)`):
+
+| | Carro | Van | Caminhão | Ônibus |
+|---|---|---|---|---|
+| Máxima / ré | 78 / 24 | 68 / 20 | 58 / 16 | 54 / 14 |
+| Lataria | 320 | 430 | 640 | 780 |
+| Dano máximo ao atropelar | 34 | 40 | 48 | 48 |
+| Peso na batida entre veículos | 1 | 1,7 | 3,2 | 4 |
+| Entrar / sair / roubar | 1,1 / 1,25 / 2,1 s | 1,4 / 1,5 / 2,6 s | 1,8 / 1,95 / 2,95 s | 1,75 / 2 / 2,95 s |
+
+- Aceleram menos, viram mais aberto, inclinam mais e a câmera fica mais longe. O mais pesado empurra mais e perde menos (`DriveRules.meet`).
+- O **ônibus só tem a porta da frente, do lado direito**: entra, rouba e sai por ali. Van e caminhão usam as duas portas, como o carro; o roubo é pela esquerda.
+- Parado ao lado, mas longe da porta: aviso "Vá até a porta da frente para entrar". Os botões dizem o nome do veículo (`DriveConfig.say`).
+- Todo veículo em rota tem motorista, que sai quando ele é tomado (`TrafficRules.driven`); os passageiros do ônibus ficam. Só carros ficam vazios no meio-fio.
+- Golpe em qualquer parte de um grande dirigido vale no motorista (`CombatService`, `distanceTo`).
+- Atributo `CarKind` no personagem: o tipo que dirige ou de onde acabou de sair.
+- No cliente o desenho é do `HeavyController`; onde cada peça fica (portas, volante, rodas) é `City/HeavyVisual`, o mesmo da janela do menu de teste. O dirigido é sempre o modelo detalhado.
 
 ### Carona no voo (Ímã leva quem não voa)
 Números em `Config/LiftConfig`, regras puras em `Combat/LiftRules`, servidor em `LiftService`, cliente em `LiftController`.
@@ -411,13 +429,13 @@ Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou b
 
 Curva: `TrafficRules.place` põe os dois eixos na faixa, então o veículo vira andando. ⚠ Duas rotas na mesma faixa param no mesmo sinal, uma dentro da outra: por isso Commerce, WestSide e EastCross mudaram; ao mexer numa rota, rodar o `CitySpec`.
 
-**Van, caminhão e ônibus:** o servidor só tem o casco invisível (`VehicleKit`); `HeavyController` desenha, leve de longe e detalhado de perto (van 544, caminhão 654, ônibus 845 blocos), com rodas que giram e viram, faróis, luz de freio e luz de dentro à noite.
-O detalhado segue os ajustes de carro (`carDetail`, `carDistance` × 1,35); no máximo 3 vans, 2 caminhões e 2 ônibus detalhados de uma vez (1 de cada no celular). Podem ser erguidos e jogados; ninguém entra para dirigir. As animações de entrar, sair e roubar de cada um já existem **só na página** (seção 19), esperando o ok dele.
+**Van, caminhão e ônibus:** o servidor só tem o casco invisível (`VehicleKit`); `HeavyController` desenha, leve de longe e detalhado de perto (van 596, caminhão 704, ônibus 884 blocos), com rodas que giram e viram, faróis, luz de freio e luz de dentro à noite.
+O detalhado segue os ajustes de carro (`carDetail`, `carDistance` × 1,35); no máximo 3 vans, 2 caminhões e 2 ônibus detalhados de uma vez (1 de cada no celular). Podem ser erguidos, jogados, **dirigidos e roubados** (seção 10).
 
 **Pontos de ônibus:** 11, em `TrafficRules.busStops`: abertos para a rua, na calçada do lado em que o ônibus passa. Quatro ficam onde uma rota termina a volta: ali o ônibus espera encostado. Nos outros ele passa sem parar. O construtor usa a mesma lista, e os pedestres desviam por trás (`PedRules`).
 
 **Passageiros do ônibus** (`City/Riders`, puro): número **sorteado de 0 a 22 a cada volta** da rota (19 sentados, 3 em pé quando lota), igual para todos os jogadores sem gastar rede. Trocam no fim da volta, com o ônibus parado. Uns olham a janela, outros o celular. Van, caminhão e ônibus têm motorista.
-Se alguém ergue ou joga o ônibus, eles continuam dentro. Só aparecem no modelo detalhado.
+Se alguém dirige, ergue ou joga o ônibus, os passageiros continuam dentro; o motorista sai. Só aparecem no modelo detalhado.
 
 **Carros vazios:** 560 parados no meio-fio (`TrafficRules.parked`), sempre os mesmos em toda máquina, só nas faixas que nenhuma rota usa, longe das esquinas. Não são peças do mapa: o
 cliente desenha os que estão a até 320 studs (200 no celular), um pouco por quadro. Pegar, erguer, bater e dirigir funcionam igual aos do trânsito.
@@ -553,7 +571,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
   A saída vem de `ui/mockups/carro/sair.js` (mesmo cálculo de pose da entrada) pelo mesmo exportador; o salto usa os clipes da carona.
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
 
-**Van, caminhão e ônibus** (página `ui/mockups/veiculos/`, poses em `poses.js`, o mesmo cálculo de `carro/entrar.js`; ainda fora do jogo):
+**Van, caminhão e ônibus** (página `ui/mockups/veiculos/`, poses em `poses.js`, o mesmo cálculo de `carro/entrar.js`; **no jogo**, em `DriveFramesVan/Truck/Bus`, gerados pelo mesmo `tools/drive_pose_export.js`). Tempos da página:
 - **Van** (entrar 5,2 s, sair 4,6 s): abre a porta, apoia a mão no banco, sobe de um impulso só e puxa a porta. Sai empurrando o banco, desce e fecha pela beira.
 - **Caminhão** (6,2 s / 5,9 s): segura a alça e a porta, sobe os dois degraus e gira para o banco. Desce de costas, de frente para a cabine, e recua trazendo a porta.
 - **Ônibus** (6,4 s / 5,9 s): botão ao lado da porta, as folhas dobram para dentro, sobe o degrau pelo corrimão, atravessa até o posto e fecha pelo botão do painel. Entra pelo lado direito (calçada).
@@ -561,8 +579,8 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
   - Van (7,2 s): do chão, agarra a jaqueta com as duas mãos e puxa; o motorista cai com as mãos no asfalto, levanta e corre.
   - Caminhão (7,9 s): sobe os degraus, segura a cabine com uma mão e arranca o motorista com a outra, encostado na porta aberta para ele passar.
   - Ônibus (8,5 s): entra pela porta, tira o motorista do banco e o empurra para fora; ele corre pela rua, junto ao meio-fio.
-- São tempos da página; no jogo o carro toca cerca de 2 a 3 vezes mais rápido, e estes devem seguir a mesma ideia.
-- Para isso `props/veiculos.js` ganhou porta com forro (`door`), folhas (`leafA0/A1/B0/B1`), degrau e botões do ônibus, degraus maiores no caminhão e volantes redondos. **O jogo ainda usa o modelo anterior**: ao levar, rodar `tools/props_export.js` e ensinar o `HeavyController` a mexer os grupos novos.
+- No jogo tocam cerca de 3 vezes mais rápido (tempos na seção 10).
+- Para isso `props/veiculos.js` ganhou porta com forro (`door`), folhas (`leafA0/A1/B0/B1`), degrau e botões do ônibus, degraus maiores no caminhão e volantes redondos. Van e caminhão têm também a porta direita (`doorR`), e o volante é um grupo à parte (`steer`). Mudou o modelo: `tools/props_export.js`; mudou a animação: `tools/drive_pose_export.js`.
 - `node tools/anim_check.mjs` mede deslizamento dos membros, giro por quadro e o que atravessa o veículo.
 
 ---
@@ -583,10 +601,10 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 - **Bots:** colocar qualquer personagem, até 5 por time; Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
 - **Animações, só para você**, sem precisar de partida:
-  - *Cenas em tela cheia:* Entrada das variantes, Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
-  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 54 movimentos em Movimento, Luta, Golpes, Carro, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
+  - *Cenas em tela cheia:* Entrada das variantes (com a multidão; na partida só as dos jogadores), Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
+  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 71 movimentos em Movimento, Luta, Golpes, Carro, Van, Caminhão, Ônibus, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
 - **Som:** ouvir cada som do jogo, um por um.
-- **Cidade:** hora do dia, trazer um carro, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
+- **Cidade:** hora do dia, trazer carro, van, caminhão ou ônibus vazio com a porta na sua frente, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
 - ⚠ **Antes de lançar:** `OpenToAll = false` e trocar o nome do DataStore (seção 18), senão os créditos do beta continuam valendo.
 
@@ -684,8 +702,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 252 testes, todos passando em 23/12/2026.
-City 25, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 12, Drive 26, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 6, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 260 testes, todos passando em 23/12/2026.
+City 25, CityWorld 11, Combat 26, Data 4, Debug 27, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -735,7 +753,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Vida, nome, descrição, preço | `Config/HeroData`, `VariantData` |
 | Força, alcance, recarga de golpe | `Combat/AbilityKit` (`OVERRIDES`) |
 | Soco, bloqueio, esquiva, voo, calor, erguer carro | `Combat/CombatConfig` |
-| Dirigir, lataria, câmera do carro | `Config/DriveConfig` |
+| Dirigir, lataria, câmera de cada veículo | `Config/DriveConfig` (carro em cima; van, caminhão e ônibus em `Kinds`) |
+| Entrar, sair, roubar | `ui/mockups/carro/` e `ui/mockups/veiculos/` → `tools/drive_pose_export.js` |
 | Carona no voo (distâncias, tempos, saltos) | `Config/LiftConfig`; gestos: `ui/mockups/carro/carona.js` → `tools/lift_pose_export.js` |
 | Destruição, fogo, trânsito, pedestres (quantos, falas), luz | `Config/CityConfig` |
 | Onde ficam os carros vazios | `City/TrafficRules.parked` |
@@ -776,6 +795,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 | Relato | Causa | Correção |
 |---|---|---|
+| (achado no teste) van, caminhão e ônibus sem a cena do roubo | `TrafficRules.driven` só aceitava carro e táxi | todo veículo em rota tem motorista |
 | Ruas com buraco para o vazio | peças acima de 2048 cortadas | `CityKit.part` divide; teste varre o mapa; queda volta à rua |
 | Skin de herói no lobby após a partida | eliminado ainda tinha `InMatch` | corpo do lobby marcado `Team = "Lobby"` |
 | Interface de celular não aparecia | detecção de toque | `TouchController` com ajuste Automático/Ligado |
@@ -829,8 +849,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 33. Tudo isso no jogo: van, caminhão e ônibus novos no trânsito, passageiros em número aleatório, peças da rua detalhadas perto da câmera; curvas suaves e rotas que não se atravessam mais.
 34. "O ponto de ônibus ficou do lado errado": estavam de costas para a rua, e 8 em calçadas onde o ônibus não passava. Virados, mudados de lugar, com teste.
 35. "O mapa não mudou nada": os modelos novos só apareciam jogando, de perto. Trocadas as peças da rua no mapa inteiro, árvores inclusive (45 mil peças, aprovado). O Rustudio dele fechou uma vez nesse dia, sem perder nada: erro interno (`panic`: "min > max, min = 54.0, max = 52.0"), 15 s depois do meu último comando. O jogo não usa nenhum limite desses. ⚠ Depois de um crash, `read_output` traz o motivo na segunda linha.
-36. Animações próprias de entrar e sair da van, do caminhão e do ônibus, em HTML. Falta ele aprovar; no jogo também falta poder dirigir os três.
-37. Roubo próprio para a van, o caminhão e o ônibus, na mesma página. Falta ele aprovar.
+36. Animações próprias de entrar e sair da van, do caminhão e do ônibus, em HTML. Aprovadas.
+37. Roubo próprio para a van, o caminhão e o ônibus, na mesma página. Aprovado.
+38. "Coloca tudo no jogo": van, caminhão e ônibus dirigidos e roubados, cada um com sua direção e suas animações. Na partida a entrada mostra só as variantes dos jogadores; a multidão ficou só no menu de teste.
 
 `git log` tem um commit por etapa.
 
@@ -840,6 +861,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_dirigir_pesados.rbxl`: com o mapa novo, antes de dirigir van, caminhão e ônibus.
 - `Herois_vs_Variantes_antes_mapa_novo.rbxl`: antes de trocar as peças da rua no mapa.
 - `Herois_vs_Variantes_antes_pontos_de_onibus.rbxl`: com os ônibus e as peças da rua, antes de virar os pontos.
 - `Herois_vs_Variantes_antes_pecas_da_rua.rbxl`: com as janelas e o Yourself, antes dos ônibus com passageiros e das peças da rua.

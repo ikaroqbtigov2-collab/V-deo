@@ -267,6 +267,49 @@ return function(t: any)
 		end)
 	end)
 
+	t.test("cidade: traz carro, van, caminhão ou ônibus vazio, com a porta do motorista na frente de quem pediu", function()
+		local there = Workspace:FindFirstChild("CityDynamic")
+		local before: { [Instance]: boolean }? = if there then {} else nil
+		for _, m in if there then there:GetChildren() else {} do
+			(before :: any)[m] = true
+		end
+		lab(function(l)
+			local Pose, Config = require(Shared.Combat.DrivePose) :: any, require(Shared.Config.DriveConfig) :: any
+			l.Debug.run(l.player, "Start", "Hero", "Flare")
+			for _, kind in { "car", "van", "truck", "bus" } do
+				local root = l.player.Character.HumanoidRootPart
+				local ok, answer = l.Debug.run(l.player, "Car", kind)
+				t.eq(ok, true, `{kind}: {answer}`)
+				local model: Model? = nil
+				for _, m in (Workspace :: any).CityDynamic:GetChildren() do
+					local own = m:GetAttribute("Kind")
+					if (own == kind or (kind == "car" and own == "taxi")) and m:GetAttribute("DriverAt") == nil and (m:GetPivot().Position - root.Position).Magnitude < 30 then
+						model = m
+					end
+				end
+				t.ok(model, `{kind} perto`)
+				if model then
+					local at = model:GetPivot():PointToObjectSpace(root.Position)
+					local board = Config.of(kind).board
+					if board then
+						t.ok(math.abs(at.Z - board[1].Z) < 0.1 and math.sign(at.X) == Pose.of(kind).SIDE and math.abs(at.X) < 11, `{kind}: porta na frente ({at})`)
+					end
+				end
+			end
+			t.ok(l.Debug.run(l.player, "Car", 5) ~= nil, "pedido estranho traz carro")
+		end)
+		local after = Workspace:FindFirstChild("CityDynamic") -- nothing may stay in the place
+		if after and before == nil then
+			after:Destroy()
+		elseif after then
+			for _, m in after:GetChildren() do
+				if not (before :: any)[m] then
+					m:Destroy()
+				end
+			end
+		end
+	end)
+
 	t.test("botão grande: entrar sozinho, entrar, sair", function()
 		local D = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.DebugController)
 		t.eq((D.door({ phase = "Intermission", playing = false })), "Start", "no saguão")

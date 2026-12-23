@@ -6,8 +6,8 @@
 --
 -- The formation is laid out on the SCREEN, like a comic spread: a slot is a place in the picture (x, y from -1 to 1) and
 -- how much of its height the body fills. The depth follows from that, so the same picture closes on any screen.
--- The first figures are the match's own variants. The small ones behind them (`extra`) are more of the same bodies: they
--- turn away over the city before the end.
+-- The figures are the match's own variants, each of them once. The small ones behind them (`extra`) are more of the same
+-- bodies, only for the test menu's look at the whole formation: they turn away over the city before the end.
 
 local RigPreview = require(script.Parent:WaitForChild("RigPreview"))
 local ClipPlayer = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("ClipPlayer"))
@@ -326,7 +326,8 @@ local function drone(parent: Instance): (cf: CFrame) -> ()
 end
 
 -- Builds everything under `parent`; nothing moves by itself, call set(t, aspect): it returns the camera and its field of
--- view. `site`: a place in the air, over the roofs. `extras`: how many of the small ones behind (fewer on weak phones).
+-- view. `site`: a place in the air, over the roofs. `crowd`: who the small ones behind are, nil = nobody (a match);
+-- `extras`: how many of them (fewer on weak phones).
 function VariantEntrance.new(parent: Instance, site: CFrame, list: { Who }, crowd: { Who }?, extras: number?): Scene
 	local folder = Instance.new("Folder")
 	folder.Name = "VariantEntrance"

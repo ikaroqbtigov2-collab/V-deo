@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
+local DriveConfig = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig"))
 local LiftConfig = require(Shared:WaitForChild("Config"):WaitForChild("LiftConfig"))
 local LiftPose = require(Combat:WaitForChild("LiftPose"))
 local LiftRules = require(Combat:WaitForChild("LiftRules"))
@@ -38,8 +39,8 @@ local TEXT = {
 	accept = { "T", "Aceitar carona" },
 	ask = { "T", "Pedir carona" },
 	drop = { "T", "Soltar e saltar" },
-	enter = { "T", "Entrar no carro" },
-	steal = { "T", "Roubar o carro" },
+	enter = { "T", "" }, -- DriveConfig.say
+	steal = { "T", "" },
 } :: { [string]: { string } }
 
 local function hud(): any
@@ -250,16 +251,17 @@ end
 -- The row with the key ----------------------------------------------------------------------------------
 
 local shownKey: string? = nil
-function LiftController.show(lift: string?, seat: string?)
+function LiftController.show(lift: string?, seat: string?, kind: string?)
 	local name = seat or lift
-	if name == shownKey then
+	local key = if name then `{name}{kind}` else nil
+	if key == shownKey then
 		return
 	end
-	shownKey = name
+	shownKey = key
 	local screen = hud()
 	if screen then
 		local row = if name then TEXT[name] else nil
-		screen.prompt(if row then row[1] else nil, if row then row[2] else nil)
+		screen.prompt(if row then row[1] else nil, if row and name then (if row[2] == "" then DriveConfig.say(name, kind) else row[2]) else nil)
 	end
 end
 

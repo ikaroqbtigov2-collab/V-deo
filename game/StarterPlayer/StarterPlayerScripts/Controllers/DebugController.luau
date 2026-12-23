@@ -408,8 +408,8 @@ local function press(b: TextButton)
 		ask("RemoveBots", 1)
 	elseif b.Name == "RemoveAll" then
 		ask("RemoveBots", 99)
-	elseif b.Name == "Car" then
-		ask("Car")
+	elseif group == "Bring" then
+		ask("Car", value)
 	elseif b.Name == "Immortal" then
 		ask("Immortal", not s.immortal)
 	elseif b.Name == "Free" then

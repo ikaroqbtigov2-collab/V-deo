@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DriveConfig = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig"))
 local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
 local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
@@ -188,13 +189,13 @@ function placeCar()
 end
 
 local CAR_TEXT = {
-	grab = "Pegar carro", throw = "Arremessar", enter = "Entrar no carro", steal = "Roubar o carro", exit = "Sair do carro",
+	grab = "Pegar carro", throw = "Arremessar",
 	offer = "Dar carona", cancel = "Recolher a mão", release = "Soltar carona", accept = "Aceitar carona", ask = "Pedir carona", drop = "Soltar e saltar",
-} :: { [string]: string }
+} :: { [string]: string } -- the rest: DriveConfig.say
 
 -- lift: "hidden" | "grab" (a car is close) | "throw" (one is in the hands), flying on a car "offer" | "cancel" | "release";
--- seat: "hidden" | "enter" | "steal" | "exit", with a flying hero "accept" | "ask" | "drop".
-function TouchController.setCar(lift: string, seat: string)
+-- seat: "hidden" | "enter" | "steal" | "exit", with a flying hero "accept" | "ask" | "drop". kind: of the vehicle.
+function TouchController.setCar(lift: string, seat: string, kind: string?)
 	if gui == nil then
 		return
 	end
@@ -204,7 +205,7 @@ function TouchController.setCar(lift: string, seat: string)
 			group.Visible = state ~= "hidden"
 			local title = group:FindFirstChild("Title", true) :: TextLabel?
 			if title and state ~= "hidden" then
-				title.Text = CAR_TEXT[state]
+				title.Text = CAR_TEXT[state] or DriveConfig.say(state, kind)
 			end
 		end
 	end

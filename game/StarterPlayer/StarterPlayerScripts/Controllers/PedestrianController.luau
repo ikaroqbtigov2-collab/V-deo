@@ -359,8 +359,9 @@ local function show(d: Drawn, now: number, clock: number)
 	if mode == "down" then
 		frames = PedKit.hit(since, st.far, st.drop)
 	elseif mode == "pull" and extra and extra.pull then
+		local seat = DrivePose.of(extra.kind)
 		frames = {}
-		PedKit.fromPose((CFrame.new(pos) * CFrame.Angles(0, yaw, 0)):ToObjectSpace(extra.pull * DrivePose.SEAT), DrivePose.pulled(since), frames)
+		PedKit.fromPose((CFrame.new(pos) * CFrame.Angles(0, yaw, 0)):ToObjectSpace(extra.pull * seat.SEAT), seat.pulled(since), frames)
 	elseif mode == "run" or mode == "walk" then
 		frames = PedKit.step(pose, along)
 	elseif d.near then

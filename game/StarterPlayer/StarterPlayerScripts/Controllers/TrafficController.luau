@@ -19,6 +19,7 @@ local City = Shared:WaitForChild("City")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local TrafficRules = require(City:WaitForChild("TrafficRules"))
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
+local DriveRules = require(City:WaitForChild("DriveRules"))
 local CarVisual = require(City:WaitForChild("CarVisual"))
 local PedKit = require(City:WaitForChild("PedKit"))
 local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
@@ -201,21 +202,20 @@ local function step()
 end
 
 -- How far the closest car drawn here is (for the car button), and whether someone drives it.
--- `wanted` (by kind): only those that can be driven, for example; without it, vans, trucks and buses count too.
-function TrafficController.nearestCar(pos: Vector3, wanted: ((kind: string) -> boolean)?): (number, boolean)
-	local best, driven = math.huge, false
+-- `seat`: to get into it, so a van, a truck or a bus is as far as its door (DriveRules.reach). Third: its kind.
+function TrafficController.nearestCar(pos: Vector3, seat: boolean?): (number, boolean, string)
+	local best, driven, kind = math.huge, false, "car"
 	for _, car in cars do
-		if wanted == nil or wanted(car.v.kind) then
-			local d = (car.last - pos).Magnitude
-			if d < best then
-				best, driven = d, car.driven
-			end
+		local d = (car.last - pos).Magnitude
+		if d < best then
+			best, driven, kind = d, car.driven, car.v.kind
 		end
 	end
-	if wanted == nil then
-		best = math.min(best, HeavyController.nearest(pos, CarController.TAKEN))
+	local d, heavyKind = HeavyController.nearest(pos, CarController.TAKEN, if seat then DriveRules.reach else nil)
+	if d < best then
+		return d, true, heavyKind
 	end
-	return best, driven
+	return best, driven, kind
 end
 
 -- Traffic lights -----------------------------------------------------------------------------

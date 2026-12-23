@@ -16,6 +16,7 @@ export type Pose = {
 	body: CFrame?, -- lean of the bodywork over its wheels
 	steer: number?, -- front wheels, radians, + = right
 	hand: number?, -- steering wheel, radians, + = right
+	tilt: number?, -- of the steering column (HeavyController)
 	spin: number?, -- rolled angle of the wheels, radians
 	drop: { number }?, -- suspension travel of each wheel (front right, front left, rear right, rear left)
 	doors: { [string]: number }?, -- how far each door is open, radians

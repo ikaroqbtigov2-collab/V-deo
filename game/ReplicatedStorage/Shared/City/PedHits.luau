@@ -49,10 +49,10 @@ function PedHits.zone(kind: string, p: any): Zone?
 end
 
 -- Just moving fast is enough: flying low through a crowd, or driving over it. Studs around the root, 0 = harmless.
-function PedHits.ram(velocity: Vector3, flying: boolean, driving: boolean): number
+function PedHits.ram(velocity: Vector3, flying: boolean, driving: boolean, wide: boolean?): number
 	local speed = velocity.Magnitude
 	if driving then
-		return if speed > 18 then 5.4 else 0
+		return if speed > 18 then (if wide then 6 else 5.4) else 0
 	end
 	return if flying and speed > 55 then 3.4 else 0
 end

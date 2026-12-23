@@ -22,7 +22,7 @@
 --   "Endless" | "Immortal" | "Free" | "Strong", on: boolean
 --   "Heal"
 --   "Time", "Day" | "Sunset" | "Night"
---   "RepairCity" | "Car" | "Demolish" | "Ignite" | "Civilian"
+--   "RepairCity" | "Car", kind | "Demolish" | "Ignite" | "Civilian"
 -- A match touched by this menu pays no credits and no statistics (MatchService.markTest). Credits and purchases
 -- from the menu ARE saved in the profile.
 
@@ -138,6 +138,8 @@ end
 
 local TrafficService = require(script.Parent:WaitForChild("TrafficService"))
 local VehicleKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("City"):WaitForChild("VehicleKit"))
+local DriveConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DriveConfig"))
+local DrivePose = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("DrivePose"))
 
 local ACTIONS: { [string]: (player: Player, a: any, b: any) -> (boolean, string) } = {}
 
@@ -382,28 +384,36 @@ function ACTIONS.Time(player, name)
 	return true, ""
 end
 
--- A car from the street, parked in front of the tester.
-function ACTIONS.Car(player)
+local BROUGHT = { car = "Carro na sua frente.", van = "Van na sua frente.", truck = "Caminhão na sua frente.", bus = "Ônibus na sua frente." } :: { [string]: string }
+
+-- A vehicle from the street, parked in front of the tester with a door towards them. what: "car" (nil too) | "van" |
+-- "truck" | "bus".
+function ACTIONS.Car(player, what)
+	local wanted = if type(what) == "string" and BROUGHT[what] then what else "car"
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root == nil or not playing(player) then
 		return false, "Entre em uma partida primeiro."
 	end
 	local model = TrafficService.grab(root.Position, 5000, function(kind: string, car: Model?)
-		return VehicleKit.voxel(kind) and car == nil
+		return car == nil and (if wanted == "car" then VehicleKit.voxel(kind) else kind == wanted)
 	end)
 	if model == nil then
-		return false, "Nenhum carro livre na rua."
+		return false, "Nenhum livre na rua agora."
 	end
 	MatchService.markTest()
 	model:SetAttribute("DriverAt", nil) -- comes empty
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis
-	local at = root.Position + flat * 11 + Vector3.new(0, 1.5, 0)
-	model:PivotTo(CFrame.lookAt(at, at + flat:Cross(Vector3.yAxis)))
+	local side = DrivePose.of(wanted).SIDE -- a bus shows its right side, a van and a truck the driver's
+	local ahead = if wanted == "car" or side == 1 then flat:Cross(Vector3.yAxis) else -flat:Cross(Vector3.yAxis)
+	local board = DriveConfig.of(wanted).board
+	local spec = VehicleKit.Specs[wanted]
+	local at = root.Position + flat * (if board then 9 else 11) + ahead * (if board then board[1].Z else 0) + Vector3.new(0, spec.pivotY - 0.85, 0)
+	model:PivotTo(CFrame.lookAt(at, at + ahead))
 	TrafficService.keep(model)
-	return true, "Carro na sua frente."
+	return true, BROUGHT[wanted]
 end
 
 -- The closest building to the tester that `act` can be done to.

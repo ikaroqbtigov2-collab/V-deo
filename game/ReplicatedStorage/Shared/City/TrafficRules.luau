@@ -294,10 +294,9 @@ function TrafficRules.all(timelines: { Timeline }): { Vehicle }
 	return out
 end
 
--- Someone sits at the wheel of every car on a route and gets out when it is taken (those of a van, a truck or a bus
--- stay inside: Riders).
+-- Someone sits at the wheel of everything on a route and gets out when it is taken (the passengers of a bus stay: Riders).
 function TrafficRules.driven(v: Vehicle): boolean
-	return v.spot == nil and (v.kind == "car" or v.kind == "taxi")
+	return v.spot == nil
 end
 
 function TrafficRules.vehicleAt(v: Vehicle, timelines: { Timeline }, now: number): (Vector3, Vector3)

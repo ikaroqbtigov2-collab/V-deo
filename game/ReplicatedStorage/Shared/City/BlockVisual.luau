@@ -119,7 +119,8 @@ local function sign(t: Text): (BasePart, TextLabel)
 	return p, label
 end
 
--- `smallest`: blocks whose biggest face is under this many square studs are left out (a phone draws fewer).
+-- `smallest`: blocks whose biggest face is under this many square studs are left out (a phone draws fewer), but never the
+-- steering wheel: somebody holds it.
 -- `pace` is called for every block, for whoever builds a little per frame.
 function BlockVisual.new(key: string, source: Source, joined: boolean, smallest: number?, pace: (() -> ())?): Visual
 	local model = Instance.new("Model")
@@ -159,7 +160,7 @@ function BlockVisual.new(key: string, source: Source, joined: boolean, smallest:
 		for _, b in blocksOf(g.blocks) do
 			local s = b.size
 			local face = math.max(s.X * s.Y, s.Y * s.Z, s.X * s.Z)
-			if smallest and face < smallest and b.tone ~= "g" and (b.extra == "" or b.extra == "o") then
+			if smallest and face < smallest and g.name ~= "steer" and b.tone ~= "g" and (b.extra == "" or b.extra == "o") then
 				continue
 			end
 			local p = part(b)

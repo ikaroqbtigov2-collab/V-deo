@@ -2,13 +2,27 @@
 -- What the test menu's window can play (Lobby/AnimationStage): every move of the bodies, by group. ScreenSpec checks
 -- that no clip of Combat/Clips is missing here.
 --   clip   a clip of Combat/Clips        emote   Combat/EmoteFrames
---   car    getting in and out, driving   lift    two people on a flying car
+--   car    getting in and out, driving ("van.enter": of a van)   lift    two people on a flying car
+
+local DriveConfig = require(script.Parent.DriveConfig)
 
 export type Move = { name: string, kind: "clip" | "emote" | "car" | "lift", id: string, air: boolean? } -- air: no floor under it
 export type Group = { id: string, name: string, list: { Move } }
 
 local function clip(name: string, id: string, air: boolean?): Move
 	return { name = name, kind = "clip", id = id, air = air }
+end
+
+-- A van, a truck or a bus. other: it also has a door on the right.
+local function big(kind: string, name: string, other: boolean): Group
+	local list: { Move } = { { name = DriveConfig.say("enter", kind), kind = "car", id = `{kind}.enter` } }
+	if other then
+		table.insert(list, { name = "Entrar pela outra porta", kind = "car", id = `{kind}.enterRight` })
+	end
+	for _, m in { { "steal", DriveConfig.say("steal", kind) }, { "drive", "Dirigir" }, { "exit", DriveConfig.say("exit", kind) }, { "leap", "Sair em movimento" } } do
+		table.insert(list, { name = m[2], kind = "car", id = `{kind}.{m[1]}` })
+	end
+	return { id = kind, name = name, list = list }
 end
 
 local Groups: { Group } = {
@@ -85,6 +99,9 @@ local Groups: { Group } = {
 			{ name = "Sair com o carro andando", kind = "car", id = "leap" },
 		},
 	},
+	big("van", "Van", true),
+	big("truck", "Caminhão", true),
+	big("bus", "Ônibus", false),
 	{
 		id = "Lift",
 		name = "Carona",

@@ -70,10 +70,13 @@ export function van() {
   for (const z of [-1.85, 2.5]) run(1.25, 7.3, 1.1, (a, e) => { const x = a > 4.4 ? lean((a + e)/2) : 3.7; b(x - .1, x + .012, a, e, z - .02, z + .02, C.dark); });
   b(3.7, 3.8, 3.66, 3.92, -1.65, -1.05, C.dark); b(3.76, 3.86, 3.76, 3.88, -1.63, -1.07, C.trim);
   for (const [p, q, a, e] of [[-1.55, -.75, 2.8, 2.84], [-1.55, -.75, 3.5, 3.54], [-1.55, -1.51, 2.8, 3.54], [-.79, -.75, 2.8, 3.54]]) b(-3.76, -3.68, a, e, p, q, C.dark);
-  split(K, 'door', [-3.72, 0, -5.55], (x, y, z) => x < -3 && y > 1.2 && y < 6.85 && z > -5.56 && z < -2.01);
-  K.part('door', [-3.72, 0, -5.55], () => {                                                                      // its inside: trim, armrest, handle, edges
-    b(-3.44, -3.36, 3.2, 4.38, -5.4, -2.1, C.liner); b(-3.44, -3.36, 1.32, 3.2, -3.3, -2.1, C.liner); b(-3.4, -3.3, 1.5, 2.3, -3.2, -2.2, C.dash);
-    b(-3.36, -3.12, 3.3, 3.5, -4.2, -2.6, C.dash); b(-3.36, -3.22, 3.86, 4.0, -4.4, -3.9, C.steel, { m:'M' }); b(-3.4, -3.34, 3.75, 4.1, -4.55, -3.8, C.trim); b(-3.68, -3.42, 1.25, 4.45, -2.1, -2.03, C.trim);
+  both(s => {                                                                                                     // the driver's door, and the other one
+    const at = [s*3.72, 0, -5.55], n = s < 0 ? 'door' : 'doorR';
+    split(K, n, at, (x, y, z) => s*x > 3 && y > 1.2 && y < 6.85 && z > -5.56 && z < -2.01);
+    K.part(n, at, () => {                                                                                         // its inside: trim, armrest, handle, edges
+      b(s*3.44, s*3.36, 3.2, 4.38, -5.4, -2.1, C.liner); b(s*3.44, s*3.36, 1.32, 3.2, -3.3, -2.1, C.liner); b(s*3.4, s*3.3, 1.5, 2.3, -3.2, -2.2, C.dash);
+      b(s*3.36, s*3.12, 3.3, 3.5, -4.2, -2.6, C.dash); b(s*3.36, s*3.22, 3.86, 4.0, -4.4, -3.9, C.steel, { m:'M' }); b(s*3.4, s*3.34, 3.75, 4.1, -4.55, -3.8, C.trim); b(s*3.68, s*3.42, 1.25, 4.45, -2.1, -2.03, C.trim);
+    });
   });
   for (const a of AX) { well(K, { ...a, r:1.7, half:3.7, deep:a.z < 0 ? 2.5 : 2.1, lip:C.trim }); both(s => b(s*2.6, s*3.5, .55, 1.5, a.z + 1.72, a.z + 1.8, C.rubber)); }
   // roof
@@ -116,9 +119,11 @@ export function van() {
 // Steering wheel at `c`, leaning back by `tilt` from upright: rim, three spokes, hub.
 function steering(K, c, r, tilt, t) {
   const p = (a, k) => [c[0] + Math.sin(a)*k, c[1] + Math.cos(a)*k*Math.cos(tilt), c[2] - Math.cos(a)*k*Math.sin(tilt)], n = 16;
-  for (let i = 0; i < n; i++) K.bar(p(i/n*Math.PI*2, r), p((i + 1.12)/n*Math.PI*2, r), t, C.dark);
-  for (const a of [Math.PI/2, -Math.PI/2, Math.PI]) K.bar(p(a, .1), p(a, r), t*.8, C.dash);
-  K.at(.34, .3, .12, ...c, C.trim, { q:turn('x', -tilt) });
+  K.part('steer', c, () => {
+    K.at(.34, .3, .12, ...c, C.trim, { q:turn('x', -tilt) });
+    for (let i = 0; i < n; i++) K.bar(p(i/n*Math.PI*2, r), p((i + 1.12)/n*Math.PI*2, r), t, C.dark);
+    for (const a of [Math.PI/2, -Math.PI/2, Math.PI]) K.bar(p(a, .1), p(a, r), t*.8, C.dash);
+  });
 }
 
 // ---- box truck -------------------------------------------------------------------------------------------
@@ -164,10 +169,13 @@ export function truck() {
     K.lamp(.06, .16, .34, s*3.8, 3.9, -9.6, C.amber, 'turn');
   });
   plate(K, 0, 1.6, -11.24); for (const x of [-2.5, -.2, 2.1]) wiper(K, x, 4.72, -10.98, 1.5, .8, .2);
-  split(K, 'door', [-3.74, 0, -10.35], (x, y, z) => x < -3.2 && x > -4 && y > 2.3 && y < 7.45 && z > -10.25 && z < -6.56);
-  K.part('door', [-3.74, 0, -10.35], () => {
-    b(-3.46, -3.38, 3.5, 4.62, -10.2, -6.65, C.liner); b(-3.42, -3.32, 3.6, 4.1, -9.9, -7.0, C.dash); b(-3.38, -3.14, 4.1, 4.28, -9.2, -7.4, C.dash);
-    b(-3.36, -3.2, 4.4, 4.54, -8.9, -8.3, C.steel, { m:'M' }); b(-3.7, -3.42, 3.4, 4.7, -6.64, -6.57, C.trim);
+  both(s => {
+    const at = [s*3.74, 0, -10.35], n = s < 0 ? 'door' : 'doorR';
+    split(K, n, at, (x, y, z) => s*x > 3.2 && s*x < 4 && y > 2.3 && y < 7.45 && z > -10.25 && z < -6.56);
+    K.part(n, at, () => {
+      b(s*3.46, s*3.38, 3.5, 4.62, -10.2, -6.65, C.liner); b(s*3.42, s*3.32, 3.6, 4.1, -9.9, -7.0, C.dash); b(s*3.38, s*3.14, 4.1, 4.28, -9.2, -7.4, C.dash);
+      b(s*3.36, s*3.2, 4.4, 4.54, -8.9, -8.3, C.steel, { m:'M' }); b(s*3.7, s*3.42, 3.4, 4.7, -6.64, -6.57, C.trim);
+    });
   });
   well(K, { ...F, half:3.72, deep:2.6, lip:C.trim });
   // cab back wall, inside

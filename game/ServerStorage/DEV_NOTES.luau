@@ -422,7 +422,10 @@ CARS AND DRIVING
   Poses: DrivePose + DriveFrames (tools/drive_pose_export.js, from the HTML animation); RigAnimator's "drive" layer
     reads the character attributes Driving, DriveAt, DriveSide, DriveSteal (thief at the driver's door: DrivePose.steal;
     the car has DoorOut = "steal" and PedestrianService drags the driver out along DrivePose.pulled).
-  Test menu: "Trazer um carro" (Cidade). Tests: DriveSpec.
+  Vans, trucks and buses: the same code with DriveConfig.of(kind) and DrivePose.of(kind) (DriveFramesVan/Truck/Bus); character
+    attribute CarKind. DriveRules.reach measures to their doors; a bus has one, on the right. HeavyController draws them,
+    HeavyVisual says where doors, wheels and steering wheel go.
+  Test menu: Carro, Van, Caminhão, Ônibus (Cidade). Tests: DriveSpec.
   Not tested in game: how it feels, network delay in crashes, phone steering.
 
 LIFT (a flying hero's car carries an ally)

@@ -41,8 +41,8 @@ function TipsController.list(touch: boolean, drives: boolean): { Tip }
 	}
 	if drives then
 		table.insert(out, if touch
-			then { title = "Carros", text = "Chegue perto de um carro da rua. O botão de entrar aparece aqui em cima.", on = { "DriveGroup" } }
-			else { title = "Carros", text = "Chegue perto de um carro da rua e aperte T para entrar e dirigir.", on = {} })
+			then { title = "Carros", text = "Chegue na porta de um carro, van, caminhão ou ônibus. O botão de entrar aparece aqui.", on = { "DriveGroup" } }
+			else { title = "Carros", text = "Chegue na porta de um carro, van, caminhão ou ônibus e aperte T para dirigir.", on = {} })
 	end
 	return out
 end

@@ -47,7 +47,8 @@ local TouchController = require(script.Parent:WaitForChild("TouchController"))
 local M1 = CombatConfig.M1
 local DASH = CombatConfig.Dash
 local DriveConfig = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig"))
-local VehicleKit = require(Shared:WaitForChild("City"):WaitForChild("VehicleKit"))
+local DriveRules = require(Shared:WaitForChild("City"):WaitForChild("DriveRules"))
+local HeavyController = require(script.Parent:WaitForChild("HeavyController"))
 local TrafficController = require(script.Parent:WaitForChild("TrafficController"))
 local CAR = CombatConfig.Car
 local player = Players.LocalPlayer
@@ -228,36 +229,37 @@ local function drives(): boolean
 	return def ~= nil and def.car == "drive"
 end
 
-local CAR_HINT = 9 -- studs from a car's centre: right beside it
+local CAR_HINT = 9 -- studs from a car's centre (DriveRules.reach: at a van's door): right beside it
 
 -- Is a car (a passing one, a parked one or one lying around) close enough to pick up, or (`seat`) to get into?
--- And whether the closest has someone at the wheel, and how far it is.
-local function nearCar(root: BasePart, seat: boolean): (boolean, boolean, number)
+-- And whether the closest has someone at the wheel, how far it is (a van, truck or bus: its door) and what it is.
+local function nearCar(root: BasePart, seat: boolean): (boolean, boolean, number, string)
 	local range = (if seat then DriveConfig.Enter.range else CAR.grabRange) - 1
-	local best, driven = TrafficController.nearestCar(root.Position, if seat then VehicleKit.voxel else nil)
+	local best, driven, what = TrafficController.nearestCar(root.Position, seat)
 	for _, name in { "ClientTraffic", "CityDynamic" } do
 		local folder = Workspace:FindFirstChild(name)
 		if folder then
 			for _, m in folder:GetChildren() do
 				local kind = m:GetAttribute("Kind")
-				local usable = not seat or (kind and VehicleKit.voxel(kind) and not m:GetAttribute("Broken"))
+				local usable = not seat or (kind and not m:GetAttribute("Broken") and m:GetPivot().UpVector.Y > 0.5)
 				if m:IsA("Model") and not m:GetAttribute("Carried") and usable then
 					local pp = m.PrimaryPart
 					local pos = if pp then pp.Position else m:GetPivot().Position
-					local d = (pos - root.Position).Magnitude
+					local d = if seat and pp and type(kind) == "string" then DriveRules.reach(kind, pp.CFrame, root.Position) else (pos - root.Position).Magnitude
 					if d <= range and (d < best or name == "CityDynamic") then -- the server, too, takes one lying around first
 						best, driven = math.min(d, best), false
+						what = if type(kind) == "string" then kind else "car"
 					end
 				end
 			end
 		end
 	end
-	return best <= range, driven, best
+	return best <= range, driven, best, what
 end
 
 -- What the two car buttons offer now: lift "hidden" | "grab" | "throw" | "offer" | "cancel" | "release",
--- seat "hidden" | "enter" | "steal" | "exit" | "accept" | "ask" | "drop".
-local function carState(character: Model, root: BasePart): (string, string)
+-- seat "hidden" | "enter" | "steal" | "exit" | "accept" | "ask" | "drop"; and the kind of vehicle.
+local function carState(character: Model, root: BasePart): (string, string, string?)
 	local key, ride = nil :: string?, nil :: string?
 	if player:GetAttribute("InMatch") then
 		key, ride = LiftController.state(character, root)
@@ -269,25 +271,27 @@ local function carState(character: Model, root: BasePart): (string, string)
 	local hands = not character:GetAttribute("Carrying") and not driving() and player:GetAttribute("InMatch") and (team == "Hero" or team == "Variant")
 	local seat = "hidden"
 	local hint: string? = nil -- the key, on a keyboard
+	local what: string? = character:GetAttribute("CarKind")
 	if hands and not key and not ride and not FlightController.isFlying() then
-		local near, driven, distance = nearCar(root, true)
+		local near, driven, distance, kind = nearCar(root, true)
+		what = kind
 		if near then
 			seat = if driven then "steal" else "enter"
 			hint = if distance < CAR_HINT then seat else nil
 		end
 	end
-	LiftController.show(key, ride or hint)
+	LiftController.show(key, ride or hint, what)
 	if character:GetAttribute("Carrying") then
 		return "throw", "hidden"
 	elseif driving() then
-		return "hidden", "exit"
+		return "hidden", "exit", what
 	elseif not hands then
 		return "hidden", "hidden"
 	end
 	if key or ride or character:GetAttribute("Channel") == "Ride" then
 		return key or "hidden", ride or "hidden"
 	end
-	return if not drives() and nearCar(root, false) then "grab" else "hidden", seat
+	return if not drives() and nearCar(root, false) then "grab" else "hidden", seat, what
 end
 
 local function say(text: string)
@@ -312,11 +316,14 @@ local function doDrive()
 	elseif select(2, LiftController.state(character, root)) then
 		remote:FireServer("Drive") -- takes the hand, or asks for it (the server tries a car first)
 	elseif FlightController.isFlying() then
-		if character:GetAttribute("Channel") ~= "Ride" and nearCar(root, true) then
-			say("Pouse para entrar no carro")
+		local near, _, _, kind = nearCar(root, true)
+		if character:GetAttribute("Channel") ~= "Ride" and near then
+			say("Pouse para entrar " .. DriveConfig.of(kind).words[2])
 		end
 	elseif nearCar(root, true) then
 		remote:FireServer("Drive")
+	elseif HeavyController.beside(root.Position, 5) then
+		say("Vá até a porta da frente para entrar")
 	end
 end
 

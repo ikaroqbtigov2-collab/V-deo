@@ -14,6 +14,7 @@ local City = Shared:WaitForChild("City")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local TrafficRules = require(City:WaitForChild("TrafficRules"))
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
+local DriveRules = require(City:WaitForChild("DriveRules"))
 
 local TrafficService = {}
 
@@ -55,14 +56,42 @@ function TrafficService.positionOf(id: string, now: number?): (Vector3?, Vector3
 	return pos, dir
 end
 
--- Nearest vehicle still on its route within maxDist of pos.
-function TrafficService.nearestVehicle(pos: Vector3, maxDist: number, wanted: ((kind: string, model: Model?) -> boolean)?): (string?, Vector3?)
+type Far = (kind: string, cf: CFrame, pos: Vector3) -> number
+
+-- The chassis of a vehicle on its route.
+local function frameOf(v: TrafficRules.Vehicle, now: number): CFrame
+	local p, dir = TrafficRules.place(v, timelines, now)
+	local at = p + Vector3.new(0, (VehicleKit.Specs[v.kind] or VehicleKit.Specs.car).pivotY, 0)
+	return CFrame.lookAt(at, at + dir)
+end
+
+-- Vehicles on their routes that touch the box `half` around `cf`.
+function TrafficService.touching(cf: CFrame, half: Vector3, margin: number): { string }
+	local now = Workspace:GetServerTimeNow()
+	local out = {}
+	for _, v in vehicles do
+		if physical[v.id] == nil and (TrafficRules.vehicleAt(v, timelines, now) - cf.Position).Magnitude < half.Z + 22 then
+			local size = (VehicleKit.Specs[v.kind] or VehicleKit.Specs.car).size
+			if DriveRules.overlap(cf, half, frameOf(v, now), size / 2, margin) then
+				table.insert(out, v.id)
+			end
+		end
+	end
+	return out
+end
+
+-- Nearest vehicle still on its route within maxDist of pos. `far` measures in another way than to the middle: to a door
+-- (DriveRules.reach), for example.
+function TrafficService.nearestVehicle(pos: Vector3, maxDist: number, wanted: ((kind: string, model: Model?) -> boolean)?, far: Far?): (string?, Vector3?)
 	local now = Workspace:GetServerTimeNow()
 	local bestId, bestPos, best = nil, nil, maxDist
 	for _, v in vehicles do
 		if physical[v.id] == nil and (wanted == nil or wanted(v.kind)) then
 			local p = TrafficRules.vehicleAt(v, timelines, now)
 			local d = (p - pos).Magnitude
+			if far and d < maxDist + 20 then
+				d = far(v.kind, frameOf(v, now), pos)
+			end
 			if d < best then
 				bestId, bestPos, best = v.id, p, d
 			end
@@ -138,9 +167,9 @@ function TrafficService.release(id: string)
 end
 
 -- A fighter picks up the nearest car within `range` (a physics car lying around, or one still on its
--- route), or the nearest one `wanted` accepts. It stays a physics car while carried or driven; keep()
+-- route), or the nearest one `wanted` accepts, measured by `far`. It stays a physics car while carried or driven; keep()
 -- restarts its lifetime when it is let go.
-function TrafficService.grab(pos: Vector3, range: number, wanted: ((kind: string, model: Model?) -> boolean)?): Model?
+function TrafficService.grab(pos: Vector3, range: number, wanted: ((kind: string, model: Model?) -> boolean)?, far: Far?): Model?
 	local now = Workspace:GetServerTimeNow()
 	local best: Physical? = nil
 	local bestDist = range
@@ -148,7 +177,7 @@ function TrafficService.grab(pos: Vector3, range: number, wanted: ((kind: string
 		local chassis = ph.model.PrimaryPart
 		local v = byId[ph.id]
 		if chassis and not ph.model:GetAttribute("Carried") and (wanted == nil or (v ~= nil and wanted(v.kind, ph.model))) then
-			local d = (chassis.Position - pos).Magnitude
+			local d = if far and v then far(v.kind, chassis.CFrame, pos) else (chassis.Position - pos).Magnitude
 			if d < bestDist then
 				best, bestDist = ph, d
 			end
@@ -158,7 +187,7 @@ function TrafficService.grab(pos: Vector3, range: number, wanted: ((kind: string
 	if best then
 		model = best.model
 	else
-		local id = TrafficService.nearestVehicle(pos, range, wanted)
+		local id = TrafficService.nearestVehicle(pos, range, wanted, far)
 		model = if id then TrafficService.take(id) else nil
 	end
 	if model == nil then

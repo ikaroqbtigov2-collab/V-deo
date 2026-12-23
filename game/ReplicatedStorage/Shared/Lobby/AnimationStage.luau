@@ -7,6 +7,11 @@ local Shared = script.Parent.Parent
 local AnimationData = require(Shared:WaitForChild("Config"):WaitForChild("AnimationData"))
 local CarModel = require(Shared:WaitForChild("City"):WaitForChild("CarModel"))
 local CarVisual = require(Shared:WaitForChild("City"):WaitForChild("CarVisual"))
+local BlockVisual = require(Shared:WaitForChild("City"):WaitForChild("BlockVisual"))
+local HeavyModel = require(Shared:WaitForChild("City"):WaitForChild("HeavyModel"))
+local HeavyVisual = require(Shared:WaitForChild("City"):WaitForChild("HeavyVisual"))
+local VehicleKit = require(Shared:WaitForChild("City"):WaitForChild("VehicleKit"))
+local StreetConfig = require(Shared:WaitForChild("Config"):WaitForChild("StreetConfig"))
 local ClipPlayer = require(Shared:WaitForChild("Combat"):WaitForChild("ClipPlayer"))
 local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
 local EmoteData = require(Shared:WaitForChild("Config"):WaitForChild("EmoteData"))
@@ -23,8 +28,8 @@ export type Who = { palette: any, rig: string? }
 -- What is on the stage at one moment. Poses are in the space of a root at y = 3 in the middle.
 export type Moment = { self: ClipPlayer.Pose, mate: ClipPlayer.Pose?, car: CFrame?, carPose: CarVisual.Pose? }
 -- radius, height: what the camera must show. floor: 0 = none. side: how far round the camera starts, radians, + = to the
--- left of whoever stands there. leaves: the other one runs out of the picture.
-export type Act = { seconds: number, side: number, radius: number, height: number, floor: number, car: boolean, mate: boolean, leaves: boolean?, at: (t: number) -> Moment }
+-- left of whoever stands there. leaves: the other one runs out of the picture. heavy: it is a van, a truck or a bus.
+export type Act = { seconds: number, side: number, radius: number, height: number, floor: number, car: boolean, heavy: string?, mate: boolean, leaves: boolean?, at: (t: number) -> Moment }
 
 local FPS = 60
 local REST = 0.45 -- standing before and after a one-shot, so the repeat has no jump
@@ -33,7 +38,7 @@ local MIN_LOOP = 3 -- a short loop goes round until this long
 local GRAVITY = 196
 local ROOT = CFrame.new(0, 3, 0) -- the rig's own root
 local CHASSIS = CFrame.new(0, CarModel.PIVOT, 0)
-local ROOF = 3.37 -- of a car, over its chassis centre (VehicleKit)
+local ROOF = 3.37 -- of a car, over its chassis centre
 local PILOT = CFrame.new(0, -LiftFrames.road, 0) -- on the roof of a car that waits over the street
 local LIFTED = PILOT * CFrame.new(0, -3 - ROOF, 0)
 
@@ -79,28 +84,34 @@ local function emoteAct(id: string): Act
 	end)
 end
 
-local function carAct(id: string): Act
-	local seat = CHASSIS * DrivePose.SEAT
-	local side = if id == "enterRight" then 1 else -1
+local function carAct(name: string): Act
+	local kind, id = name:match("^(%a+)%.(%a+)$")
+	id = id or name
+	local pose = DrivePose.of(kind)
+	-- a big one stands so that whoever gets in is in the middle of the picture
+	local spec = if kind then VehicleKit.Specs[kind] else nil
+	local CHASSIS = if spec then CFrame.new(-pose.SEAT.X * 0.5 - pose.SIDE * 1.5, spec.pivotY, -pose.SEAT.Z) else CHASSIS
+	local seat = CHASSIS * pose.SEAT
+	local side = if id == "enterRight" then 1 else pose.SIDE
 	local door = if side == 1 then "frontRight" else "frontLeft"
-	local spot = CHASSIS * DrivePose.spot(side)
+	local spot = CHASSIS * pose.spot(side)
 	local before, sat = 0.5, 0.9
 	local function act(seconds: number, at: (t: number) -> Moment): Act
-		return { seconds = seconds, side = -side * math.rad(64), radius = 8.7, height = 6, floor = 10.4, car = true, mate = false, at = at }
+		return { seconds = seconds, side = -side * math.rad(64), radius = if spec then 9.6 else 8.7, height = if spec then 9 else 6, floor = if spec then 30 else 10.4, car = true, heavy = kind, mate = false, at = at }
 	end
 	if id == "enter" or id == "enterRight" then
-		return act(before + DrivePose.ENTER + sat, function(t)
-			local since = math.clamp(t - before, 0, DrivePose.ENTER)
+		return act(before + pose.ENTER + sat, function(t)
+			local since = math.clamp(t - before, 0, pose.ENTER)
 			return {
-				self = from(seat, DrivePose.enter(since, side, {})), car = CHASSIS,
-				carPose = { doors = { [door] = DrivePose.doorIn(since) } },
+				self = from(seat, pose.enter(since, side, {})), car = CHASSIS,
+				carPose = { tilt = pose.TILT, doors = { [door] = pose.doorIn(since) } },
 			}
 		end)
 	elseif id == "steal" then
-		local a = act(before + DrivePose.STEAL + sat, function(t)
-			local since = math.clamp(t - before, 0, DrivePose.STEAL)
-			local late = t - before - DrivePose.PULLED
-			local mate = DrivePose.pulled(math.clamp(t - before, 0, DrivePose.PULLED))
+		local a = act(before + pose.STEAL + sat, function(t)
+			local since = math.clamp(t - before, 0, pose.STEAL)
+			local late = t - before - pose.PULLED
+			local mate = pose.pulled(math.clamp(t - before, 0, pose.PULLED))
 			local other = from(seat, mate)
 			if late > 0 then -- runs on the way he was going
 				local at = (seat * mate.T).Position
@@ -109,18 +120,19 @@ local function carAct(id: string): Act
 				local flat = Vector3.new(at.X, 3, at.Z) + way * 17 * late
 				other = ClipPlayer.lerp(from(CFrame.new(way * 17 * late), other), from(CFrame.lookAt(flat, flat + way), ClipPlayer.sample("correr", late * FPS)), smooth(late / 0.24))
 			end
-			return { self = from(seat, DrivePose.steal(since, {})), mate = other, car = CHASSIS, carPose = { doors = { [door] = DrivePose.doorSteal(since) } } }
+			return { self = from(seat, pose.steal(since, {})), mate = other, car = CHASSIS, carPose = { tilt = pose.TILT, doors = { [door] = pose.doorSteal(since) } } }
 		end)
-		a.mate, a.leaves, a.radius = true, true, 10
+		a.mate, a.leaves = true, true
+		a.radius += 1.3
 		return a
 	elseif id == "exit" then
-		return act(sat + DrivePose.EXIT + before, function(t)
-			local since = math.clamp(t - sat, 0, DrivePose.EXIT)
-			local p = if t < sat then from(seat, DrivePose.seated({})) else from(spot, DrivePose.exit(since, side, nil))
-			local still = smooth((t - sat - DrivePose.EXIT) / 0.3)
+		return act(sat + pose.EXIT + before, function(t)
+			local since = math.clamp(t - sat, 0, pose.EXIT)
+			local p = if t < sat then from(seat, pose.seated({})) else from(spot, pose.exit(since, side, nil))
+			local still = smooth((t - sat - pose.EXIT) / 0.3)
 			return {
 				self = if still > 0 then ClipPlayer.lerp(p, from(spot, RigPreview.idle(t)), still) else p,
-				car = CHASSIS, carPose = { doors = { [door] = DrivePose.doorOut(since) } },
+				car = CHASSIS, carPose = { tilt = pose.TILT, doors = { [door] = pose.doorOut(since) } },
 			}
 		end)
 	elseif id == "leap" then
@@ -129,17 +141,17 @@ local function carAct(id: string): Act
 		return act(sat + flight + LiftPose.LAND + 0.7, function(t)
 			local since = t - sat
 			if since < 0 then
-				return { self = from(seat, DrivePose.seated({})), car = CHASSIS }
+				return { self = from(seat, pose.seated({})), car = CHASSIS }
 			end
 			local car = CHASSIS * CFrame.new(0, 0, -ahead * since * smooth(since / 0.5))
 			local x = math.clamp(since / flight, 0, 1)
-			local root = spot * CFrame.new(-1.6 * x, 4 * 1.3 * x * (1 - x), 0)
+			local root = spot * CFrame.new(1.6 * side * x, 4 * 1.3 * x * (1 - x), 0)
 			local landed = since - flight
 			local p = if landed < 0 then LiftPose.air(since, side, t) else LiftPose.land(math.min(landed, LiftPose.LAND), side)
-			p = DrivePose.leap(since, side, root:ToObjectSpace(car * DrivePose.SEAT), p)
+			p = pose.leap(since, side, root:ToObjectSpace(car * pose.SEAT), p)
 			return {
 				self = from(root, ClipPlayer.lerp(p, RigPreview.idle(t), smooth((landed - LiftPose.LAND) / 0.3))),
-				car = car, carPose = { spin = ahead * since / 1.3, doors = { [door] = DrivePose.doorLeap(since) } },
+				car = car, carPose = { tilt = pose.TILT, spin = ahead * since / (if spec then spec.wheels.size / 2 else 1.3), doors = { [door] = pose.doorLeap(since) } },
 			}
 		end)
 	end
@@ -147,8 +159,8 @@ local function carAct(id: string): Act
 	return act(round, function(t)
 		local w = math.sin(t / round * math.pi * 2)
 		return {
-			self = from(seat, DrivePose.seated({ hand = w * 1.2, side = -w * 0.7, look = w * 0.4 })), car = CHASSIS,
-			carPose = { steer = w * 0.4, hand = w * 1.2, spin = t * 14, body = CFrame.Angles(0, 0, w * 0.03) },
+			self = from(seat, pose.seated({ hand = w * 1.2, side = -w * 0.7, look = w * 0.4 })), car = CHASSIS,
+			carPose = { tilt = pose.TILT, steer = w * 0.4, hand = w * 1.2, spin = t * 14, body = CFrame.Angles(0, 0, w * 0.03) },
 		}
 	end)
 end
@@ -260,10 +272,16 @@ function AnimationStage.new(parent: Instance, act: Act, who: Who, mate: Who): St
 	end
 	local a = body(who)
 	local b = if act.mate then body(mate) else nil
-	local v = if act.car then CarVisual.new("car", 4, "detail") else nil
+	local kind = act.heavy
+	local big = if kind then BlockVisual.new(kind, HeavyModel[kind].near, true, StreetConfig.Heavy.smallest.other) else nil
+	if big and kind then
+		BlockVisual.paint(big, VehicleKit.paint(kind, 4))
+	end
+	local v = if act.car and not big then CarVisual.new("car", 4, "detail") else nil
 	local pieces: { [BasePart]: { { part: BasePart, rel: CFrame } } } = {} -- welds do nothing in a ViewportFrame
-	if v then
-		for _, p in v.model:GetChildren() do
+	local model = if big then big.model elseif v then v.model else nil
+	if model then
+		for _, p in model:GetChildren() do
 			local weld = p:FindFirstChildWhichIsA("Weld")
 			if p:IsA("BasePart") and weld and weld.Part0 then
 				local list = pieces[weld.Part0] or {}
@@ -273,7 +291,7 @@ function AnimationStage.new(parent: Instance, act: Act, who: Who, mate: Who): St
 				weld:Destroy()
 			end
 		end
-		v.model.Parent = folder
+		model.Parent = folder
 	end
 	folder.Parent = parent
 	local function set(t: number)
@@ -282,9 +300,13 @@ function AnimationStage.new(parent: Instance, act: Act, who: Who, mate: Who): St
 		if b and m.mate then
 			b.set(m.mate)
 		end
-		if v and m.car then
+		if model and m.car then
 			local parts: { BasePart }, places: { CFrame } = {}, {}
-			CarVisual.frames(v, m.car, m.carPose, parts, places)
+			if big and kind then
+				HeavyVisual.frames(big, kind, m.car * CFrame.new(0, -VehicleKit.Specs[kind].pivotY, 0), m.carPose or {}, parts, places)
+			elseif v then
+				CarVisual.frames(v, m.car, m.carPose, parts, places)
+			end
 			for i, p in parts do
 				p.CFrame = places[i]
 				for _, q in pieces[p] or {} do

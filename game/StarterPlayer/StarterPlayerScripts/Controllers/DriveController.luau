@@ -1,5 +1,5 @@
 --!strict
--- The own car: reads the pedals and the wheel, runs DriveRules, moves the body, and holds the camera.
+-- The own car (or van, truck or bus: DriveConfig.of(kind) has the numbers of each): reads the pedals and the wheel, runs DriveRules, moves the body, and holds the camera.
 --
 -- Getting in and out is asked with the car button (CombatController -> "Grab"); the server welds the car to the
 -- character and sets the attribute Driving, and from then on this module sets the speed and the heading of the
@@ -21,7 +21,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local City = Shared:WaitForChild("City")
 local Carve = require(City:WaitForChild("Carve"))
-local CarVisual = require(City:WaitForChild("CarVisual"))
 local DriveRules = require(City:WaitForChild("DriveRules"))
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
 local CityLayout = require(City:WaitForChild("CityLayout"))
@@ -40,17 +39,48 @@ local ChannelController = require(script.Parent:WaitForChild("ChannelController"
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
 
-local FEEL, HIT, CAM, ENTER = DriveConfig.Feel, DriveConfig.Hit, DriveConfig.Camera, DriveConfig.Enter
-local RIDE = VehicleKit.Specs.car.pivotY -- chassis centre over the road
-local HALF = Vector3.new(3.6, 1, 8.4)
-local LOW, HIGH = -0.95, 2.5 -- the part of the car that hits things, from the chassis centre (kerbs pass below)
+local HIT = DriveConfig.Hit
+local KERB = 1.4 -- what is lower passes under the car
 local SIDES = { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) }
-local WHEELS = { Vector3.new(2.98, 0, -5.2), Vector3.new(-2.98, 0, -5.2), Vector3.new(2.98, 0, 4.9), Vector3.new(-2.98, 0, 4.9) }
 local player = Players.LocalPlayer
 
 local DriveController = {}
 
+-- What is particular to a kind of vehicle.
+type Body = {
+	k: DriveConfig.Kind,
+	pose: DrivePose.Seat,
+	ride: number, -- chassis centre over the road
+	half: Vector3, -- X and Z of what hits things
+	low: number, -- and from where to where it reaches, from the chassis centre (kerbs pass below)
+	high: number,
+	wheels: { Vector3 }, -- front right, front left, rear right, rear left
+	radius: number, -- of a wheel
+}
+local bodies: { [string]: Body } = {}
+
+local function bodyOf(kind: any): Body
+	local name = if type(kind) == "string" and VehicleKit.Specs[kind] then kind else "car"
+	local b = bodies[name]
+	if b == nil then
+		local spec = VehicleKit.Specs[name]
+		local w = spec.wheels
+		local wheels = {}
+		for _, z in { w.front, w.rear } do
+			table.insert(wheels, Vector3.new(w.x, 0, z))
+			table.insert(wheels, Vector3.new(-w.x, 0, z))
+		end
+		b = {
+			k = DriveConfig.of(name), pose = DrivePose.of(name), ride = spec.pivotY, half = Vector3.new(spec.size.X / 2 + 0.05, 1, spec.size.Z / 2 + 0.1),
+			low = KERB - spec.pivotY, high = if VehicleKit.voxel(name) then 2.5 else spec.size.Y / 2 + spec.cabin.Y - 0.5, wheels = wheels, radius = w.size / 2,
+		}
+		bodies[name] = b
+	end
+	return b
+end
+
 type Drive = {
+	b: Body,
 	character: Model,
 	humanoid: Humanoid,
 	root: BasePart,
@@ -97,6 +127,7 @@ type Leaving = {
 	lightUntil: number, -- nor weigh
 	held: boolean,
 	soft: boolean,
+	seat: DrivePose.Seat, -- of what they come out of
 }
 local leaving: Leaving? = nil
 local TOPPLES = { Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll }
@@ -236,20 +267,22 @@ end
 
 -- Does something ahead touch only the outer edge of the bumper? -1 left, 1 right, 0 no: then the middle is blocked too.
 local function cornerOf(d: Drive, side: Vector3, x: number, ignore: { Instance }): number
-	if math.abs(x) < HALF.X * 0.6 then
+	local b = d.b
+	if math.abs(x) < b.half.X * 0.6 then
 		return 0
 	end
 	local cf = d.chassis.CFrame
 	rays.FilterDescendantsInstances = ignore
-	local slab = Vector3.new(HALF.X * 1.2, HIGH - LOW, 0.2)
-	local middle = Workspace:Blockcast(cf * CFrame.new(0, (HIGH + LOW) / 2, 0), slab, cf:VectorToWorldSpace(side) * (HALF.Z + 4), rays)
+	local slab = Vector3.new(b.half.X * 1.2, b.high - b.low, 0.2)
+	local middle = Workspace:Blockcast(cf * CFrame.new(0, (b.high + b.low) / 2, 0), slab, cf:VectorToWorldSpace(side) * (b.half.Z + 4), rays)
 	return if middle and middle.Normal.Y <= 0.6 and (middle.Instance :: BasePart).CanCollide then 0 else math.sign(x)
 end
 
 -- One side of the car: a thin slab as wide as the car goes from its middle outwards. Opens the way, or slides the car
 -- along what it meets. Returns the push that gets it out.
 local function probeSide(d: Drive, side: Vector3, dt: number, ignore: { Instance }): Vector3
-	local s = d.s
+	local s, b = d.s, d.b
+	local HALF, LOW, HIGH = b.half, b.low, b.high
 	local cf = d.chassis.CFrame
 	local ahead = side.Z ~= 0
 	local reach = if ahead then HALF.Z else HALF.X
@@ -257,7 +290,7 @@ local function probeSide(d: Drive, side: Vector3, dt: number, ignore: { Instance
 	local into = math.max(Vector3.new(s.side, 0, -s.forward):Dot(side), 0) -- speed towards that side
 	local slab = if ahead then Vector3.new(width * 2, HIGH - LOW, 0.2) else Vector3.new(0.2, HIGH - LOW, width * 2)
 	local from = cf * CFrame.new(0, (HIGH + LOW) / 2, 0)
-	local power = DriveRules.power(into)
+	local power = DriveRules.power(into, b.k.Hit)
 	for _ = 1, 8 do
 		rays.FilterDescendantsInstances = ignore
 		local hit = Workspace:Blockcast(from, slab, cf:VectorToWorldSpace(side) * (reach + 0.4 + into * dt * 2.5), rays)
@@ -276,7 +309,7 @@ local function probeSide(d: Drive, side: Vector3, dt: number, ignore: { Instance
 			local t = os.clock()
 			if (what == "wall" or what == "prop") and t > d.wallAt + (if what == "wall" then 0.45 else 0.2) then
 				d.wallAt = t
-				crash(d, if what == "wall" then HIT.wallKeep else HIT.propKeep, if what == "wall" then 0.8 else 0.3)
+				crash(d, if what == "wall" then b.k.Hit.wallKeep else b.k.Hit.propKeep, if what == "wall" then 0.8 else 0.3)
 			end
 			continue
 		end
@@ -328,6 +361,7 @@ end
 local function feelGround(d: Drive, dt: number)
 	local yaw = CFrame.Angles(0, d.heading, 0)
 	local at = d.chassis.Position
+	local WHEELS, RIDE = d.b.wheels, d.b.ride
 	rays.FilterDescendantsInstances = ignoreFor(d)
 	local h: { number? } = {}
 	local count, sum, road = 0, 0, 0
@@ -354,13 +388,13 @@ local function feelGround(d: Drive, dt: number)
 		if not was and d.climb < -26 then
 			CombatVfx.shake(math.clamp(-d.climb / 110, 0.2, 0.8))
 		end
-		d.climb = math.clamp(-gap * FEEL.rideRate, -50, 34)
+		d.climb = math.clamp(-gap * d.b.k.Feel.rideRate, -50, 34)
 		local front = ((h[1] or h[2] or at.Y - RIDE) + (h[2] or h[1] or at.Y - RIDE)) / 2
 		local rear = ((h[3] or h[4] or at.Y - RIDE) + (h[4] or h[3] or at.Y - RIDE)) / 2
 		local right = ((h[1] or h[3] or at.Y - RIDE) + (h[3] or h[1] or at.Y - RIDE)) / 2
 		local left = ((h[2] or h[4] or at.Y - RIDE) + (h[4] or h[2] or at.Y - RIDE)) / 2
-		local tilt = CFrame.Angles(math.clamp(math.atan((front - rear) / FEEL.wheelbase), -0.5, 0.5), 0, 0)
-			* CFrame.Angles(0, 0, math.clamp(math.atan((right - left) / 5.96), -0.4, 0.4))
+		local tilt = CFrame.Angles(math.clamp(math.atan((front - rear) / (WHEELS[3].Z - WHEELS[1].Z)), -0.5, 0.5), 0, 0)
+			* CFrame.Angles(0, 0, math.clamp(math.atan((right - left) / (WHEELS[1].X * 2)), -0.4, 0.4))
 		d.slope = d.slope:Lerp(tilt, 1 - math.exp(-dt * 10))
 		for i = 1, 4 do -- each wheel follows its own bit of road
 			local own = if h[i] then math.clamp(h[i] :: number - (at.Y - RIDE), -0.35, 0.45) else -0.3
@@ -448,7 +482,7 @@ local function beginLeaving(character: Model, humanoid: Humanoid, root: BasePart
 	local t = os.clock()
 	local l: Leaving = {
 		character = character, humanoid = humanoid, root = root, solid = solid, heavy = heavy, kind = "wait", at = root.CFrame,
-		heldUntil = t + 0.35, softUntil = t + 0.35, lightUntil = t + 0.7, held = true, soft = true,
+		heldUntil = t + 0.35, softUntil = t + 0.35, lightUntil = t + 0.7, held = true, soft = true, seat = DrivePose.of(character:GetAttribute("CarKind")),
 	}
 	leaving = l
 	player:SetAttribute("GettingOut", true)
@@ -529,9 +563,9 @@ local function leaveTo(l: Leaving, p: any)
 		end
 	end
 	l.at = at
-	l.heldUntil = t + (if kind == "step" then DrivePose.FREE elseif kind == "leap" then 0.4 else 0)
-	l.softUntil = t + (if kind == "step" then DrivePose.FREE + 0.2 else 0.32)
-	l.lightUntil = t + (if kind == "step" then DrivePose.EXIT + 0.35 else 0.7)
+	l.heldUntil = t + (if kind == "step" then l.seat.FREE elseif kind == "leap" then 0.4 else 0)
+	l.softUntil = t + (if kind == "step" then l.seat.FREE + 0.2 else l.seat.LEAP + 0.06)
+	l.lightUntil = t + (if kind == "step" then l.seat.EXIT + 0.35 else 0.7)
 	if kind ~= "step" then
 		firmRoot(l)
 	end
@@ -614,12 +648,13 @@ local function begin(character: Model)
 		end
 	end
 	glide = nil
+	local b = bodyOf(model:GetAttribute("Kind"))
 	drive = {
-		character = character, humanoid = humanoid, root = root, model = model, chassis = chassis,
-		since = os.clock(), control = if character:GetAttribute("DriveSteal") then ENTER.stealControl else ENTER.control, s = DriveRules.new(), heading = heading, slope = CFrame.identity, climb = 0, lift = 0,
+		b = b, character = character, humanoid = humanoid, root = root, model = model, chassis = chassis,
+		since = os.clock(), control = if character:GetAttribute("DriveSteal") then b.k.Enter.stealControl else b.k.Enter.control, s = DriveRules.new(), heading = heading, slope = CFrame.identity, climb = 0, lift = 0,
 		grounded = true, road = true, spin = 0, drop = { 0, 0, 0, 0 }, wallAt = 0, touchAt = 0, push = Vector3.zero, solid = solid,
 		view = {
-			yaw = math.atan2(-eye.X, -eye.Z), pitch = 0, turnedAt = -math.huge, distance = CAM.distance, fov = fovBefore,
+			yaw = math.atan2(-eye.X, -eye.Z), pitch = 0, turnedAt = -math.huge, distance = b.k.Camera.distance, fov = fovBefore,
 			focus = chassis.Position, blend = 0, start = camera.CFrame,
 		},
 	}
@@ -658,24 +693,26 @@ local function step(dt: number)
 	local input: DriveRules.Input = if ready then DriveController.input() else { throttle = 0, steer = 0, handbrake = false }
 
 	feelGround(d, dt)
-	DriveRules.step(s, input, { on = d.grounded, road = d.road }, dt)
+	local feel = d.b.k.Feel
+	DriveRules.step(s, input, { on = d.grounded, road = d.road }, dt, feel)
 	probe(d, dt)
 
 	d.heading = wrap(d.heading - s.yaw * dt)
-	d.spin = (d.spin + (if input.handbrake and s.forward > 6 then 0 else s.forward * dt / 1.3)) % (math.pi * 2)
+	d.spin = (d.spin + (if input.handbrake and s.forward > 6 then 0 else s.forward * dt / d.b.radius)) % (math.pi * 2)
 	local yaw = CFrame.Angles(0, d.heading, 0)
 	local at = d.chassis.Position
 	local cf = CFrame.new(at) * yaw * d.slope
 	local velocity = yaw * (Vector3.new(s.side, 0, -s.forward) + d.push) + Vector3.new(0, d.lift, 0)
 	local turning = Vector3.new(0, -s.yaw, 0)
-	d.root.CFrame = cf * DrivePose.SEAT
+	d.root.CFrame = cf * d.b.pose.SEAT
 	d.root.AssemblyAngularVelocity = turning
 	-- the root sits off the car's centre, so it moves a little faster or slower in a turn. The ride height is
 	-- held here: gravity is cancelled for this step.
 	d.root.AssemblyLinearVelocity = velocity + turning:Cross(d.root.Position - at) + Vector3.new(0, Workspace.Gravity * dt, 0)
 
-	local lean = CFrame.new(0, -0.6, 0) * CFrame.Angles(s.pitch, 0, s.roll) * CFrame.new(0, 0.6, 0)
-	local hand = math.clamp(s.wheel / math.max(DriveRules.steerLimit(s.forward), 0.02), -1, 1) * DrivePose.MAX_HAND * (0.45 + 0.55 * math.abs(s.wheel) / FEEL.steerMax)
+	local low = 1.75 - d.b.ride -- it leans around the axles
+	local lean = CFrame.new(0, low, 0) * CFrame.Angles(s.pitch, 0, s.roll) * CFrame.new(0, -low, 0)
+	local hand = math.clamp(s.wheel / math.max(DriveRules.steerLimit(s.forward, feel), 0.02), -1, 1) * DrivePose.MAX_HAND * (0.45 + 0.55 * math.abs(s.wheel) / feel.steerMax)
 	CarController.setOwn(d.model, {
 		pose = { body = lean, steer = s.wheel, hand = hand, spin = d.spin, drop = d.drop },
 		sliding = s.sliding or (input.handbrake and math.abs(s.forward) > 10),
@@ -684,8 +721,8 @@ local function step(dt: number)
 	})
 	RigAnimator.setSway(d.character, {
 		hand = hand,
-		side = -s.roll / FEEL.rollMax,
-		pitch = -s.pitch / FEEL.pitchMax,
+		side = -s.roll / feel.rollMax,
+		pitch = -s.pitch / feel.pitchMax,
 		look = math.clamp(s.yaw * 0.32, -0.45, 0.45),
 	})
 end
@@ -726,7 +763,7 @@ local function onFx(kind: string, p: any)
 		-- the server lost track of this car and put it back
 		local at = p.at.LookVector
 		d.heading = math.atan2(-at.X, -at.Z)
-		d.root.CFrame = p.at * DrivePose.SEAT
+		d.root.CFrame = p.at * d.b.pose.SEAT
 		d.root.AssemblyLinearVelocity = Vector3.zero
 		d.s = DriveRules.new()
 		d.push = Vector3.zero
@@ -738,7 +775,7 @@ local function onFx(kind: string, p: any)
 	elseif kind == "CarKick" and typeof(p.vel) == "Vector3" then
 		local v = CFrame.Angles(0, d.heading, 0):VectorToObjectSpace(p.vel)
 		d.s.side = math.clamp(d.s.side + v.X, -60, 60)
-		d.s.forward = math.clamp(d.s.forward - v.Z, -60, FEEL.maxSpeed)
+		d.s.forward = math.clamp(d.s.forward - v.Z, -60, d.b.k.Feel.maxSpeed)
 		if p.vel.Y > 25 then
 			d.climb, d.grounded = math.min(p.vel.Y * 0.6, 40), false
 		end
@@ -778,9 +815,9 @@ local function onRender(dt: number)
 	end
 	dt = math.min(dt, 0.1)
 	look(dt, d)
-	local s, v = d.s, d.view
+	local s, v, CAM = d.s, d.view, d.b.k.Camera
 	local speed = math.sqrt(s.forward ^ 2 + s.side ^ 2)
-	local fast = math.clamp(speed / FEEL.maxSpeed, 0, 1)
+	local fast = math.clamp(speed / d.b.k.Feel.maxSpeed, 0, 1)
 	-- behind the car, turned a little towards where a slide is going
 	if os.clock() - v.turnedAt > CAM.freeSeconds and not dragging then
 		local slide = if s.forward > 8 then math.atan2(s.side, s.forward) * 0.55 else 0

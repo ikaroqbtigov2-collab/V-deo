@@ -85,6 +85,34 @@ return function(t: any)
 		box:Destroy()
 	end)
 
+	t.test("entrada: na partida só as variantes dos jogadores, uma vez cada; multidão só no menu de teste", function()
+		local box = Instance.new("Folder")
+		box.Name = "SceneSpecBox"
+		box.Parent = Workspace
+		local function bodies(n: number, crowd: any?): number
+			local list, count = {}, 0
+			for i = 1, n do
+				local def = ({ V.Tyrant, V.Ember, V.Comet, V.Butcher })[i]
+				list[i] = { palette = def.palette, rig = def.rig }
+			end
+			local scene = Entrance.new(box, SITE, list, crowd)
+			scene.set(3, 16 / 9)
+			for _, d in box:GetDescendants() do
+				count += if d:IsA("Humanoid") then 1 else 0
+			end
+			scene.destroy()
+			return count
+		end
+		for n = 1, 4 do
+			t.eq(bodies(n), n, `{n} jogadores`)
+		end
+		t.ok(bodies(2, { { palette = V.Comet.palette, rig = V.Comet.rig } }) > 6, "com multidão")
+		box:Destroy()
+		local source = (game:GetService("StarterPlayer") :: any).StarterPlayerScripts.Controllers.EntranceController.Source :: string
+		t.ok(source:find("EntranceController.run(p.list, p.at, onDone)", 1, true), "a partida não pede multidão")
+		t.ok(source:find("Cover.giveBackCamera, true)", 1, true), "o menu de teste pede")
+	end)
+
 	t.test("fim de partida: os vencedores não se atravessam, a câmera não pula e tudo some", function()
 		for n = 1, 5 do
 			for i = 1, n do

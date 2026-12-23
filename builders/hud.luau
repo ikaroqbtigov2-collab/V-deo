@@ -394,7 +394,7 @@ hints("WalkHints", {
 	{ "Shift", "Travar câmera" },
 	{ "2× Espaço", "Voar" },
 	{ "C", "Descer voando" },
-	{ "T", "Entrar no carro" },
+	{ "T", "Entrar no veículo" },
 	{ "V", "Pegar e jogar carro", "CarHint" },
 })
 hints("DriveHints", {
@@ -402,7 +402,7 @@ hints("DriveHints", {
 	{ "A D", "Virar" },
 	{ "Espaço", "Freio de mão" },
 	{ "Botão dir.", "Olhar em volta" },
-	{ "T", "Sair do carro" },
+	{ "T", "Sair do veículo" },
 	{ "Q", "Atirar da janela", "ShootHint" },
 	{ "R", "Saltar pelo teto", "RoofHint" },
 }).Visible = false
@@ -661,7 +661,8 @@ for _, spec in { { "DriveGroup", "TouchDrive", "Entrar no carro" }, { "GrabGroup
 	b.BackgroundTransparency = if main then 0.08 else 0.2
 	local face = box(b, "Face", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), C.cream, 1)
 	corner(face, Theme.radius)
-	text(b, "Title", spec[3], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.body, if main then C.ink else C.cream, CENTER, W.label))
+	local title = text(b, "Title", spec[3], UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), t(SZ.body, if main then C.ink else C.cream, CENTER, W.label))
+	title.TextWrapped = true -- "Entrar no caminhão"
 end
 touch.Parent = StarterGui
 

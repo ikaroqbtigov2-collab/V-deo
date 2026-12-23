@@ -18,7 +18,8 @@ local SoundRules = require(Shared:WaitForChild("Audio"):WaitForChild("SoundRules
 local TrainTimeline = require(Shared:WaitForChild("Lobby"):WaitForChild("TrainTimeline"))
 local RigAnimator = require(Shared:WaitForChild("Combat"):WaitForChild("RigAnimator"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
-local FEEL = require(Config:WaitForChild("DriveConfig")).Feel
+local DriveConfig = require(Config:WaitForChild("DriveConfig"))
+local DEEP = { van = 0.9, truck = 0.72, bus = 0.68 } :: { [string]: number } -- the engine against a car's
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 local BuildingFxController = require(script.Parent:WaitForChild("BuildingFxController")) :: any
 
@@ -366,8 +367,11 @@ local function drive()
 			stopCar(m, c)
 			continue
 		end
+		local kind = m:GetAttribute("Kind")
+		local FEEL = DriveConfig.of(kind).Feel
 		local v = chassis.CFrame:VectorToObjectSpace(chassis.AssemblyLinearVelocity)
 		local pitch, loud = SoundRules.engine(v.Z, FEEL.maxSpeed)
+		pitch *= DEEP[kind :: any] or 1
 		local s = c.engine.sound
 		s.PlaybackSpeed += (pitch - s.PlaybackSpeed) * 0.2 -- the revs follow, they do not jump
 		SoundKit.fade(c.engine, loud, 0.4)

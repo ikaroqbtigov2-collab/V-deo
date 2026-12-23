@@ -29,7 +29,13 @@ return function(t: any)
 			local near, far = BlockVisual.new(name, model.near, true), BlockVisual.new(name, model.far, true)
 			t.ok(near.count > 500 and near.count < 900, `{name} perto: {near.count}`)
 			t.ok(far.count < 60, `{name} longe: {far.count}`)
-			t.eq(#near.groups, 5, `{name}: carroceria e quatro rodas`)
+			local moving: { [string]: boolean } = {}
+			for _, g in near.groups do
+				moving[g.name] = true
+			end
+			for _, want in { "wheel0", "wheel1", "wheel2", "wheel3", "steer", if name == "bus" then "leafA0" else "door", if name == "bus" then "leafA1" else "doorR" } do
+				t.ok(moving[want], `{name}: {want} se mexe sozinha`)
+			end
 			for _, v in { near, far } do
 				for _, p in v.model:GetDescendants() do
 					if p:IsA("BasePart") then

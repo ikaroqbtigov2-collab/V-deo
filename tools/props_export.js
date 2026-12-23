@@ -48,7 +48,7 @@ const DIM = { '9b9da0':'83868a', '8d9093':'83868a' };                           
     const text = Object.entries(groups).map(([g, list]) => {
       const plain = o => flat(o) && !o.k && !o.lamp && o.t !== 'g';
       let out = near ? [...join(list.filter(plain)), ...list.filter(o => !plain(o))] : list;
-      if (near) out = out.filter(o => o.lamp || o.t === 'g' || face(o) >= (g === 'body' ? MIN[name] : MIN[name]*1.4));
+      if (near) out = out.filter(o => o.lamp || o.t === 'g' || g === 'steer' || face(o) >= (g === 'body' ? MIN[name] : MIN[name]*1.4));
       // the biggest first: the group hangs on its first block, and what is built first is what is missed most
       out.sort((m, n) => face(n) - face(m)); total += out.length;
       return `\t\t\t{ name = "${g}", at = Vector3.new(${(K.groups[g] || [0, 0, 0]).map(num).join(', ')}), blocks = [[\n${out.map(row).join('\n')}\n]] },`;

@@ -291,7 +291,12 @@ local function keepPlace(rig: Rig, t: number)
 	rig.lastRoot = now
 end
 
--- The driver, from the character's attributes: Driving, DriveAt (server time), DriveSide, DriveSteal.
+-- The seat of what they drive, or just got out of.
+local function seatOf(rig: Rig): DrivePose.Seat
+	return DrivePose.of(rig.model:GetAttribute("CarKind"))
+end
+
+-- The driver, from the character's attributes: Driving, CarKind, DriveAt (server time), DriveSide, DriveSteal.
 local function driverPose(rig: Rig, vel: Vector3, dt: number, st: number): Pose
 	local sway = rig.localSway
 	if sway == nil then -- someone else's car: from how it turns
@@ -303,15 +308,16 @@ local function driverPose(rig: Rig, vel: Vector3, dt: number, st: number): Pose
 		own.look = towards(own.look or 0, math.clamp(yaw * 0.35, -0.5, 0.5), dt, 6)
 		sway = own
 	end
+	local seat = seatOf(rig)
 	local since = st - (rig.model:GetAttribute("DriveAt") or 0)
 	if rig.model:GetAttribute("DriveSteal") then
-		if since < DrivePose.STEAL then
-			return DrivePose.steal(math.max(since, 0), sway :: DrivePose.Sway)
+		if since < seat.STEAL then
+			return seat.steal(math.max(since, 0), sway :: DrivePose.Sway)
 		end
-	elseif since < DrivePose.ENTER then
-		return DrivePose.enter(math.max(since, 0), rig.model:GetAttribute("DriveSide") or -1, sway :: DrivePose.Sway)
+	elseif since < seat.ENTER then
+		return seat.enter(math.max(since, 0), rig.model:GetAttribute("DriveSide") or -1, sway :: DrivePose.Sway)
 	end
-	return DrivePose.seated(sway :: DrivePose.Sway)
+	return seat.seated(sway :: DrivePose.Sway)
 end
 
 -- Just out of the driver's seat: DriveService left ExitAt, ExitSide, ExitKind and ExitCar on the character.
@@ -319,7 +325,7 @@ local function beginExit(rig: Rig, st: number, t: number)
 	local model = rig.model
 	local at = model:GetAttribute("ExitAt")
 	rig.exit = nil
-	if type(at) ~= "number" or st - at > DrivePose.EXIT then
+	if type(at) ~= "number" or st - at > seatOf(rig).EXIT then
 		return
 	end
 	local id, chassis = model:GetAttribute("ExitCar"), nil :: BasePart?
@@ -340,7 +346,7 @@ local function seatFrom(rig: Rig, chassis: BasePart?): CFrame?
 	if chassis == nil or chassis.Parent == nil then
 		return nil
 	end
-	local seat = rig.root.CFrame:ToObjectSpace(chassis.CFrame * DrivePose.SEAT)
+	local seat = rig.root.CFrame:ToObjectSpace(chassis.CFrame * seatOf(rig).SEAT)
 	return if seat.Position.Magnitude < 24 then seat else nil
 end
 
@@ -446,7 +452,7 @@ local function leapPose(rig: Rig, vel: Vector3, t: number): Pose?
 		return nil
 	end
 	local pose = if rig.landAt then LiftPose.land(landed, side) else LiftPose.air(since, side, t)
-	return if exit then DrivePose.leap(since, side, seatFrom(rig, exit.chassis), pose) else pose
+	return if exit then seatOf(rig).leap(since, side, seatFrom(rig, exit.chassis), pose) else pose
 end
 
 -- Turns the head to where an ability aims (Poses.HEAD_AIMS), as far as a neck goes.
@@ -677,7 +683,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	if exit and not exit.leap then
 		local since = st - exit.at
 		-- once he stands he may walk off; the door shuts by itself then
-		if since >= DrivePose.EXIT or flying or stunned or knocked or action or (since > DrivePose.FREE and rig.speed > 6) then
+		if since >= seatOf(rig).EXIT or flying or stunned or knocked or action or (since > seatOf(rig).FREE and rig.speed > 6) then
 			rig.exit, exit = nil, nil
 		end
 	end
@@ -715,7 +721,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		end
 	elseif exit and not exit.leap then
 		top, fade, full = "exit", FADE.exit, true
-		upper = DrivePose.exit(math.max(st - exit.at, 0), exit.side, seatFrom(rig, exit.chassis))
+		upper = seatOf(rig).exit(math.max(st - exit.at, 0), exit.side, seatFrom(rig, exit.chassis))
 	elseif rig.leapAt and not flying then
 		upper = leapPose(rig, vel, t)
 		if upper then
