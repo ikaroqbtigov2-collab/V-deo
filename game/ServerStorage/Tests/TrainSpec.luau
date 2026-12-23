@@ -67,6 +67,19 @@ return function(t: any)
 		t.ok((cf :: CFrame).LookVector.Z > 0.9, "olhando para dentro do vagão")
 	end)
 
+	t.test("trem pelo menu: trechos da mesma linha do tempo, câmera parada na plataforma", function()
+		local Train = t.fresh(game:GetService("StarterPlayer").StarterPlayerScripts.Controllers.TrainController)
+		for name, show in Train.SHOWS do
+			t.ok(show.from >= 0 and show.to > show.from + 5 and show.to <= T.TOTAL, name)
+			local at = Train.VIEWS[name].Position
+			t.ok(at.Z < T.TRACK_Z - 8 and at.Y > 4 and at.Y < 14, `{name}: fora dos trilhos, em pé na plataforma`)
+		end
+		t.eq(T.trainX(Train.SHOWS.Arrive.to), 0, "chegou")
+		t.eq(T.doorOpen(Train.SHOWS.Arrive.to), 1, "abriu as portas")
+		t.eq(T.fade(Train.SHOWS.Board.to), 1, "o embarque acaba no preto")
+		t.ok(T.trainX(Train.SHOWS.Leave.to) > 80, "saiu")
+	end)
+
 	t.test("trem montado no lobby", function()
 		local train = Workspace:FindFirstChild("Lobby") and Workspace.Lobby:FindFirstChild("Platform")
 			and Workspace.Lobby.Platform:FindFirstChild("Train")

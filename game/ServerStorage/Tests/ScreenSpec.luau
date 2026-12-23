@@ -173,4 +173,35 @@ return function(t: any)
 			t.eq(parent:FindFirstChild("Shop"), nil, "fechou inteira")
 		end)
 	end)
+
+	t.test("animações do menu: nenhuma falta, todas tocam do começo ao fim e cabem na janela", function()
+		local Groups = require(Shared.Config.AnimationData) :: any
+		local Stage = t.fresh(Shared.Lobby.AnimationStage)
+		local listed: { [string]: boolean } = {}
+		for _, g in Groups do
+			for _, move in g.list do
+				t.eq(listed[move.id], nil, `{move.id} repetida`)
+				listed[move.id] = true
+				local act = Stage.act(move)
+				t.ok(act.seconds > 0.5 and act.seconds < 60, `{move.name}: {act.seconds} s`)
+				local cam = Stage.camera(act, 358 / 200, 0) :: CFrame
+				local tan = math.tan(math.rad(15))
+				for i = 0, 60 do
+					local m = act.at(act.seconds * i / 60)
+					for _, p in { m.self, m.mate } do
+						local at = CFrame.new(0, 3, 0) * p.T
+						t.ok(at.Position == at.Position and at.Y > 0.4, `{move.name}: corpo em {at.Position}`)
+						local seen = cam:PointToObjectSpace(at.Position)
+						t.ok(seen.Z < 0 and math.abs(seen.Y) < -seen.Z * tan and math.abs(seen.X) < -seen.Z * tan * 358 / 200, `{move.name}: sai da janela em {i}/60`)
+					end
+					-- slow enough to be a movement, not a jump: compared with a moment just after
+					local b = act.at(math.min(act.seconds * i / 60 + 1 / 120, act.seconds))
+					t.ok((b.self.T.Position - m.self.T.Position).Magnitude < 0.75, `{move.name}: salto em {i}/60`)
+				end
+			end
+		end
+		for id in require(Shared.Combat.Clips) :: any do
+			t.ok(listed[id], `clipe {id} fora do menu`)
+		end
+	end)
 end

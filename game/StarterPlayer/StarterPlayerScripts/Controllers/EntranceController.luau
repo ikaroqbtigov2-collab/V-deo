@@ -33,6 +33,7 @@ local STEP = "HvVEntrance"
 local LATEST = 2.4 -- who arrives after this much of it goes straight to the game
 local FADE_IN = 0.3
 local SITE = CFrame.new(60, 330, 520) -- over the roofs, looking across the centre
+EntranceController.SITE = SITE
 local CUES = { -- second, sound, loudness, pitch
 	{ 0.12, "Overheat", 0.9, 0.8 }, { 0.5, "BeamStart", 0.7, 0.62 }, { 0.75, "Impulse", 0.8, 1 }, { 1.25, "TakeOff", 0.9, 0.9 },
 	{ 1.7, "Impulse", 0.55, 1.15 }, { VariantEntrance.LEAVE_AT + 0.05, "Impulse", 1, 0.85 }, { VariantEntrance.LEAVE_AT + 0.35, "TakeOff", 1, 0.8 },

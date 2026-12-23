@@ -1,0 +1,106 @@
+--!strict
+-- What the test menu's window can play (Lobby/AnimationStage): every move of the bodies, by group. ScreenSpec checks
+-- that no clip of Combat/Clips is missing here.
+--   clip   a clip of Combat/Clips        emote   Combat/EmoteFrames
+--   car    getting in and out, driving   lift    two people on a flying car
+
+export type Move = { name: string, kind: "clip" | "emote" | "car" | "lift", id: string, air: boolean? } -- air: no floor under it
+export type Group = { id: string, name: string, list: { Move } }
+
+local function clip(name: string, id: string, air: boolean?): Move
+	return { name = name, kind = "clip", id = id, air = air }
+end
+
+local Groups: { Group } = {
+	{
+		id = "Move",
+		name = "Movimento",
+		list = {
+			clip("Parado", "parado"),
+			clip("Andar", "andar"),
+			clip("Correr", "correr"),
+			clip("Pulo", "pulo"),
+			clip("Queda", "queda", true),
+			clip("Levitar", "levitar", true),
+			clip("Voar", "voar", true),
+			clip("Voo com impulso", "impulso", true),
+			clip("Voo de lado", "voo_lado", true),
+			clip("Pose da entrada das variantes", "entrada"),
+		},
+	},
+	{
+		id = "Fight",
+		name = "Luta",
+		list = {
+			clip("Guarda", "guarda"),
+			clip("Soco 1", "soco1"),
+			clip("Soco 2", "soco2"),
+			clip("Soco 3", "soco3"),
+			clip("Chute", "chute"),
+			clip("Gancho", "gancho"),
+			clip("Martelo", "martelo"),
+			clip("Bloquear", "bloquear"),
+			clip("Guarda quebrada", "guarda_quebrada"),
+			clip("Golpeado", "golpeado"),
+			clip("Golpe forte recebido", "golpe_forte"),
+			clip("Arremessado", "nocaute", true),
+			clip("Esquiva para frente", "dash_frente"),
+			clip("Esquiva para trás", "dash_tras"),
+			clip("Esquiva para a esquerda", "dash_esq"),
+			clip("Esquiva para a direita", "dash_dir"),
+		},
+	},
+	{
+		id = "Skill",
+		name = "Golpes",
+		list = {
+			clip("Fulgor: Rajada Ocular", "laser_rajada"),
+			clip("Fulgor: Raio Contínuo", "laser_raio"),
+			clip("Fulgor: Propulsão", "laser_propulsao", true),
+			clip("Fulgor: olhos superaquecidos", "laser_cego"),
+			clip("Ímã: segurar o carro", "ima_segurar"),
+			clip("Ímã: lançar", "ima_lancar"),
+			clip("Ímã: bola de metal", "ima_bola"),
+			clip("Ímã: arremesso grande", "ima_arremesso"),
+			clip("Ímã: em cima do carro", "ima_surf", true),
+			clip("Ímã: puxar os prédios", "ima_predios"),
+			clip("Investida", "investida"),
+			clip("Pancada no chão", "pancada_chao"),
+			clip("Apontar", "apontar"),
+			clip("Puxar", "puxar"),
+			clip("Poder", "poder"),
+			clip("Deslizar", "deslizar"),
+			clip("Carregar um carro", "carregar"),
+		},
+	},
+	{
+		id = "Car",
+		name = "Carro",
+		list = {
+			{ name = "Entrar no carro", kind = "car", id = "enter" },
+			{ name = "Entrar pela outra porta", kind = "car", id = "enterRight" },
+			{ name = "Dirigir", kind = "car", id = "drive" },
+			{ name = "Sair do carro", kind = "car", id = "exit" },
+			{ name = "Sair com o carro andando", kind = "car", id = "leap" },
+		},
+	},
+	{
+		id = "Lift",
+		name = "Carona",
+		list = {
+			{ name = "Oferecer a mão", kind = "lift", id = "offer" },
+			{ name = "Subir no carro", kind = "lift", id = "board" },
+			{ name = "Voar juntos", kind = "lift", id = "ride" },
+			{ name = "Saltar do carro", kind = "lift", id = "hop" },
+		},
+	},
+	{
+		id = "Emote",
+		name = "Emotes",
+		list = {
+			{ name = "Mão no queixo", kind = "emote", id = "danca" },
+		},
+	},
+}
+
+return Groups

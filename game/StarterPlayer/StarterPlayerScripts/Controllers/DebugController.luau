@@ -16,7 +16,14 @@ local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local SoundData = require(Shared:WaitForChild("Config"):WaitForChild("SoundData"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
+local TrainTimeline = require(Shared:WaitForChild("Lobby"):WaitForChild("TrainTimeline"))
+local Kit = require(Shared:WaitForChild("Ui"):WaitForChild("Kit"))
+local Cover = require(Shared:WaitForChild("Ui"):WaitForChild("Cover"))
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
+local AnimationController = require(script.Parent:WaitForChild("AnimationController"))
+local EmoteController = require(script.Parent:WaitForChild("EmoteController"))
+local HudController = require(script.Parent:WaitForChild("HudController"))
+local TrainController = require(script.Parent:WaitForChild("TrainController"))
 local EntranceController = require(script.Parent:WaitForChild("EntranceController"))
 local DrawController = require(script.Parent:WaitForChild("DrawController"))
 local ResultController = require(script.Parent:WaitForChild("ResultController"))
@@ -60,9 +67,59 @@ local answerToken = 0
 local armed: { [string]: number } = {} -- buttons waiting for the second press, until when
 local ARM_SECONDS = 3
 local TWICE = { Stop = "Encerrar para todos", StartOver = "Zerar créditos e compras" }
--- The full screens, played here for this player only.
+local FAR, LOAD_SECONDS = 500, 6
+
+-- A scene far from here: that part of the map is loaded first, behind a black screen.
+local function there(place: Vector3, run: () -> string?)
+	local function go()
+		local problem = run()
+		if problem then
+			HudController.notice(problem)
+		end
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if Cover.on() then
+		return -- another scene is on the screen
+	elseif root and (root.Position - place).Magnitude < FAR then
+		go()
+		return
+	end
+	local black = Kit.screen("SceneLoading", 58)
+	local f = Kit.box(black, "Black", 0, 0, 0, 0, Color3.fromRGB(5, 7, 6))
+	Kit.bleed(f)
+	local text = Kit.text(f, "Text", "Carregando a cena", 0, 0, 0, 0, { align = Enum.TextXAlignment.Center })
+	text.Size = UDim2.fromScale(1, 1)
+	Cover.set("loading", true)
+	pcall(function()
+		(player :: any):RequestStreamAroundAsync(place, LOAD_SECONDS)
+	end)
+	Cover.set("loading", false)
+	go()
+	task.wait(0.1) -- the scene's own black is up by now
+	black:Destroy()
+end
+
+local function train(which: string): () -> ()
+	return function()
+		there(TrainTimeline.LOBBY_ORIGIN.Position, function()
+			return TrainController.preview(which)
+		end)
+	end
+end
+
+-- The full scenes, played here for this player only.
 local SCREENS: { [string]: () -> () } = {
-	SeeEntrance = EntranceController.preview,
+	SeeEntrance = function()
+		there(EntranceController.SITE.Position, function()
+			EntranceController.preview()
+			return nil
+		end)
+	end,
+	SeeTrain = train("Arrive"),
+	SeeBoarding = train("Board"),
+	SeeTrainLeave = train("Leave"),
+	SeeWheel = EmoteController.open,
 	SeeDraw = function()
 		DrawController.play(({ "Tyrant", "Butcher", "Comet", "Ember" })[math.random(1, 4)])
 	end,
@@ -118,6 +175,10 @@ local function chosen(b: TextButton): boolean
 		return value == s.botMode
 	elseif group == "Time" then
 		return value == s.time
+	elseif group == "Anim" then
+		return value == AnimationController.group
+	elseif group == "Speed" then
+		return value == AnimationController.speed
 	end
 	return b.Name == "Door" and DebugController.door(s) ~= "Leave"
 end
@@ -169,6 +230,7 @@ local function render()
 	parts.Balance.Text = `Você tem {Format.number(s.credits)} créditos. Fica salvo no seu perfil.`
 	parts.BotCount.Text = count
 	parts.SoundName.Text = `{heard} de {#SoundData.Order}: {SoundData.List[SoundData.Order[heard]].label}`
+	parts.AnimName.Text, parts.AnimWho.Label.Text = AnimationController.lines()
 	for name, text in TWICE do
 		parts[name].Label.Text = if (armed[name] or 0) > os.clock() then "Toque de novo para confirmar" else text
 	end
@@ -229,6 +291,7 @@ function DebugController.toggle()
 	local panel = parts.Panel :: Frame
 	if panel.Visible and not panel:GetAttribute("Closing") then
 		local token = closing
+		AnimationController.show(false)
 		panel:SetAttribute("Closing", true)
 		Motion.close(panel, HOME, function()
 			if token == closing then
@@ -244,6 +307,7 @@ function DebugController.toggle()
 	panel.Visible = true
 	MovementController.setLocked(false) -- the mouse is needed now
 	Motion.open(panel, HOME)
+	AnimationController.show(true)
 	ask("Sync")
 end
 
@@ -270,6 +334,18 @@ local function press(b: TextButton)
 		ask("BotMode", value)
 	elseif group == "Time" then
 		ask("Time", value)
+	elseif group == "Anim" then
+		AnimationController.pickGroup(value :: string)
+		render()
+	elseif group == "Speed" then
+		AnimationController.speed = value :: string
+		render()
+	elseif b.Name == "AnimBack" or b.Name == "AnimPlay" or b.Name == "AnimNext" then
+		AnimationController.move(if b.Name == "AnimBack" then -1 elseif b.Name == "AnimNext" then 1 else 0)
+		render()
+	elseif b.Name == "AnimWho" then
+		AnimationController.nextBody()
+		render()
 	elseif b:GetAttribute("Amount") then
 		ask("Give", b:GetAttribute("Amount"))
 	elseif b.Name == "Door" then
@@ -367,6 +443,7 @@ local function build()
 		end
 	end
 	made.Parent = player:WaitForChild("PlayerGui")
+	AnimationController.mount(parts.AnimView)
 	fit()
 	local camera = Workspace.CurrentCamera
 	if camera then

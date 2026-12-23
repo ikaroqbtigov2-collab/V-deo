@@ -5,6 +5,7 @@
 -- (player attribute TrainDoor, set by MatchService), the screen darkens as the camera goes in,
 -- a "Partida" card holds over the black while the server teleports them; then the arrival of the variants
 -- (EntranceController) plays, and it fades back in.
+-- TrainController.preview (test menu) runs a stretch of the same timeline for this player only.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +17,7 @@ local TrainTimeline = require(Shared:WaitForChild("Lobby"):WaitForChild("TrainTi
 local MatchConfig = require(Shared:WaitForChild("Config"):WaitForChild("MatchConfig"))
 
 local Cover = require(Shared:WaitForChild("Ui"):WaitForChild("Cover"))
+local Kit = require(Shared:WaitForChild("Ui"):WaitForChild("Kit"))
 local EntranceController = require(script.Parent:WaitForChild("EntranceController"))
 local ShopController = require(script.Parent:WaitForChild("ShopController"))
 
@@ -344,6 +346,114 @@ local function updateBoarding(t: number)
 	if a <= 0 then
 		mode = "idle"
 	end
+end
+
+-- The test menu ---------------------------------------------------------------------------------
+
+-- Stretches of the timeline, in its own seconds. Boarding is the real shot; the others are seen from the platform.
+TrainController.SHOWS = {
+	Arrive = { from = 0.8, to = 10.4 },
+	Board = { from = 7.4, to = T.TELEPORT + 0.1 },
+	Leave = { from = T.CLOSE0 - 0.9, to = T.LEAVE1 - 1.2 },
+}
+-- Still cameras on the platform (lobby space): each looks down the tunnel the train uses.
+TrainController.VIEWS = {
+	Arrive = CFrame.lookAt(Vector3.new(4, 7.5, 24), Vector3.new(-40, 6, 43)),
+	Board = CFrame.lookAt(Vector3.new(-33, 7, 17), Vector3.new(-34, 5.4, 41)),
+	Leave = CFrame.lookAt(Vector3.new(-4, 7.5, 24), Vector3.new(40, 6, 43)),
+}
+local SHOW_STEP = "HvVTrainShow"
+local stopShow: (() -> ())? = nil
+
+-- true: the real train is on its way, or this player is boarding it.
+local function busy(): boolean
+	local t = timelineTime()
+	return mode ~= "idle" or (t >= 0 and t <= T.TOTAL)
+end
+
+-- Is a message for the player when it cannot be shown now.
+function TrainController.preview(which: string): string?
+	local show, view = (TrainController.SHOWS :: any)[which], (TrainController.VIEWS :: any)[which]
+	local camera = Workspace.CurrentCamera
+	if camera == nil or show == nil or stopShow then
+		return nil
+	elseif busy() then
+		return "O trem da partida está passando agora"
+	elseif #parts == 0 then
+		return "O trem do lobby não foi encontrado"
+	end
+	-- On this client only, the train thinks it left at another time: the poses, the lamps and the sounds follow.
+	local before = state:GetAttribute("TrainArriveAt")
+	local arriveAt = Workspace:GetServerTimeNow() - show.from
+	state:SetAttribute("TrainArriveAt", arriveAt)
+
+	local gui = Kit.screen("TrainShow", 60)
+	local stage = Kit.now(gui)
+	local root = Kit.root(gui, stage, "Stage")
+	Cover.set("trainShow", true)
+	setTitle()
+	local home = T.LOBBY_ORIGIN * view
+	local oldFov = camera.FieldOfView
+	local held: BasePart? = nil -- the own body stands still meanwhile
+	local over = false
+	local skipAt = math.huge
+
+	local function finish()
+		if over then
+			return
+		end
+		over = true
+		stopShow = nil
+		RunService:UnbindFromRenderStep(SHOW_STEP)
+		gui:Destroy()
+		if state:GetAttribute("TrainArriveAt") == arriveAt then
+			state:SetAttribute("TrainArriveAt", before)
+		end
+		if held then
+			held.Anchored = false
+		end
+		camera.FieldOfView = oldFov
+		Cover.set("trainShow", false)
+		if mode == "idle" then -- not when the real boarding took over
+			mode = "out"
+			outSince = os.clock()
+			overlay(1, 0)
+			Cover.giveBackCamera()
+		end
+	end
+	stopShow = finish
+
+	local _, right = Kit.topbar(camera.ViewportSize.X)
+	local bw = Kit.by(stage, 116, 96, 96)
+	Kit.button(root, "Skip", "Pular", stage.w - 16 - bw - right / stage.scale, Kit.by(stage, 16, 10, 56), bw, 44, "plain", function()
+		skipAt = math.min(skipAt, timelineTime())
+	end)
+
+	RunService:BindToRenderStep(SHOW_STEP, Enum.RenderPriority.Last.Value + 5, function()
+		local t = timelineTime()
+		local cam = Workspace.CurrentCamera
+		if state:GetAttribute("TrainArriveAt") ~= arriveAt or cam == nil or t >= show.to or t >= skipAt + 0.22 then
+			finish()
+			return
+		end
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.FieldOfView = 60
+		local dark = math.max(1 - (t - show.from) / 0.4, (t - skipAt) / 0.2)
+		if which == "Board" then
+			cam.CFrame = home:Lerp(T.cameraEnd("A2") :: CFrame, T.cameraAlpha(t))
+			overlay(math.clamp(math.max(dark, T.fade(t)), 0, 1), T.title(t))
+		else
+			cam.CFrame = home
+			overlay(math.clamp(math.max(dark, (t - show.to + 0.5) / 0.5), 0, 1), 0)
+		end
+		local character = player.Character
+		local body = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if body and body ~= held then
+			held = body
+			body.Anchored = true
+		end
+	end)
+	return nil
 end
 
 function TrainController.start()

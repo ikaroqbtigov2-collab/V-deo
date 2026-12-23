@@ -19,6 +19,8 @@ local HeroData = fresh(shared.Config.HeroData)
 local VariantData = fresh(shared.Config.VariantData)
 local EconomyConfig = fresh(shared.Config.EconomyConfig)
 local Format = fresh(shared.Util.Format)
+local AnimationData = fresh(shared.Config.AnimationData)
+local Kit = fresh(shared.Ui.Kit)
 local C = Theme.color
 local SZ = Theme.size
 local W = Theme.weight
@@ -214,6 +216,36 @@ row({ { "StartNow", "Chamar o trem agora" } })
 row({ { "Stop", "Encerrar para todos" } })
 y += 12
 
+heading("Animações, só para você")
+local function note(value: string)
+	text(body, "Note", value, UDim2.fromOffset(PAD, y - 6), UDim2.fromOffset(INNER, 22), SZ.caption, C.muted, LEFT, W.body)
+	y += 20
+end
+note("Cenas em tela cheia")
+row({ { "SeeEntrance", "Entrada das variantes" }, { "SeeDraw", "Roleta do sorteio" } })
+row({ { "SeeTrain", "Trem chegando" }, { "SeeBoarding", "Embarque" }, { "SeeTrainLeave", "Trem saindo" } })
+row({ { "SeeResult", "Fim de partida" }, { "SeeWheel", "Roleta de emotes" } })
+row({ { "SeeTips", "Dicas do começo" } })
+y += 10
+note("Personagens e carros. Arraste para virar")
+local groups, kinds = {}, #AnimationData
+for i, g in AnimationData do
+	table.insert(groups, { `Anim_{g.id}`, g.name })
+	if #groups == 3 or i == kinds then
+		row(groups)
+		groups = {}
+	end
+end
+local view = Kit.window(body, "AnimView", PAD, y, INNER, 200) -- with its buttons it fits the menu of a phone lying down
+corner(view)
+view.BackgroundColor3 = Color3.fromRGB(70, 84, 90) -- dark costumes must show
+y += 200 + GAP
+text(view, "AnimName", "", UDim2.fromOffset(12, 6), UDim2.fromOffset(INNER - 24, 24), SZ.body, C.cream, LEFT, W.label)
+row({ { "AnimBack", "Anterior" }, { "AnimPlay", "Repetir" }, { "AnimNext", "Próxima" } })
+row({ { "Speed_Full", "Normal" }, { "Speed_Half", "Metade" }, { "Speed_Quarter", "Um quarto" } })
+row({ { "AnimWho", "Boneco" } })
+y += 12
+
 heading("Créditos e loja")
 text(body, "Balance", "", UDim2.fromOffset(PAD, y - 6), UDim2.fromOffset(INNER, 22), SZ.caption, C.muted, LEFT, W.body)
 y += 22
@@ -253,11 +285,6 @@ row({ { "Time_Day", "Dia" }, { "Time_Sunset", "Entardecer" }, { "Time_Night", "N
 row({ { "Car", "Trazer um carro" }, { "Civilian", "Chamar um civil" } })
 row({ { "Ignite", "Incendiar um prédio" }, { "Demolish", "Derrubar um prédio" } })
 row({ { "Repair", "Consertar os prédios" } })
-y += 12
-
-heading("Telas, só para você")
-row({ { "SeeEntrance", "Entrada" }, { "SeeDraw", "Sorteio" } })
-row({ { "SeeResult", "Fim de partida" }, { "SeeTips", "Dicas" } })
 y += 12
 
 heading("Som")
