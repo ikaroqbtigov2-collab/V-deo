@@ -376,6 +376,12 @@ Números em `Config/LiftConfig`, regras puras em `Combat/LiftRules`, servidor em
 Refazer do zero, uma chamada por `run_luau`: `buildGround`, `buildStreets`, `buildIntersectionsRow(-6..5)`, `buildBlock(i,j)` de cada quadra, `buildStreetWear("NS"/"EW")`, `buildMatchSpawns`.
 Tags: Breakable, StreetProp, WindowGlass, NightLight, TrafficLight, RescueSpot, HeroOnlyPrompt, Civilian.
 
+### Peças da rua detalhadas (só em HTML, esperando o ok dele)
+`ui/mockups/props/`: van, caminhão, ônibus, poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, árvore e contêiner, no tamanho das peças de hoje (o caminhão é novo: hoje só existe a van).
+- `bloco.js` montagem em blocos, `veiculos.js` e `rua.js` modelos de perto, `longe.js` versão leve feita à mão, `antigo.js` como está no jogo, `cena.js` a página. Eixos do jogo: frente em −Z, Y 0 no chão.
+- Blocos perto/longe: van 848/32, caminhão 916/36, ônibus 1.229/35, poste 135/7, semáforo 222/18, ponto 194/12, banca 291/20, árvore 310/14, contêiner 230/38.
+- Para entrar no jogo: a cidade está no teto de peças, então o detalhe tem de ser **desenhado por cada cliente perto da câmera** (como `CarVisual`), com a peça simples do servidor invisível por baixo, para continuar quebrável. ⚠ Filtrar o modelo de perto por tamanho de bloco abre buracos: use `longe.js`.
+
 ---
 
 ## 12. Destruição, fogo e desabamento
@@ -716,6 +722,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Animação | `docs/animacoes/clips.js` → `tools/export_clips.mjs` |
 | Emotes (nome, preço, música) | `Config/EmoteData` |
 | Modelo do carro | `ui/mockups/carro/carro.js` → `tools/car_export.js` |
+| Peças da rua em 3D (ainda fora do jogo) | `ui/mockups/props/` (seção 11) |
 | Trem | `ui/mockups/trem/index.html` → `train_export.js` → `train_build.py` |
 | Sons (ID, volume, distância) | `Config/SoundData`; quando tocam: `Audio/SoundRules`, `SoundController` |
 | Gráficos leves ou bonitos | `Util/Quality`, `QualityController` |
@@ -787,6 +794,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 29. "Uma parte no painel de debug pra tocar as animações": cenas em tela cheia (com o trem) e uma janela 3D com todos os movimentos.
 30. Roubo do carro animado no jogo; loja, inventário e ajustes voltam a ser janelas; a aba de skins vira botão junto do boneco; skin Yourself para os seis personagens.
 31. Segundo emote em HTML: Konton Boogie, de três vídeos dele. Falta ele aprovar para entrar no jogo.
+32. Peças da rua com modelo 3D de verdade (van, caminhão, ônibus, poste e mais nove), em HTML. Falta ele aprovar.
 
 `git log` tem um commit por etapa.
 
@@ -816,5 +824,6 @@ emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emote
 Konton Boogie https://claude.ai/artifact/AbhSctemPNo9rrTg2kfAYs (`docs/animacoes/konton.html`),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
-entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`).
+entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`),
+peças da rua https://claude.ai/artifact/NPK7btic31WB5Phkim1E7D (`ui/mockups/props/`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.

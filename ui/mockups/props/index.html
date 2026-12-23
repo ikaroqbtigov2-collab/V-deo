@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peças da rua em 3D</title>
+<meta name="claude:search" content="Modelos 3D interativos em blocos (voxel) das peças de rua de um jogo: van de entrega, caminhão baú, ônibus, poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, contêiner e árvore. A pessoa gira e aproxima cada peça, compara com a versão antiga, troca a cor, vê de dia ou de noite e olha a rua inteira montada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cena.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="top" class="plate"><h1>Peças da rua</h1><p id="name">Rua inteira</p><p id="note"></p></div>
+<div id="bar" class="plate">
+<div class="line" id="pieces" role="group" aria-label="Peça"></div>
+<div class="line" id="views" role="group" aria-label="Câmera"></div>
+<div class="line" id="opts" role="group" aria-label="Versão, luz e cor"></div>
+</div>
+<div id="load">Montando a rua</div>
+<script type="module" src="cena.js"></script>
+</body>
+</html>
