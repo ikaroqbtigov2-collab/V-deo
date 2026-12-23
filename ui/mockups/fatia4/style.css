@@ -19,7 +19,7 @@ button:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}
 
 #nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 24px;padding:8px 12px;background:var(--enamel);box-shadow:inset 0 -3px 0 var(--lip)}
 #room{flex:1;min-height:0;position:relative;overflow:hidden}
-#dev{position:absolute;left:50%;top:50%;transform-origin:0 0;background:#000;overflow:hidden}
+#dev{position:absolute;left:50%;top:50%;transform-origin:0 0;background:var(--enamel);overflow:hidden}
 #dev.pc{width:1280px;height:720px}#dev.land{width:844px;height:390px}#dev.port{width:390px;height:844px}
 #screen{position:absolute;inset:0;overflow:hidden}
 #foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 12px 11px;background:var(--enamel);min-height:60px}
@@ -39,7 +39,8 @@ button:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}
 .who i{grid-row:1/4;background:var(--var)}
 .who b{font-size:34px;line-height:1.05}.who span{font-size:16px}.who .you{color:var(--amber);font-weight:700}
 .land .who{left:12px;bottom:12px;gap:6px}.land .who>div{padding:7px 18px 10px 10px;min-width:150px}.land .who b{font-size:24px}.land .who span{font-size:14px}
-.port .who{left:12px;right:12px;bottom:24px;flex-direction:column;align-items:stretch;gap:6px}
+.port video.bg{height:452px;object-position:54% 50%}.port video.bg~.skip{right:12px;top:12px}
+.port .who{left:12px;right:12px;bottom:auto;top:472px;flex-direction:column;align-items:stretch;gap:6px}
 
 /* roulette */
 .reel{position:absolute;left:0;right:0;top:50%;height:300px;margin-top:-196px;background:var(--well);overflow:hidden;box-shadow:inset 0 3px 0 var(--lip),inset 0 -3px 0 var(--lip)}

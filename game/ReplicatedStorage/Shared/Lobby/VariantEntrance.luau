@@ -59,7 +59,7 @@ function VariantEntrance.camera(site: CFrame, n: number, t: number, shake: numbe
 	local eye = Vector3.new(3.8 - 2 * smooth(t / 3), 1.5 + 0.9 * smooth(t / 3), -dist)
 	-- the look goes down with the first one, a moment behind, and stops on them
 	local h = VariantEntrance.height(math.max(t - 0.05, 0), 1)
-	local look = Vector3.new(0, math.min(h, 90) * (1 - smooth((t - 0.45) / 0.45)) + 3.1, 0)
+	local look = Vector3.new(0, math.min(h, 90) * (1 - smooth((t - 0.72) / 0.2)) + 3.1, 0)
 	local cf = CFrame.lookAt(site * eye, site * look)
 	local since = t - HIT
 	if since > 0 and since < 0.5 then

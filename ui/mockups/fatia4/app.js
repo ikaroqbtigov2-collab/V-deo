@@ -17,11 +17,12 @@ const moves = (w, tag = 'div') => w.moves.map((m, i) => `<${tag} class="mv${i ==
 const PLAY = {
 entrada() {
   screen.innerHTML = `<video class="bg" src="entrada.mp4" poster="entrada.jpg" muted playsinline preload="auto"></video>
-    <div class="who">${[['Butcher','dudu77'],['Tyrant','Você']].map(([id, p]) => `<div class="plate"><i></i><b>${WHO[id].name}</b><span class="mut">${WHO[id].line}</span><span class="${p === 'Você' ? 'you' : ''}">${p}</span></div>`).join('')}</div>
+    <div class="who">${[['Tyrant','Você'],['Butcher','dudu77']].map(([id, p]) => `<div class="plate"><i></i><b>${WHO[id].name}</b><span class="mut">${WHO[id].line}</span><span class="${p === 'Você' ? 'you' : ''}">${p}</span></div>`).join('')}</div>
     <div class="dark"></div><button class="b skip plate">Pular</button>`;
   const v = $('video'), dark = $('.dark'), plates = $$('.who>div'); let done = false;
   v.play().catch(() => {});
   loop(() => { const t = v.currentTime; plates.forEach((p, i) => p.classList.toggle('in', t > 1.5 + i*.12 && !done)); dark.style.opacity = done ? 1 : Math.max(0, (t - 2.95)/.25); });
+  v.onended = () => after(1.4, () => { if (!done) { v.currentTime = 0; v.play().catch(() => {}); } });
   $('.skip').onclick = () => { v.pause(); done = true; };
 },
 sorteio() {

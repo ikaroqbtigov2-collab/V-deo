@@ -635,8 +635,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 17 arquivos, 210 testes, todos passando em 22/12/2026.
-City 19, CityWorld 11, Combat 25, Data 4, Debug 26, Destruction 8, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Shop 7, Train 6, Util 3, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 19 arquivos, 227 testes, todos passando em 23/12/2026.
+City 19, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 13, Drive 24, Emote 9, HeroKit 12, Lift 20, Match 9, Profile 7, Scene 5, Shop 9, Sound 7, Train 6, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -788,5 +788,5 @@ Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v
 emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
-entrada, sorteio, fim de partida, loja e dicas (link ainda não criado) (`ui/mockups/fatia4/`).
+entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`).
 Pedido original completo: resumido nas seções 2 e 4; o texto inteiro só existe no arquivo que ele enviou.
