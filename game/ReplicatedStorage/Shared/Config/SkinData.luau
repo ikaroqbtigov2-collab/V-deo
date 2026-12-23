@@ -21,6 +21,9 @@ local RARITY_NAME: { [Types.Rarity]: string } = {
 
 -- Skins with a body of their own, by whose they are: `rig` is the model's name in HeroRigs or VariantRigs.
 local RIGS: { [string]: { { id: string, name: string, theme: string, rarity: Types.Rarity, rig: string } } } = {
+	Flare = {
+		{ id = "FlarePim", name = "Pim", theme = "Baixinho e cabeçudo, com o uniforme e os lasers do Fulgor.", rarity = "Rare", rig = "PimFlare" },
+	},
 	Magnet = {
 		{ id = "MagnetCharlie", name = "Charlie", theme = "O capacete, a capa e os golpes do Ímã, com a cabeça do Charlie.", rarity = "Rare", rig = "MagnetCharlie" },
 	},

@@ -309,6 +309,7 @@ local METAL = Color3.fromRGB(112, 114, 118)
 -- `flies` adds a short cape (unless the look has a mantle). `look` = extra pieces of a skin.
 -- Keeps the R6 body intact: only colours change on the limbs.
 function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?, look: { string }?)
+	CharacterBuilder.proportion(model, 1)
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d:GetAttribute("Costume") then
 			d:Destroy()
@@ -451,6 +452,44 @@ function CharacterBuilder.rigOf(data: any, skin: any, userId: number?): string?
 	return if skin and skin.rig then skin.rig else data.rig
 end
 
+-- The size of a body (1 = the usual one; a template asks for another with the attribute BodyScale). Limbs, joints and
+-- attachments; the head comes from the template. The root keeps its size and its height over the floor, so the hit box
+-- is everybody's; HipHeight makes up for the shorter legs. RigAnimator and RigPreview fit the poses to it.
+function CharacterBuilder.proportion(model: Model, scale: number)
+	if scale == (model:GetAttribute("BodyScale") or 1) then
+		return
+	end
+	model:SetAttribute("BodyScale", if scale == 1 then nil else scale)
+	for _, b in BODY do
+		local p = model:FindFirstChild(b[1]) :: BasePart?
+		if p and b[1] ~= "HumanoidRootPart" and b[1] ~= "Head" then
+			p.Size = b[2] * scale
+			for _, a in ATTACHMENTS[b[1]] or {} do
+				local point = p:FindFirstChild(a[1])
+				if point and point:IsA("Attachment") then
+					point.Position = a[2] * scale
+				end
+			end
+		end
+	end
+	for _, j in JOINTS do
+		local from, to = model:FindFirstChild(j[2]), model:FindFirstChild(j[3])
+		local motor = from and from:FindFirstChild(j[1])
+		if motor and motor:IsA("Motor6D") and to and to:IsA("BasePart") then
+			local c0: CFrame, c1: CFrame = j[4], j[5]
+			motor.C0 = if j[1] == "RootJoint" then CFrame.new(0, -3 * (1 - scale), 0) * c0 else CFrame.new(c0.Position * scale) * c0.Rotation
+			if j[1] ~= "Neck" then
+				motor.C1 = CFrame.new(c1.Position * scale) * c1.Rotation
+			end
+			to.CFrame = (from :: BasePart).CFrame * motor.C0 * motor.C1:Inverse() -- also right when anchored
+		end
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.HipHeight = 2 * (1 - scale)
+	end
+end
+
 local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 
 -- Gives an R6 body the whole look of a template rig: skin colours, head shape, face, clothes and
@@ -461,6 +500,10 @@ function CharacterBuilder.wear(model: Model, template: Model)
 		if (d:IsA("BasePart") and d:GetAttribute("Costume")) or d:IsA("Clothing") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") or d:IsA("BodyColors") then
 			d:Destroy()
 		end
+	end
+	CharacterBuilder.proportion(model, template:GetAttribute("BodyScale") or 1)
+	for _, name in { "CarryDrop", "Stature" } do -- how much lower it holds a car; how tall it looks (the shop's camera)
+		model:SetAttribute(name, template:GetAttribute(name))
 	end
 	for _, name in LIMBS do
 		local from = template:FindFirstChild(name) :: BasePart?
@@ -478,6 +521,7 @@ function CharacterBuilder.wear(model: Model, template: Model)
 			end
 		end
 		head.Size = source.Size
+		head:SetAttribute("Eyes", source:GetAttribute("Eyes")) -- where a laser leaves, if not the usual place
 		for _, d in source:GetChildren() do
 			if d:IsA("DataModelMesh") or d:IsA("Decal") then
 				d:Clone().Parent = head
@@ -598,6 +642,7 @@ end
 -- on top of this (CharacterService); the eyes go when the avatar's face arrives.
 CharacterBuilder.STARTER_VERSION = 4
 function CharacterBuilder.plain(model: Model)
+	CharacterBuilder.proportion(model, 1)
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d:GetAttribute("Costume") then
 			d:Destroy()

@@ -1459,7 +1459,7 @@ local function grabCar(c: Combatant)
 	weld.Name = "CarryWeld"
 	weld.Part0 = c.root
 	weld.Part1 = chassis
-	weld.C0 = CFrame.new(0, CAR.carryHeight, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	weld.C0 = CFrame.new(0, CAR.carryHeight - (c.character:GetAttribute("CarryDrop") or 0), 0) * CFrame.Angles(0, math.pi / 2, 0)
 	weld.Parent = chassis
 	c.carrying = { model = model, weld = weld }
 	c.character:SetAttribute("Carrying", true)

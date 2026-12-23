@@ -139,6 +139,38 @@ local function wearAvatar(player: Player, character: Model)
 	end)
 end
 
+-- A small body stands with its root as high as everybody's (3 studs). HipHeight already makes up for its legs; should an
+-- engine count them another way, the difference shows the first time it stands still, and is put right once.
+local STAND = 3
+local function keepLevel(character: Model)
+	if character:GetAttribute("BodyScale") == nil then
+		return
+	end
+	task.spawn(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		for _ = 1, 40 do
+			task.wait(0.5)
+			local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if root == nil or humanoid == nil or not character:IsDescendantOf(workspace) or character:GetAttribute("BodyScale") == nil then
+				return
+			end
+			if humanoid.FloorMaterial ~= Enum.Material.Air and root.AssemblyLinearVelocity.Magnitude < 0.5 and not root.Anchored then
+				local hit = workspace:Raycast(root.Position, Vector3.new(0, -8, 0), params)
+				if hit then
+					local off = STAND - hit.Distance
+					if math.abs(off) > 0.12 and math.abs(off) < 1.5 then
+						humanoid.HipHeight += off
+					end
+					return
+				end
+			end
+		end
+	end)
+end
+
 -- Runs after every spawn. Returns the (possibly replaced) character. `player` is a Player, or the
 -- seat of a bot (a Folder with the same match attributes; BotService), which never uses the lobby branch.
 function CharacterService.prepare(player: any, character: Model): Model
@@ -176,7 +208,9 @@ function CharacterService.prepare(player: any, character: Model): Model
 		end
 		local template = CharacterBuilder.template(if def then CharacterBuilder.rigOf(def, skin, if player:IsA("Player") then player.UserId else nil) else nil)
 		if template then
-			CharacterBuilder.wear(character, template) -- a whole rig: the character's, the skin's or the player's avatar
+			CharacterBuilder.wear(character, template)
+			keepLevel(character)
+			-- a whole rig: the character's, the skin's or the player's avatar
 		elseif def then
 			CharacterBuilder.dress(character, if skin then skin.palette else def.palette, flies, if skin then skin.look else nil)
 		end

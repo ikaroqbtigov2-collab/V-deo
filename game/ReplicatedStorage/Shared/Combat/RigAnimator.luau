@@ -80,6 +80,10 @@ type Rig = {
 	landAt: number?,
 	brace: Brace, -- what the flight does to who stands on the car
 	partner: Rig?,
+	scale: number, -- of the body (attribute BodyScale)
+	drop: number, -- how much lower it carries a car (attribute CarryDrop)
+	seated: number, -- see ClipPlayer.fit
+	grip: number,
 }
 
 local FPS = 60
@@ -175,6 +179,10 @@ function RigAnimator.track(model: Model): boolean
 		landAt = nil,
 		brace = { slow = root.AssemblyLinearVelocity, along = 0, across = 0, sink = 0, wind = 0, boost = 0 },
 		partner = nil,
+		scale = model:GetAttribute("BodyScale") or 1,
+		drop = model:GetAttribute("CarryDrop") or 0,
+		seated = 0,
+		grip = 0,
 	}
 	return true
 end
@@ -598,7 +606,22 @@ local function difference(shown: CFrame, goal: CFrame): CFrame
 	return CFrame.new(shown.Position - goal.Position) * shown.Rotation * goal.Rotation:Inverse()
 end
 
+-- Layers whose pose is made around a car, a roof or a partner, not around the floor under the root.
+local PLACED = { drive = true, exit = true, lift = true, leap = true, land = true }
+local GRIP = { drive = 0.5, exit = 0.5, lift = 0.5, carry = 1.1 }
+
+-- A small body (BodyScale): where it shrinks to, and how far its arms may slide to hold what the others hold.
+local function settleSize(rig: Rig, dt: number)
+	rig.scale = rig.model:GetAttribute("BodyScale") or 1 -- the server may dress the body after it is tracked
+	rig.drop = rig.model:GetAttribute("CarryDrop") or 0
+	if rig.scale ~= 1 then
+		rig.seated = if PLACED[rig.top] then 1 else towards(rig.seated, 0, dt, 12)
+		rig.grip = towards(rig.grip, (GRIP :: any)[rig.top] or 0, dt, 12)
+	end
+end
+
 local function write(rig: Rig, p: Pose)
+	p = ClipPlayer.fit(p, rig.scale, rig.seated, rig.grip, if rig.top == "carry" then rig.drop else 0)
 	for part, motor in rig.motors do
 		motor.C0 = ClipPlayer.c0(p, part, rig.rest[part])
 	end
@@ -776,6 +799,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	end
 	rig.out = pose
 	pose = aimHead(rig, pose, channel ~= nil and Poses.HEAD_AIMS[channel] == true and not stunned and not knocked, dt)
+	settleSize(rig, dt)
 	write(rig, pose)
 
 	if flying and not driving and vel.Magnitude > 34 then

@@ -22,6 +22,9 @@ return function(t: any)
 	local VariantReserve = t.fresh(Shared.Config.VariantReserve)
 	local Net = t.fresh(Shared.Util.Net)
 	local M1 = CombatConfig.M1
+	local function near(a: number, b: number, eps: number, message: string)
+		t.ok(math.abs(a - b) <= eps, `{message}: {a} em vez de {b}`)
+	end
 
 	t.test("M1: quatro golpes, ritmo, pausa recomeça, fim de combo espera mais", function()
 		local s = CombatRules.newState()
@@ -432,7 +435,7 @@ return function(t: any)
 				local rig = CharacterBuilder.rig("Match")
 				CharacterBuilder.wear(rig, template)
 				for _, d in template:GetChildren() do
-					if d:IsA("Accessory") then
+					if d:IsA("Accessory") and d:FindFirstChild("Handle") then -- one that came empty has nothing to show
 						local worn = rig:FindFirstChild(d.Name) :: BasePart
 						t.ok(worn, `{skin.id}: {d.Name} ficou de fora`)
 						local was = (template :: any).Head.CFrame:ToObjectSpace((d :: any).Handle.CFrame)
@@ -444,6 +447,60 @@ return function(t: any)
 			end
 		end
 		t.ok(n > 0, "há pelo menos uma")
+	end)
+
+	t.test("Pim: corpo menor e cabeça maior, mesma área de acerto, pés no chão, e quem troca de skin volta ao tamanho normal", function()
+		local template = CharacterBuilder.template("PimFlare") :: Model
+		local small: number = template:GetAttribute("BodyScale") or 1
+		t.ok(small < 0.75, "baixinho")
+		local rig = CharacterBuilder.rig("Match", CFrame.new(0, 900, 0))
+		for _, d in rig:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+			end
+		end
+		rig.Parent = workspace
+		local ok, err = pcall(function()
+			CharacterBuilder.wear(rig, template)
+			local r = rig :: any
+			t.eq(r.HumanoidRootPart.Size, Vector3.new(2, 2, 1), "área de acerto")
+			near(r.Torso.Size.Y, 2 * small, 1e-3, "tronco")
+			t.ok(r.Head.Size.Y > 1.2, "cabeçudo")
+			near(r.Humanoid.HipHeight + r["Left Leg"].Size.Y, 2, 1e-3, "a raiz fica na altura de sempre")
+			t.eq(typeof(r.Head:GetAttribute("Eyes")), "Vector3", "o laser sai dos olhos dele")
+			t.ok(RigAnimator.track(rig), "anima")
+			for _, clip in { "parado", "correr", "soco1" } do
+				local floor = {}
+				for _, scale in { small, 1 } do
+					local p = ClipPlayer.fit(ClipPlayer.sample(clip, 0), scale)
+					local low = math.huge
+					for part, x in { RL = -0.5, LL = 0.5 } do
+						for _, c in { Vector3.new(0.5, 0, 0.5), Vector3.new(-0.5, 0, 0.5), Vector3.new(0.5, 0, -0.5), Vector3.new(-0.5, 0, -0.5) } do
+							low = math.min(low, ((p :: any)[part] * ((Vector3.new(x, -2, 0) + c) * scale)).Y)
+						end
+					end
+					table.insert(floor, low)
+				end
+				near(floor[1] + 3, (floor[2] + 3) * small, 1e-3, `{clip}: pés no mesmo chão`)
+			end
+			local seat = ClipPlayer.sample("parado", 0)
+			local far = { T = CFrame.new(-4, 1, 2) * seat.T, H = seat.H, RA = seat.RA, LA = seat.LA, RL = CFrame.new(-4, 1, 2) * seat.RL, LL = CFrame.new(-4, 1, 2) * seat.LL }
+			local at = ClipPlayer.fit(far :: any, small, 1).T.Position
+			t.ok(math.abs(at.X - far.T.X) < 0.01 and math.abs(at.Z - far.T.Z) < 0.01, "ao lado do carro, fica onde a animação o pôs")
+			t.eq(ClipPlayer.fit(seat, 1, 1, 1), seat, "corpo normal: nada muda")
+			CharacterBuilder.wear(rig, CharacterBuilder.template("Flare"))
+			t.eq(rig:GetAttribute("BodyScale"), nil, "volta ao normal")
+			t.eq(r.Torso.Size, Vector3.new(2, 2, 1), "tronco normal")
+			t.eq(r.Humanoid.HipHeight, 0, "altura normal")
+			near(r.Torso["Left Hip"].C1.Position.Y, 1, 1e-3, "quadril normal")
+			t.eq(r.Head:GetAttribute("Eyes"), nil, "olhos normais")
+			CharacterBuilder.wear(rig, template)
+			CharacterBuilder.plain(rig)
+			t.eq(r["Left Leg"].Size, Vector3.new(1, 2, 1), "no lobby, o corpo normal")
+		end)
+		RigAnimator.untrack(rig)
+		rig:Destroy()
+		t.ok(ok, tostring(err))
 	end)
 
 	t.test("Yourself: o corpo da partida, da loja e das cenas veste o avatar do jogador", function()

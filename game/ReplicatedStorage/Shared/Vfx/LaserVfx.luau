@@ -18,6 +18,12 @@ local ASH = Color3.fromRGB(116, 110, 106)
 LaserVfx.EYES = Vector3.new(0.24, 0.14, -0.64) -- the right eye, in the head's space
 LaserVfx.RED = RED
 
+-- The right eye of this head: a skin with another face says where (attribute Eyes).
+function LaserVfx.eyeOf(head: BasePart): Vector3
+	local own = head:GetAttribute("Eyes")
+	return if typeof(own) == "Vector3" then own else LaserVfx.EYES
+end
+
 local rng = Random.new()
 
 local EFFECTS: { [string]: VfxKit.Effect } = {
@@ -88,7 +94,8 @@ export type Eyes = { at: Attachment, glow: ParticleEmitter, embers: ParticleEmit
 
 -- `head`: the character's head. Everything starts switched off.
 function LaserVfx.eyes(head: BasePart): Eyes
-	local at = VfxKit.attach(head, Vector3.new(0, LaserVfx.EYES.Y, LaserVfx.EYES.Z))
+	local eye = LaserVfx.eyeOf(head)
+	local at = VfxKit.attach(head, Vector3.new(0, eye.Y, eye.Z))
 	at.Name = "LaserEyes"
 	local light = Instance.new("PointLight")
 	light.Color = RED

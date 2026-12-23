@@ -90,7 +90,7 @@ local function eyesOf(model: Model): (LaserVfx.Eyes?, BasePart?)
 end
 
 local function eyePoint(head: BasePart, side: number): Vector3
-	local e = LaserVfx.EYES
+	local e = LaserVfx.eyeOf(head)
 	return head.CFrame * Vector3.new(e.X * side, e.Y, e.Z)
 end
 
@@ -211,7 +211,7 @@ end
 
 local function hand(model: Model): Vector3?
 	local arm = part(model, "Right Arm")
-	return if arm then arm.CFrame * Vector3.new(0, -1, 0) else nil
+	return if arm then arm.CFrame * Vector3.new(0, -arm.Size.Y / 2, 0) else nil
 end
 
 local function carOf(model: Model): BasePart?

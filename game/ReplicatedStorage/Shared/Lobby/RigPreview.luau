@@ -149,7 +149,7 @@ end
 
 -- A figure that can take any pose. Nothing moves by itself: call posed.set for each frame; posed.turn(yaw) says which
 -- way it faces from the next set on.
-export type Posed = { rig: Model, set: (pose: ClipPlayer.Pose) -> (), turn: (yaw: number) -> () }
+export type Posed = { rig: Model, set: (pose: ClipPlayer.Pose, seated: number?, grip: number?) -> (), turn: (yaw: number) -> () }
 
 local ROOM = { r = 3.1, height = 6 } -- the space a dance stays in
 local BUST = Vector3.new(4.7, 3.1, 3)
@@ -163,6 +163,7 @@ function RigPreview.poser(rig: Model, base: CFrame): Posed
 			table.insert(motors, { part = part, motor = motor, rest = motor.C0.Rotation })
 		end
 	end
+	local scale: number = rig:GetAttribute("BodyScale") or 1
 	local pieces: { { piece: BasePart, weld: Weld } } = {}
 	for _, d in rig:GetChildren() do
 		if d:IsA("BasePart") and d:GetAttribute("Costume") then
@@ -183,7 +184,8 @@ function RigPreview.poser(rig: Model, base: CFrame): Posed
 				rootPart.CFrame = CFrame.new(rootAt.Position) * CFrame.Angles(0, yaw, 0)
 			end
 		end,
-		set = function(pose: ClipPlayer.Pose)
+		set = function(pose: ClipPlayer.Pose, seated: number?, grip: number?)
+			pose = ClipPlayer.fit(pose, scale, seated, grip)
 			for _, m in motors do -- the torso first (ClipPlayer.PARTS), then what hangs from it
 				local from, to = m.motor.Part0, m.motor.Part1
 				if from and to then
@@ -209,7 +211,10 @@ function RigPreview.showPosed(view: ViewportFrame, palette: Palette, rigName: st
 	local cam = view:FindFirstChild("PreviewCamera") :: Camera
 	local aspect = aspectOf(view)
 	if close then
-		cam.CFrame = RigPreview.fit(Vector3.new(0, 4, 0), BUST, aspect, FOV)
+		local small: number = rig:GetAttribute("BodyScale") or 1
+		local head = rig:FindFirstChild("Head") :: BasePart?
+		local y = if small ~= 1 and head then head.Position.Y - 0.35 else 4 -- a small body: its own head, wherever it is
+		cam.CFrame = RigPreview.fit(Vector3.new(0, y, 0), BUST, aspect, FOV)
 	else
 		cam.CFrame = RigPreview.around(ROOM.r, ROOM.height, aspect, FOV, PITCH)
 		RigPreview.stand(view)
@@ -224,7 +229,7 @@ end
 
 -- How much room a figure takes: the farthest any piece gets from the middle, and the top of it.
 function RigPreview.room(rig: Model): (number, number)
-	local r, height = 0, 0
+	local r, height = 0, rig:GetAttribute("Stature") or 0 -- a mesh may be taller than its part
 	for _, p in rig:GetChildren() do
 		if p:IsA("BasePart") and p.Transparency < 1 then
 			local half = p.Size / 2

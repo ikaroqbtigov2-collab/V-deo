@@ -265,6 +265,54 @@ function ClipPlayer.c0(p: Pose, part: string, rest: CFrame): CFrame
 	return cf * rest
 end
 
+local FIST = Vector3.new(0, -1.5, 0) -- under the shoulder joint, half an arm out
+local CORNERS = { Vector3.new(0.5, 0, 0.5), Vector3.new(-0.5, 0, 0.5), Vector3.new(0.5, 0, -0.5), Vector3.new(-0.5, 0, -0.5) }
+
+-- The point of a pose that touches what is under it: below the chest, at the height of the lowest sole or hip.
+local function footing(p: Pose): Vector3
+	local y = math.huge
+	for _, c in CORNERS do
+		y = math.min(y, (p.T * Vector3.new(c.X * 2, -1, c.Z)).Y)
+		for _, part in { "RL", "LL" } do
+			y = math.min(y, ((p :: any)[part] * Vector3.new(c.X - PIVOT[part].X, -2, c.Z)).Y)
+		end
+	end
+	return Vector3.new(p.T.X, y, p.T.Z)
+end
+
+-- The same pose for a body `scale` times the usual size (attribute BodyScale; its Motor6D C1s are already scaled).
+-- It shrinks towards the floor under the root; `seated` (0..1) towards where the pose itself touches: a seat, a roof,
+-- the ground beside a car. `grip` (studs) lets the arms slide that far, so the hands still meet what a full-size body
+-- holds, `drop` studs lower than usual.
+function ClipPlayer.fit(p: Pose, scale: number, seated: number?, grip: number?, drop: number?): Pose
+	if scale == 1 then
+		return p
+	end
+	local anchor = Vector3.new(0, FLOOR, 0)
+	if seated and seated > 0 then
+		anchor = anchor:Lerp(footing(p), seated)
+	end
+	local function about(cf: CFrame): CFrame
+		return CFrame.new(anchor + (cf.Position - anchor) * scale) * cf.Rotation
+	end
+	local out: any = { T = about(p.T), RL = about(p.RL), LL = about(p.LL) }
+	for _, part in { "H", "RA", "LA" } do
+		local cf: CFrame = (p :: any)[part]
+		local at = cf.Position * scale
+		if part ~= "H" and grip and grip > 0 then
+			local fist = FIST - Vector3.new(PIVOT[part].X, 0, 0)
+			local goal = out.T:PointToObjectSpace(p.T * (cf * fist) - Vector3.new(0, drop or 0, 0))
+			local short = goal - (CFrame.new(at) * cf.Rotation * (fist * scale))
+			if short.Magnitude > grip then
+				short = short.Unit * grip
+			end
+			at += short
+		end
+		out[part] = CFrame.new(at) * cf.Rotation
+	end
+	return out
+end
+
 -- Bakes everything a little per frame, so no fight hitches on a first punch.
 function ClipPlayer.warmUp()
 	for id in Clips do
