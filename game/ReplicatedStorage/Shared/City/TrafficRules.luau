@@ -185,6 +185,51 @@ function TrafficRules.vehicles(timelines: { Timeline }): { Vehicle }
 	return out
 end
 
+-- Where the bus stops stand: on the sidewalk beside a lane buses run on, facing it. First the place where each bus
+-- route rests at the end of a lap (its bus waits right there), then others along the way, `BLOCKS_APART` or more.
+TrafficRules.BUS_STOPS = 11
+local BLOCKS_APART = 3
+
+function TrafficRules.busStops(): { { pos: Vector3, yaw: number } }
+	local out: { { pos: Vector3, yaw: number } } = {}
+	local function add(onLane: Vector3, dir: Vector3, apart: number)
+		local right = rightOf(dir)
+		local pos = onLane + right * (CityLayout.STREET / 2 + 1.8 - CityLayout.LANE_OFFSET)
+		for _, o in out do
+			if (o.pos - pos).Magnitude < apart then
+				return
+			end
+		end
+		if #out < TrafficRules.BUS_STOPS then
+			-- the front of a prop is -Z: it looks back at the road
+			table.insert(out, { pos = Vector3.new(pos.X, 0, pos.Z), yaw = math.deg(math.atan2(right.X, right.Z)) })
+		end
+	end
+	local withBus = {}
+	for _, r in CityLayout.Routes do
+		if r.kind == "bus" or (r.mix and table.find(r.mix, "bus")) then
+			table.insert(withBus, r)
+		end
+	end
+	for _, r in withBus do
+		local keys = TrafficRules.buildTimeline(r, 0).keys
+		local rest = keys[#keys]
+		add(rest.pos + rest.dir * 7, rest.dir, 20) -- beside the front door
+	end
+	for _, r in withBus do
+		local corners = CityLayout.routeCorners(r)
+		for k, a in corners do
+			local b = corners[k % #corners + 1]
+			local dir = (b - a).Unit
+			-- a little past the middle of the block: clear of the lamps, the trees and the awnings
+			for s = 0.5, (b - a).Magnitude / CityLayout.BLOCK do
+				add(a + dir * (s * CityLayout.BLOCK + 17) + rightOf(dir) * CityLayout.LANE_OFFSET, dir, BLOCKS_APART * CityLayout.BLOCK)
+			end
+		end
+	end
+	return out
+end
+
 -- Builds every route's timeline (phase 0 = all loops start on a cycle boundary).
 function TrafficRules.allTimelines(): { Timeline }
 	local out = {}

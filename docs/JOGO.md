@@ -412,6 +412,8 @@ Curva: `TrafficRules.place` põe os dois eixos na faixa, então o veículo vira 
 **Van, caminhão e ônibus:** o servidor só tem o casco invisível (`VehicleKit`); `HeavyController` desenha, leve de longe e detalhado de perto (van 544, caminhão 654, ônibus 845 blocos), com rodas que giram e viram, faróis, luz de freio e luz de dentro à noite.
 O detalhado segue os ajustes de carro (`carDetail`, `carDistance` × 1,35); no máximo 3 vans, 2 caminhões e 2 ônibus detalhados de uma vez (1 de cada no celular). Podem ser erguidos e jogados; ninguém entra para dirigir.
 
+**Pontos de ônibus:** 11, em `TrafficRules.busStops`: abertos para a rua, na calçada do lado em que o ônibus passa. Quatro ficam onde uma rota termina a volta: ali o ônibus espera encostado. Nos outros ele passa sem parar. O construtor usa a mesma lista, e os pedestres desviam por trás (`PedRules`).
+
 **Passageiros do ônibus** (`City/Riders`, puro): número **sorteado de 0 a 22 a cada volta** da rota (19 sentados, 3 em pé quando lota), igual para todos os jogadores sem gastar rede. Trocam no fim da volta, com o ônibus parado. Uns olham a janela, outros o celular. Van, caminhão e ônibus têm motorista.
 Se alguém ergue ou joga o ônibus, eles continuam dentro. Só aparecem no modelo detalhado.
 
@@ -668,8 +670,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 250 testes, todos passando em 23/12/2026.
-City 23, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 12, Drive 26, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 6, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 252 testes, todos passando em 23/12/2026.
+City 25, CityWorld 11, Combat 26, Data 4, Debug 26, Destruction 9, Draft 12, Drive 26, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 6, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -811,6 +813,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 31. Segundo emote em HTML: Konton Boogie, de três vídeos dele. Falta ele aprovar para entrar no jogo.
 32. Peças da rua com modelo 3D de verdade (van, caminhão, ônibus, poste e mais nove), em HTML. Aprovadas.
 33. Tudo isso no jogo: van, caminhão e ônibus novos no trânsito, passageiros em número aleatório, peças da rua detalhadas perto da câmera; curvas suaves e rotas que não se atravessam mais.
+34. "O ponto de ônibus ficou do lado errado": estavam de costas para a rua, e 8 em calçadas onde o ônibus não passava. Virados, mudados de lugar, com teste.
 
 `git log` tem um commit por etapa.
 
@@ -820,6 +823,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_pontos_de_onibus.rbxl`: com os ônibus e as peças da rua, antes de virar os pontos.
 - `Herois_vs_Variantes_antes_pecas_da_rua.rbxl`: com as janelas e o Yourself, antes dos ônibus com passageiros e das peças da rua.
 - `Herois_vs_Variantes_antes_janelas_e_yourself.rbxl`: com o menu de animações, antes das janelas, do botão Skins e do roubo animado.
 - `Herois_vs_Variantes_antes_painel_animacoes.rbxl`: com as cinco telas, antes da parte de animações do menu.

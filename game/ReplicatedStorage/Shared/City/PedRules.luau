@@ -211,14 +211,44 @@ local function pointAt(r: Route, s: number): Vector3
 	return r.points[1]
 end
 
+-- Bus stops take the kerb half of the sidewalk: people pass between their back and the building.
+local BEHIND = 106.1 -- from the middle of the block
+local stopsOf: { [string]: { Vector3 } }? = nil
+
+local function pastStops(mid: Vector3, i: number, j: number): Vector3
+	local known = stopsOf
+	if known == nil then
+		known = {}
+		for _, s in TrafficRules.busStops() do
+			local si, sj = CityLayout.blockAt(s.pos)
+			local key = `{si},{sj}`
+			known[key] = known[key] or {}
+			table.insert(known[key], s.pos)
+		end
+		stopsOf = known
+	end
+	for _, p in known[`{i},{j}`] or {} do
+		local c = CityLayout.blockCenter(i, j)
+		local out = p - c
+		local side = if math.abs(out.X) > math.abs(out.Z) then Vector3.new(math.sign(out.X), 0, 0) else Vector3.new(0, 0, math.sign(out.Z))
+		local lateral = (mid - c):Dot(side)
+		local off = (mid - p) * Vector3.new(1, 0, 1)
+		local k = math.clamp((14 - (off - side * off:Dot(side)).Magnitude) / 7, 0, 1)
+		if k > 0 and lateral > BEHIND then
+			mid -= side * ((lateral - BEHIND) * k * k * (3 - 2 * k))
+		end
+	end
+	return mid
+end
+
 -- Root position and facing at `s`: corners are rounded and the kerb is a step, not a jump.
 function PedRules.place(r: Route, s: number, way: number): (Vector3, Vector3)
 	local a, b = pointAt(r, s - 0.9), pointAt(r, s + 0.9)
 	local y = (PedRules.groundY(a) + PedRules.groundY(b)) / 2 + PedKit.FEET
 	local mid, dir = (a + b) / 2, (b - a) * way
 	dir = Vector3.new(dir.X, 0, dir.Z)
+	local i, j = CityLayout.blockAt(mid)
 	if r.inner > 0 then
-		local i, j = CityLayout.blockAt(mid)
 		local x, z = mid.X - i * CityLayout.BLOCK, mid.Z - j * CityLayout.BLOCK
 		local along = math.min(math.abs(x), math.abs(z))
 		local k = math.clamp((72 - along) / 14, 0, 1) -- the benches and newsstands are near the corners
@@ -227,6 +257,7 @@ function PedRules.place(r: Route, s: number, way: number): (Vector3, Vector3)
 			mid -= if math.abs(x) > math.abs(z) then Vector3.new(math.sign(x) * shift, 0, 0) else Vector3.new(0, 0, math.sign(z) * shift)
 		end
 	end
+	mid = pastStops(mid, i, j)
 	return Vector3.new(mid.X, y, mid.Z), if dir.Magnitude > 0.01 then dir.Unit else Vector3.zAxis
 end
 

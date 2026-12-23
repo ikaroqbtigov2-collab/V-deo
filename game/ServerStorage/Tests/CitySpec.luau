@@ -179,6 +179,63 @@ return function(t: any)
 		end
 	end)
 
+	t.test("pontos de ônibus: de frente para a rua, na calçada do lado em que o ônibus passa", function()
+		local timelines = TrafficRules.allTimelines()
+		local stops = TrafficRules.busStops()
+		t.eq(#stops, TrafficRules.BUS_STOPS, "quantos")
+		local waits = 0
+		for i, s in stops do
+			local front = (CFrame.Angles(0, math.rad(s.yaw), 0)).LookVector
+			t.ok(not CityLayout.onStreet(s.pos) and CityLayout.onStreet(s.pos + front * 5), `ponto {i} de costas para a rua`)
+			local beside = false
+			for _, v in TrafficRules.vehicles(timelines) do
+				if v.kind == "bus" then
+					local tl = timelines[v.route]
+					for u = 0, tl.period, 0.2 do
+						local pos, dir = TrafficRules.sample(tl, u)
+						local d = pos - s.pos
+						-- the next lane, with the stop on the right: where the doors are
+						if math.abs(d:Dot(front) - 8.8) < 0.5 and math.abs(d:Dot(dir)) < 8 and dir:Cross(Vector3.yAxis):Dot(front) < -0.9 then
+							beside = true
+						end
+					end
+					local rest = tl.keys[#tl.keys].pos - s.pos
+					if Vector3.new(rest.X, 0, rest.Z).Magnitude < 14 then
+						waits += 1
+					end
+				end
+			end
+			t.ok(beside, `ponto {i}: nenhum ônibus passa do lado dele`)
+		end
+		t.ok(waits >= 4, "um ponto onde cada rota espera")
+	end)
+
+	t.test("pedestres passam por trás do ponto de ônibus, sem encostar no vidro nem pular", function()
+		local PedRules = t.fresh(City.PedRules)
+		local passed = 0
+		for _, stop in TrafficRules.busStops() do
+			local frame = CFrame.new(stop.pos) * CFrame.Angles(0, math.rad(stop.yaw), 0)
+			for _, id in PedRules.ids(stop.pos, 10) do
+				local r = PedRules.route(id)
+				local last: Vector3? = nil
+				for s = 0, r.length, 0.5 do
+					local pos = PedRules.place(r, s, 1)
+					local at = frame:PointToObjectSpace(pos)
+					if math.abs(at.X) < 5.5 and math.abs(at.Z) < 6 then
+						passed += 1
+						t.ok(at.Z > 2.6, `pedestre a {at.Z} do meio do ponto`)
+						t.ok(CityLayout.inLot(pos) == false, "dentro do lote")
+					end
+					if last and math.abs(at.X) < 20 and math.abs(at.Z) < 8 then
+						t.ok((pos - last).Magnitude < 1.2, "pulo")
+					end
+					last = pos
+				end
+			end
+		end
+		t.ok(passed > 50, "alguém passa por eles")
+	end)
+
 	t.test("passageiros do ônibus: número aleatório, igual em todas as máquinas, cada um no seu lugar", function()
 		local Riders = t.fresh(City.Riders)
 		local seen: { [number]: boolean } = {}

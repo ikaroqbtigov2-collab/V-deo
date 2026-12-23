@@ -190,7 +190,9 @@ return function(t: any)
 				local found = Workspace:GetPartBoundsInBox(CFrame.new(p.X, ground + 2.6, p.Z), Vector3.new(1.2, 3.6, 1.2), params)
 				for _, part in found do
 					if part:IsA("BasePart") and part.Transparency < 1 then
-						if isProp(part) then
+						if part:FindFirstAncestor("BusStop") then
+							continue -- they walk around it (CitySpec)
+						elseif isProp(part) then
 							propHits += 1
 						else
 							buildingHits += 1

@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local CityLayout = require(ReplicatedStorage.Shared.City.CityLayout)
+local TrafficRules = require(ReplicatedStorage.Shared.City.TrafficRules)
 local Kit = require(script.Parent.CityKit)
 
 local rgb = Kit.rgb
@@ -129,10 +130,8 @@ local function sidewalkProps(parent: Instance, i: number, j: number, region: str
 		local side = sides[((i + j + k) % 4) + 1]
 		local along = if k == 1 then 85 else -85
 		local yaw = math.deg(math.atan2(side.n.X, side.n.Z))
-		if kind == "busStop" then
-			local q = c + side.n * (edge - 0.6) + side.a * along
-			Kit.busStop(parent, q.X, q.Z, yaw)
-		elseif kind == "newsstand" then
+		-- "busStop": an empty place; the stops stand where buses run, below
+		if kind == "newsstand" then
 			local q = c + side.n * (edge - 4.4) + side.a * along
 			Kit.newsstand(parent, q.X, q.Z, yaw + 180, rgb(40, 44, 46))
 		elseif kind == "bench" then
@@ -658,6 +657,12 @@ function CityBuilder.buildBlock(i: number, j: number): number
 		cemeteryBlock(block, i, j, rng)
 	end
 	sidewalkProps(block, i, j, region, rng)
+	for _, s in TrafficRules.busStops() do
+		local si, sj = CityLayout.blockAt(s.pos)
+		if si == i and sj == j then
+			Kit.busStop(block, s.pos.X, s.pos.Z, s.yaw)
+		end
+	end
 	return Kit.partCount - before
 end
 
