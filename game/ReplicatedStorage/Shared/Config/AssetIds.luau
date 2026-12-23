@@ -4,19 +4,7 @@
 
 local AssetIds = {
 	Sounds = {
-		LobbyMusic = "",
-		FightMusic = "",
-		LastMinuteMusic = "",
-		CityAmbience = "",
-		Traffic = "",
-		Footstep = "",
-		FlightWind = "",
-		HitLight = "",
-		HitHeavy = "",
-		NewsAlert = "",
-		ButtonClick = "",
-		Victory = "",
-		Defeat = "",
+		-- Everything else that is heard is in SoundData. Here only audio that needs an upload.
 		EmoteDanca = "", -- audio/emote_danca.mp3, waiting for the owner to upload it
 	},
 	Animations = {
@@ -24,9 +12,6 @@ local AssetIds = {
 	},
 	Images = {
 		Logo = "",
-	},
-	Products = {
-		-- Robux structure ships disabled (Slice 4).
 	},
 }
 

@@ -34,6 +34,7 @@ local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
+local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 
@@ -444,6 +445,7 @@ local function doM1()
 			if r == nil then
 				return
 			end
+			SoundKit.play(if step == M1.steps then "SwingHeavy" else "Swing", r.Position)
 			if FlightController.isFlying() then
 				FlightController.override(Vector3.zero, 0.08) -- stop in front of it for the punch
 			end
@@ -453,6 +455,7 @@ local function doM1()
 	end
 	aimAssist(character, root)
 	RigAnimator.play(character, clip, M1.contact, 0)
+	SoundKit.play(if step == M1.steps then "SwingHeavy" else "Swing", root.Position)
 	push(flat(root.CFrame.LookVector) * M1.lunge, 0.12, true)
 	remote:FireServer("M1", targetsInFront(character, root, M1.range), jumpHeld, airborne)
 end
@@ -498,6 +501,7 @@ local function doDash()
 	local speed = if dir == "L" or dir == "R" then DASH.sideSpeed else DASH.speed
 	push(flat(vec) * speed, DASH.duration, true)
 	RigAnimator.play(character, Poses.dash(dir), 0, DASH.duration)
+	SoundKit.play("Dash", root.Position)
 	CombatVfx.streak(root.Position, root.Position + flat(vec) * speed * DASH.duration, Color3.fromRGB(226, 222, 212))
 	remote:FireServer("Dash", dir)
 end

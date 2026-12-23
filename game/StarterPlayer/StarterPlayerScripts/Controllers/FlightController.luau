@@ -37,6 +37,7 @@ local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
 local LiftPose = require(Combat:WaitForChild("LiftPose"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
+local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
@@ -178,6 +179,7 @@ function FlightController.impulse(): boolean
 	local belt = character:FindFirstChild("Belt") :: BasePart?
 	CombatVfx.sonicRing(root.Position, dir, if belt then belt.Color else Color3.new(1, 1, 1))
 	CombatVfx.shake(CombatConfig.Shake.light)
+	SoundKit.play("Impulse", root.Position)
 	remote:FireServer("Dash", "F")
 	return true
 end
@@ -194,6 +196,7 @@ function FlightController.roll(side: number)
 	if character and character:GetAttribute("LiftMode") ~= "mate" then
 		spin = { untilT = os.clock() + FLY.rollSeconds, length = FLY.rollSeconds, sign = -side }
 	end
+	SoundKit.play("Dash", root.Position)
 	remote:FireServer("Dash", if side > 0 then "R" else "L")
 end
 

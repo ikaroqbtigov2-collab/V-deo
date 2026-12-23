@@ -60,6 +60,7 @@ local order = {
 	"ProfileService",
 	"LobbyService",
 	"ShopService",
+	"RobuxService", -- off: RobuxConfig.Enabled
 	"DummyService",
 	"CombatService",
 	"CharacterService",
@@ -96,6 +97,7 @@ require(Services:WaitForChild("CombatService")).setHooks({
 	sweep = DestructionService.sweep,
 	pickBuildings = DestructionService.pickBuildings,
 	uproot = DestructionService.uproot,
+	demolish = DestructionService.demolish,
 	heap = DestructionService.heap,
 	grabCar = TrafficService.grab,
 	keepCar = TrafficService.keep,

@@ -11,6 +11,9 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Motion = {}
 
+-- Called at the press of every button that uses Motion.button (SoundController puts the click here).
+Motion.onPress = nil :: ((GuiButton) -> ())?
+
 local MOVES: { [string]: boolean } = { Position = true, Size = true, Scale = true, Rotation = true }
 
 function Motion.reduced(): boolean
@@ -91,6 +94,9 @@ function Motion.button(button: GuiButton, face: GuiObject?, colorsArg: any): { R
 		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
 			if button.Active then
 				Motion.to(scale, m.press, { Scale = 0.95 })
+				if Motion.onPress then
+					Motion.onPress(button)
+				end
 			end
 		elseif t == Enum.UserInputType.MouseMovement and button.Active then
 			setColor("hover")

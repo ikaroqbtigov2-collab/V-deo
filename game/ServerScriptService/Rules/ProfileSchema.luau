@@ -76,6 +76,7 @@ function ProfileSchema.default(freeHeroIds: { string }, startingCredits: number,
 		stats = defaultStats(),
 		settings = defaultSettings(),
 		tutorialDone = false,
+		purchaseIds = {}, -- Robux receipts already paid out (RobuxService)
 	}
 end
 

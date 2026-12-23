@@ -555,6 +555,25 @@ return function(t: any)
 		t.ok(CombatConfig.Fly.hoverSpeed < CombatConfig.Fly.cruise, "levitar < cruzeiro")
 	end)
 
+	t.test("golpes das variantes quebram a cidade: força na escala da destruição", function()
+		local Kit = t.fresh(ReplicatedStorage.Shared.Combat.AbilityKit)
+		local Variants = t.fresh(ReplicatedStorage.Shared.Config.VariantData)
+		local special = 0
+		for id, def in Variants do
+			for slot, ability in def.abilities do
+				local spec = Kit.get(ability, slot)
+				if spec.destroy then
+					t.ok(spec.destroy >= 20 and spec.destroy <= 80, `{id}.{slot}: força {spec.destroy}`)
+					t.ok((spec.breakRadius or spec.radius or 0) <= 24, `{id}.{slot}: raio não apaga o bairro`)
+					if slot == "G" and spec.destroy >= 60 then
+						special += 1
+					end
+				end
+			end
+		end
+		t.eq(special, 3, "três especiais derrubam parede (o Cometa quebra voando)")
+	end)
+
 	t.test("lobby limpo: corpo base sem fantasia, eliminado volta como jogador", function()
 		local starter = StarterPlayer:FindFirstChild("StarterCharacter")
 		t.ok(starter and starter:GetAttribute("StarterVersion") == CharacterBuilder.STARTER_VERSION, "corpo base novo")

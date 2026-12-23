@@ -118,10 +118,10 @@ local function loadFor(player: Player): (any, boolean)
 end
 
 -- Saves one profile. Waits if a save for the same player is already running.
-local function saveFor(player: Player, release: boolean)
+local function saveFor(player: Player, release: boolean): boolean
 	local profile = profiles[player]
 	if profile == nil or temporary[player] or store == nil then
-		return
+		return false
 	end
 	while saving[player] do
 		task.wait(0.1)
@@ -136,6 +136,7 @@ local function saveFor(player: Player, release: boolean)
 	elseif result == "error" then
 		warn(`[ProfileService] save error for {keyFor(player)}: {tostring(err)}`)
 	end
+	return result == "ok"
 end
 
 local function onPlayerAdded(player: Player)
@@ -183,6 +184,11 @@ end
 
 function ProfileService.onLoaded(callback: (Player) -> ()): RBXScriptConnection
 	return loadedEvent.Event:Connect(callback)
+end
+
+-- Saves now and says whether it is safe in the store (a purchase waits for this).
+function ProfileService.saveNow(player: Player): boolean
+	return saveFor(player, false)
 end
 
 -- Test menu: credits, purchases and what is equipped go back to a new player's. Settings and statistics stay.

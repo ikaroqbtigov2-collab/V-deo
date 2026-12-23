@@ -253,6 +253,12 @@ row({ { "Time_Day", "Dia" }, { "Time_Sunset", "Entardecer" }, { "Time_Night", "N
 row({ { "Car", "Trazer um carro" }, { "Civilian", "Chamar um civil" } })
 row({ { "Ignite", "Incendiar um prédio" }, { "Demolish", "Derrubar um prédio" } })
 row({ { "Repair", "Consertar os prédios" } })
+y += 12
+
+heading("Som")
+text(body, "SoundName", "", UDim2.fromOffset(PAD, y), UDim2.fromOffset(INNER, 22), SZ.caption + 1, C.cream, LEFT, W.body)
+y += 28
+row({ { "SoundBack", "Anterior" }, { "SoundPlay", "Tocar" }, { "SoundNext", "Próximo" } })
 body.CanvasSize = UDim2.fromOffset(0, y + 8)
 
 gui.Parent = ReplicatedStorage

@@ -31,6 +31,7 @@ local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"
 local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
 local RigAnimator = require(Shared:WaitForChild("Combat"):WaitForChild("RigAnimator"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
+local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
@@ -233,6 +234,7 @@ local function crash(d: Drive, keep: number, shake: number)
 	d.s.forward *= keep
 	d.s.side *= keep
 	CombatVfx.shake(shake)
+	SoundKit.play("CarCrash", d.chassis.Position, 0.35 + shake * 0.7)
 end
 
 -- Does something ahead touch only the outer edge of the bumper? -1 left, 1 right, 0 no: then the middle is blocked too.

@@ -15,6 +15,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local City = Shared:WaitForChild("City")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"))
+local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
+local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local PedKit = require(City:WaitForChild("PedKit"))
 local PedRules = require(City:WaitForChild("PedRules"))
@@ -269,6 +272,7 @@ local function react(d: Drawn, st: any, pos: Vector3)
 		d.slip = if jump.Magnitude < 14 and st.kind ~= "back" then jump else Vector3.zero
 	end
 	if st.kind == "run" then
+		SoundKit.play("Scream", pos)
 		if d.off * 31 % 1 < 0.6 then
 			say(d, CFG.ScreamLines[math.floor(d.off * 97) % #CFG.ScreamLines + 1])
 		end
@@ -480,9 +484,16 @@ function PedestrianController.count(): number
 end
 
 function PedestrianController.start()
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-		maxPeds, maxNear = CFG.MaxMobile, CFG.NearMobile
+	local function count()
+		maxPeds = Quality.pick(CFG.MaxMobile * 2 // 3, CFG.MaxMobile, CFG.MaxPC)
+		maxNear = Quality.pick(CFG.NearMobile // 2, CFG.NearMobile, CFG.NearPC)
 	end
+	count()
+	SettingsController.changed:Connect(function(key: string)
+		if key == "quality" then
+			task.defer(count) -- after QualityController heard it
+		end
+	end)
 	folder = Instance.new("Folder")
 	folder.Name = "ClientPedestrians"
 	folder.Parent = Workspace

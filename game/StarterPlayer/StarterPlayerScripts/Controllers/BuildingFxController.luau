@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
+local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Controllers = script.Parent
 local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"))
@@ -93,7 +94,7 @@ end
 local function switch(set: Set, smoke: boolean, flames: boolean)
 	set.smoke.Enabled = smoke
 	set.flame.Enabled = flames
-	set.light.Enabled = flames and not mobile
+	set.light.Enabled = flames and Quality.level() == "High"
 end
 
 -- Gives the nearest fire points the pooled emitters.
@@ -123,6 +124,23 @@ function BuildingFxController.refresh(eye: Vector3, now: number)
 			switch(set, false, false)
 		end
 	end
+end
+
+-- The nearest place that burns, for the sound of the fire.
+function BuildingFxController.nearestFlame(eye: Vector3): Vector3?
+	local best, at = 140, nil :: Vector3?
+	local now = os.clock()
+	for _, f in fires do
+		if f.flames and now <= f.untilT then
+			for _, p in f.points do
+				local d = (p - eye).Magnitude
+				if d < best then
+					best, at = d, p
+				end
+			end
+		end
+	end
+	return at
 end
 
 local function keyOf(p: any): string
@@ -162,7 +180,7 @@ local function copyParts(model: any, y: number, top: number): { Copy }
 		return a.area > b.area
 	end)
 	local height = math.max(top - y, 1)
-	for i = 1, math.min(#list, if mobile then CFG.MaxFallingMobile else CFG.MaxFalling) do
+	for i = 1, math.min(#list, Quality.pick(CFG.MaxFallingMobile // 2, CFG.MaxFallingMobile, CFG.MaxFalling)) do
 		local c = list[i].part:Clone()
 		c:ClearAllChildren()
 		for _, tag in c:GetTags() do
@@ -208,7 +226,7 @@ local function letFall(copies: { Copy }, min: Vector3, max: Vector3, seconds: nu
 	e.Speed = NumberRange.new(8, 24)
 	e.SpreadAngle = Vector2.new(85, 85)
 	e.Drag = 1.2
-	e.Rate = if mobile then 22 else 48
+	e.Rate = Quality.pick(12, 22, 48)
 	e.Parent = dust
 	dust.Parent = folder
 	table.insert(falls, {

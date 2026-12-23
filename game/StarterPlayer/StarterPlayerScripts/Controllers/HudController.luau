@@ -22,6 +22,7 @@ local HeroData = require(Config:WaitForChild("HeroData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Maid = require(Shared:WaitForChild("Util"):WaitForChild("Maid"))
+local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
@@ -271,11 +272,13 @@ local function playRoulette(reel: { string }, result: string, resultId: string?)
 				return
 			end
 			nameLabel.Text = name
+			SoundKit.play("Tick")
 			nameLabel.Position = UDim2.fromOffset(32, 44)
 			Motion.to(nameLabel, 0.05, { Position = UDim2.fromOffset(32, 36) })
 			task.wait(0.06 + (i / #reel) ^ 3 * 0.35) -- slows down near the end
 		end
 		nameLabel.Text = result
+		SoundKit.play("VariantDrawn")
 		nameLabel.TextColor3 = C.redText
 		nameLabel.Position = UDim2.fromOffset(32, 36)
 		local def = resultId and (VariantData :: any)[resultId]

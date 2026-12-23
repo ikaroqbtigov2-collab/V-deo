@@ -76,6 +76,9 @@ local SLOT: { [string]: Spec } = {
 -- the special multiplies these numbers before the ability's own overrides
 local ULT_SCALE = { damage = 2.2, radius = 1.6, range = 1.4, knock = 1.3, duration = 1.5, stun = 1.3 }
 
+-- destroy = the power given to DestructionService (glass 10, street props 15, cars pushed 30, walls 35, a building's
+-- floor 60 and up); breakRadius = how far it breaks, when that is not the radius that hurts people;
+-- topple = the nearest building within this many studs falls.
 local OVERRIDES: { [string]: Spec } = {
 	-- Fulgor (eye laser; every use heats the eyes, CombatConfig.Heat)
 	FlareBolts = { cooldown = 3 },
@@ -93,13 +96,13 @@ local OVERRIDES: { [string]: Spec } = {
 	-- Tirano
 	TyrantFlyingCharge = { dir = "look", speed = 100, duration = 0.42, damage = 18, knock = 64 },
 	TyrantGrabThrow = { range = 18, throw = 95, damage = 14 },
-	TyrantSonicClap = { radius = 13, offset = 4, damage = 15, knock = 70 },
-	TyrantMeteorDrop = { radius = 22, damage = 24, lift = 40, destroy = 5 },
+	TyrantSonicClap = { radius = 13, offset = 4, damage = 15, knock = 70, destroy = 30 },
+	TyrantMeteorDrop = { radius = 22, damage = 24, lift = 40, destroy = 65, breakRadius = 15 },
 	-- Carniceiro
-	ButcherChargedPunch = { windup = 0.42, speed = 70, duration = 0.3, damage = 26, knock = 90, destroy = 3 },
-	ButcherCarThrow = { size = 6, speed = 85, damage = 24, knock = 70, explode = 10, destroy = 3 },
-	ButcherStomp = { radius = 14, damage = 17, lift = 30, destroy = 2 },
-	ButcherBuildingDown = { radius = 26, offset = 10, damage = 22, destroy = 8 },
+	ButcherChargedPunch = { windup = 0.42, speed = 70, duration = 0.3, damage = 26, knock = 90, destroy = 55, breakRadius = 7 },
+	ButcherCarThrow = { size = 6, speed = 85, damage = 24, knock = 70, explode = 10, destroy = 50, breakRadius = 8 },
+	ButcherStomp = { radius = 14, damage = 17, lift = 30, destroy = 30 },
+	ButcherBuildingDown = { radius = 26, offset = 10, damage = 22, destroy = 80, breakRadius = 14, topple = 30 },
 	-- Cometa
 	CometStrafe = { speed = 120, duration = 0.3, damage = 12 },
 	CometBarrage = { radius = 7, offset = 4, hits = 5, interval = 0.12, damage = 5, stun = 0.4, knock = 8, lift = 0 },
@@ -111,20 +114,20 @@ local OVERRIDES: { [string]: Spec } = {
 	EclipseSlowZone = { radius = 16, damage = 4, stun = 0, knock = 0, lift = 0, slow = 0.45, slowSeconds = 4 },
 	EclipseTotalNight = { duration = 6, blind = 60 },
 	-- Brasa
-	EmberEyeBeam = { speed = 240, size = 0.8, damage = 14 },
-	EmberBurst = { radius = 10, damage = 18, knock = 55 },
+	EmberEyeBeam = { speed = 240, size = 0.8, damage = 14, destroy = 45, breakRadius = 3 },
+	EmberBurst = { radius = 10, damage = 18, knock = 55, destroy = 40, breakRadius = 6 },
 	EmberHotTrail = { radius = 9, hits = 6, interval = 0.5, damage = 5, stun = 0, knock = 0, lift = 0 },
-	EmberFallenSun = { radius = 22, offset = 6, damage = 26, destroy = 4 },
+	EmberFallenSun = { radius = 22, offset = 6, damage = 26, destroy = 65, breakRadius = 15 },
 	-- Carcereiro
 	WardenChain = { range = 38 },
 	WardenWall = { reduction = 0.85, duration = 3.5 },
 	WardenCounter = { kind = "shield", reduction = 0.5, duration = 1.6, counter = 1.4 },
 	WardenAerialPrison = { duration = 3, liftEnemies = 26 },
 	-- Uivo
-	HowlConeScream = { radius = 14, offset = 7, damage = 14, knock = 64, destroy = 1 },
+	HowlConeScream = { radius = 14, offset = 7, damage = 14, knock = 64, destroy = 20 },
 	HowlEcho = { speed = 120, size = 2.4, damage = 12, knock = 50 },
 	HowlSonicLeap = { dir = "up", speed = 72, duration = 0.4, damage = 0, slamRadius = 10 },
-	HowlShatteredGlass = { radius = 30, damage = 16, knock = 50, destroy = 6 },
+	HowlShatteredGlass = { radius = 30, damage = 16, knock = 50, destroy = 25 },
 	-- Reflexo
 	MirrorFakeCopy = { duration = 4, fade = 0.75, speedMult = 1.2 },
 	MirrorSwap = { blink = 24, damage = 0, iframes = 0.25 },

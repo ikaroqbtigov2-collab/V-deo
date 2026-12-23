@@ -7,11 +7,11 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
+local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 
 local CFG = CityConfig.Destruction
@@ -34,8 +34,9 @@ type Piece = {
 	base: number, -- its transparency when solid
 }
 
-local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-local maxPieces = if mobile then CFG.MaxDebrisMobile else CFG.MaxDebris
+local function maxPieces(): number
+	return Quality.pick(CFG.MaxDebrisMobile // 2, CFG.MaxDebrisMobile, CFG.MaxDebris)
+end
 local folder: Folder?
 local free: { Part } = {}
 local live: { Piece } = {}
@@ -73,7 +74,7 @@ local function spawnPiece(at: Vector3, size: Vector3, color: Color3, glass: bool
 	if folder == nil then
 		return
 	end
-	if #live >= maxPieces then
+	if #live >= maxPieces() then
 		-- the oldest is near the front (removal swaps, so only roughly): good enough to recycle
 		recycle(live[1])
 		live[1] = live[#live]
@@ -113,10 +114,10 @@ local function puff(at: Vector3, glass: boolean, scale: number)
 	nextPuff = nextPuff % #puffs + 1
 	p.at.WorldPosition = at
 	if glass then
-		p.glass:Emit(if mobile then 5 else 9)
+		p.glass:Emit(Quality.pick(3, 5, 9))
 	else
 		p.dust.Size = NumberSequence.new(2 * scale, 7 * scale)
-		p.dust:Emit(if mobile then 4 else 8)
+		p.dust:Emit(Quality.pick(2, 4, 8))
 	end
 end
 
@@ -134,7 +135,7 @@ local function onBreaks(payload: any)
 		return -- too far to see
 	end
 	-- far away a break is a puff and a couple of pieces
-	local share = if distance > 300 then 0.34 elseif mobile then 0.6 else 1
+	local share = if distance > 300 then 0.34 else Quality.pick(0.35, 0.6, 1)
 	for index, item in payload.list do
 		if typeof(item.p) ~= "Vector3" or typeof(item.s) ~= "Vector3" then
 			continue
@@ -161,7 +162,7 @@ end
 function DebrisController.burst(min: Vector3, max: Vector3, color: Color3, count: number)
 	local middle = (min + max) / 2
 	local floor = floorUnder(Vector3.new(max.X + 6, min.Y + 3, middle.Z))
-	for _ = 1, if mobile then count // 2 else count do
+	for _ = 1, Quality.pick(count // 3, count // 2, count) do
 		local at = Vector3.new(rng:NextNumber(min.X, max.X), rng:NextNumber(min.Y, max.Y), rng:NextNumber(min.Z, max.Z))
 		local edge = rng:NextNumber(1.5, 4)
 		spawnPiece(at, Vector3.new(edge, edge * 0.6, edge * 0.8), color, false, Vector3.new(middle.X, min.Y - 6, middle.Z), 90, floor)

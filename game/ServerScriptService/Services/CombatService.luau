@@ -597,7 +597,13 @@ local function areaHit(c: Combatant, spec: AbilityKit.Spec, center: Vector3, rad
 		end
 	end
 	if spec.destroy and inMatch() and hooks.impact then
-		hooks.impact(center, radius, spec.destroy, c.seat)
+		hooks.impact(center, spec.breakRadius or radius, spec.destroy, c.seat)
+		if spec.topple and hooks.pickBuildings and hooks.demolish then -- the nearest building falls whole
+			local near = hooks.pickBuildings(c.root.Position, spec.topple, 1)[1]
+			if near then
+				hooks.demolish(near.model, c.seat)
+			end
+		end
 	end
 end
 
@@ -646,6 +652,9 @@ local function doDash(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
 						})
 					end
 				end
+			end
+			if i == steps and spec.destroy and spec.slamRadius == nil and inMatch() and hooks.impact then
+				hooks.impact(c.root.Position + flat(c.root.CFrame.LookVector) * 4, spec.breakRadius or 6, spec.destroy, c.seat) -- the fist
 			end
 			if i == steps and spec.slamRadius then
 				areaHit(c, { id = spec.id, damage = math.max(spec.damage or 0, 12), stun = 0.8, knock = spec.knock or 40, lift = spec.lift or 20, destroy = spec.destroy }, c.root.Position, spec.slamRadius, nil)
@@ -711,9 +720,9 @@ local function doProjectile(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
 			})
 		end
 		if spec.explode then
-			areaHit(c, { id = spec.id, damage = (spec.damage or 0) * 0.5, stun = 0.5, knock = spec.knock or 30, lift = 14, destroy = spec.destroy }, at, spec.explode, if victim then { [victim] = true } else nil)
+			areaHit(c, { id = spec.id, damage = (spec.damage or 0) * 0.5, stun = 0.5, knock = spec.knock or 30, lift = 14, destroy = spec.destroy, breakRadius = spec.breakRadius }, at, spec.explode, if victim then { [victim] = true } else nil)
 		elseif spec.destroy and inMatch() and hooks.impact then
-			hooks.impact(at, size * 2, spec.destroy, c.seat)
+			hooks.impact(at, spec.breakRadius or size * 2, spec.destroy, c.seat)
 		end
 		fx:FireAllClients("Impact", { who = c.character, pos = at, color = c.color, size = math.max(size, spec.explode or 0) })
 	end

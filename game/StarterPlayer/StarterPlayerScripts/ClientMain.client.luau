@@ -1,12 +1,13 @@
 --!strict
 -- Client entry point. Start order: HudController (owns the HUD), ShopController + SettingsController
--- (menus), TrainController (lobby train + boarding shot), SpectateController, the fight
+-- (menus), QualityController (how much is drawn), TrainController (lobby train + boarding shot), SpectateController, the fight
 -- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
 -- CarController = the cars on screen, DriveController = the own car, LiftController = riding along,
 -- CombatController = input + poses, EmoteController = the wheel + its music), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController,
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
+-- Then SoundController: everything that is heard, from the same events.
 -- Last, DebugController: the test menu (nothing happens for whoever the server does not let in).
 -- Then tells the server the client is ready so it can send the profile snapshot.
 
@@ -19,6 +20,7 @@ for _, name in {
 	"HudController",
 	"ShopController",
 	"SettingsController",
+	"QualityController",
 	"TrainController",
 	"SpectateController",
 	"TouchController",
@@ -37,6 +39,7 @@ for _, name in {
 	"PedestrianController",
 	"DebrisController",
 	"BuildingFxController",
+	"SoundController",
 	"DebugController",
 } do
 	local controller = require(Controllers:WaitForChild(name)) :: any

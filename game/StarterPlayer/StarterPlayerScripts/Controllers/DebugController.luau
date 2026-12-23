@@ -14,6 +14,8 @@ local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
+local SoundData = require(Shared:WaitForChild("Config"):WaitForChild("SoundData"))
+local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
 
 local player = Players.LocalPlayer
@@ -42,6 +44,10 @@ export type State = {
 }
 
 local gui: ScreenGui? = nil
+local heard = 1 -- which sound the "Som" section is at
+local trial: SoundKit.Loop? = nil
+local trialToken = 0
+local TRIAL_SECONDS = 6
 local parts: { [string]: any } = {}
 local buttons: { TextButton } = {}
 local state: State? = nil
@@ -110,6 +116,34 @@ local function colorsOf(b: TextButton): Motion.Colors
 	return { idle = if b.Name == "Open" then C.enamel else C.well, hover = C.enamelHi }
 end
 
+-- The "Som" section: plays one sound of SoundData, here and for this player only.
+local function hear(move: number)
+	local n = #SoundData.Order
+	heard = (heard - 1 + move) % n + 1
+	local name = SoundData.Order[heard]
+	trialToken += 1
+	local token = trialToken
+	if trial then
+		SoundKit.finish(trial, 0.15)
+		trial = nil
+	end
+	local where = SoundKit.ear() + Vector3.new(0, 0, -4)
+	if SoundData.List[name].loop then
+		local l = SoundKit.loop(name)
+		SoundKit.place(l, where)
+		SoundKit.fade(l, 1, 0.2)
+		trial = l
+		task.delay(TRIAL_SECONDS, function()
+			if token == trialToken and trial then
+				SoundKit.finish(trial, 0.6)
+				trial = nil
+			end
+		end)
+	else
+		SoundKit.play(name, where)
+	end
+end
+
 local function render()
 	local s = state
 	if s == nil or gui == nil then
@@ -121,6 +155,7 @@ local function render()
 	parts.Door.Label.Text = door
 	parts.Balance.Text = `Você tem {Format.number(s.credits)} créditos. Fica salvo no seu perfil.`
 	parts.BotCount.Text = count
+	parts.SoundName.Text = `{heard} de {#SoundData.Order}: {SoundData.List[SoundData.Order[heard]].label}`
 	for name, text in TWICE do
 		parts[name].Label.Text = if (armed[name] or 0) > os.clock() then "Toque de novo para confirmar" else text
 	end
@@ -245,6 +280,9 @@ local function press(b: TextButton)
 			armed[b.Name] = os.clock() + ARM_SECONDS
 			task.delay(ARM_SECONDS + 0.05, render)
 		end
+		render()
+	elseif b.Name == "SoundBack" or b.Name == "SoundPlay" or b.Name == "SoundNext" then
+		hear(if b.Name == "SoundBack" then -1 elseif b.Name == "SoundNext" then 1 else 0)
 		render()
 	elseif b.Name == "StartNow" then
 		ask("StartNow")

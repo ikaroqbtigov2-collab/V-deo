@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local City = Shared:WaitForChild("City")
+local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local CityLayout = require(City:WaitForChild("CityLayout"))
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
@@ -48,6 +49,7 @@ local function showNews()
 		return
 	end
 	newsToken += 1
+	SoundKit.play("News")
 	local token = newsToken
 	local banner = find("NewsBanner") :: Frame
 	local label = find("NewsText") :: TextLabel

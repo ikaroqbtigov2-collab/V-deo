@@ -31,6 +31,57 @@ return function(t: any)
 		end
 	end)
 
+	t.test("skins (duas de mentira): saldo, repetida, sem o herói, variante, e tudo que existe monta", function()
+		local real = require(ReplicatedStorage.Shared.Config.SkinData) :: any
+		local function fake(id: string, owner: string, kind: string): any
+			return { id = id, name = id, theme = "Teste", owner = owner, ownerKind = kind, rarity = "Common", price = 600, palette = HeroData.Flare.palette }
+		end
+		real.ById.TestHero, real.ById.TestVariant = fake("TestHero", "Magnet", "Hero"), fake("TestVariant", "Tyrant", "Variant")
+		local ok, err = pcall(function()
+			local p = profile(10000)
+			local could, why = ShopService.check(p, false, "Buy", "Skin", "TestHero")
+			t.eq(could, false, "skin de herói que não tem")
+			t.ok(string.find(why, "antes desta skin", 1, true), "diz o que falta")
+			p.ownedHeroes.Magnet = true
+			p.credits = 599
+			could, why = ShopService.check(p, false, "Buy", "Skin", "TestHero")
+			t.eq(could, false, "sem saldo")
+			t.ok(string.find(why, "Faltam 1 ", 1, true), `diz quanto falta: {why}`)
+			p.credits = 600
+			local yes, _, price = ShopService.check(p, false, "Buy", "Skin", "TestHero")
+			t.ok(yes and price == 600, "saldo certinho compra")
+			t.eq((ShopService.check(p, true, "Buy", "Skin", "TestHero")), false, "na partida não compra")
+			t.ok((ShopService.check(p, false, "Buy", "Skin", "TestVariant")), "skin de variante não pede herói")
+			t.eq((ShopService.check(p, false, "Equip", "Skin", "TestHero")), false, "não equipa antes de comprar")
+			p.ownedSkins.TestHero = true
+			could, _, price = ShopService.check(p, false, "Buy", "Skin", "TestHero")
+			t.ok(could == false and price == 0, "repetida não cobra")
+			t.ok((ShopService.check(p, false, "Equip", "Skin", "TestHero")), "comprada equipa")
+		end)
+		real.ById.TestHero, real.ById.TestVariant = nil, nil
+		t.ok(ok, tostring(err))
+	end)
+
+	t.test("Robux: desligado, sem ids, e um recibo nunca paga duas vezes", function()
+		local RobuxConfig = t.fresh(ReplicatedStorage.Shared.Config.RobuxConfig)
+		local RobuxService = t.fresh(ServerScriptService.Services.RobuxService)
+		t.eq(RobuxConfig.Enabled, false, "desligado")
+		t.eq(#RobuxConfig.forSale(), 0, "nada à venda")
+		for _, pack in RobuxConfig.Packs do
+			t.eq(pack.id, 0, `{pack.name}: id vazio`)
+		end
+		local packs = { { id = 77, name = "x", credits = 600 }, { id = 0, name = "y", credits = 9000 } }
+		local p: any = { credits = 5, purchaseIds = {} }
+		t.eq(RobuxService.apply(p, packs, 77, "a"), "granted", "primeiro recibo")
+		t.eq(RobuxService.apply(p, packs, 77, "a"), "already", "o mesmo recibo de novo")
+		t.eq(RobuxService.apply(p, packs, 0, "b"), "unknown", "id vazio não paga")
+		t.eq(p.credits, 605, "saldo")
+		for i = 1, 150 do
+			RobuxService.apply(p, packs, 77, `n{i}`)
+		end
+		t.eq(#p.purchaseIds, RobuxConfig.Remember, "lista com limite")
+	end)
+
 	t.test("equipar só o que tem", function()
 		local p = profile(0)
 		t.eq((ShopService.check(p, false, "Equip", "Hero", "Magnet")), false, "não equipa herói que não tem")

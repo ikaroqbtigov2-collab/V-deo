@@ -9,6 +9,8 @@
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Quality = require(script.Parent.Parent:WaitForChild("Util"):WaitForChild("Quality"))
+
 local VfxKit = {}
 
 local DIR = "rbxasset://textures/particles/"
@@ -54,7 +56,9 @@ export type Layer = {
 export type Effect = { layers: { Layer }, light: { color: Color3, range: number, seconds: number, bright: number? }? }
 
 local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-local DENSITY = if mobile then 0.5 else 1
+local function density(): number
+	return Quality.pick(0.35, 0.5, 1)
+end
 local reduceFlashes = false
 local folder: Folder? = nil
 local rng = Random.new()
@@ -150,7 +154,7 @@ function VfxKit.emitter(parent: Instance, l: Layer, scale: number?): ParticleEmi
 	if l.squash then
 		e.Squash = NumberSequence.new(l.squash)
 	end
-	e.Rate = (l.rate or 0) * DENSITY
+	e.Rate = (l.rate or 0) * density()
 	e.Enabled = false
 	e.Parent = parent
 	return e
@@ -218,7 +222,7 @@ function VfxKit.play(id: string, effect: Effect, cf: CFrame, scale: number?)
 		local delay = l.delay or 0
 		last = math.max(last, delay + (l.life[2] or l.life[1]))
 		local n = l.count or 1
-		n = if n <= 2 then n else math.max(2, math.floor(n * DENSITY + 0.5))
+		n = if n <= 2 then n else math.max(2, math.floor(n * density() + 0.5))
 		if delay > 0 then
 			task.delay(delay, function()
 				r.emitters[i]:Emit(n)
