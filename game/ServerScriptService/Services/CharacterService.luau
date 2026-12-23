@@ -206,7 +206,7 @@ function CharacterService.prepare(player: any, character: Model): Model
 		if skin and skin.owner ~= info.id then
 			skin = nil
 		end
-		local template = CharacterBuilder.template(if def then CharacterBuilder.rigOf(def, skin, if player:IsA("Player") then player.UserId else nil) else nil)
+		local template = CharacterBuilder.template(if def then CharacterBuilder.rigOf(def, skin, if player:IsA("Player") then player.UserId else player:GetAttribute("AvatarOf")) else nil)
 		if template then
 			CharacterBuilder.wear(character, template)
 			keepLevel(character)

@@ -29,7 +29,7 @@ local RIGHT = Enum.TextXAlignment.Right
 local ResultController = {}
 
 export type Row = {
-	uid: number, name: string, team: string, id: string, skin: string?, character: string, earned: number,
+	uid: number, name: string, team: string, id: string, skin: string?, avatar: number?, character: string, earned: number,
 	eliminations: number, assists: number, saves: number, buildings: number, broken: number, left: boolean?,
 	pay: { { key: string, count: number, paid: number } },
 }
@@ -116,7 +116,7 @@ function ResultController.rows(list: any): { Row }
 		end
 		table.insert(out, {
 			uid = num("uid"), name = tostring(r.name or ""), team = tostring(r.team or ""), id = tostring(r.id or ""),
-			skin = if type(r.skin) == "string" then r.skin else nil, character = tostring(r.character or ""),
+			skin = if type(r.skin) == "string" then r.skin else nil, avatar = tonumber(r.avatar), character = tostring(r.character or ""),
 			earned = num("earned"), eliminations = num("eliminations"), assists = num("assists"), saves = num("saves"),
 			buildings = num("buildings"), broken = num("broken"), left = r.left == true, pay = pay,
 		})
@@ -292,7 +292,7 @@ function ResultController.show(payload: any, preview: boolean?)
 	for _, r in rows do
 		local data = if r.team == "Variant" then VariantData[r.id] else HeroData[r.id]
 		if r.team == winner and not r.left and data then
-			table.insert(whos, EntranceController.look(data, r.skin, r.uid))
+			table.insert(whos, EntranceController.look(data, r.skin, r.avatar or r.uid))
 		end
 	end
 

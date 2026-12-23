@@ -600,7 +600,7 @@ Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcle
 Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resposta.
 - **Seu personagem:** escolher e trocar ao vivo. Botão grande: "Entrar sozinho na partida" (sem trem nem espera), "Entrar na partida" (a que já está rolando, ou voltar depois de eliminado) ou "Sair da partida" (só ele; ela segue). Renascer. Ir até alguém (um por vez, na ordem). Chamar o trem agora (partida normal sem a espera, mínimo 2). Encerrar para todos (toque duplo; avisa quem foi).
 - **Créditos e loja:** +1.000, +5.000, +20.000 (`EconomyConfig.TestGifts`, saldo até 1.000.000, não conta como ganho); Loja de graça (atributo `ShopFree`, vale até sair do jogo); Pegar tudo da loja; Zerar créditos e compras (toque duplo; ajustes e estatísticas ficam). **Isso grava no perfil de verdade.**
-- **Bots:** colocar qualquer personagem, até 5 por time; Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
+- **Bots:** colocar qualquer personagem, até 5 por time; ao lado de cada nome, a skin do próximo que for colocado (não precisa ter comprado; "Yourself" usa o avatar de quem pediu, atributo `AvatarOf` no bot); "Outro bot" e "Trocar a skin" mudam a de quem já está na partida, no mesmo lugar e com a mesma vida (`MatchService.setBotSkin`); Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
 - **Animações, só para você**, sem precisar de partida:
   - *Cenas em tela cheia:* Entrada das variantes (com a multidão; na partida só as dos jogadores), Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
@@ -704,8 +704,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 262 testes, todos passando em 23/12/2026.
-City 25, CityWorld 11, Combat 28, Data 4, Debug 27, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 264 testes, todos passando em 23/12/2026.
+City 25, CityWorld 11, Combat 28, Data 4, Debug 29, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -856,6 +856,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 38. "Coloca tudo no jogo": van, caminhão e ônibus dirigidos e roubados, cada um com sua direção e suas animações. Na partida a entrada mostra só as variantes dos jogadores; a multidão ficou só no menu de teste.
 39. Primeira skin com corpo próprio: Charlie, do Ímã, com o rig que ele montou no workspace.
 40. Skin Pim, do Fulgor, baixinha e cabeçuda: o jogo passou a aceitar corpos de outro tamanho.
+41. Menu de teste: escolher a skin de cada bot.
 
 `git log` tem um commit por etapa.
 
@@ -865,6 +866,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_skins_bots.rbxl`: com a skin Pim, antes de escolher a skin dos bots.
 - `Herois_vs_Variantes_antes_skin_pim.rbxl`: com a skin Charlie, antes da Pim (guarda o "Pim Flare" no tamanho original).
 - `Herois_vs_Variantes_antes_skin_charlie.rbxl`: com van, caminhão e ônibus dirigidos, antes da skin Charlie.
 - `Herois_vs_Variantes_antes_dirigir_pesados.rbxl`: com o mapa novo, antes de dirigir van, caminhão e ônibus.

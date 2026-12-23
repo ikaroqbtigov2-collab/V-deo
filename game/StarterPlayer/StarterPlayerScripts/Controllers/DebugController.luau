@@ -14,6 +14,9 @@ local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
+local SkinData = require(Shared:WaitForChild("Config"):WaitForChild("SkinData"))
+local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData")) :: any
+local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData")) :: any
 local SoundData = require(Shared:WaitForChild("Config"):WaitForChild("SoundData"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local TrainTimeline = require(Shared:WaitForChild("Lobby"):WaitForChild("TrainTimeline"))
@@ -43,6 +46,7 @@ export type State = {
 	team: string?,
 	id: string?,
 	bots: { Hero: number, Variant: number },
+	botList: { { name: string, id: string, skin: string } }, -- oldest first; skin "" = the usual look
 	botMode: string,
 	botsImmortal: boolean,
 	eliminated: boolean,
@@ -64,6 +68,8 @@ local buttons: { TextButton } = {}
 local state: State? = nil
 local picked = { team = "Hero", id = "" } -- who to be in the next match
 local answerToken = 0
+local botSkins: { [string]: string } = {} -- character id -> what the next bot of it wears
+local pickedBot = "" -- the one in the match whose skin is being changed
 local armed: { [string]: number } = {} -- buttons waiting for the second press, until when
 local ARM_SECONDS = 3
 local TWICE = { Stop = "Encerrar para todos", StartOver = "Zerar créditos e compras" }
@@ -138,12 +144,38 @@ function DebugController.door(s: State): (string, string)
 	return "Join", "Entrar na partida"
 end
 
-local function ask(action: string, a: any?, b: any?)
-	Net.get("Debug"):FireServer(action, a, b)
+local function ask(action: string, a: any?, b: any?, c: any?)
+	Net.get("Debug"):FireServer(action, a, b, c)
 end
 
 local function plural(n: number, one: string, many: string): string
 	return `{n} {if n == 1 then one else many}`
+end
+
+-- The skins a character has, as the menu goes round them: the usual look first (pure; tested).
+function DebugController.nextSkin(id: string, now: string): string
+	local list = { "" }
+	for _, skin in SkinData.List do
+		if skin.owner == id then
+			table.insert(list, skin.id)
+		end
+	end
+	return list[(table.find(list, now) or 1) % #list + 1]
+end
+
+function DebugController.skinName(skin: string?): string
+	local def = if skin then SkinData.ById[skin] else nil
+	return if def then def.name else "Padrão"
+end
+
+-- Which bot of the match is picked (the newest, if that one left), and its place in the list (pure; tested).
+function DebugController.botAt(s: State, name: string): (any, number)
+	for i, bot in s.botList do
+		if bot.name == name then
+			return bot, i
+		end
+	end
+	return s.botList[#s.botList], #s.botList
 end
 
 -- What the menu says, from a state (pure; tested).
@@ -229,6 +261,9 @@ local function render()
 	parts.Door.Label.Text = door
 	parts.Balance.Text = `Você tem {Format.number(s.credits)} créditos. Fica salvo no seu perfil.`
 	parts.BotCount.Text = count
+	local bot = DebugController.botAt(s, pickedBot)
+	local who: any = if bot then HeroData[bot.id] or VariantData[bot.id] else nil
+	parts.BotPicked.Text = if bot and who then `{bot.name}, {who.name}. Skin: {DebugController.skinName(bot.skin)}` else "Coloque um bot para trocar a skin dele aqui"
 	parts.SoundName.Text = `{heard} de {#SoundData.Order}: {SoundData.List[SoundData.Order[heard]].label}`
 	parts.AnimName.Text, parts.AnimWho.Label.Text = AnimationController.lines()
 	for name, text in TWICE do
@@ -242,6 +277,9 @@ local function render()
 	for _, b in buttons do
 		b.BackgroundColor3 = colorsOf(b).idle
 		local label = b:FindFirstChild("Label") :: TextLabel?
+		if label and b:GetAttribute("Role") == "Skin" then
+			label.Text = `Skin: {DebugController.skinName(botSkins[b:GetAttribute("Id") :: string])}`
+		end
 		if label then
 			label.TextColor3 = if chosen(b) then C.ink else C.cream
 		end
@@ -332,7 +370,12 @@ local function press(b: TextButton)
 		end
 		return
 	elseif role == "Bot" then
-		ask("AddBot", team, id)
+		pickedBot = "" -- the newest
+		ask("AddBot", team, id, botSkins[id :: string] or "")
+		return
+	elseif role == "Skin" then
+		botSkins[id :: string] = DebugController.nextSkin(id :: string, botSkins[id :: string] or "")
+		render()
 		return
 	end
 	local group, value = string.match(b.Name, "^(%a+)_(%a+)$")
@@ -404,6 +447,18 @@ local function press(b: TextButton)
 		ask("Civilian")
 	elseif b.Name == "Gather" then
 		ask("Gather")
+	elseif b.Name == "BotOther" then
+		local _, i = DebugController.botAt(s, pickedBot)
+		if i > 0 then
+			pickedBot = s.botList[(i - 2) % #s.botList + 1].name
+		end
+		render()
+	elseif b.Name == "BotDress" then
+		local bot = DebugController.botAt(s, pickedBot)
+		if bot then
+			pickedBot = bot.name
+			ask("BotSkin", bot.name, DebugController.nextSkin(bot.id, bot.skin))
+		end
 	elseif b.Name == "RemoveOne" then
 		ask("RemoveBots", 1)
 	elseif b.Name == "RemoveAll" then

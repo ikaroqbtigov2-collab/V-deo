@@ -409,6 +409,54 @@ return function(t: any)
 		end)
 	end)
 
+	t.test("bots: cada um com a skin escolhida, trocada na hora, e só a do personagem dele", function()
+		lab(function(l)
+			t.eq((l.Debug.run(l.player, "BotSkin", "Bot 1", "FlarePim")), false, "sem bot")
+			l.Debug.run(l.player, "Start", "Hero", "Magnet")
+			t.eq((l.Debug.run(l.player, "AddBot", "Hero", "Flare", "MagnetCharlie")), false, "skin de outro")
+			t.eq((l.Debug.run(l.player, "AddBot", "Hero", "Flare", 7)), false, "não é skin")
+			t.eq((l.Debug.run(l.player, "AddBot", "Hero", "Flare", "FlarePim")), true, "Pim")
+			t.eq((l.Debug.run(l.player, "AddBot", "Hero", "Flare", "")), true, "padrão")
+			local seats = l.Bots.seats()
+			local function wears(i: number): any
+				return l.Bots.body(seats[i]):GetAttribute("Skin")
+			end
+			t.eq(wears(1), "FlarePim", "um de Pim")
+			t.ok(l.Bots.body(seats[1]):GetAttribute("BodyScale") ~= nil, "baixinho")
+			t.eq(wears(2), "Default", "o outro normal")
+			local body = l.Bots.body(seats[1])
+			local at = body:GetPivot().Position
+			body.Humanoid.Health = 100
+			t.eq((l.Debug.run(l.player, "BotSkin", seats[1].Name, "Yourself_Tyrant")), false, "de variante, não")
+			t.eq((l.Debug.run(l.player, "BotSkin", seats[1].Name, "Yourself_Flare")), true, "troca na hora")
+			local fresh = l.Bots.body(seats[1])
+			t.eq(wears(1), "Yourself_Flare", "trocou")
+			t.eq(seats[1]:GetAttribute("AvatarOf"), l.player.UserId, "o avatar de quem pediu")
+			t.ok((fresh:GetPivot().Position - at).Magnitude < 0.5, "no mesmo lugar")
+			t.ok(math.abs(fresh.Humanoid.Health - 100) < 1, "com a vida que tinha")
+			t.ok(l.Combat.get(fresh), "luta")
+			t.eq(count(l, "Hero"), 3, "ninguém a mais")
+			t.eq((l.Debug.run(l.player, "BotSkin", seats[1].Name, "")), true, "volta à padrão")
+			t.eq(wears(1), "Default", "padrão")
+			t.eq(seats[1]:GetAttribute("AvatarOf"), nil, "sem avatar")
+			local list = l.Debug.snapshot(l.player).botList
+			t.ok(#list == 2 and list[1].name == seats[1].Name and list[1].id == "Flare" and list[1].skin == "", "o menu sabe quem usa o quê")
+		end)
+	end)
+
+	t.test("menu: o botão de skin dá a volta nas skins do personagem", function()
+		local D = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.DebugController)
+		t.eq(D.nextSkin("Flare", ""), "FlarePim", "depois da padrão")
+		t.eq(D.nextSkin("Flare", "FlarePim"), "Yourself_Flare", "depois da Pim")
+		t.eq(D.nextSkin("Flare", "Yourself_Flare"), "", "volta à padrão")
+		t.eq(D.skinName("MagnetCharlie"), "Charlie", "nome")
+		t.eq(D.skinName(""), "Padrão", "padrão")
+		local s: any = { botList = { { name = "Bot 1" }, { name = "Bot 2" } } }
+		t.eq(D.botAt(s, "Bot 1").name, "Bot 1", "o escolhido")
+		t.eq(D.botAt(s, "Bot 9").name, "Bot 2", "saiu: o mais novo")
+		t.eq((D.botAt({ botList = {} } :: any, "")), nil, "nenhum")
+	end)
+
 	t.test("bot lutando bate no inimigo de verdade; parado, não", function()
 		lab(function(l)
 			l.Debug.run(l.player, "Start", "Hero", "Flare")
@@ -867,7 +915,7 @@ return function(t: any)
 		t.eq(game:GetService("StarterGui"):FindFirstChild("AdminMenu"), nil, "não vai para todo mundo")
 		for _, data in { HeroData, VariantData } do
 			for id in data do
-				t.ok(menu:FindFirstChild(`Me_{id}`, true) and menu:FindFirstChild(`Bot_{id}`, true), `sem botão de {id}`)
+				t.ok(menu:FindFirstChild(`Me_{id}`, true) and menu:FindFirstChild(`Bot_{id}`, true) and menu:FindFirstChild(`Skin_{id}`, true), `sem botão de {id}`)
 			end
 		end
 		for _, b in menu:GetDescendants() do

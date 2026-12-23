@@ -14,7 +14,8 @@
 --   "Give", amount               credits (EconomyConfig.TestGifts)
 --   "ShopFree", on               the shop charges this player nothing
 --   "Unlock" | "StartOver"       everything in the shop / back to a new player's credits and purchases
---   "AddBot", team, id           one more bot
+--   "AddBot", team, id, skin     one more bot; skin = id in SkinData, "" for the usual look
+--   "BotSkin", name, skin        another skin for a bot that is in
 --   "RemoveBots", count
 --   "BotMode", "Still" | "Walk" | "Fight"
 --   "BotsImmortal", on
@@ -37,6 +38,7 @@ local CityConfig = require(Config:WaitForChild("CityConfig"))
 local EconomyConfig = require(Config:WaitForChild("EconomyConfig"))
 local HeroData = require(Config:WaitForChild("HeroData"))
 local VariantData = require(Config:WaitForChild("VariantData"))
+local SkinData = require(Config:WaitForChild("SkinData"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
@@ -88,6 +90,19 @@ local function validCharacter(team: any, id: any): boolean
 	return team == "Variant" and VariantData[id] ~= nil
 end
 
+-- A skin of this character for a bot (the menu is for tests: nobody has to own it). "" or nil = the usual look.
+-- Returns whether it may be used, the skin, and whose avatar it is.
+local function botSkin(player: Player, id: string, skin: any): (boolean, string?, number?)
+	if skin == nil or skin == "" then
+		return true, nil, nil
+	end
+	local def = if type(skin) == "string" then SkinData.ById[skin] else nil
+	if def == nil or def.owner ~= id then
+		return false, nil, nil
+	end
+	return true, def.id, if def.avatar then player.UserId else nil
+end
+
 local function playing(player: Player): boolean
 	return MatchService.getPhase() == "Match" and MatchService.getTeam(player) ~= nil
 end
@@ -115,6 +130,13 @@ function DebugService.snapshot(player: Player): any
 			bots[who.team] += 1
 		end
 	end
+	local list = {}
+	for _, seat in BotService.seats() do
+		local id = seat:GetAttribute("CharacterId")
+		if type(id) == "string" and id ~= "" then
+			table.insert(list, { name = seat.Name, id = id, skin = seat:GetAttribute(`Skin_{id}`) or "" })
+		end
+	end
 	local test = MatchService.sandbox()
 	local profile = ProfileService.get(player)
 	return {
@@ -124,6 +146,7 @@ function DebugService.snapshot(player: Player): any
 		team = player:GetAttribute("Team"),
 		id = player:GetAttribute("CharacterId"),
 		bots = bots,
+		botList = list,
 		botMode = BotService.mode(),
 		botsImmortal = botsImmortal,
 		eliminated = player:GetAttribute("Eliminated") == true,
@@ -141,7 +164,7 @@ local VehicleKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild
 local DriveConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DriveConfig"))
 local DrivePose = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("DrivePose"))
 
-local ACTIONS: { [string]: (player: Player, a: any, b: any) -> (boolean, string) } = {}
+local ACTIONS: { [string]: (player: Player, a: any, b: any, c: any) -> (boolean, string) } = {}
 
 function ACTIONS.Sync()
 	return true, ""
@@ -292,15 +315,35 @@ function ACTIONS.Character(player, team, id)
 	return MatchService.setCharacter(player, team, id)
 end
 
-function ACTIONS.AddBot(_, team, id)
+function ACTIONS.AddBot(player, team, id, skin)
 	if not validCharacter(team, id) then
 		return false, "Personagem inválido."
 	end
-	local ok, text = MatchService.addBot(team, id)
+	local allowed, wears, avatarOf = botSkin(player, id, skin)
+	if not allowed then
+		return false, "Essa skin não é desse personagem."
+	end
+	local ok, text = MatchService.addBot(team, id, wears, avatarOf)
 	if ok then
 		applyBots()
 	end
 	return ok, text
+end
+
+function ACTIONS.BotSkin(player, name, skin)
+	for _, seat in BotService.seats() do
+		if seat.Name == name then
+			local allowed, wears, avatarOf = botSkin(player, seat:GetAttribute("CharacterId"), skin)
+			if not allowed then
+				return false, "Essa skin não é desse personagem."
+			elseif not MatchService.setBotSkin(seat, wears, avatarOf) then
+				return false, "Entre em uma partida primeiro."
+			end
+			applyBots()
+			return true, `{name} trocou de skin: {if wears then SkinData.ById[wears].name else "Padrão"}.`
+		end
+	end
+	return false, "Esse bot já saiu."
 end
 
 function ACTIONS.RemoveBots(_, count)
@@ -417,7 +460,7 @@ function ACTIONS.Car(player, what)
 end
 
 -- The closest building to the tester that `act` can be done to.
-local function wreck(act: (model: Model, by: Player?) -> boolean, done: string): (player: Player, a: any, b: any) -> (boolean, string)
+local function wreck(act: (model: Model, by: Player?) -> boolean, done: string): (player: Player, a: any, b: any, c: any) -> (boolean, string)
 	return function(player: Player): (boolean, string)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -461,12 +504,12 @@ function ACTIONS.RepairCity()
 end
 
 -- One request, already known to come from someone who may use the menu. Returns ok and the line for the menu.
-function DebugService.run(player: Player, action: any, a: any, b: any): (boolean, string)
+function DebugService.run(player: Player, action: any, a: any, b: any, c: any): (boolean, string)
 	local handler = if type(action) == "string" then ACTIONS[action] else nil
 	if handler == nil then
 		return false, ""
 	end
-	return handler(player, a, b)
+	return handler(player, a, b, c)
 end
 
 local function send(player: Player, ok: boolean, text: string)
@@ -475,16 +518,16 @@ end
 
 -- What everybody's menu shows.
 local SHARED: { [string]: boolean } = {
-	Start = true, Stop = true, Join = true, Leave = true, Character = true, AddBot = true, RemoveBots = true,
+	Start = true, Stop = true, Join = true, Leave = true, Character = true, AddBot = true, BotSkin = true, RemoveBots = true,
 	BotMode = true, BotsImmortal = true, Endless = true, Time = true,
 }
 
 -- What the remote calls. Returns false when the request was dropped.
-function DebugService.request(player: Player, action: any, a: any, b: any): boolean
+function DebugService.request(player: Player, action: any, a: any, b: any, c: any): boolean
 	if not AdminRules.canUseMenu(player) or not limiter:allow(player) then
 		return false
 	end
-	local ok, text = DebugService.run(player, action, a, b)
+	local ok, text = DebugService.run(player, action, a, b, c)
 	send(player, ok, text)
 	if ok and SHARED[action] then
 		for other in sessions do
@@ -497,8 +540,8 @@ function DebugService.request(player: Player, action: any, a: any, b: any): bool
 end
 
 function DebugService.start()
-	Net.get("Debug").OnServerEvent:Connect(function(player: Player, action: any, a: any, b: any)
-		DebugService.request(player, action, a, b)
+	Net.get("Debug").OnServerEvent:Connect(function(player: Player, action: any, a: any, b: any, c: any)
+		DebugService.request(player, action, a, b, c)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)

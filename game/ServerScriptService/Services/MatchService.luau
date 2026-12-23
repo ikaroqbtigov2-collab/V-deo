@@ -104,6 +104,7 @@ local function face(p: Participant): { [string]: any }
 		team = p.team,
 		id = p.characterId,
 		skin = if type(skin) == "string" then skin else nil,
+		avatar = p.player:GetAttribute("AvatarOf"), -- a bot in "Yourself" wears the avatar of who asked for it
 	}
 end
 
@@ -867,7 +868,8 @@ function MatchService.stopMatch(): (boolean, string)
 	return true, "Partida encerrada."
 end
 
-function MatchService.addBot(team: Team, id: string): (boolean, string)
+-- `skin` (already checked to be this character's) and whose avatar it is, if the skin is that.
+function MatchService.addBot(team: Team, id: string, skin: string?, avatarOf: number?): (boolean, string)
 	if phase ~= "Match" then
 		return false, "Entre em uma partida primeiro."
 	end
@@ -876,11 +878,38 @@ function MatchService.addBot(team: Team, id: string): (boolean, string)
 	end
 	markTest()
 	local seat = BotService.create()
+	seat:SetAttribute(`Skin_{id}`, skin)
+	seat:SetAttribute("AvatarOf", avatarOf)
 	local p = newParticipant(seat, team, id)
 	participants[seat] = p
 	spawnParticipant(p)
 	publishTotals()
 	return true, `{p.name} entrou: {p.characterName}.`
+end
+
+-- Another skin for a bot that is already in: a new body where the old one stands, with the health it had.
+-- One that is down wears it when it comes back.
+function MatchService.setBotSkin(seat: Seat, skin: string?, avatarOf: number?): boolean
+	local p = participants[seat]
+	if phase ~= "Match" or p == nil or not BotService.isBot(seat) then
+		return false
+	end
+	seat:SetAttribute(`Skin_{p.characterId}`, skin)
+	seat:SetAttribute("AvatarOf", avatarOf)
+	local body = if p.alive then BotService.body(seat) else nil
+	local humanoid = body and body:FindFirstChildOfClass("Humanoid")
+	if body and humanoid and humanoid.Health > 0 then
+		local health = humanoid.Health
+		local at = body:GetPivot()
+		local look = Vector3.new(at.LookVector.X, 0, at.LookVector.Z)
+		spawnAt(seat, if look.Magnitude > 0.1 then CFrame.lookAt(at.Position, at.Position + look) else CFrame.new(at.Position), configureFor(p))
+		local fresh = BotService.body(seat)
+		local again = fresh and fresh:FindFirstChildOfClass("Humanoid")
+		if again then
+			again.Health = math.min(health, again.MaxHealth)
+		end
+	end
+	return true
 end
 
 -- Takes out the newest `count` bots.

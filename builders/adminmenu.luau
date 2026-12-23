@@ -184,9 +184,11 @@ table.sort(people, function(a, b)
 	return a.name < b.name
 end)
 
+-- Two characters a row; for the bots one, with the button of its skin at its side.
 local function characters(role: string)
-	for i = 1, #people, 2 do
-		local pair = { people[i], people[i + 1] }
+	local each = if role == "Bot" then 1 else 2
+	for i = 1, #people, each do
+		local pair = { people[i], if each == 2 then people[i + 1] else nil }
 		local names = {}
 		for k, p in pair do
 			names[k] = { `{role}_{p.id}`, p.name }
@@ -203,6 +205,11 @@ local function characters(role: string)
 			label.TextXAlignment = LEFT
 			label.Position = UDim2.fromOffset(36, 0)
 			label.Size = UDim2.new(1, -40, 1, -Theme.lip)
+			if role == "Bot" then
+				local skin = button(body, `Skin_{p.id}`, UDim2.fromOffset(PAD + w + GAP, y), UDim2.fromOffset(w, 44), "Skin: Padrão")
+				skin:SetAttribute("Role", "Skin")
+				skin:SetAttribute("Id", p.id)
+			end
 		end
 		y += 44 + GAP
 	end
@@ -262,9 +269,14 @@ row({ { "StartOver", "Zerar créditos e compras" } })
 y += 12
 
 heading("Colocar um bot")
+text(body, "Note", "Toque no nome para colocar. Ao lado, a skin que ele vai usar", UDim2.fromOffset(PAD, y - 6), UDim2.fromOffset(INNER, 22), SZ.caption, C.muted, LEFT, W.body)
+y += 22
 characters("Bot")
 text(body, "BotCount", "Nenhum bot na partida", UDim2.fromOffset(PAD, y - 2), UDim2.fromOffset(INNER, 22), SZ.caption, C.muted, LEFT, W.body)
 y += 26
+text(body, "BotPicked", "", UDim2.fromOffset(PAD, y), UDim2.fromOffset(INNER, 22), SZ.caption + 1, C.cream, LEFT, W.body)
+y += 28
+row({ { "BotOther", "Outro bot" }, { "BotDress", "Trocar a skin" } })
 row({ { "Mode_Still", "Parados" }, { "Mode_Walk", "Andando" }, { "Mode_Fight", "Lutando" } })
 row({ { "Gather", "Trazer aqui" }, { "RemoveOne", "Tirar um" }, { "RemoveAll", "Tirar todos" } })
 switches({ { "BotsImmortal", "Bots não morrem" } })
