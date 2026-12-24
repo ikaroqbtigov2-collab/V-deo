@@ -156,7 +156,8 @@ return function(t: any)
 	end)
 
 	t.test("música: acompanha a dança, cala no corte e volta no recomeço", function()
-		local def = EmoteData.ById[ID]
+		local def = table.clone(EmoteData.ById[ID])
+		def.soundSeconds = 29.6 -- a music shorter than its dance
 		t.eq(EmoteSound.position(def, 10), 10, "no meio")
 		t.eq(EmoteSound.position(def, 30), nil, "depois do corte")
 		t.ok(math.abs(EmoteSound.position(def, 33) - 1.5) < 1e-6, "segunda volta")
@@ -165,6 +166,16 @@ return function(t: any)
 		end
 		local konton = EmoteData.ById.KontonBoogie
 		t.ok(math.abs(EmoteSound.position(konton, konton.seconds + 2) - 2) < 1e-6, "Konton Boogie: a música vira junto")
+		t.eq(EmoteSound.has(EmoteData.ById[ID]), true, "BirdBrain tem música")
+		local sound = EmoteSound.new(EmoteData.ById[ID], Workspace.Terrain)
+		t.ok(sound and string.find(sound.SoundId, "%d+"), "e o som dela é feito")
+		if sound then
+			sound:Destroy()
+		end
+		local none = table.clone(EmoteData.ById[ID])
+		none.sound = "Nenhuma"
+		t.eq(EmoteSound.has(none), false, "sem música, a loja não diz que tem")
+		t.eq(EmoteSound.new(none, Workspace.Terrain), nil, "e dança muda")
 	end)
 
 	t.test("no corpo do jogo: dança parado, para de dançar ao correr", function()

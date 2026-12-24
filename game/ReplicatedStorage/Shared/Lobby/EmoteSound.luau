@@ -11,9 +11,19 @@ local EmoteSound = {}
 local LEVEL = 0.8
 local LATE = 0.25 -- seconds out of step before it jumps
 
-function EmoteSound.new(def: EmoteData.EmoteDef, parent: Instance): Sound?
+local function idOf(def: EmoteData.EmoteDef): string?
 	local id = if def.sound then (AssetIds.Sounds :: any)[def.sound] else nil
-	if type(id) ~= "string" or not AssetIds.has(id) then
+	return if type(id) == "string" and AssetIds.has(id) then id else nil
+end
+
+-- Whether there is music to hear (the shop says so on the card).
+function EmoteSound.has(def: EmoteData.EmoteDef): boolean
+	return idOf(def) ~= nil
+end
+
+function EmoteSound.new(def: EmoteData.EmoteDef, parent: Instance): Sound?
+	local id = idOf(def)
+	if id == nil then
 		return nil
 	end
 	local sound = Instance.new("Sound")

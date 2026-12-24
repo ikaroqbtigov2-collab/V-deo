@@ -192,7 +192,7 @@ local function items(): { Item }
 				elseif not mine then
 					status, bright, credits = priceTag(def.price)
 				end
-				add(def.id, def.name, `{math.floor(def.seconds)} s{if def.sound then ", com música" else ""}`, status, bright, credits, body, nil, def)
+				add(def.id, def.name, `{math.floor(def.seconds)} s{if EmoteSound.has(def) then ", com música" else ""}`, status, bright, credits, body, nil, def)
 			end
 		end
 	end

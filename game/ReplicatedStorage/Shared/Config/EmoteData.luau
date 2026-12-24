@@ -29,7 +29,7 @@ local List: { EmoteDef } = {
 		seconds = 31.5,
 		still = 4.03,
 		sound = "EmoteDanca",
-		soundSeconds = 29.6,
+		soundSeconds = 31.5, -- the song is longer: it starts over with the moves
 	},
 	{
 		id = "KontonBoogie",

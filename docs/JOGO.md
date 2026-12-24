@@ -127,7 +127,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 **Falta (fatia 4, só quando ele pedir):**
 - Outras skins além da Yourself, da Charlie e da Pim: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
-- **Música dos emotes:** prontas em `audio/emote_danca.mp3` (BirdBrain, 29,6 s, final do TikTok cortado) e `audio/emote_konton.mp3` (Konton Boogie, 25,3 s, emenda sozinha a cada volta). Faltam os IDs: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca` e `EmoteKonton`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
+- **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
@@ -565,7 +565,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, entrada (queda das variantes, tempo fixo), laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
 - **Emotes:** `docs/animacoes/danca.js` e `konton.js` (páginas `danca.html`, `konton.html`; lista `DANCES` do exportador) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. Corpo inteiro, repetem sem tranco.
   BirdBrain: 31,5 s, 160 batidas por minuto, blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
-  `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; a do BirdBrain cala nos últimos 1,9 s até recomeçar, a do Konton Boogie não para.
+  `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; recomeça junto com ela.
   As contas de pose são de `docs/animacoes/emote.js` (as duas danças usam); a página é `pagina.js` + `pagina.css`; cada dança é só a tabela de poses (`danca.js`, `konton.js`).
 - **Konton Boogie** (`konton.js`), no jogo: 25,3 s em laço, 13 partes, 94,9 batidas por minuto, contada em oitavos de batida (320 por volta).
   Blocada a olho dos três vídeos dele (a volta 2 do vídeo de dia manda).
@@ -858,6 +858,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 40. Skin Pim, do Fulgor, baixinha e cabeçuda: o jogo passou a aceitar corpos de outro tamanho.
 41. Menu de teste: escolher a skin de cada bot.
 42. Segundo emote no jogo, Konton Boogie; o primeiro passou a se chamar BirdBrain (era "Mão no queixo").
+43. Música pública do Roblox no BirdBrain; a do Konton Boogie espera a decisão dele.
 
 `git log` tem um commit por etapa.
 
@@ -867,6 +868,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_musica_emotes.rbxl`: antes da música do BirdBrain.
 - `Herois_vs_Variantes_antes_konton_boogie.rbxl`: antes do segundo emote.
 - `Herois_vs_Variantes_antes_skins_bots.rbxl`: com a skin Pim, antes de escolher a skin dos bots.
 - `Herois_vs_Variantes_antes_skin_pim.rbxl`: com a skin Charlie, antes da Pim (guarda o "Pim Flare" no tamanho original).
