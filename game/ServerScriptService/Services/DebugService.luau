@@ -104,7 +104,7 @@ local function botSkin(player: Player, id: string, skin: any): (boolean, string?
 		return true, nil, nil
 	end
 	local def = if type(skin) == "string" then SkinData.ById[skin] else nil
-	if def == nil or def.owner ~= id or (def.admin and not AdminRules.isAdmin(player)) then
+	if def == nil or def.owner ~= id or (def.admin and not AdminRules.hasSkins(player)) then
 		return false, nil, nil
 	end
 	return true, def.id, if def.avatar then player.UserId else nil
@@ -156,7 +156,7 @@ function DebugService.snapshot(player: Player): any
 		id = player:GetAttribute("CharacterId"),
 		bots = bots,
 		botList = list,
-		admin = AdminRules.isAdmin(player),
+		admin = AdminRules.hasSkins(player),
 		botMode = BotService.mode(),
 		botsImmortal = botsImmortal,
 		eliminated = player:GetAttribute("Eliminated") == true,

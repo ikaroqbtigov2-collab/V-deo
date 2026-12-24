@@ -60,7 +60,7 @@ export type SkinDef = {
 	look: { string }?, -- extra costume pieces (CharacterBuilder.PIECES)
 	rig: string?, -- a whole body of its own
 	avatar: boolean?, -- the player's own Roblox avatar (CharacterBuilder.keepAvatar)
-	admin: boolean?, -- not for sale: only whoever is in AdminRules has it (ShopService, ProfileService)
+	admin: boolean?, -- not for sale: only whoever AdminRules.hasSkins says has it (ShopService, ProfileService)
 }
 
 export type Settings = {

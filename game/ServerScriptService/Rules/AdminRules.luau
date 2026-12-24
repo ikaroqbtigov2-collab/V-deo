@@ -12,6 +12,9 @@ AdminRules.OpenToAll = true
 AdminRules.Names = { "igzfzlhdushccifxu" }
 AdminRules.UserIds = {} :: { number }
 
+-- Guests who also have the skins marked `admin` (Mystic Bê), and nothing else of the administrator's. Lower case.
+AdminRules.SkinNames = { "hcccfbiifb" }
+
 -- `who` is a Player (or anything with Name and UserId in tests). DisplayName is never looked at:
 -- anyone can pick any display name.
 function AdminRules.isAdmin(who: any): boolean
@@ -19,6 +22,11 @@ function AdminRules.isAdmin(who: any): boolean
 		return true
 	end
 	return table.find(AdminRules.Names, string.lower(who.Name)) ~= nil
+end
+
+-- The skins marked `admin`: the administrator's, and those of the guests above.
+function AdminRules.hasSkins(who: any): boolean
+	return AdminRules.isAdmin(who) or table.find(AdminRules.SkinNames, string.lower(who.Name)) ~= nil
 end
 
 function AdminRules.canUseMenu(who: any): boolean

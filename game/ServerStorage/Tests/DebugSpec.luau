@@ -326,6 +326,19 @@ return function(t: any)
 		end
 	end)
 
+	t.test("Mystic Bê: do ADM e do convidado, que não vira ADM por isso", function()
+		t.ok(AdminRules.hasSkins({ Name = "igzfzlhdushccifxu", UserId = 5 }), "o ADM")
+		t.ok(AdminRules.hasSkins({ Name = "hcccfbiifb", UserId = 6 }), "o convidado")
+		t.ok(not AdminRules.isAdmin({ Name = "hcccfbiifb", UserId = 6 }), "só a skin")
+		t.ok(not AdminRules.hasSkins({ Name = "outro", DisplayName = "hcccfbiifb", UserId = 7 }), "apelido não vale")
+		lab(function(l)
+			local guest = l.fake("hcccfbiifb")
+			t.ok(l.Debug.snapshot(guest).admin, "o menu oferece a skin para bots")
+			t.ok(l.Debug.run(l.player, "Start", "Hero", "Flare"))
+			t.ok(l.Debug.run(guest, "AddBot", "Hero", "Flare", "MysticBe_Flare"))
+		end)
+	end)
+
 	t.test("menu fechado: pedido de fora é ignorado; pedido inválido é recusado", function()
 		lab(function(l)
 			local rules = require(ServerScriptService.Rules.AdminRules) :: any -- the one the services use
