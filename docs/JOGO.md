@@ -880,6 +880,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 ## 32. Arquivos salvos e páginas
 
+**Trailer de teste** (`trailer/`): vídeo feito fora do Rustudio, com a cidade (cópia em `trailer/data`) e os rigs exportados (`models/rigs`). `herois_vs_variantes_trailer.mp4`, 61 s, 1280×720, 24 quadros. Um corte só: rua, céu com as variantes, luta; depois a despedida do Charlie e do Mystic Bê e a cidade em chamas. `scene1.js` e `scene2.js` são as duas tomadas, `render.js` gera os quadros, `sound.py` o som, `CREDITOS.md` os autores dos sons (precisam ser citados se o vídeo for postado). Não muda nada no jogo.
+
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
 - `Herois_vs_Variantes_antes_prison_bean.rbxl`: com os dois ADMs, antes da skin Prison Bean Hair.

@@ -1,0 +1,3 @@
+// node render.js <query> <out dir> <from frame> <to frame> <step> : pictures of the film, skipping the ones already there
+const { open } = require('./serve.js'), fs = require('fs'); const [,, q, dir, a, b, step = 1] = process.argv;
+(async () => { fs.mkdirSync(dir, { recursive:true }); const s = await open(q, false); for (let i = +a; i < +b; i += +step) { const f = `${dir}/${String(i).padStart(5, '0')}.jpg`; if (fs.existsSync(f)) continue; const d = await s.page.evaluate(t => shot(t, { jpg:1 }), i/24); fs.writeFileSync(f + '.part', Buffer.from(d.split(',')[1], 'base64')); fs.renameSync(f + '.part', f); } await s.close(); })().catch(e => { console.error(e); process.exit(1); });
