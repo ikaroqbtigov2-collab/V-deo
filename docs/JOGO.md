@@ -126,7 +126,7 @@ time neutro, câmera Guerra bot,
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
-- Outras skins além da Yourself, da Charlie, da Pim e do Mystic Bê: precisam de rigs dele.
+- Outras skins além da Yourself, da Charlie, da Pim, da Prison Bean Hair e do Mystic Bê: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), o caminho das malhas (`CreateAssetAsync`) é para malha e imagem (não tentei com áudio) e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
@@ -527,9 +527,9 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 2, nomes dados por ele: "BirdBrain" (id `HandOnChin`, não mudar: está salvo nos perfis; dança de @tigerterritory) e "Konton Boogie" (`KontonBoogie`; @hiroskar64 e @marilumique). Grátis (preço 0 = de todo mundo e já vem na roleta; quem já jogava recebe o novo no primeiro lugar vazio, uma vez só). As danças têm autor (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
-Os 2 heróis são grátis; à venda, as 6 skins Yourself a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`).
+Os 2 heróis são grátis; à venda, as 6 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
 **Mystic Bê** (skin só dos ADMs, nos 6 personagens: `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar: o dono e `hcccfbiifb` (`AdminRules.Names`). **Toda skin nova com `admin = true` já é dos dois**, sem mexer em mais nada; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só os ADMs põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
-Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar.
+Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar (vale também para a Prison Bean Hair).
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 **Yourself** (`avatar = true`, Especial, 2500, uma por personagem): quando o avatar carrega no corpo do saguão, o servidor guarda uma cópia sem scripts em `ReplicatedStorage.Avatars` (`CharacterBuilder.keepAvatar`, nome `Avatar_<id>`; some quando a pessoa sai). `CharacterBuilder.rigOf(dados, skin, id do jogador)` escolhe o rig em todo lugar: partida, loja, sorteio, entrada, fim de partida, menu de teste (boneco "você"). Golpes, vida e cor dos efeitos continuam do personagem. Se o Roblox não entregar o avatar, fica o corpo simples do saguão.
 
@@ -713,8 +713,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 22 arquivos, 277 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-City 25, CityWorld 11, Combat 29, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 22 arquivos, 278 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+City 25, CityWorld 11, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, War 8, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -871,6 +871,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 44. Mystic Bê, personagem criado por ele, como skin só de ADM para os seis personagens: primeiro corpo do jogo feito de malhas próprias.
 45. Time neutro (só do menu de teste) e Guerra bot, a câmera que filma ao vivo as brigas dos bots.
 46. `hcccfbiifb` vira ADM junto com o dono: os dois têm sozinhos toda skin de ADM.
+47. Skin Prison Bean Hair, do Prisioneiro, com a cabeça que ele modelou.
 
 `git log` tem um commit por etapa.
 
@@ -880,6 +881,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_prison_bean.rbxl`: com os dois ADMs, antes da skin Prison Bean Hair.
 - `Herois_vs_Variantes_antes_time_neutro.rbxl`: com o Mystic Bê, antes do time neutro e da Guerra bot.
 - `Herois_vs_Variantes_antes_mystic_be.rbxl`: antes da skin de ADM.
 - `Herois_vs_Variantes_antes_musica_emotes.rbxl`: antes da música do BirdBrain.

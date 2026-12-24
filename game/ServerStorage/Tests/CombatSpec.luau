@@ -449,6 +449,22 @@ return function(t: any)
 		t.ok(n > 0, "há pelo menos uma")
 	end)
 
+	t.test("Prison Bean Hair: a cabeça nova no lugar da antiga, e quem troca de skin volta ao normal", function()
+		local template = CharacterBuilder.template("PrisonBean") :: Model
+		local rig = CharacterBuilder.rig("Match") :: any
+		CharacterBuilder.wear(rig, CharacterBuilder.template("Butcher") :: Model)
+		CharacterBuilder.wear(rig, template)
+		local head = rig:FindFirstChild("PrisonBeanHair")
+		t.ok(head, "o item")
+		t.eq(rig.Head.Transparency, 1, "o bloco escondido")
+		t.eq(rig.Head:FindFirstChildWhichIsA("Decal"), nil, "sem o rosto antigo")
+		local bottom = head.Position.Y - head.Size.Y / 2 - (rig.Torso.Position.Y + 1)
+		t.ok(bottom < 0 and bottom > -0.3, `encosta no pescoço: {bottom}`)
+		CharacterBuilder.wear(rig, CharacterBuilder.template("Butcher") :: Model) -- the usual look again
+		t.ok(rig.Head.Transparency == 0 and rig:FindFirstChild("PrisonBeanHair") == nil, "volta ao normal")
+		rig:Destroy()
+	end)
+
 	t.test("Pim: corpo menor e cabeça maior, mesma área de acerto, pés no chão, e quem troca de skin volta ao tamanho normal", function()
 		local template = CharacterBuilder.template("PimFlare") :: Model
 		local small: number = template:GetAttribute("BodyScale") or 1

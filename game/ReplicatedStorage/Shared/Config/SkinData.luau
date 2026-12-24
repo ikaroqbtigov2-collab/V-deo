@@ -27,6 +27,9 @@ local RIGS: { [string]: { { id: string, name: string, theme: string, rarity: Typ
 	Magnet = {
 		{ id = "MagnetCharlie", name = "Charlie", theme = "O capacete, a capa e os golpes do Ímã, com a cabeça do Charlie.", rarity = "Rare", rig = "MagnetCharlie" },
 	},
+	Butcher = {
+		{ id = "ButcherPrisonBean", name = "Prison Bean Hair", theme = "O corpo e os golpes do Prisioneiro, careca, com um único fio de cabelo.", rarity = "Rare", rig = "PrisonBean" },
+	},
 }
 
 -- Skins only the administrator has (AdminRules.isAdmin, on the server), for every character. Never sold.

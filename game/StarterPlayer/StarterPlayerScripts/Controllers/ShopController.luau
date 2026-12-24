@@ -447,12 +447,15 @@ local function renderInfo(item: Item?)
 	local function place()
 		local cw = label.TextBounds.X / v.scale + 18
 		local life = if def then 100 else 0
-		local nw = math.min(name.TextBounds.X / v.scale + 2, w - cw - life - 12)
+		name.Size = UDim2.fromOffset(w - life, name.Size.Y.Offset)
+		local full = name.TextBounds.X / v.scale + 2
+		local both = full <= w - cw - life - 12 -- a long name on a narrow screen goes without the plate
+		local nw = math.min(full, w - life)
 		name.Size = UDim2.fromOffset(nw, name.Size.Y.Offset)
 		plate.Position = UDim2.fromOffset(pad + nw + 12, name.Position.Y.Offset + name.Size.Y.Offset / 2 - 11)
 		plate.Size = UDim2.fromOffset(cw, 24)
 		label.Size = UDim2.fromOffset(cw, 24)
-		plate.Visible = nw > 40
+		plate.Visible = both and nw > 40
 	end
 	place()
 	task.defer(place) -- the text is only measured once it has been drawn
