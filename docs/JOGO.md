@@ -872,6 +872,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 45. Time neutro (só do menu de teste) e Guerra bot, a câmera que filma ao vivo as brigas dos bots.
 46. `hcccfbiifb` vira ADM junto com o dono: os dois têm sozinhos toda skin de ADM.
 47. Skin Prison Bean Hair, do Prisioneiro, com a cabeça que ele modelou.
+48. As 10 rigs (2 heróis, 4 variantes, Pim, Charlie, Prison Bean Hair, Mystic Bê) exportadas em `models/rigs/*.glb` para ele animar por fora: esqueleto R6 de 6 ossos nos pivôs do jogo, 1 unidade = 1 stud, roupas e acessórios juntos. Feitas por `tools/rig_dump.luau` (partes e juntas), `tools/rig_pull.py` (malhas e imagens) e `tools/rig_export.py` (monta o .glb); abertas, animadas e exportadas de volta no Blender 5.3. A animação que ele devolver em .glb vira clipe do jogo (o conversor ainda não existe).
 
 `git log` tem um commit por etapa.
 

@@ -1,0 +1,12 @@
+Rigs do Heróis vs Variantes para animar por fora (Blender e outros programas que leem .glb).
+
+No Blender: Arquivo > Importar > glTF 2.0. Selecione o esqueleto, entre no modo Pose e anime.
+- Anime só estes ossos: Torso, Head, Right Arm, Left Arm, Right Leg, Left Leg. Pode girar e mover.
+- Não mude o tamanho dos ossos, não troque os nomes e não crie ossos novos: o R6 não tem cotovelo nem joelho.
+- Não anime o HumanoidRootPart: quem anda com o personagem é o jogo.
+- Use 60 quadros por segundo. Uma animação que repete começa e termina na mesma pose.
+- Os acessórios (peças "Item ...") já seguem o osso certo. A capa é dura, sem osso próprio.
+Para devolver: Arquivo > Exportar > glTF 2.0 (.glb), com Animação marcada, e mande o arquivo.
+Uma animação feita em uma rig serve para as outras; Pim e Mystic Bê têm o corpo menor e recebem um ajuste.
+
+Alguns acessórios e roupas são itens do Roblox feitos por outras pessoas: use para animar, não redistribua.
