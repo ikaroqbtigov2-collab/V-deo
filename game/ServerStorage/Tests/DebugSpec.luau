@@ -77,6 +77,7 @@ return function(t: any)
 		services.Name = "ServicesLab"
 		services.LobbyService.Source = LOBBY_STUB
 		local stateFolder = temp(Instance.new("Folder"), ServerScriptService)
+		local fakes = {}
 		local l: any = {
 			Combat = require(services.CombatService),
 			Match = require(services.MatchService),
@@ -87,7 +88,11 @@ return function(t: any)
 			Shop = require(services.ShopService),
 			Profiles = require(services.ProfileService),
 			City = require(services.DestructionService),
-			fake = fakePlayer,
+			fake = function(name: string): any
+				local who = fakePlayer(name)
+				table.insert(fakes, who)
+				return who
+			end,
 			state = stateFolder,
 			player = fakePlayer("igzfzlhdushccifxu"),
 			seen = {},
@@ -103,8 +108,11 @@ return function(t: any)
 		local ok, err = pcall(run, l)
 		pcall(l.Match.stopMatch)
 		task.wait()
-		if l.player.Character then
-			l.player.Character:Destroy()
+		table.insert(fakes, l.player)
+		for _, who in fakes do -- the end of the match gave each a lobby body
+			if who.Character then
+				who.Character:Destroy()
+			end
 		end
 		for i = #cleanup, 1, -1 do
 			cleanup[i]:Destroy()
@@ -977,7 +985,6 @@ return function(t: any)
 				local bot = l.Combat.get(l.Bots.body(seat))
 				t.eq(l.Combat.canDamage(bot, c), bot.team == "Variant")
 			end
-			friend.Character:Destroy()
 		end)
 	end)
 
