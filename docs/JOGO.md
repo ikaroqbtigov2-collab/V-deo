@@ -127,7 +127,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 **Falta (fatia 4, só quando ele pedir):**
 - Outras skins além da Yourself, da Charlie, da Pim e do Mystic Bê: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
-- **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), `CreateAssetAsync` não aceita áudio e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
+- **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), o caminho das malhas (`CreateAssetAsync`) é para malha e imagem (não tentei com áudio) e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
@@ -706,7 +706,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 264 testes, todos passando em 23/12/2026.
+`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 266 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen).
 City 25, CityWorld 11, Combat 28, Data 4, Debug 29, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
