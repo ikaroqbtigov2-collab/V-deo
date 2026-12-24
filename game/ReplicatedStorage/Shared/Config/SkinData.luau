@@ -29,6 +29,11 @@ local RIGS: { [string]: { { id: string, name: string, theme: string, rarity: Typ
 	},
 }
 
+-- Skins only the administrator has (AdminRules.isAdmin, on the server), for every character. Never sold.
+local ADMIN: { { id: string, name: string, theme: string, rig: string } } = {
+	{ id = "MysticBe", name = "Mystic Bê", theme = "Baixinho, só do ADM.", rig = "MysticBe" },
+}
+
 -- Every hero and variant is a whole rig (its data's `rig`), so its skins are whole bodies too: another rig in
 -- ReplicatedStorage (`rig`), or the player's own avatar (`avatar`). Everybody has "Yourself".
 local list: { Types.SkinDef } = {}
@@ -52,6 +57,13 @@ for _, group in { { kind = "Hero", data = HeroData }, { kind = "Variant", data =
 			theme = `Você mesmo, com o seu avatar do Roblox e os golpes de {def.name}.`,
 			rarity = "Special", price = RARITY_PRICE.Special, palette = def.palette, avatar = true,
 		})
+		for _, own in ADMIN do
+			table.insert(list, {
+				id = `{own.id}_{def.id}`, owner = def.id, ownerKind = group.kind, name = own.name,
+				theme = `{own.theme} Usa os golpes de {def.name}.`,
+				rarity = "Legendary", price = 0, palette = def.palette, rig = own.rig, admin = true,
+			})
+		end
 	end
 end
 

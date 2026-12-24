@@ -165,6 +165,10 @@ function DataValidator.validate(heroData: any, variantData: any, skinData: any, 
 			local expected = skinData.RarityPrice and skinData.RarityPrice[def.rarity]
 			if expected == nil then
 				table.insert(errors, `{where}: raridade inválida '{tostring(def.rarity)}'`)
+			elseif def.admin then
+				if def.price ~= 0 then
+					table.insert(errors, `{where}: skin de ADM não tem preço`)
+				end
 			elseif def.price ~= expected then
 				table.insert(errors, `{where}: preço {tostring(def.price)} não bate com a raridade ({expected})`)
 			end

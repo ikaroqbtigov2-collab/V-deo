@@ -49,6 +49,35 @@ return function(t: any)
 		end
 	end)
 
+	t.test("Mystic Bê: só o ADM tem, em todos os personagens; ninguém compra, ganha ou veste sem ser ADM", function()
+		local Profiles = t.fresh(ServerScriptService.Services.ProfileService)
+		local n = 0
+		for _, skin in SkinData.List do
+			if not skin.admin then
+				continue
+			end
+			n += 1
+			local p = profile(100000)
+			p.ownedHeroes[skin.owner] = true
+			for _, admin in { true, false } do
+				t.eq((ShopService.check(p, false, "Buy", "Skin", skin.id, true, admin)), false, `{skin.id}: não está à venda, nem na loja grátis`)
+			end
+			t.ok((ShopService.check(p, false, "Equip", "Skin", skin.id, false, true)), `{skin.id}: o ADM equipa`)
+			p.ownedSkins[skin.id] = true -- even if a saved profile says so
+			p.equippedSkins[skin.owner] = skin.id
+			t.eq((ShopService.check(p, false, "Equip", "Skin", skin.id, true, false)), false, `{skin.id}: outro não equipa`)
+			t.eq(table.find(ShopService.snapshot(p, true).ownedSkins, skin.id), nil, `{skin.id}: a loja dos outros não mostra`)
+			t.eq(ShopService.snapshot(p, true).equippedSkins[skin.owner], nil, `{skin.id}: nem como equipada`)
+			t.ok(table.find(ShopService.snapshot(p, false, true).ownedSkins, skin.id), `{skin.id}: a do ADM mostra`)
+			t.eq(Profiles.wearable(p.equippedSkins, false)[skin.owner], nil, `{skin.id}: sai de quem deixou de ser ADM`)
+			t.eq(Profiles.wearable(p.equippedSkins, true)[skin.owner], skin.id, `{skin.id}: fica no ADM`)
+		end
+		t.eq(n, 6, "uma por personagem")
+		local p = profile(0)
+		ShopService.unlockAll(p)
+		t.eq(p.ownedSkins.MysticBe_Flare, nil, "pegar tudo não dá a skin do ADM")
+	end)
+
 	t.test("skins (duas de mentira): saldo, repetida, sem o herói, variante, e tudo que existe monta", function()
 		local real = require(ReplicatedStorage.Shared.Config.SkinData) :: any
 		local function fake(id: string, owner: string, kind: string): any

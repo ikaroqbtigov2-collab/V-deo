@@ -115,7 +115,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
 voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 2 danças),
-menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas.
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 6 personagens.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
@@ -125,9 +125,9 @@ bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebra
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
-- Outras skins além da Yourself, da Charlie e da Pim: precisam de rigs dele.
+- Outras skins além da Yourself, da Charlie, da Pim e do Mystic Bê: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
-- **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
+- **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), `CreateAssetAsync` não aceita áudio e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
@@ -527,6 +527,8 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
 Os 2 heróis são grátis; à venda, as 6 skins Yourself a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`).
+**Mystic Bê** (skin só do ADM, nos 6 personagens: `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só o ADM põe a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
+Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar.
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 **Yourself** (`avatar = true`, Especial, 2500, uma por personagem): quando o avatar carrega no corpo do saguão, o servidor guarda uma cópia sem scripts em `ReplicatedStorage.Avatars` (`CharacterBuilder.keepAvatar`, nome `Avatar_<id>`; some quando a pessoa sai). `CharacterBuilder.rigOf(dados, skin, id do jogador)` escolhe o rig em todo lugar: partida, loja, sorteio, entrada, fim de partida, menu de teste (boneco "você"). Golpes, vida e cor dos efeitos continuam do personagem. Se o Roblox não entregar o avatar, fica o corpo simples do saguão.
 
@@ -600,7 +602,7 @@ Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcle
 Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resposta.
 - **Seu personagem:** escolher e trocar ao vivo. Botão grande: "Entrar sozinho na partida" (sem trem nem espera), "Entrar na partida" (a que já está rolando, ou voltar depois de eliminado) ou "Sair da partida" (só ele; ela segue). Renascer. Ir até alguém (um por vez, na ordem). Chamar o trem agora (partida normal sem a espera, mínimo 2). Encerrar para todos (toque duplo; avisa quem foi).
 - **Créditos e loja:** +1.000, +5.000, +20.000 (`EconomyConfig.TestGifts`, saldo até 1.000.000, não conta como ganho); Loja de graça (atributo `ShopFree`, vale até sair do jogo); Pegar tudo da loja; Zerar créditos e compras (toque duplo; ajustes e estatísticas ficam). **Isso grava no perfil de verdade.**
-- **Bots:** colocar qualquer personagem, até 5 por time; ao lado de cada nome, a skin do próximo que for colocado (não precisa ter comprado; "Yourself" usa o avatar de quem pediu, atributo `AvatarOf` no bot); "Outro bot" e "Trocar a skin" mudam a de quem já está na partida, no mesmo lugar e com a mesma vida (`MatchService.setBotSkin`); Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
+- **Bots:** colocar qualquer personagem, até 5 por time; ao lado de cada nome, a skin do próximo que for colocado (não precisa ter comprado; a do ADM, só ele; "Yourself" usa o avatar de quem pediu, atributo `AvatarOf` no bot); "Outro bot" e "Trocar a skin" mudam a de quem já está na partida, no mesmo lugar e com a mesma vida (`MatchService.setBotSkin`); Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
 - **Animações, só para você**, sem precisar de partida:
   - *Cenas em tela cheia:* Entrada das variantes (com a multidão; na partida só as dos jogadores), Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
@@ -786,7 +788,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
-**Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
+**Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` (ou malhas próprias, como o Mystic Bê, seção 17) → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
 **Animação nova:** depois do clipe, pôr em `Config/AnimationData` (menu de teste; o ScreenSpec cobra) e refazer `builders/adminmenu.luau` se o grupo é novo.
 **Emote novo:** dança em `docs/animacoes` → nome em `DANCES` de `tools/export_dance.mjs` e rodar → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec.
 **Ajuste novo:** `ProfileSchema` (SETTINGS e padrão), `Types`, `SettingsController` (STEPS ou CYCLES), `builders/menus.luau`.
@@ -859,6 +861,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 41. Menu de teste: escolher a skin de cada bot.
 42. Segundo emote no jogo, Konton Boogie; o primeiro passou a se chamar BirdBrain (era "Mão no queixo").
 43. Música pública do Roblox no BirdBrain; a do Konton Boogie espera a decisão dele.
+44. Mystic Bê, personagem criado por ele, como skin só de ADM para os seis personagens: primeiro corpo do jogo feito de malhas próprias.
 
 `git log` tem um commit por etapa.
 
@@ -868,6 +871,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_mystic_be.rbxl`: antes da skin de ADM.
 - `Herois_vs_Variantes_antes_musica_emotes.rbxl`: antes da música do BirdBrain.
 - `Herois_vs_Variantes_antes_konton_boogie.rbxl`: antes do segundo emote.
 - `Herois_vs_Variantes_antes_skins_bots.rbxl`: com a skin Pim, antes de escolher a skin dos bots.

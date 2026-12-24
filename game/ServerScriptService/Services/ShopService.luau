@@ -6,6 +6,7 @@
 --   Equip Hero <id>   -> an owned hero (used from the next match)
 --   Buy Emote <id>    -> a priced emote the player does not own
 --   Equip Emote <id>  -> puts an owned emote in the first empty place of the wheel;  Equip EmoteOff <id> -> takes it out
+--                        (a skin marked `admin` is never sold: the administrator simply has it, AdminRules.isAdmin)
 --   Equip Skin <id>   -> an owned skin;  Equip SkinDefault <ownerId> -> back to the default look
 -- Buying is lobby-only (not while InMatch). Rate-limited per player. Replies on ShopState.
 
@@ -22,6 +23,7 @@ local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 
+local AdminRules = require(script.Parent.Parent:WaitForChild("Rules"):WaitForChild("AdminRules"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local ProfileService = require(script.Parent:WaitForChild("ProfileService"))
 
@@ -43,12 +45,18 @@ local function setOf(map: any): { string }
 end
 
 -- `free`: the test menu's free shop is on for this player (attribute ShopFree, set by DebugService).
-function ShopService.snapshot(profile: { [string]: any }, free: boolean?): { [string]: any }
-	local equipped = {}
-	if type(profile.equippedSkins) == "table" then
-		for owner, skin in profile.equippedSkins do
-			if type(owner) == "string" and type(skin) == "string" then
-				equipped[owner] = skin
+-- `admin`: the player is the administrator, so the skins marked `admin` are theirs. Nobody else hears of them.
+function ShopService.snapshot(profile: { [string]: any }, free: boolean?, admin: boolean?): { [string]: any }
+	local equipped = ProfileService.wearable(profile.equippedSkins, admin == true)
+	local skins = {}
+	for id, owned in profile.ownedSkins do
+		local def = SkinData.ById[id]
+		skins[id] = owned == true and not (def and def.admin)
+	end
+	if admin then
+		for _, def in SkinData.List do
+			if def.admin then
+				skins[def.id] = true
 			end
 		end
 	end
@@ -56,7 +64,7 @@ function ShopService.snapshot(profile: { [string]: any }, free: boolean?): { [st
 		credits = profile.credits,
 		free = free == true,
 		ownedHeroes = setOf(profile.ownedHeroes),
-		ownedSkins = setOf(profile.ownedSkins),
+		ownedSkins = setOf(skins),
 		equippedHero = profile.equippedHero,
 		equippedSkins = equipped,
 		ownedEmotes = setOf(profile.ownedEmotes),
@@ -65,7 +73,7 @@ function ShopService.snapshot(profile: { [string]: any }, free: boolean?): { [st
 end
 
 -- Pure decision: what a request would do to this profile. Returns ok, message, price (to spend).
-function ShopService.check(profile: { [string]: any }, inMatch: boolean, action: string, kind: string, id: string, free: boolean?): (boolean, string, number)
+function ShopService.check(profile: { [string]: any }, inMatch: boolean, action: string, kind: string, id: string, free: boolean?, admin: boolean?): (boolean, string, number)
 	local function cost(price: number): number
 		return if free then 0 else price
 	end
@@ -87,6 +95,8 @@ function ShopService.check(profile: { [string]: any }, inMatch: boolean, action:
 			local def = SkinData.ById[id]
 			if def == nil then
 				return false, "Skin desconhecida.", 0
+			elseif def.admin then
+				return false, "Essa skin não está à venda.", 0
 			elseif profile.ownedSkins[id] == true then
 				return false, `Você já tem {def.name}.`, 0
 			elseif def.ownerKind == "Hero" and profile.ownedHeroes[def.owner] ~= true then
@@ -116,7 +126,8 @@ function ShopService.check(profile: { [string]: any }, inMatch: boolean, action:
 			return true, `{def.name} equipado.`, 0
 		elseif kind == "Skin" then
 			local def = SkinData.ById[id]
-			if def == nil or profile.ownedSkins[id] ~= true then
+			local mine = def ~= nil and (if def.admin then admin == true else profile.ownedSkins[id] == true)
+			if def == nil or not mine then
 				return false, "Você não tem essa skin.", 0
 			end
 			return true, `Skin {def.name} equipada.`, 0
@@ -154,7 +165,7 @@ end
 function ShopService.sync(player: Player)
 	local profile = ProfileService.get(player)
 	if profile then
-		Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player)), nil)
+		Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player), AdminRules.isAdmin(player)), nil)
 	end
 end
 
@@ -171,7 +182,9 @@ function ShopService.unlockAll(profile: { [string]: any }): number
 		give(profile.ownedHeroes, id)
 	end
 	for _, def in SkinData.List do
-		give(profile.ownedSkins, def.id)
+		if not def.admin then
+			give(profile.ownedSkins, def.id)
+		end
 	end
 	for _, def in EmoteData.List do
 		give(profile.ownedEmotes, def.id)
@@ -180,7 +193,7 @@ function ShopService.unlockAll(profile: { [string]: any }): number
 end
 
 local function apply(player: Player, profile: { [string]: any }, action: string, kind: string, id: string): boolean
-	local ok, message, price = ShopService.check(profile, player:GetAttribute("InMatch") == true, action, kind, id, freeFor(player))
+	local ok, message, price = ShopService.check(profile, player:GetAttribute("InMatch") == true, action, kind, id, freeFor(player), AdminRules.isAdmin(player))
 	if ok and price > 0 then
 		ok = EconomyService.spend(player, price)
 		if not ok then
@@ -207,7 +220,7 @@ local function apply(player: Player, profile: { [string]: any }, action: string,
 		end
 		ProfileService.refresh(player)
 	end
-	Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player)), { ok = ok, text = message })
+	Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player), AdminRules.isAdmin(player)), { ok = ok, text = message })
 	return ok
 end
 

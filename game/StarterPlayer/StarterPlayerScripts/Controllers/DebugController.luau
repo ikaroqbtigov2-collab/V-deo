@@ -47,6 +47,7 @@ export type State = {
 	id: string?,
 	bots: { Hero: number, Variant: number },
 	botList: { { name: string, id: string, skin: string } }, -- oldest first; skin "" = the usual look
+	admin: boolean, -- the administrator, not just a tester: the menu also offers their skins
 	botMode: string,
 	botsImmortal: boolean,
 	eliminated: boolean,
@@ -153,10 +154,11 @@ local function plural(n: number, one: string, many: string): string
 end
 
 -- The skins a character has, as the menu goes round them: the usual look first (pure; tested).
-function DebugController.nextSkin(id: string, now: string): string
+-- The administrator's skins only come up for them; the server checks it again.
+function DebugController.nextSkin(id: string, now: string, admin: boolean?): string
 	local list = { "" }
 	for _, skin in SkinData.List do
-		if skin.owner == id then
+		if skin.owner == id and (admin or not skin.admin) then
 			table.insert(list, skin.id)
 		end
 	end
@@ -374,7 +376,7 @@ local function press(b: TextButton)
 		ask("AddBot", team, id, botSkins[id :: string] or "")
 		return
 	elseif role == "Skin" then
-		botSkins[id :: string] = DebugController.nextSkin(id :: string, botSkins[id :: string] or "")
+		botSkins[id :: string] = DebugController.nextSkin(id :: string, botSkins[id :: string] or "", s.admin)
 		render()
 		return
 	end
@@ -457,7 +459,7 @@ local function press(b: TextButton)
 		local bot = DebugController.botAt(s, pickedBot)
 		if bot then
 			pickedBot = bot.name
-			ask("BotSkin", bot.name, DebugController.nextSkin(bot.id, bot.skin))
+			ask("BotSkin", bot.name, DebugController.nextSkin(bot.id, bot.skin, s.admin))
 		end
 	elseif b.Name == "RemoveOne" then
 		ask("RemoveBots", 1)

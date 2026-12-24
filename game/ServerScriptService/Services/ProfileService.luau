@@ -18,6 +18,8 @@ local EmoteData = require(Config:WaitForChild("EmoteData"))
 local HeroData = require(Config:WaitForChild("HeroData"))
 local Net = require(Util:WaitForChild("Net"))
 local RateLimiter = require(Util:WaitForChild("RateLimiter"))
+local AdminRules = require(Rules:WaitForChild("AdminRules"))
+local SkinData = require(Config:WaitForChild("SkinData"))
 local ProfileSchema = require(Rules:WaitForChild("ProfileSchema"))
 local ProfileStore = require(Rules:WaitForChild("ProfileStore"))
 
@@ -70,6 +72,22 @@ local function notify(player: Player, kind: string, text: string)
 	end
 end
 
+-- The skins a player may wear now, by character: a skin of the administrator's comes off whoever is not one (pure).
+function ProfileService.wearable(equipped: any, admin: boolean): { [string]: string }
+	local out = {}
+	if type(equipped) == "table" then
+		for owner, skin in equipped do
+			if type(owner) == "string" and type(skin) == "string" then
+				local def = SkinData.ById[skin]
+				if admin or def == nil or not def.admin then
+					out[owner] = skin
+				end
+			end
+		end
+	end
+	return out
+end
+
 local function publishAttributes(player: Player)
 	local profile = profiles[player]
 	if profile == nil then
@@ -78,16 +96,14 @@ local function publishAttributes(player: Player)
 	player:SetAttribute("Credits", profile.credits)
 	player:SetAttribute("EquippedHero", profile.equippedHero)
 	-- equipped skin per character: Skin_<character id> = skin id (CharacterService dresses with it)
-	local skins = if type(profile.equippedSkins) == "table" then profile.equippedSkins else {}
+	local skins = ProfileService.wearable(profile.equippedSkins, AdminRules.isAdmin(player))
 	for name in player:GetAttributes() do
 		if string.sub(name, 1, 5) == "Skin_" and skins[string.sub(name, 6)] == nil then
 			player:SetAttribute(name, nil)
 		end
 	end
 	for owner, skin in skins do
-		if type(owner) == "string" and type(skin) == "string" then
-			player:SetAttribute(`Skin_{owner}`, skin)
-		end
+		player:SetAttribute(`Skin_{owner}`, skin)
 	end
 	player:SetAttribute("EmoteWheel", EmoteData.pack(profile.emoteWheel))
 	player:SetAttribute("ProfileTemporary", temporary[player] == true)

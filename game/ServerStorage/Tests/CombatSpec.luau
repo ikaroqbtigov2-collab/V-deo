@@ -503,6 +503,52 @@ return function(t: any)
 		t.ok(ok, tostring(err))
 	end)
 
+	t.test("Mystic Bê: malhas próprias presas a cada membro, blocos escondidos, e quem troca de skin volta a aparecer", function()
+		local template = CharacterBuilder.template("MysticBe") :: Model
+		local rig = CharacterBuilder.rig("Match", CFrame.new(0, 900, 0))
+		for _, d in rig:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+			end
+		end
+		rig.Parent = workspace
+		local limbs = { Torso = "BeeTorso", Head = "BeeHead", ["Left Arm"] = "BeeLeftArm", ["Right Arm"] = "BeeRightArm", ["Left Leg"] = "BeeLeftLeg", ["Right Leg"] = "BeeRightLeg" }
+		local ok, err = pcall(function()
+			CharacterBuilder.wear(rig, template)
+			local r = rig :: any
+			local floor = r.HumanoidRootPart.CFrame * CFrame.new(0, -3, 0)
+			local low, high = math.huge, -math.huge
+			for limb, name in limbs do
+				t.eq(r[limb].Transparency, 1, `{limb}: bloco escondido`)
+				local mesh = rig:FindFirstChild(name) :: MeshPart
+				t.ok(mesh and mesh:IsA("MeshPart") and mesh.MeshId ~= "" and mesh.TextureID ~= "", `{name}: malha e textura`)
+				t.eq((mesh :: any).Weld.Part0, r[limb], `{name}: presa em {limb}`)
+				t.ok(mesh.CanCollide == false and mesh.CanQuery == false and mesh.Massless, `{name}: só visual`)
+				local y = floor:PointToObjectSpace(mesh.Position).Y
+				low, high = math.min(low, y - mesh.Size.Y / 2), math.max(high, y + mesh.Size.Y / 2)
+			end
+			near(low, 0, 0.03, "pés no chão")
+			t.ok(high > 3.8 and high < 4.4, `baixinho: {high}`)
+			t.eq(r.HumanoidRootPart.Size, Vector3.new(2, 2, 1), "área de acerto igual à dos outros")
+			local function shown(what: string)
+				for limb, name in limbs do
+					t.eq(r[limb].Transparency, 0, `{what}: {limb} aparece`)
+					t.eq(rig:FindFirstChild(name), nil, `{what}: {name} saiu`)
+				end
+			end
+			CharacterBuilder.wear(rig, CharacterBuilder.template("Flare"))
+			shown("outra skin")
+			CharacterBuilder.wear(rig, template)
+			CharacterBuilder.plain(rig)
+			shown("lobby")
+			CharacterBuilder.wear(rig, template)
+			CharacterBuilder.dress(rig, HeroData.Flare.palette)
+			shown("traje desenhado")
+		end)
+		rig:Destroy()
+		t.ok(ok, tostring(err))
+	end)
+
 	t.test("Yourself: o corpo da partida, da loja e das cenas veste o avatar do jogador", function()
 		local SkinData = t.fresh(Shared.Config.SkinData)
 		local uid = -77001 -- nobody's

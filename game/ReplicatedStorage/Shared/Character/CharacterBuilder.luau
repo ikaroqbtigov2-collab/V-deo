@@ -305,11 +305,24 @@ CharacterBuilder.PIECES = PIECES
 
 local METAL = Color3.fromRGB(112, 114, 118)
 
+local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+
+-- A body drawn by meshes of its own (Costume pieces on each limb) hides the six blocks; every other look shows them.
+local function showLimbs(model: Model)
+	for _, name in LIMBS do
+		local p = model:FindFirstChild(name) :: BasePart?
+		if p then
+			p.Transparency = 0
+		end
+	end
+end
+
 -- Paints a rig and gives it the costume of a palette. Safe to call again (replaces the costume).
 -- `flies` adds a short cape (unless the look has a mantle). `look` = extra pieces of a skin.
 -- Keeps the R6 body intact: only colours change on the limbs.
 function CharacterBuilder.dress(model: Model, palette: Palette, flies: boolean?, look: { string }?)
 	CharacterBuilder.proportion(model, 1)
+	showLimbs(model)
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d:GetAttribute("Costume") then
 			d:Destroy()
@@ -490,8 +503,6 @@ function CharacterBuilder.proportion(model: Model, scale: number)
 	end
 end
 
-local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
-
 -- Gives an R6 body the whole look of a template rig: skin colours, head shape, face, clothes and
 -- accessories. The body keeps its own joints, so animations and combat do not change. Accessory
 -- handles become plain costume parts (no Accessory: the engine would weld them a second time).
@@ -510,6 +521,7 @@ function CharacterBuilder.wear(model: Model, template: Model)
 		local to = model:FindFirstChild(name) :: BasePart?
 		if from and to then
 			to.Color = from.Color
+			to.Transparency = from.Transparency
 		end
 	end
 	local head = model:FindFirstChild("Head") :: BasePart?
@@ -643,6 +655,7 @@ end
 CharacterBuilder.STARTER_VERSION = 4
 function CharacterBuilder.plain(model: Model)
 	CharacterBuilder.proportion(model, 1)
+	showLimbs(model)
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d:GetAttribute("Costume") then
 			d:Destroy()

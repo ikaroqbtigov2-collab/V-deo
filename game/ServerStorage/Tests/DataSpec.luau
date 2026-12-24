@@ -37,7 +37,17 @@ return function(t: any)
 		for id, def in heroes do
 			t.ok(type(def.travel) == "string" and type(def.rig) == "string", `{id}: deslocamento e rig`)
 		end
-		t.eq(#skins.List, 8, "skins: uma Yourself por personagem, a Charlie do Ímã e a Pim do Fulgor")
+		local sold, admin = 0, 0
+		for _, skin in skins.List do
+			if skin.admin then
+				admin += 1
+				t.eq(skin.price, 0, `{skin.id}: não tem preço`)
+			else
+				sold += 1
+			end
+		end
+		t.eq(sold, 8, "skins: uma Yourself por personagem, a Charlie do Ímã e a Pim do Fulgor")
+		t.eq(admin, 6, "Mystic Bê: uma por personagem, só do ADM")
 	end)
 
 	t.test("preços e vidas batem com a tabela", function()

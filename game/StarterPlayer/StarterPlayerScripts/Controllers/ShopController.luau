@@ -154,14 +154,14 @@ local function items(): { Item }
 		add(DEFAULT, "Padrão", `O visual de {whose.name}`, if now then "Sua" else "Equipada", now == nil, false, whose)
 		for _, skin in SkinData.forOwner(whose.id) do
 			local mine = snapshot.ownedSkins[skin.id] == true
-			if mine or not inventory then
+			if mine or not (inventory or skin.admin) then
 				local status, bright, credits = "Sua", false, false
 				if now == skin then
 					status, bright = "Equipada", true
 				elseif not mine then
 					status, bright, credits = priceTag(skin.price)
 				end
-				add(skin.id, skin.name, if skin.avatar then "O seu avatar" else SkinData.RarityName[skin.rarity] or "", status, bright, credits, whose, skin)
+				add(skin.id, skin.name, if skin.avatar then "O seu avatar" elseif skin.admin then "Só do ADM" else SkinData.RarityName[skin.rarity] or "", status, bright, credits, whose, skin)
 			end
 		end
 	elseif tab == "Hero" then
