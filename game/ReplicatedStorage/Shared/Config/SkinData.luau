@@ -29,9 +29,9 @@ local RIGS: { [string]: { { id: string, name: string, theme: string, rarity: Typ
 	},
 }
 
--- Skins only the administrator and their guests have (AdminRules.hasSkins, on the server), for every character. Never sold.
+-- Skins only the administrator has (AdminRules.isAdmin, on the server), for every character. Never sold.
 local ADMIN: { { id: string, name: string, theme: string, rig: string } } = {
-	{ id = "MysticBe", name = "Mystic Bê", theme = "Baixinho. Só para convidados.", rig = "MysticBe" },
+	{ id = "MysticBe", name = "Mystic Bê", theme = "Baixinho, só do ADM.", rig = "MysticBe" },
 }
 
 -- Every hero and variant is a whole rig (its data's `rig`), so its skins are whole bodies too: another rig in

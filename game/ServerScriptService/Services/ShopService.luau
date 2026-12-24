@@ -6,7 +6,7 @@
 --   Equip Hero <id>   -> an owned hero (used from the next match)
 --   Buy Emote <id>    -> a priced emote the player does not own
 --   Equip Emote <id>  -> puts an owned emote in the first empty place of the wheel;  Equip EmoteOff <id> -> takes it out
---                        (a skin marked `admin` is never sold: the administrator and their guests simply have it, AdminRules.hasSkins)
+--                        (a skin marked `admin` is never sold: the administrator simply has it, AdminRules.isAdmin)
 --   Equip Skin <id>   -> an owned skin;  Equip SkinDefault <ownerId> -> back to the default look
 -- Buying is lobby-only (not while InMatch). Rate-limited per player. Replies on ShopState.
 
@@ -45,7 +45,7 @@ local function setOf(map: any): { string }
 end
 
 -- `free`: the test menu's free shop is on for this player (attribute ShopFree, set by DebugService).
--- `admin`: the player is the administrator or a guest of theirs, so the skins marked `admin` are theirs. Nobody else hears of them.
+-- `admin`: the player is the administrator, so the skins marked `admin` are theirs. Nobody else hears of them.
 function ShopService.snapshot(profile: { [string]: any }, free: boolean?, admin: boolean?): { [string]: any }
 	local equipped = ProfileService.wearable(profile.equippedSkins, admin == true)
 	local skins = {}
@@ -165,7 +165,7 @@ end
 function ShopService.sync(player: Player)
 	local profile = ProfileService.get(player)
 	if profile then
-		Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player), AdminRules.hasSkins(player)), nil)
+		Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player), AdminRules.isAdmin(player)), nil)
 	end
 end
 
@@ -193,7 +193,7 @@ function ShopService.unlockAll(profile: { [string]: any }): number
 end
 
 local function apply(player: Player, profile: { [string]: any }, action: string, kind: string, id: string): boolean
-	local ok, message, price = ShopService.check(profile, player:GetAttribute("InMatch") == true, action, kind, id, freeFor(player), AdminRules.hasSkins(player))
+	local ok, message, price = ShopService.check(profile, player:GetAttribute("InMatch") == true, action, kind, id, freeFor(player), AdminRules.isAdmin(player))
 	if ok and price > 0 then
 		ok = EconomyService.spend(player, price)
 		if not ok then
@@ -220,7 +220,7 @@ local function apply(player: Player, profile: { [string]: any }, action: string,
 		end
 		ProfileService.refresh(player)
 	end
-	Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player), AdminRules.hasSkins(player)), { ok = ok, text = message })
+	Net.get("ShopState"):FireClient(player, ShopService.snapshot(profile, freeFor(player), AdminRules.isAdmin(player)), { ok = ok, text = message })
 	return ok
 end
 

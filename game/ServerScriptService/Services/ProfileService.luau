@@ -96,7 +96,7 @@ local function publishAttributes(player: Player)
 	player:SetAttribute("Credits", profile.credits)
 	player:SetAttribute("EquippedHero", profile.equippedHero)
 	-- equipped skin per character: Skin_<character id> = skin id (CharacterService dresses with it)
-	local skins = ProfileService.wearable(profile.equippedSkins, AdminRules.hasSkins(player))
+	local skins = ProfileService.wearable(profile.equippedSkins, AdminRules.isAdmin(player))
 	for name in player:GetAttributes() do
 		if string.sub(name, 1, 5) == "Skin_" and skins[string.sub(name, 6)] == nil then
 			player:SetAttribute(name, nil)

@@ -135,7 +135,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 **⚠ Lacunas:**
 - **Sons escolhidos pelo nome oficial e pela duração; eu nunca os ouvi** (no modo edição não toca). Ele precisa ouvir no menu de teste, parte "Som", e dizer quais trocar.
 - "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
-- `AdminRules.UserIds` está vazio: com o menu fechado, o acesso depende do nick. Se ele trocar de nick, perde o acesso.
+- `AdminRules.UserIds` está vazio: com o menu fechado, o acesso depende do nick. Se um dos dois ADMs trocar de nick, perde o acesso.
 - O repositório não chega ao GitHub. Se o contêiner sumir, sobra o que está no arquivo do lugar (seção 32).
 - 4 variantes na reserva esperam rig (seção 7).
 
@@ -528,7 +528,7 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
 Os 2 heróis são grátis; à venda, as 6 skins Yourself a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`).
-**Mystic Bê** (skin do ADM e dos convidados dele, nos 6 personagens: `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem passa em `AdminRules.hasSkins` já tem, sem comprar: o ADM e os nicks de `AdminRules.SkinNames` (hoje `hcccfbiifb`, a pedido dele; ganha só a skin, não vira ADM); ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem sai da lista para de vestir (`ProfileService.wearable`). No menu de teste, só eles põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
+**Mystic Bê** (skin só dos ADMs, nos 6 personagens: `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar: o dono e `hcccfbiifb` (`AdminRules.Names`). **Toda skin nova com `admin = true` já é dos dois**, sem mexer em mais nada; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só os ADMs põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
 Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar.
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 **Yourself** (`avatar = true`, Especial, 2500, uma por personagem): quando o avatar carrega no corpo do saguão, o servidor guarda uma cópia sem scripts em `ReplicatedStorage.Avatars` (`CharacterBuilder.keepAvatar`, nome `Avatar_<id>`; some quando a pessoa sai). `CharacterBuilder.rigOf(dados, skin, id do jogador)` escolhe o rig em todo lugar: partida, loja, sorteio, entrada, fim de partida, menu de teste (boneco "você"). Golpes, vida e cor dos efeitos continuam do personagem. Se o Roblox não entregar o avatar, fica o corpo simples do saguão.
@@ -600,7 +600,7 @@ Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcle
 ## 21. Menu de teste e bots
 
 **Beta: todo mundo que entra tem o menu** (`Rules/AdminRules.OpenToAll = true`, conferido no servidor). Botão "Teste" (some ao volante) ou **F2**.
-Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resposta.
+Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfbiifb`) recebem resposta.
 - **Seu personagem:** escolher e trocar ao vivo. Botão grande: "Entrar sozinho na partida" (sem trem nem espera), "Entrar na partida" (a que já está rolando, ou voltar depois de eliminado) ou "Sair da partida" (só ele; ela segue). Renascer. Ir até alguém (um por vez, na ordem). Chamar o trem agora (partida normal sem a espera, mínimo 2). Encerrar para todos (toque duplo; avisa quem foi).
 - **Time neutro** (só existe aqui, nunca em partida normal): os bots ignoram quem está nele e os golpes deles não o machucam. O neutro bate em todos (herói, variante, bot, outro neutro) e ajuda todos (escudo, carona); outras pessoas podem bater nele e ajudá-lo. Vale com qualquer herói ou variante, trocando ao vivo. Não conta nos placares, não perde vida e volta em 3 s. Pode ligar antes de entrar: fica guardado até sair do jogo.
   - Regras em `Combat/Teams` (`rivals`, `friends`); `Team = "Neutral"` e o papel (herói ou variante) em `Kind`. **Código novo que pergunta "é herói?" usa `Teams.of` ou `Kind`, não `Team`.**
@@ -609,7 +609,7 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
   - Cliente (`WarCamController`, takes em `Combat/WarShots`): 11 tipos de take (volta lenta, rente ao chão, por cima do ombro, lente longa, do alto, perto do rosto depois de um golpe forte, atrás de quem voa, passagem, de frente, prédio caindo, por cima). Nunca repete o mesmo em seguida, fica sempre do mesmo lado da briga, corta se uma parede entra na frente e entra no prédio que cai a menos de 260 studs. O tremor respeita os ajustes.
   - Botões "Outro ângulo", "Outra briga" e "Sair" somem depois de 3,5 s e voltam com um toque ou o mouse. Teclas: Espaço, E, X; F2 também sai. Controle: A, R1, B. Ao sair, a pessoa continua neutra.
 - **Créditos e loja:** +1.000, +5.000, +20.000 (`EconomyConfig.TestGifts`, saldo até 1.000.000, não conta como ganho); Loja de graça (atributo `ShopFree`, vale até sair do jogo); Pegar tudo da loja; Zerar créditos e compras (toque duplo; ajustes e estatísticas ficam). **Isso grava no perfil de verdade.**
-- **Bots:** colocar qualquer personagem, até 5 por time; ao lado de cada nome, a skin do próximo que for colocado (não precisa ter comprado; a Mystic Bê, só o ADM e os convidados; "Yourself" usa o avatar de quem pediu, atributo `AvatarOf` no bot); "Outro bot" e "Trocar a skin" mudam a de quem já está na partida, no mesmo lugar e com a mesma vida (`MatchService.setBotSkin`); Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
+- **Bots:** colocar qualquer personagem, até 5 por time; ao lado de cada nome, a skin do próximo que for colocado (não precisa ter comprado; a de ADM, só os ADMs; "Yourself" usa o avatar de quem pediu, atributo `AvatarOf` no bot); "Outro bot" e "Trocar a skin" mudam a de quem já está na partida, no mesmo lugar e com a mesma vida (`MatchService.setBotSkin`); Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
 - **Animações, só para você**, sem precisar de partida:
   - *Cenas em tela cheia:* Entrada das variantes (com a multidão; na partida só as dos jogadores), Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
@@ -870,7 +870,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 43. Música pública do Roblox no BirdBrain; a do Konton Boogie espera a decisão dele.
 44. Mystic Bê, personagem criado por ele, como skin só de ADM para os seis personagens: primeiro corpo do jogo feito de malhas próprias.
 45. Time neutro (só do menu de teste) e Guerra bot, a câmera que filma ao vivo as brigas dos bots.
-46. Mystic Bê liberado também para `hcccfbiifb`.
+46. `hcccfbiifb` vira ADM junto com o dono: os dois têm sozinhos toda skin de ADM.
 
 `git log` tem um commit por etapa.
 

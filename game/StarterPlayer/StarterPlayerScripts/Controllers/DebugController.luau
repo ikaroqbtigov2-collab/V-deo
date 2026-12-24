@@ -48,7 +48,7 @@ export type State = {
 	id: string?,
 	bots: { Hero: number, Variant: number },
 	botList: { { name: string, id: string, skin: string } }, -- oldest first; skin "" = the usual look
-	admin: boolean, -- has the skins marked `admin` (AdminRules.hasSkins): the menu also offers them for bots
+	admin: boolean, -- the administrator, not just a tester: the menu also offers their skins
 	botMode: string,
 	neutral: boolean, -- plays (or will play) in the neutral team
 	botsImmortal: boolean,

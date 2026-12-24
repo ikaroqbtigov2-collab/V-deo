@@ -161,7 +161,7 @@ local function items(): { Item }
 				elseif not mine then
 					status, bright, credits = priceTag(skin.price)
 				end
-				add(skin.id, skin.name, if skin.avatar then "O seu avatar" elseif skin.admin then "Exclusiva" else SkinData.RarityName[skin.rarity] or "", status, bright, credits, whose, skin)
+				add(skin.id, skin.name, if skin.avatar then "O seu avatar" elseif skin.admin then "Só do ADM" else SkinData.RarityName[skin.rarity] or "", status, bright, credits, whose, skin)
 			end
 		end
 	elseif tab == "Hero" then

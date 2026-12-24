@@ -334,16 +334,28 @@ return function(t: any)
 		end
 	end)
 
-	t.test("Mystic Bê: do ADM e do convidado, que não vira ADM por isso", function()
-		t.ok(AdminRules.hasSkins({ Name = "igzfzlhdushccifxu", UserId = 5 }), "o ADM")
-		t.ok(AdminRules.hasSkins({ Name = "hcccfbiifb", UserId = 6 }), "o convidado")
-		t.ok(not AdminRules.isAdmin({ Name = "hcccfbiifb", UserId = 6 }), "só a skin")
-		t.ok(not AdminRules.hasSkins({ Name = "outro", DisplayName = "hcccfbiifb", UserId = 7 }), "apelido não vale")
+	t.test("os dois ADMs têm sozinhos toda skin de ADM, e o menu mesmo fechado", function()
+		local SkinData = require(Shared.Config.SkinData) :: any
 		lab(function(l)
-			local guest = l.fake("hcccfbiifb")
-			t.ok(l.Debug.snapshot(guest).admin, "o menu oferece a skin para bots")
+			for _, name in { "igzfzlhdushccifxu", "hcccfbiifb" } do
+				local who = if name == l.player.Name then l.player else l.fake(name)
+				t.ok(AdminRules.isAdmin(who), name)
+				t.ok(l.Debug.snapshot(who).admin, `{name}: o menu oferece a skin para bots`)
+				local worn: { [string]: string } = {}
+				for _, skin in SkinData.List do
+					if skin.admin then
+						worn[skin.owner] = skin.id
+					end
+				end
+				t.ok(next(worn))
+				local kept = l.Profiles.wearable(worn, AdminRules.isAdmin(who))
+				for owner, id in worn do
+					t.eq(kept[owner], id, `{name} veste {id}`)
+				end
+			end
+			t.ok(not AdminRules.isAdmin({ Name = "outro", DisplayName = "hcccfbiifb", UserId = 7 }), "apelido não vale")
 			t.ok(l.Debug.run(l.player, "Start", "Hero", "Flare"))
-			t.ok(l.Debug.run(guest, "AddBot", "Hero", "Flare", "MysticBe_Flare"))
+			t.ok(l.Debug.run(l.fake("hcccfbiifb"), "AddBot", "Hero", "Flare", "MysticBe_Flare"))
 		end)
 	end)
 
