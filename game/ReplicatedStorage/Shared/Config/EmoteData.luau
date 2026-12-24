@@ -20,7 +20,7 @@ export type EmoteDef = {
 local List: { EmoteDef } = {
 	{
 		id = "HandOnChin",
-		name = "Mão no queixo",
+		name = "BirdBrain",
 		description = "Passo com a mão no queixo, aviãozinho, marcha e um giro no final.",
 		credit = "Dança de um vídeo de @tigerterritory",
 		price = 0,
@@ -30,6 +30,19 @@ local List: { EmoteDef } = {
 		still = 4.03,
 		sound = "EmoteDanca",
 		soundSeconds = 29.6,
+	},
+	{
+		id = "KontonBoogie",
+		name = "Konton Boogie",
+		description = "Pulinhos com palmas no alto, cotovelos, chutes de lado, um giro e o dedo para cima.",
+		credit = "Dança dos vídeos de @hiroskar64 e @marilumique",
+		price = 0,
+		order = 2,
+		clip = "konton",
+		seconds = 1517 / 60,
+		still = 23.4,
+		sound = "EmoteKonton",
+		soundSeconds = 1517 / 60, -- the music turns with the moves
 	},
 }
 

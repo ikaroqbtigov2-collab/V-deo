@@ -8,8 +8,9 @@ local StarterGui = game:GetService("StarterGui")
 local StarterPlayer = game:GetService("StarterPlayer")
 local Workspace = game:GetService("Workspace")
 
--- docs/animacoes/danca.js at some frames: x y z qx qy qz qw (tools/export_dance.mjs)
-local SAMPLES: { any } = {
+-- docs/animacoes at some frames: x y z qx qy qz qw (tools/export_dance.mjs)
+local SAMPLES: { [string]: { any } } = {
+	danca = {
 		{ f = 0, T = { 0, 0, 0, 0, 0, 0, 1 }, H = { 0, 1, 0, -0.1219, 0, 0, 0.9925 }, RA = { 1.0946, 0.3982, -0.0248, 0.0251, 0.0022, 0.0887, 0.9957 }, LA = { -1.0946, 0.3982, -0.0248, 0.0251, -0.0022, -0.0887, 0.9957 }, RL = { 1, -1, 0, 0, 0, 0, 1 }, LL = { -1, -1, 0, 0, 0, 0, 1 } },
 		{ f = 160, T = { 0, -0.0468, 0.0087, 0.0044, 0, 0, 1 }, H = { 0, 1, 0, 0.0293, 0, 0, 0.9996 }, RA = { 1.9677, 1.0101, -0.7261, 0.0843, -0.1156, -0.79, 0.5962 }, LA = { -1.9677, 1.0101, -0.7261, 0.0843, 0.1156, 0.79, 0.5962 }, RL = { 1, -1, 0, 0, 0, 0, 1 }, LL = { -1, -1, 0, 0, 0, 0, 1 } },
 		{ f = 320, T = { -0.226, -0.052, 0.0013, 0.0006, 0, 0.0417, 0.9991 }, H = { 0, 1, 0, -0.0092, 0.0154, 0.1205, 0.9925 }, RA = { 1.9348, 1.28, -0.7175, 0.0873, -0.0873, -0.7017, 0.7017 }, LA = { -1.9344, 1.2741, -0.7177, 0.0875, 0.0876, 0.7019, 0.7014 }, RL = { 1.0019, -0.7195, -0.015, 0.0214, 0.0056, 0.254, 0.967 }, LL = { -1.1547, -1.0017, -0.0081, -0.0006, 0, 0.0586, 0.9983 } },
@@ -22,6 +23,21 @@ local SAMPLES: { any } = {
 		{ f = 1442, T = { -0.2059, -0.1576, -0.0423, -0.0238, -0.1739, -0.0131, 0.9844 }, H = { 0, 1, 0, -0.0001, -0.0026, 0.033, 0.9995 }, RA = { 2.026, 1.6335, -0.1746, -0.0071, 0.0207, 0.9472, -0.32 }, LA = { -2.026, 1.6335, -0.1746, 0.0071, 0.0207, 0.9472, 0.32 }, RL = { 0.9329, -0.5591, -0.0447, -0.2028, 0.0073, -0.0358, 0.9785 }, LL = { -1.1779, -1.0086, -0.3849, -0.0366, -0.2071, 0.0761, 0.9747 } },
 		{ f = 1602, T = { -0.0678, -0.2735, -0.038, -0.0252, 0.1914, 0.0296, 0.9807 }, H = { 0, 1, 0, -0.0557, 0.0138, 0.0008, 0.9984 }, RA = { 2.0227, 1.6439, -0.1773, -0.0072, 0.0208, 0.9452, -0.3256 }, LA = { -2.0227, 1.6439, -0.1773, 0.0072, 0.0208, 0.9452, 0.3256 }, RL = { 0.5853, -0.144, -0.4907, -0.2763, 0.084, 0.3072, 0.9068 }, LL = { -1.0139, -0.9677, 0.2044, -0.0384, 0.1853, 0.0429, 0.981 } },
 		{ f = 1763, T = { 0.0942, -0.3046, 0.02, 0.0362, 0.8702, 0.0319, -0.4902 }, H = { 0, 1, 0, -0.0227, 0.0307, 0.0007, 0.9993 }, RA = { 2.0218, 1.6464, -0.1779, -0.0072, 0.0208, 0.9448, -0.327 }, LA = { -2.0218, 1.6464, -0.1779, 0.0072, 0.0208, 0.9448, 0.327 }, RL = { -0.2137, -0.4299, 0.984, 0.2436, 0.8074, 0.3258, -0.4274 }, LL = { 0.553, -0.9958, -0.8559, 0.0266, 0.8863, -0.0245, -0.4617 } },
+	},
+	konton = {
+		{ f = 0, T = { 0, -0.04, 0, 0, 0, 0, 1 }, H = { 0, 1, 0, 0, 0, 0, 1 }, RA = { 1.2968, 0.0335, -0.0764, 0.0684, 0.0276, 0.3735, 0.9247 }, LA = { -1.2968, 0.0335, -0.0764, 0.0684, -0.0276, -0.3735, 0.9247 }, RL = { 1.001, -0.9749, -0.0015, -0.0306, 0, -0.0204, 0.9993 }, LL = { -1.0011, -1.0017, 0, 0, 0, 0.0204, 0.9998 } },
+		{ f = 129, T = { 0.1024, -0.0356, -0.007, 0.0074, 0.3421, -0.0305, 0.9391 }, H = { 0, 1, 0, -0.0299, -0.2749, 0.0096, 0.961 }, RA = { 1.0771, 0.6979, -0.8898, 0.7608, -0.1835, 0.1482, 0.6046 }, LA = { -1.0574, 0.4332, 0.1489, -0.0505, 0.0028, -0.0561, 0.9971 }, RL = { 0.9857, -0.9625, -0.2991, -0.0519, 0.0868, -0.0231, 0.9946 }, LL = { -0.9056, -0.9586, 0.2997, 0.0534, 0.0868, 0.0029, 0.9948 } },
+		{ f = 257, T = { -0.0671, 0.0983, 0.0088, 0.0046, -0.0154, 0.0115, 0.9998 }, H = { 0, 1, 0, 0.0043, -0.0001, 0.0228, 0.9997 }, RA = { 2.0024, 1.1876, -0.0739, -0.0039, 0.0368, 0.9993, 0.0049 }, LA = { -2.0024, 1.1876, -0.0739, 0.0039, 0.0368, 0.9993, -0.0049 }, RL = { 0.9483, -0.5725, -0.6656, -0.3806, 0.0019, 0.0108, 0.9247 }, LL = { -1.0409, -0.9379, -0.0191, -0.0226, 0.0021, 0.0292, 0.9993 } },
+		{ f = 386, T = { -0.336, -0.2636, -0.0756, -0.0345, -0.0477, 0.0727, 0.9956 }, H = { 0, 1, 0, -0.0581, 0.0554, 0.0554, 0.9952 }, RA = { 1.5082, 0.0276, -0.025, 0.0175, 0.0178, 0.7122, 0.7015 }, LA = { -1.7001, 0.274, -0.025, 0.014, -0.0208, -0.8291, 0.5585 }, RL = { 0.8208, -0.7723, 0.0231, 0.0348, 0.0002, 0.3162, 0.948 }, LL = { -1.1596, -0.8815, -0.0286, -0.0071, 0.0002, -0.0642, 0.9979 } },
+		{ f = 514, T = { 0.2644, -0.0652, -0.091, -0.0396, -0.2035, 0.0333, 0.9777 }, H = { 0, 1, 0, 0.0166, 0.1386, 0.0393, 0.9894 }, RA = { 1.9293, 1.035, -0.7259, 0.1004, -0.1462, -0.8115, 0.5568 }, LA = { -1.9293, 1.035, -0.7259, 0.1004, 0.1462, 0.8115, 0.5568 }, RL = { 1.2734, -0.9951, 0.279, 0.0334, -0.1189, -0.0651, 0.9902 }, LL = { -0.1897, -0.5952, -0.2068, -0.272, -0.0896, -0.6009, 0.7463 } },
+		{ f = 643, T = { 0.0683, 0.1013, -0.0592, -0.03, -0.029, -0.0129, 0.999 }, H = { 0, 1, 0, 0.0283, 0.0087, -0.0026, 0.9996 }, RA = { 1.4258, -0.1124, -0.2121, 0.081, 0.0531, 0.504, 0.8582 }, LA = { -1.3174, 0.1287, -0.1642, 0.6438, -0.1759, 0.5151, 0.5379 }, RL = { 1.0354, -0.9755, 0.0057, 0.0013, 0.0059, -0.0278, 0.9996 }, LL = { -0.9456, -0.5981, -0.5811, -0.3702, 0.0037, -0.0099, 0.9289 } },
+		{ f = 771, T = { -0.3391, 0.0388, 0.0518, 0.0261, -0.0018, 0.0697, 0.9972 }, H = { 0, 1, 0, 0.0542, 0.0028, -0.0523, 0.9972 }, RA = { 2.038, 1.3021, -0.5641, 0.1619, -0.143, -0.6464, 0.7318 }, LA = { -2.038, 1.3021, -0.5641, 0.1619, 0.143, 0.6464, 0.7318 }, RL = { 0.6498, -0.2373, 0.0086, 0.0259, 0.0018, 0.353, 0.9353 }, LL = { -1.2012, -0.9042, 0.0021, 0.0001, 0.0013, 0.077, 0.997 } },
+		{ f = 900, T = { 0, -0.0574, -0.0051, -0.0025, 0, 0, 1 }, H = { 0, 1, 0, -0.031, 0, 0, 0.9995 }, RA = { 2.3191, 1.2765, -0.4865, -0.1044, 0.1618, 0.8664, -0.4607 }, LA = { -2.3191, 1.2765, -0.4865, 0.1044, 0.1618, 0.8664, 0.4607 }, RL = { 1.0023, -0.9884, -0.0007, -0.0028, 0.0003, -0.0204, 0.9998 }, LL = { -1.002, -0.9991, 0.0003, 0, 0.0002, 0.0206, 0.9998 } },
+		{ f = 1028, T = { 0, -0.0238, 0.0491, 0.0246, 0, 0, 0.9997 }, H = { 0, 1, 0, 0.0484, 0, 0, 0.9988 }, RA = { 1.3403, 1.3676, -0.8716, -0.5453, 0.375, 0.5995, -0.4501 }, LA = { -1.3403, 1.3676, -0.8716, 0.5453, 0.375, 0.5995, 0.4501 }, RL = { 1.0004, -1.0016, 0, 0, 0, -0.0202, 0.9998 }, LL = { -1.0002, -0.9998, 0, -0.0004, 0, 0.0198, 0.9998 } },
+		{ f = 1157, T = { 0.1142, -0.0153, -0.0336, -0.0308, -0.5151, -0.0185, 0.8564 }, H = { 0, 1, 0, 0.0334, 0.3377, -0.012, 0.9406 }, RA = { 1.0076, 0.3884, 0.0688, -0.1541, -0.0183, 0.0562, 0.9863 }, LA = { -1.3233, 0.6768, -0.3695, 0.4301, 0.0615, 0.3565, 0.8271 }, RL = { 0.5794, -0.8895, 0.8949, -0.2524, -0.4704, -0.3846, 0.7531 }, LL = { -0.3758, -0.9891, -0.904, 0.0016, -0.5443, -0.0034, 0.8389 } },
+		{ f = 1286, T = { 0.6153, 0.1714, 0.1108, 0.0295, 0.4105, 0.0696, 0.9087 }, H = { 0, 1, 0, 0.0244, 0.2048, 0.0314, 0.978 }, RA = { 1.9049, 0.5026, -0.025, 0.0095, 0.0232, 0.9247, 0.3798 }, LA = { -1.3702, -0.1104, -0.025, 0.0202, -0.0147, -0.5871, 0.8091 }, RL = { 1.4209, -0.7958, -0.7075, -0.0052, 0.4023, -0.0478, 0.9142 }, LL = { -0.2937, -0.5804, 0.3529, -0.2093, 0.2217, 0.1234, 0.9443 } },
+		{ f = 1414, T = { 0.2506, -0.0871, 0.1413, 0.0681, -0.0533, -0.0533, 0.9948 }, H = { 0, 1, 0, -0.0503, 0.0453, 0.037, 0.997 }, RA = { 2.0599, 0.5992, -0.1672, 0.0211, 0.059, 0.9394, 0.3369 }, LA = { -1.3803, -0.1205, -0.1596, 0.0942, -0.0679, -0.5808, 0.8057 }, RL = { 1.1541, -0.9929, 0.0308, -0.0234, -0.0023, -0.0595, 0.998 }, LL = { -0.7945, -0.3867, 0.0814, 0.3488, -0.0022, -0.1631, 0.9229 } },
+	},
 }
 
 return function(t: any)
@@ -47,38 +63,42 @@ return function(t: any)
 		for _, def in EmoteData.List do
 			t.ok(EmotePose.exists(def.clip), `{def.id}: movimento existe`)
 		end
-		for _, s in SAMPLES do
-			local pose = EmotePose.at("danca", s.f / 60)
-			for _, part in { "T", "H", "RA", "LA", "RL", "LL" } do
-				local v = s[part]
-				local want = CFrame.new(v[1], v[2], v[3], v[4], v[5], v[6], v[7])
-				t.ok((pose[part].Position - want.Position).Magnitude < 0.03, `{part} no quadro {s.f}: posição`)
-				t.ok(turn(pose[part], want) < 1.2, `{part} no quadro {s.f}: {turn(pose[part], want)} graus`)
+		for _, def in EmoteData.List do
+			for _, s in SAMPLES[def.clip] do
+				local pose = EmotePose.at(def.clip, s.f / 60)
+				for _, part in { "T", "H", "RA", "LA", "RL", "LL" } do
+					local v = s[part]
+					local want = CFrame.new(v[1], v[2], v[3], v[4], v[5], v[6], v[7])
+					t.ok((pose[part].Position - want.Position).Magnitude < 0.03, `{def.clip} {part} no quadro {s.f}: posição`)
+					t.ok(turn(pose[part], want) < 1.2, `{def.clip} {part} no quadro {s.f}: {turn(pose[part], want)} graus`)
+				end
 			end
-		end
-		local a, b = EmotePose.at("danca", 0), EmotePose.at("danca", 31.5 - 1 / 600)
-		for part, cf in a do
-			t.ok((cf.Position - b[part].Position).Magnitude < 0.03 and turn(cf, b[part]) < 1.5, `{part}: sem tranco na volta`)
+			local a, b = EmotePose.at(def.clip, 0), EmotePose.at(def.clip, def.seconds - 1 / 600)
+			for part, cf in a do
+				t.ok((cf.Position - b[part].Position).Magnitude < 0.03 and turn(cf, b[part]) < 1.5, `{def.clip} {part}: sem tranco na volta`)
+			end
 		end
 	end)
 
 	t.test("nenhum quadro dá tranco e os pés não afundam", function()
-		local last = EmotePose.at("danca", 0)
-		for f = 1, 1890 do
-			local pose = EmotePose.at("danca", f / 60)
-			for part, cf in pose do
-				t.ok(turn(cf, last[part]) < 32 and (cf.Position - last[part].Position).Magnitude < 0.5, `{part} pula no quadro {f}`)
-			end
-			last = pose
-			if f % 5 == 0 then
-				for _, part in { "RL", "LL" } do
-					local low = math.huge
-					for _, x in (if part == "RL" then { -1, 0 } else { 0, 1 }) do -- the block hangs from its outer top edge
-						for _, z in { -0.5, 0.5 } do
-							low = math.min(low, (pose[part] * Vector3.new(x, -2, z)).Y)
+		for _, def in EmoteData.List do
+			local last = EmotePose.at(def.clip, 0)
+			for f = 1, math.round(def.seconds * 60) do
+				local pose = EmotePose.at(def.clip, f / 60)
+				for part, cf in pose do
+					t.ok(turn(cf, last[part]) < 32 and (cf.Position - last[part].Position).Magnitude < 0.5, `{def.clip} {part} pula no quadro {f}`)
+				end
+				last = pose
+				if f % 5 == 0 then
+					for _, part in { "RL", "LL" } do
+						local low = math.huge
+						for _, x in (if part == "RL" then { -1, 0 } else { 0, 1 }) do -- the block hangs from its outer top edge
+							for _, z in { -0.5, 0.5 } do
+								low = math.min(low, (pose[part] * Vector3.new(x, -2, z)).Y)
+							end
 						end
+						t.ok(low > -3.35, `{def.clip} {part} afunda no quadro {f}: {low}`)
 					end
-					t.ok(low > -3.35, `{part} afunda no quadro {f}: {low}`)
 				end
 			end
 		end
@@ -103,13 +123,16 @@ return function(t: any)
 		t.eq(Schema.WHEEL_SLOTS, EmoteData.SLOTS, "mesmo número de lugares")
 		t.eq(new.emoteWheel[1], ID, "no primeiro lugar")
 		t.ok(new.ownedEmotes[ID], "é dele")
+		t.eq(new.emoteWheel[2], "KontonBoogie", "e o segundo ao lado")
 		local old = Schema.migrate({ version = 1, credits = 7 }, { "Flare" }, 0, free)
 		t.eq(old.credits, 7, "créditos ficam")
 		t.eq(old.emoteWheel[1], ID, "perfil antigo")
-		local odd = Schema.migrate({ version = 1, emoteWheel = { "", "Nope", ID, ID, 4 } }, { "Flare" }, 0, free)
+		local odd = Schema.migrate({ version = 1, ownedEmotes = { [ID] = true, KontonBoogie = true }, emoteWheel = { "", "Nope", ID, ID, 4 } }, { "Flare" }, 0, free)
 		t.eq(EmoteData.pack(odd.emoteWheel), `,,{ID},,,,,`, "lixo e repetido saem")
-		local empty = Schema.migrate({ version = 1, ownedEmotes = { [ID] = true }, emoteWheel = { "", "", "", "", "", "", "", "" } }, { "Flare" }, 0, free)
+		local empty = Schema.migrate({ version = 1, ownedEmotes = { [ID] = true, KontonBoogie = true }, emoteWheel = { "", "", "", "", "", "", "", "" } }, { "Flare" }, 0, free)
 		t.eq(EmoteData.pack(empty.emoteWheel), ",,,,,,,", "quem tirou da roleta continua sem")
+		local before = Schema.migrate({ version = 1, ownedEmotes = { [ID] = true }, emoteWheel = { ID, "", "", "", "", "", "", "" } }, { "Flare" }, 0, free)
+		t.eq(EmoteData.pack(before.emoteWheel), `{ID},KontonBoogie,,,,,,`, "quem já jogava ganha o emote novo no lugar vazio")
 		t.eq(EmoteData.unpack(`,{ID},zzz`)[2], ID, "lê a roleta")
 		t.eq(EmoteData.unpack(nil)[1], "", "sem roleta")
 	end)
@@ -137,7 +160,11 @@ return function(t: any)
 		t.eq(EmoteSound.position(def, 10), 10, "no meio")
 		t.eq(EmoteSound.position(def, 30), nil, "depois do corte")
 		t.ok(math.abs(EmoteSound.position(def, 33) - 1.5) < 1e-6, "segunda volta")
-		t.ok(def.soundSeconds <= def.seconds, "não passa da dança")
+		for _, each in EmoteData.List do
+			t.ok(each.soundSeconds <= each.seconds, `{each.id}: não passa da dança`)
+		end
+		local konton = EmoteData.ById.KontonBoogie
+		t.ok(math.abs(EmoteSound.position(konton, konton.seconds + 2) - 2) < 1e-6, "Konton Boogie: a música vira junto")
 	end)
 
 	t.test("no corpo do jogo: dança parado, para de dançar ao correr", function()
@@ -170,8 +197,8 @@ return function(t: any)
 	end)
 
 	t.test("boneco da loja: assume a pose com a roupa junto", function()
-		local def = EmoteData.ById[ID]
 		for id, hero in HeroData do
+			local def = EmoteData.List[if id == "Flare" then 1 else 2]
 			local rig = RigPreview.build(hero.palette, CFrame.identity, nil, false, hero.rig)
 			local torso = rig:FindFirstChild("Torso") :: BasePart
 			local pieces = {}

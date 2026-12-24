@@ -131,7 +131,12 @@ function ProfileSchema.migrate(raw: any, freeHeroIds: { string }, startingCredit
 	if not profile.ownedHeroes[profile.equippedHero] then
 		profile.equippedHero = freeHeroIds[1] or ""
 	end
+	local fresh = {} -- free emotes that came out after this profile was saved
+	local had = if type(data.ownedEmotes) == "table" then data.ownedEmotes else {}
 	for _, id in freeEmoteIds or {} do
+		if type(data.emoteWheel) == "table" and not had[id] then
+			table.insert(fresh, id)
+		end
 		profile.ownedEmotes[id] = true
 	end
 	local wheel, seen = table.create(ProfileSchema.WHEEL_SLOTS, ""), {} -- owned emotes, one place each
@@ -140,6 +145,12 @@ function ProfileSchema.migrate(raw: any, freeHeroIds: { string }, startingCredit
 		if type(id) == "string" and id ~= "" and profile.ownedEmotes[id] == true and not seen[id] then
 			seen[id] = true
 			wheel[i] = id
+		end
+	end
+	for _, id in fresh do -- they arrive in the first empty place, once
+		local free = table.find(wheel, "")
+		if free and not seen[id] then
+			wheel[free] = id
 		end
 	end
 	profile.emoteWheel = wheel

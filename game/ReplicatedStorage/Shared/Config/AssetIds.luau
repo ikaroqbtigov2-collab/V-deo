@@ -5,7 +5,8 @@
 local AssetIds = {
 	Sounds = {
 		-- Everything else that is heard is in SoundData. Here only audio that needs an upload.
-		EmoteDanca = "", -- audio/emote_danca.mp3, waiting for the owner to upload it
+		EmoteDanca = "", -- BirdBrain: audio/emote_danca.mp3, waiting for the owner to upload it
+		EmoteKonton = "", -- Konton Boogie: audio/emote_konton.mp3, the same
 	},
 	Animations = {
 		-- Slice 3 animates joints from pose data, so these stay empty unless published ids exist.

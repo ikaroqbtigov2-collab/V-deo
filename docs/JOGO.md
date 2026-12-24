@@ -114,7 +114,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 ## 4. Estado
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
-voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 1 dança),
+voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 2 danças),
 menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
@@ -127,7 +127,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 **Falta (fatia 4, só quando ele pedir):**
 - Outras skins além da Yourself, da Charlie e da Pim: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
-- **Música do emote:** pronta em `audio/emote_danca.mp3` (29,6 s, final do TikTok cortado). Falta o ID: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
+- **Música dos emotes:** prontas em `audio/emote_danca.mp3` (BirdBrain, 29,6 s, final do TikTok cortado) e `audio/emote_konton.mp3` (Konton Boogie, 25,3 s, emenda sozinha a cada volta). Faltam os IDs: ele envia para a conta dele ou autoriza o envio; depois é só pôr em `AssetIds.Sounds.EmoteDanca` e `EmoteKonton`. Sem ID a dança fica muda. Música de terceiros: pode ser recusada ou removida.
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
@@ -523,7 +523,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 **Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
 **Loja** (só no lobby), uma janela com o saguão atrás: à esquerda o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes") e um botão de ação. Abas Heróis, Variantes (sem comprar) e Emotes. **Botão "Skins"** entre "Golpes" e equipar/comprar (no PC, embaixo dos golpes e à esquerda do equipar): a direita passa a mostrar as skins daquele personagem (Padrão, Yourself, outras que houver), com "Voltar". **Inventário:** a mesma janela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
-**Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 1, "Mão no queixo", grátis (preço 0 = de todo mundo e já vem na roleta). A dança é de @tigerterritory (crédito na tela): não vender.
+**Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 2, nomes dados por ele: "BirdBrain" (id `HandOnChin`, não mudar: está salvo nos perfis; dança de @tigerterritory) e "Konton Boogie" (`KontonBoogie`; @hiroskar64 e @marilumique). Grátis (preço 0 = de todo mundo e já vem na roleta; quem já jogava recebe o novo no primeiro lugar vazio, uma vez só). As danças têm autor (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
 Os 2 heróis são grátis; à venda, as 6 skins Yourself a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`).
@@ -563,12 +563,12 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Camadas: base (parado, andar, correr, pulo, queda, levitar, voar) < estado (canal, erguer carro, bloqueio, golpeado, arremessado) < ação (socos, esquiva, golpes). Troca sempre por transição.
 - As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, entrada (queda das variantes, tempo fixo), laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
-- **Emotes:** `docs/animacoes/danca.js` (página `danca.html`) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. 31,5 s, 160 batidas por minuto, corpo inteiro, repete sem tranco.
-  Blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
-  `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; cala nos últimos 1,9 s até recomeçar.
+- **Emotes:** `docs/animacoes/danca.js` e `konton.js` (páginas `danca.html`, `konton.html`; lista `DANCES` do exportador) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. Corpo inteiro, repetem sem tranco.
+  BirdBrain: 31,5 s, 160 batidas por minuto, blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
+  `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; a do BirdBrain cala nos últimos 1,9 s até recomeçar, a do Konton Boogie não para.
   As contas de pose são de `docs/animacoes/emote.js` (as duas danças usam); a página é `pagina.js` + `pagina.css`; cada dança é só a tabela de poses (`danca.js`, `konton.js`).
-- **Konton Boogie** (`konton.js`, página `konton.html`): só em HTML, esperando o ok dele. 25,3 s em laço, 13 partes, 94,9 batidas por minuto, contada em oitavos de batida (320 por volta).
-  Blocada a olho dos três vídeos dele (a volta 2 do vídeo de dia manda). Para o jogo falta: exportador aceitar outra dança (hoje só lê `danca.js`), entrada em `EmoteData`, preço e música.
+- **Konton Boogie** (`konton.js`), no jogo: 25,3 s em laço, 13 partes, 94,9 batidas por minuto, contada em oitavos de batida (320 por volta).
+  Blocada a olho dos três vídeos dele (a volta 2 do vídeo de dia manda).
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`, `sair.js` e `roubar.js`; precisa do three.js em `.cjs`).
   A saída vem de `ui/mockups/carro/sair.js` (mesmo cálculo de pose da entrada) pelo mesmo exportador; o salto usa os clipes da carona.
 - **Corpo:** `CharacterBuilder` monta o R6; `wear()` copia um rig do dono para ele; `finishHead` deixa a cabeça redonda. `CharacterService` força R6 (StarterCharacter com `StarterVersion` 4) e veste a cada spawn.
@@ -604,7 +604,7 @@ Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resp
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
 - **Animações, só para você**, sem precisar de partida:
   - *Cenas em tela cheia:* Entrada das variantes (com a multidão; na partida só as dos jogadores), Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
-  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 71 movimentos em Movimento, Luta, Golpes, Carro, Van, Caminhão, Ônibus, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
+  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 72 movimentos em Movimento, Luta, Golpes, Carro, Van, Caminhão, Ônibus, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
 - **Som:** ouvir cada som do jogo, um por um.
 - **Cidade:** hora do dia, trazer carro, van, caminhão ou ônibus vazio com a porta na sua frente, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
@@ -788,7 +788,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
 **Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
 **Animação nova:** depois do clipe, pôr em `Config/AnimationData` (menu de teste; o ScreenSpec cobra) e refazer `builders/adminmenu.luau` se o grupo é novo.
-**Emote novo:** dança em `docs/animacoes` → `tools/export_dance.mjs` → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec.
+**Emote novo:** dança em `docs/animacoes` → nome em `DANCES` de `tools/export_dance.mjs` e rodar → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec.
 **Ajuste novo:** `ProfileSchema` (SETTINGS e padrão), `Types`, `SettingsController` (STEPS ou CYCLES), `builders/menus.luau`.
 
 ---
@@ -846,7 +846,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 28. "Coloque tudo no jogo": as cinco telas entram no jogo. A entrada foi refeita ao vivo no motor, igual à página de quadrinhos que ele mandou.
 29. "Uma parte no painel de debug pra tocar as animações": cenas em tela cheia (com o trem) e uma janela 3D com todos os movimentos.
 30. Roubo do carro animado no jogo; loja, inventário e ajustes voltam a ser janelas; a aba de skins vira botão junto do boneco; skin Yourself para os seis personagens.
-31. Segundo emote em HTML: Konton Boogie, de três vídeos dele. Falta ele aprovar para entrar no jogo.
+31. Segundo emote em HTML: Konton Boogie, de três vídeos dele. Entrou no jogo no item 42.
 32. Peças da rua com modelo 3D de verdade (van, caminhão, ônibus, poste e mais nove), em HTML. Aprovadas.
 33. Tudo isso no jogo: van, caminhão e ônibus novos no trânsito, passageiros em número aleatório, peças da rua detalhadas perto da câmera; curvas suaves e rotas que não se atravessam mais.
 34. "O ponto de ônibus ficou do lado errado": estavam de costas para a rua, e 8 em calçadas onde o ônibus não passava. Virados, mudados de lugar, com teste.
@@ -857,6 +857,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 39. Primeira skin com corpo próprio: Charlie, do Ímã, com o rig que ele montou no workspace.
 40. Skin Pim, do Fulgor, baixinha e cabeçuda: o jogo passou a aceitar corpos de outro tamanho.
 41. Menu de teste: escolher a skin de cada bot.
+42. Segundo emote no jogo, Konton Boogie; o primeiro passou a se chamar BirdBrain (era "Mão no queixo").
 
 `git log` tem um commit por etapa.
 
@@ -866,6 +867,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_konton_boogie.rbxl`: antes do segundo emote.
 - `Herois_vs_Variantes_antes_skins_bots.rbxl`: com a skin Pim, antes de escolher a skin dos bots.
 - `Herois_vs_Variantes_antes_skin_pim.rbxl`: com a skin Charlie, antes da Pim (guarda o "Pim Flare" no tamanho original).
 - `Herois_vs_Variantes_antes_skin_charlie.rbxl`: com van, caminhão e ônibus dirigidos, antes da skin Charlie.

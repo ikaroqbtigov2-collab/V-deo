@@ -116,7 +116,8 @@ local Groups: { Group } = {
 		id = "Emote",
 		name = "Emotes",
 		list = {
-			{ name = "Mão no queixo", kind = "emote", id = "danca" },
+			{ name = "BirdBrain", kind = "emote", id = "danca" },
+			{ name = "Konton Boogie", kind = "emote", id = "konton" },
 		},
 	},
 }
