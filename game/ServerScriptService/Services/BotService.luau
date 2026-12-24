@@ -21,6 +21,7 @@ local Rules = script.Parent.Parent:WaitForChild("Rules")
 local CharacterBuilder = require(Shared:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
 local CombatRules = require(Shared:WaitForChild("Combat"):WaitForChild("CombatRules"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local LiftRules = require(Shared:WaitForChild("Combat"):WaitForChild("LiftRules"))
 local LiftConfig = require(Shared:WaitForChild("Config"):WaitForChild("LiftConfig"))
 local BotRules = require(Rules:WaitForChild("BotRules"))
@@ -316,7 +317,7 @@ local function takeLift(bot: Bot, c: CombatService.Combatant, t: number): boolea
 	local offered = false
 	for _, p in CombatService.everyone() do
 		if
-			p.team == c.team
+			Teams.friends(p, c) -- also a neutral one: they came to help
 			and p.character:GetAttribute("LiftMode") == "offer"
 			and LiftRules.inReach(p.root.Position, c.root.Position, LiftConfig.OfferRange)
 		then

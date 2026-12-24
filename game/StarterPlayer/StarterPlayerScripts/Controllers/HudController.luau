@@ -24,6 +24,7 @@ local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local Maid = require(Shared:WaitForChild("Util"):WaitForChild("Maid"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
@@ -70,7 +71,7 @@ end
 -- The ability the player's character has on `key`, in a match.
 local function myAbility(key: string): any
 	local id = player:GetAttribute("CharacterId") or ""
-	local def: any = if player:GetAttribute("Team") == "Variant" then (VariantData :: any)[id] else (HeroData :: any)[id]
+	local def: any = if Teams.of(player) == "Variant" then (VariantData :: any)[id] else (HeroData :: any)[id]
 	return def and def.abilities[key]
 end
 
@@ -258,7 +259,7 @@ end
 local function currentDef(): (any, string?)
 	if inMatch() then
 		local id = player:GetAttribute("CharacterId")
-		local team = player:GetAttribute("Team")
+		local team = Teams.of(player)
 		if type(id) == "string" then
 			if team == "Variant" then
 				return (VariantData :: any)[id], "Variant"
@@ -282,7 +283,11 @@ local function refreshCharacter()
 	local nameLabel = find("CharName") :: TextLabel
 	local role = find("CharRole") :: TextLabel
 	nameLabel.Text = if def then def.name else ""
-	if team == "Hero" then
+	local neutral = matchMode and player:GetAttribute("Team") == Teams.Neutral -- the test menu's third team
+	if neutral then
+		role.Text = if team == "Hero" then "Herói neutro" else "Variante neutra"
+		role.BackgroundColor3 = T.well
+	elseif team == "Hero" then
 		role.Text = "Herói"
 		role.BackgroundColor3 = T.hero
 	elseif team == "Variant" then
@@ -310,7 +315,7 @@ local function refreshCharacter()
 	local charFrame = find("Character") :: Frame
 	charFrame.Visible = not (matchMode and eliminated)
 	local livesRow = find("LivesRow") :: Frame
-	livesRow.Visible = team == "Hero"
+	livesRow.Visible = team == "Hero" and not neutral
 	local lives = player:GetAttribute("Lives")
 	for i = 1, MatchConfig.HeroLives do
 		local heart = livesRow:FindFirstChild(`Heart{i}`) :: Frame?
@@ -674,6 +679,8 @@ onMatchEvent = function(kind: string, payload: any)
 				showBanner("Destrua a cidade", "Resista até o fim do tempo.", T.variant, 3)
 			elseif team == "Hero" then
 				showBanner("Proteja a cidade", "Derrube todas as variantes antes do fim do tempo.", T.hero, 3)
+			elseif team == Teams.Neutral then
+				showBanner("Time neutro", "Os bots ignoram você.", nil, 3)
 			else
 				showBanner("Partida em andamento", "Acompanhe pelo telão do saguão.", nil, 3)
 			end

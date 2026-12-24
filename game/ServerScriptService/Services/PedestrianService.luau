@@ -22,6 +22,7 @@ local PedRules = require(City:WaitForChild("PedRules"))
 local DriveRules = require(City:WaitForChild("DriveRules"))
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
 local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 
 local CFG = CityConfig.Pedestrians
@@ -159,7 +160,7 @@ end
 -- One of CombatService's effects: remembers the zone of a variant's attack.
 function PedestrianService.onFx(kind: string, payload: any)
 	local who = type(payload) == "table" and payload.who
-	if typeof(who) ~= "Instance" or not who:IsA("Model") or who:GetAttribute("Team") ~= "Variant" then
+	if typeof(who) ~= "Instance" or not who:IsA("Model") or Teams.of(who) ~= "Variant" then
 		return
 	end
 	local zone = PedHits.zone(kind, payload)
@@ -304,7 +305,7 @@ function PedestrianService.step(now: number)
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
 			if root and humanoid and humanoid.Health > 0 and character.Parent then
 				table.insert(eyes, root.Position)
-				local variant = character:GetAttribute("Team") == "Variant"
+				local variant = Teams.of(character) == "Variant"
 				if variant then
 					ram(character, root)
 				end

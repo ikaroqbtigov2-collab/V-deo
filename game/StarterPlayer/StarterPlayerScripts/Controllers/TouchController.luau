@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DriveConfig = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig"))
 local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
 local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
@@ -306,7 +307,7 @@ function refreshLabels()
 		return
 	end
 	local id = player:GetAttribute("CharacterId")
-	local team = player:GetAttribute("Team")
+	local team = Teams.of(player)
 	local def: any = nil
 	if player:GetAttribute("InMatch") and team == "Variant" then
 		def = VariantData[id]

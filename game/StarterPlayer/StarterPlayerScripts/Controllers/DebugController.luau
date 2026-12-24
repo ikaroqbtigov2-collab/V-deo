@@ -31,6 +31,7 @@ local EntranceController = require(script.Parent:WaitForChild("EntranceControlle
 local DrawController = require(script.Parent:WaitForChild("DrawController"))
 local ResultController = require(script.Parent:WaitForChild("ResultController"))
 local TipsController = require(script.Parent:WaitForChild("TipsController"))
+local WarCamController = require(script.Parent:WaitForChild("WarCamController"))
 
 local player = Players.LocalPlayer
 local C = Theme.color
@@ -49,6 +50,7 @@ export type State = {
 	botList: { { name: string, id: string, skin: string } }, -- oldest first; skin "" = the usual look
 	admin: boolean, -- the administrator, not just a tester: the menu also offers their skins
 	botMode: string,
+	neutral: boolean, -- plays (or will play) in the neutral team
 	botsImmortal: boolean,
 	eliminated: boolean,
 	credits: number,
@@ -133,7 +135,7 @@ local SCREENS: { [string]: () -> () } = {
 	SeeResult = ResultController.preview,
 	SeeTips = TipsController.again,
 }
-local TOGGLES = { "Immortal", "Free", "Strong", "Endless", "BotsImmortal", "ShopFree" }
+local TOGGLES = { "Neutral", "Immortal", "Free", "Strong", "Endless", "BotsImmortal", "ShopFree" }
 
 -- What the big button does in this state: go in alone, go into the running match, or leave it (pure; tested).
 function DebugController.door(s: State): (string, string)
@@ -437,6 +439,11 @@ local function press(b: TextButton)
 		ask("Unlock")
 	elseif b.Name == "ShopFree" then
 		ask("ShopFree", not s.shopFree)
+	elseif b.Name == "Neutral" then
+		ask("Neutral", not s.neutral)
+	elseif b.Name == "BotWar" then
+		DebugController.toggle()
+		ask("BotWar", true, if s.playing then s.team else picked.team, if s.playing then s.id else picked.id)
 	elseif b.Name == "Strong" then
 		ask("Strong", not s.strong)
 	elseif b.Name == "BotsImmortal" then
@@ -522,6 +529,10 @@ local function build()
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if input.KeyCode == KEY and not processed then
+			if WarCamController.on() then
+				WarCamController.leave() -- the menu is under the picture
+				return
+			end
 			DebugController.toggle()
 		end
 	end)

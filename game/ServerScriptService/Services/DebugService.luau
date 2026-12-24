@@ -10,6 +10,10 @@
 --   "StartNow"                   the normal match without the wait
 --   "Stop"                       ends the match for everyone (they are told who did it)
 --   "Character", team, id        become someone else where you stand
+--   "Neutral", on                in and out of the neutral team (Combat/Teams), which only exists here: the bots ignore you,
+--                                you can hurt and help anybody, as any hero or variant. Kept for the next test match too
+--   "BotWar", on, team, id       the live camera on the bots' fights (WarCamService); starts a test match, as this character,
+--                                and brings bots if there are none   "BotWarNext"   another fight
 --   "Respawn" | "GoTo"           a new body at a spawn / next to someone else in the match, one after the other
 --   "Give", amount               credits (EconomyConfig.TestGifts)
 --   "ShopFree", on               the shop charges this player nothing
@@ -44,6 +48,7 @@ local Format = require(Shared:WaitForChild("Util"):WaitForChild("Format"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 local AdminRules = require(Rules:WaitForChild("AdminRules"))
 local BotRules = require(Rules:WaitForChild("BotRules"))
+local WarRules = require(Rules:WaitForChild("WarRules"))
 local BotService = require(script.Parent:WaitForChild("BotService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local DestructionService = require(script.Parent:WaitForChild("DestructionService"))
@@ -53,6 +58,7 @@ local MatchService = require(script.Parent:WaitForChild("MatchService"))
 local ProfileService = require(script.Parent:WaitForChild("ProfileService"))
 local RescueService = require(script.Parent:WaitForChild("RescueService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
+local WarCamService = require(script.Parent:WaitForChild("WarCamService"))
 
 local DebugService = {}
 
@@ -60,6 +66,7 @@ type Session = {
 	immortal: boolean,
 	free: boolean,
 	strong: boolean,
+	neutral: boolean, -- plays in the neutral team
 	time: string?,
 	visit: number, -- whom "GoTo" went to last
 	bodyAt: number, -- when the last new body was made
@@ -74,7 +81,7 @@ local botsImmortal = false
 local function sessionOf(player: Player): Session
 	local s = sessions[player]
 	if s == nil then
-		s = { immortal = false, free = false, strong = false, time = nil, visit = 0, bodyAt = -math.huge }
+		s = { immortal = false, free = false, strong = false, neutral = false, time = nil, visit = 0, bodyAt = -math.huge }
 		sessions[player] = s
 	end
 	return s :: Session
@@ -127,7 +134,7 @@ function DebugService.snapshot(player: Player): any
 	local bots = { Hero = 0, Variant = 0 }
 	for _, who in MatchService.roster() do
 		if who.bot then
-			bots[who.team] += 1
+			bots[who.kind] += 1
 		end
 	end
 	local list = {}
@@ -143,7 +150,9 @@ function DebugService.snapshot(player: Player): any
 		phase = MatchService.getPhase(),
 		playing = playing(player),
 		endless = test ~= nil and test.endless,
-		team = player:GetAttribute("Team"),
+		team = player:GetAttribute("Kind"),
+		neutral = s.neutral,
+		botWar = WarCamService.on(player),
 		id = player:GetAttribute("CharacterId"),
 		bots = bots,
 		botList = list,
@@ -175,7 +184,7 @@ function ACTIONS.Start(player, team, id)
 	if not validCharacter(team, id) then
 		return false, "Personagem inválido."
 	end
-	local ok, text = MatchService.startTest(player, team, id)
+	local ok, text = MatchService.startTest(player, team, id, sessionOf(player).neutral)
 	return ok, text
 end
 
@@ -191,7 +200,7 @@ function ACTIONS.Join(player, team, id)
 	if not validCharacter(team, id) then
 		return false, "Personagem inválido."
 	end
-	local ok, text = MatchService.join(player, team, id)
+	local ok, text = MatchService.join(player, team, id, sessionOf(player).neutral)
 	if ok then
 		applyCheats(player)
 	end
@@ -313,7 +322,98 @@ function ACTIONS.Character(player, team, id)
 	if not validCharacter(team, id) then
 		return false, "Personagem inválido."
 	end
-	return MatchService.setCharacter(player, team, id)
+	return MatchService.setCharacter(player, team, id, sessionOf(player).neutral)
+end
+
+-- The same body in or out of the neutral team; before a match, it counts from the next test match on.
+function ACTIONS.Neutral(player, on)
+	if type(on) ~= "boolean" then
+		return false, ""
+	end
+	local s = sessionOf(player)
+	if playing(player) and (MatchService.getTeam(player) == "Neutral") ~= on then
+		local kind, id = player:GetAttribute("Kind"), player:GetAttribute("CharacterId")
+		if not validCharacter(kind, id) then
+			return false, "Personagem inválido."
+		end
+		local ok, text = MatchService.setCharacter(player, kind, id, on)
+		if not ok then
+			return false, text
+		end
+		applyCheats(player)
+	end
+	s.neutral = on
+	if not on then
+		WarCamService.stop(player)
+	end
+	return true, if on then "Time neutro: os bots ignoram você, e você pode bater em qualquer um." else "Você saiu do time neutro."
+end
+
+-- How many bots a side has.
+local function botCount(kind: string): number
+	local n = 0
+	for _, who in MatchService.roster() do
+		n += if who.bot and who.kind == kind then 1 else 0
+	end
+	return n
+end
+
+-- `n` more bots for a side, each a different character while there are enough.
+local function recruit(kind: string, n: number)
+	local ids = {}
+	for id in (if kind == "Hero" then HeroData else VariantData) :: any do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	local from = math.random(0, #ids - 1)
+	for i = 1, n do
+		MatchService.addBot(kind :: any, ids[(from + i) % #ids + 1])
+	end
+end
+
+function ACTIONS.BotWar(player, on, team, id)
+	if on ~= true then
+		WarCamService.stop(player)
+		return true, ""
+	end
+	if WarCamService.on(player) then
+		return true, ""
+	end
+	local body = player.Character
+	if body and (body:GetAttribute("Driving") or body:GetAttribute("Lifted")) then
+		return false, "Saia do carro primeiro."
+	end
+	local s = sessionOf(player)
+	local before = s.neutral
+	s.neutral = true
+	local ok, text
+	if not playing(player) or player:GetAttribute("Eliminated") == true then
+		if MatchService.getPhase() == "Intermission" then
+			ok, text = ACTIONS.Start(player, team, id)
+		else
+			ok, text = ACTIONS.Join(player, team, id)
+		end
+	else
+		ok, text = ACTIONS.Neutral(player, true)
+	end
+	if not ok then
+		s.neutral = before
+		return false, text
+	end
+	local heroes, variants = WarRules.reinforce(botCount("Hero"), botCount("Variant"))
+	recruit("Hero", heroes)
+	recruit("Variant", variants)
+	applyBots()
+	if BotService.mode() ~= "Fight" then
+		BotService.setMode("Fight")
+	end
+	WarCamService.watch(player)
+	return true, "Guerra bot: a câmera segue as brigas."
+end
+
+function ACTIONS.BotWarNext(player)
+	WarCamService.next(player)
+	return true, ""
 end
 
 function ACTIONS.AddBot(player, team, id, skin)
@@ -519,7 +619,7 @@ end
 
 -- What everybody's menu shows.
 local SHARED: { [string]: boolean } = {
-	Start = true, Stop = true, Join = true, Leave = true, Character = true, AddBot = true, BotSkin = true, RemoveBots = true,
+	Start = true, Stop = true, Join = true, Leave = true, Character = true, Neutral = true, BotWar = true, AddBot = true, BotSkin = true, RemoveBots = true,
 	BotMode = true, BotsImmortal = true, Endless = true, Time = true,
 }
 
@@ -547,6 +647,7 @@ function DebugService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
 		sessions[player] = nil
+		WarCamService.stop(player)
 		CombatService.setCheats(player, nil)
 	end)
 	MatchService.onPhase(function(phase: string)

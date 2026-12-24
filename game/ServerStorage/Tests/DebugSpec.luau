@@ -915,6 +915,85 @@ return function(t: any)
 		end)
 	end)
 
+	t.test("time neutro: só pelo menu, com herói e variante; bots ignoram, ele bate em todos e não conta para time nenhum", function()
+		lab(function(l)
+			local heroes, variants = {}, {}
+			for id in HeroData do
+				table.insert(heroes, id)
+			end
+			for id in VariantData do
+				table.insert(variants, id)
+			end
+			t.ok(l.Debug.run(l.player, "Neutral", true), "antes da partida: fica guardado")
+			t.ok(l.Debug.run(l.player, "Start", "Variant", variants[1]))
+			local c = l.Combat.get(l.player.Character)
+			t.eq(c.team, "Neutral")
+			t.eq(c.kind, "Variant")
+			t.eq(l.player:GetAttribute("CharacterId"), variants[1])
+			t.eq(l.state:GetAttribute("VariantsTotal"), 0, "não conta")
+			t.eq(l.player.Character:GetAttribute("CanFly"), true, "voa como variante")
+			l.Debug.run(l.player, "AddBot", "Hero", heroes[1])
+			l.Debug.run(l.player, "AddBot", "Variant", variants[2])
+			local seats = l.Bots.seats()
+			for _, seat in seats do
+				local bot = l.Combat.get(l.Bots.body(seat))
+				t.eq(l.Combat.canDamage(bot, c), false, "o bot não machuca")
+				t.eq(l.Combat.canDamage(c, bot), true, "ele machuca o bot")
+			end
+			-- another person in the same team
+			local friend = l.fake("outro")
+			l.Debug.run(friend, "Neutral", true)
+			t.ok(l.Debug.run(friend, "Join", "Hero", heroes[1]))
+			local f = l.Combat.get(friend.Character)
+			t.eq(f.team, "Neutral")
+			t.eq(l.Combat.canDamage(c, f) and l.Combat.canDamage(f, c), true, "neutro contra neutro")
+			-- another character, still neutral; a hero this time
+			t.ok(l.Debug.run(l.player, "Character", "Hero", heroes[1]))
+			c = l.Combat.get(l.player.Character)
+			t.eq(c.team, "Neutral")
+			t.eq(c.kind, "Hero")
+			-- dead: comes back, never out of lives
+			c.humanoid.Health = 0
+			t.eq(l.player:GetAttribute("Eliminated"), false)
+			t.ok(l.Debug.run(l.player, "Respawn"))
+			-- out of it: an ordinary hero for the bots again
+			t.ok(l.Debug.run(l.player, "Neutral", false))
+			c = l.Combat.get(l.player.Character)
+			t.eq(c.team, "Hero")
+			for _, seat in seats do
+				local bot = l.Combat.get(l.Bots.body(seat))
+				t.eq(l.Combat.canDamage(bot, c), bot.team == "Variant")
+			end
+			friend.Character:Destroy()
+		end)
+	end)
+
+	t.test("guerra bot: um toque começa a partida, traz bots, põe em neutro e escolhe a briga; sair devolve o corpo", function()
+		lab(function(l)
+			t.ok(l.Debug.run(l.player, "BotWar", true, "Hero", "Flare"))
+			t.eq(l.player:GetAttribute("BotWar"), true)
+			t.eq(l.player:GetAttribute("Team"), "Neutral")
+			t.eq(count(l, "Hero"), 3)
+			t.eq(count(l, "Variant"), 3)
+			t.eq(l.Bots.mode(), "Fight")
+			local war = l.player:GetAttribute("War")
+			t.ok(type(war) == "string" and #string.split(war, "|") == 2, `briga: {war}`)
+			local first = Workspace:FindFirstChild(string.split(war, "|")[1])
+			local second = Workspace:FindFirstChild(string.split(war, "|")[2])
+			t.ok(first and second and first:GetAttribute("Team") ~= second:GetAttribute("Team"), "um de cada lado")
+			local root = l.player.Character.HumanoidRootPart
+			t.eq(root.Anchored, true, "o corpo espera parado")
+			t.ok(l.Debug.snapshot(l.player).botWar)
+			t.ok(l.Debug.run(l.player, "BotWarNext"))
+			t.ok(l.Debug.run(l.player, "BotWar", false))
+			t.eq(l.player:GetAttribute("BotWar"), nil)
+			t.eq(Workspace:FindFirstChild("WarFocus"), nil)
+			task.wait()
+			t.eq(root.Anchored, false, "solto de novo")
+			t.eq(l.player:GetAttribute("Team"), "Neutral", "continua em paz com os bots")
+		end)
+	end)
+
 	t.test("menu: um botão por personagem, tamanho de dedo, e só aparece para quem o servidor responde", function()
 		local menu = ReplicatedStorage:FindFirstChild("AdminMenu")
 		t.ok(menu, "rode builders/adminmenu.luau")

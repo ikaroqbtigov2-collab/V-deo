@@ -58,7 +58,7 @@ end
 
 -- Roster bookkeeping. Works on any table with these fields (MatchService's participants do).
 export type RosterEntry = {
-	team: "Hero" | "Variant",
+	team: string, -- "Hero" | "Variant", or "Neutral" (test menu): on neither side, and it always comes back
 	lives: number,
 	alive: boolean,
 	eliminated: boolean,
@@ -72,7 +72,7 @@ function MatchRules.countTeams(entries: { [any]: RosterEntry }): (number, number
 		if not e.eliminated and not e.left then
 			if e.team == "Hero" then
 				heroes += 1
-			else
+			elseif e.team == "Variant" then
 				variants += 1
 			end
 		end
@@ -86,7 +86,9 @@ function MatchRules.applyDeath(e: RosterEntry): string
 		return "Ignored"
 	end
 	e.alive = false
-	if e.team == "Variant" then
+	if e.team == "Neutral" then
+		return "Respawn"
+	elseif e.team == "Variant" then
 		e.eliminated = true
 		e.lives = 0
 		return "Eliminated"

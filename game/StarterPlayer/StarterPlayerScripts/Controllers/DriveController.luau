@@ -28,6 +28,7 @@ local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfi
 local DriveConfig = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig"))
 local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"))
 local DrivePose = require(Shared:WaitForChild("Combat"):WaitForChild("DrivePose"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local RigAnimator = require(Shared:WaitForChild("Combat"):WaitForChild("RigAnimator"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
@@ -890,9 +891,10 @@ function DriveController.aim(): Vector3
 	local ahead = Vector3.new(eye.X, 0, eye.Z).Unit
 	local best, bestScore = nil :: Vector3?, 0.8
 	local team = d.character:GetAttribute("Team")
+	local alone = team == Teams.Neutral -- everybody is fair game
 	for model in RigAnimator.tracked() do
 		local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if model ~= d.character and r and model:GetAttribute("Team") ~= team then
+		if model ~= d.character and r and (alone or model:GetAttribute("Team") ~= team) then
 			local to = r.Position - head
 			if to.Magnitude < 260 and to.Magnitude > 3 then
 				local score = to.Unit:Dot(ahead) - to.Magnitude / 2600

@@ -192,4 +192,13 @@ function CombatVfx.applyShake(dt: number)
 	shakeAmount *= math.exp(-dt * 14)
 end
 
+-- The shake of this frame, for a camera that is set after everybody else (WarCamController).
+function CombatVfx.shakeNow(scale: number): CFrame
+	local a = shakeAmount * scale
+	if a < 0.01 then
+		return CFrame.identity
+	end
+	return CFrame.Angles(math.rad(rng:NextNumber(-a, a) * 1.6), math.rad(rng:NextNumber(-a, a) * 1.6), 0)
+end
+
 return CombatVfx

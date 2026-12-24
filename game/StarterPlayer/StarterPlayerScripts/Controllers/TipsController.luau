@@ -15,6 +15,7 @@ local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local Kit = require(Shared:WaitForChild("Ui"):WaitForChild("Kit"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
@@ -122,7 +123,7 @@ function TipsController.play()
 	TipsController.stop()
 	local touch = player:GetAttribute("TouchControls") == true
 	local hero = HeroData[player:GetAttribute("CharacterId") or ""]
-	local tips = TipsController.list(touch, if hero then hero.car ~= nil else player:GetAttribute("Team") ~= "Variant")
+	local tips = TipsController.list(touch, if hero then hero.car ~= nil else Teams.of(player) ~= "Variant")
 	local gui = Kit.screen("Tips", 12)
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"

@@ -17,6 +17,7 @@ local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local SoundRules = require(Shared:WaitForChild("Audio"):WaitForChild("SoundRules"))
 local TrainTimeline = require(Shared:WaitForChild("Lobby"):WaitForChild("TrainTimeline"))
 local RigAnimator = require(Shared:WaitForChild("Combat"):WaitForChild("RigAnimator"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 local DriveConfig = require(Config:WaitForChild("DriveConfig"))
 local DEEP = { van = 0.9, truck = 0.72, bus = 0.68 } :: { [string]: number } -- the engine against a car's
@@ -255,7 +256,7 @@ local function stepWalker(model: Model, w: Walker, root: BasePart, dt: number)
 			w.walked += speed * dt
 			if w.walked >= SoundRules.stride(speed) then
 				w.walked = 0
-				local variant = model:GetAttribute("Team") == "Variant"
+				local variant = Teams.of(model) == "Variant"
 				SoundKit.play("Step", root.Position - Vector3.new(0, 3, 0), if variant then 1.4 else 1, if variant then 0.8 else 1)
 			end
 		else

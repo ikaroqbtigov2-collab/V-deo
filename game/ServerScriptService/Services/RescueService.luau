@@ -15,6 +15,7 @@ local City = Shared:WaitForChild("City")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
 local PedKit = require(City:WaitForChild("PedKit"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
 
 local CFG = CityConfig.Rescue
@@ -111,7 +112,7 @@ function RescueService.trySave(player: Player, model: Model): boolean
 	if hooks.phase() ~= "Match" then
 		return false
 	end
-	if player:GetAttribute("Team") ~= "Hero" or player:GetAttribute("Alive") ~= true then
+	if Teams.of(player) ~= "Hero" or player:GetAttribute("Alive") ~= true then
 		return false
 	end
 	if not limiter:allow(player) then

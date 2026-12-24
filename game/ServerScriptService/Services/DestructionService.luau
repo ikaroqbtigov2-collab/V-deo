@@ -32,6 +32,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 
 local CFG = CityConfig.Destruction
 local BLD = CityConfig.Building
@@ -413,7 +414,7 @@ local function tell(rec: Rec, at: Vector3, size: Vector3, blow: Blow)
 	if not blow.char then
 		headline = { pos = at, label = if b then b.label else "a rua" }
 	end
-	if blow.by and hooks.reward and blow.by:GetAttribute("Team") == "Variant" then
+	if blow.by and hooks.reward and Teams.of(blow.by) == "Variant" then
 		hooks.reward(blow.by, (CFG.PointsPerBreak :: any)[rec.kind] or 1)
 	end
 end
@@ -718,7 +719,7 @@ local function collapse(b: Building, floor: number)
 	if hooks.news then
 		hooks.news("Collapse", (lo + hi) / 2, b.label)
 	end
-	if b.by and hooks.reward and b.by:GetAttribute("Team") == "Variant" then
+	if b.by and hooks.reward and Teams.of(b.by) == "Variant" then
 		hooks.reward(b.by, CFG.PointsPerBreak.Collapse, true)
 	end
 	if #colors > 0 then

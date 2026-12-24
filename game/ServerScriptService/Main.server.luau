@@ -7,7 +7,7 @@
 --   5. DummyService     (training dummies), CombatService (fights), CharacterService (R6 bodies)
 --   6. City services    (lighting, traffic, news, destruction, rescue, pedestrians: hook MatchService phases)
 --   7. BotService, MatchService (round loop; spawns players once their profile is ready)
---   8. DriveService     (cars someone is driving), LiftService (a passenger on a flying hero's car), EmoteService, DebugService (the test menu)
+--   8. DriveService     (cars someone is driving), LiftService (a passenger on a flying hero's car), EmoteService, WarCamService + DebugService (the test menu)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -75,6 +75,7 @@ local order = {
 	"DriveService",
 	"LiftService",
 	"EmoteService",
+	"WarCamService",
 	"DebugService",
 }
 for _, name in order do

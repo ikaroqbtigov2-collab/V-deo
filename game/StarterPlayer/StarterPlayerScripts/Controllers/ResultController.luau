@@ -259,7 +259,7 @@ function ResultController.draw(gui: Instance, view: Kit.View, winner: string?, r
 		local me = r.uid == uid
 		local f = Kit.box(list, `Row{i}`, 0, (i - 1) * (rh + rg), rw, rh, if me then C.cream else C.well)
 		Kit.round(f)
-		Kit.box(f, "Team", 8, rh / 2 - 9, 10, 18, if r.team == "Variant" then C.variant else C.hero)
+		Kit.box(f, "Team", 8, rh / 2 - 9, 10, 18, if r.team == "Variant" then C.variant elseif r.team == "Hero" then C.hero else C.muted)
 		local px = by(16, 14, 15)
 		Kit.text(f, "Name", if me then "Você" else r.name, 28, 0, rw - 28 - 170, rh, { px = px, bold = true, color = if me then C.ink else C.cream })
 		Kit.text(f, "Who", if r.left then `{r.character}, saiu` else r.character, rw - 180, 0, 110, rh, { px = px, color = if me then C.inkMuted else C.muted, align = RIGHT })

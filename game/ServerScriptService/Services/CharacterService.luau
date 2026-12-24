@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local CharacterBuilder = require(Shared:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local EconomyConfig = require(Config:WaitForChild("EconomyConfig"))
 local HeroData = require(Config:WaitForChild("HeroData"))
 local SkinData = require(Config:WaitForChild("SkinData"))
@@ -30,7 +31,7 @@ local LobbyService = require(script.Parent:WaitForChild("LobbyService"))
 
 local CharacterService = {}
 
--- What a character is: team ("Hero" | "Variant" | "Lobby"), kind ("Hero" | "Variant"), data id.
+-- What a character is: team ("Hero" | "Variant" | "Neutral" | "Lobby"), kind ("Hero" | "Variant"), data id.
 export type Info = { team: string, kind: string, id: string }
 
 local function infoFor(player: any, character: Model): Info
@@ -40,8 +41,9 @@ local function infoFor(player: any, character: Model): Info
 	end
 	local team = character:GetAttribute("Team") or player:GetAttribute("Team")
 	local id = character:GetAttribute("CharacterId") or player:GetAttribute("CharacterId")
-	if player:GetAttribute("InMatch") and (team == "Hero" or team == "Variant") and type(id) == "string" then
-		return { team = team, kind = team, id = id }
+	local kind = Teams.role(team, player:GetAttribute("Kind"))
+	if player:GetAttribute("InMatch") and (kind == "Hero" or kind == "Variant") and type(id) == "string" then
+		return { team = team, kind = kind :: string, id = id }
 	end
 	local equipped = player:GetAttribute("EquippedHero")
 	return { team = "Lobby", kind = "Hero", id = if type(equipped) == "string" and HeroData[equipped] then equipped else EconomyConfig.DefaultHero }
@@ -229,7 +231,7 @@ function CharacterService.prepare(player: any, character: Model): Model
 		end
 		humanoid.UseJumpPower = true
 		humanoid.JumpPower = CombatConfig.JumpPower
-		humanoid.WalkSpeed = (CombatConfig.Speed :: any)[info.team] or CombatConfig.Speed.Lobby
+		humanoid.WalkSpeed = (CombatConfig.Speed :: any)[if lobby then "Lobby" else info.kind] or CombatConfig.Speed.Lobby
 		humanoid.BreakJointsOnDeath = false
 	end
 	player:SetAttribute("CharacterName", if lobby then player.DisplayName elseif def then def.name else "")

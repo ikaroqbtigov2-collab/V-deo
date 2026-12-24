@@ -31,6 +31,7 @@ local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
 local ClipPlayer = require(Combat:WaitForChild("ClipPlayer"))
 local Poses = require(Combat:WaitForChild("Poses"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("EconomyConfig"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
@@ -85,7 +86,7 @@ end
 
 local function myDef(): any
 	local id = player:GetAttribute("CharacterId")
-	local team = player:GetAttribute("Team")
+	local team = Teams.of(player)
 	if player:GetAttribute("InMatch") and team == "Variant" then
 		return VariantData[id]
 	elseif player:GetAttribute("InMatch") and team == "Hero" then
@@ -126,7 +127,7 @@ local function airCandidates(character: Model): ({ Model }, { Vector3 })
 			local h = model:FindFirstChildOfClass("Humanoid")
 			local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local team = model:GetAttribute("Team")
-			local ally = myTeam ~= nil and myTeam ~= "Lobby" and team == myTeam
+			local ally = myTeam ~= nil and myTeam ~= "Lobby" and myTeam ~= Teams.Neutral and team == myTeam
 			if h and r and h.Health > 0 and not ally then
 				table.insert(models, model)
 				table.insert(positions, r.Position)
@@ -267,7 +268,7 @@ local function carState(character: Model, root: BasePart): (string, string, stri
 			ride = nil -- a car right here comes first
 		end
 	end
-	local team = character:GetAttribute("Team")
+	local team = Teams.of(character)
 	local hands = not character:GetAttribute("Carrying") and not driving() and player:GetAttribute("InMatch") and (team == "Hero" or team == "Variant")
 	local seat = "hidden"
 	local hint: string? = nil -- the key, on a keyboard

@@ -44,6 +44,7 @@ local Combat = Shared:WaitForChild("Combat")
 local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local HeatRules = require(Combat:WaitForChild("HeatRules"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
@@ -194,7 +195,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		state = CombatRules.newState(),
 		specs = specs,
 		color = info.color or (if torso then torso.Color else Color3.new(1, 1, 1)),
-		baseSpeed = (CombatConfig.Speed :: any)[info.team] or CombatConfig.Speed.Lobby,
+		baseSpeed = (CombatConfig.Speed :: any)[Teams.role(info.team, info.kind)] or CombatConfig.Speed.Lobby,
 		fastSince = 0,
 		impulseReadyAt = 0,
 		home = if info.team == "Dummy" then root.CFrame else nil,
@@ -299,11 +300,11 @@ function CombatService.canDamage(a: Combatant, b: Combatant): boolean
 	if a.team == "Lobby" or b.team == "Lobby" or a.team == "Dummy" then
 		return false
 	end
-	return a.team ~= b.team and inMatch() and not truce()
+	return Teams.rivals(a, b) and inMatch() and not truce()
 end
 
 local function allies(a: Combatant, b: Combatant): boolean
-	return a == b or (a.team == b.team and a.team ~= "Dummy" and alive(b))
+	return a == b or (Teams.friends(a, b) and alive(b))
 end
 
 local function flat(v: Vector3): Vector3
@@ -428,7 +429,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 	end
 	local t = now()
 	local fromFront = CombatRules.inFront(v.root.Position, v.root.CFrame.LookVector, a.root.Position, CombatConfig.Block.frontDot)
-	local amount = o.amount * ((CombatConfig.Power :: any)[a.team] or 1) * CombatRules.outgoingMult(a.state, t)
+	local amount = o.amount * ((CombatConfig.Power :: any)[Teams.role(a.team, a.kind)] or 1) * CombatRules.outgoingMult(a.state, t)
 	local r = CombatRules.resolveHit(v.state, t, { amount = amount, stun = o.stun, guardCost = o.guardCost, fromFront = fromFront })
 	local pos = v.root.Position
 	if r.dodged then
@@ -1424,7 +1425,7 @@ end
 
 -- Free to use a car: a fighter, not stunned, hitting, blocking or in the middle of an ability.
 local function handsFree(c: Combatant): boolean
-	return (c.team == "Hero" or c.team == "Variant") and c.channel == nil and not c.state.blocking and CombatRules.canAct(c.state, now())
+	return c.team ~= "Lobby" and c.team ~= "Dummy" and c.channel == nil and not c.state.blocking and CombatRules.canAct(c.state, now())
 end
 
 local function getIn(c: Combatant): boolean

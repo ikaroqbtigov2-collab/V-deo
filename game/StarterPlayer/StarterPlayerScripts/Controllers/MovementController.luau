@@ -23,6 +23,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
 
@@ -137,7 +138,7 @@ local function onRender()
 	running = not inAir and not stunned and character:GetAttribute("Blocking") ~= true and CombatRules.isRunning(move, flatLook)
 	local base = character:GetAttribute("WalkBase")
 	if type(base) ~= "number" then
-		base = (CombatConfig.Speed :: any)[character:GetAttribute("Team") or "Lobby"] or CombatConfig.Speed.Lobby
+		base = (CombatConfig.Speed :: any)[Teams.of(character) or "Lobby"] or CombatConfig.Speed.Lobby
 	end
 	local speed = (base :: number) * (if running then CombatConfig.Speed.runMult else 1)
 	if player:GetAttribute("GettingOut") then

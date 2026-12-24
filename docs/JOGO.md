@@ -115,13 +115,14 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
 voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 2 danças),
-menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 6 personagens.
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 6 personagens, time neutro e câmera Guerra bot no menu de teste.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
 van, caminhão e ônibus com passageiros, peças da rua detalhadas, sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto, dirigir e roubar van, caminhão e ônibus, entrada só com as variantes dos jogadores,
 bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas,
+time neutro, câmera Guerra bot,
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
@@ -601,6 +602,12 @@ Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcle
 **Beta: todo mundo que entra tem o menu** (`Rules/AdminRules.OpenToAll = true`, conferido no servidor). Botão "Teste" (some ao volante) ou **F2**.
 Para fechar: `OpenToAll = false`; aí só o nick `igzfzlhdushccifxu` recebe resposta.
 - **Seu personagem:** escolher e trocar ao vivo. Botão grande: "Entrar sozinho na partida" (sem trem nem espera), "Entrar na partida" (a que já está rolando, ou voltar depois de eliminado) ou "Sair da partida" (só ele; ela segue). Renascer. Ir até alguém (um por vez, na ordem). Chamar o trem agora (partida normal sem a espera, mínimo 2). Encerrar para todos (toque duplo; avisa quem foi).
+- **Time neutro** (só existe aqui, nunca em partida normal): os bots ignoram quem está nele e os golpes deles não o machucam. O neutro bate em todos (herói, variante, bot, outro neutro) e ajuda todos (escudo, carona); outras pessoas podem bater nele e ajudá-lo. Vale com qualquer herói ou variante, trocando ao vivo. Não conta nos placares, não perde vida e volta em 3 s. Pode ligar antes de entrar: fica guardado até sair do jogo.
+  - Regras em `Combat/Teams` (`rivals`, `friends`); `Team = "Neutral"` e o papel (herói ou variante) em `Kind`. **Código novo que pergunta "é herói?" usa `Teams.of` ou `Kind`, não `Team`.**
+- **Guerra bot** ("Assistir às brigas"): começa ou entra numa partida de teste como neutro, completa 3 bots por lado se faltar, põe todos em "Lutando" e a câmera passa a filmar as brigas ao vivo, sem nada gravado.
+  - Servidor (`WarCamService`, contas em `Rules/WarRules`): escolhe a briga (fica 7 s no mínimo, cansa em 24 s), publica `War` e pede a cidade daquele lugar ao streaming. O corpo de quem assiste fica parado e volta solto ao sair.
+  - Cliente (`WarCamController`, takes em `Combat/WarShots`): 11 tipos de take (volta lenta, rente ao chão, por cima do ombro, lente longa, do alto, perto do rosto depois de um golpe forte, atrás de quem voa, passagem, de frente, prédio caindo, por cima). Nunca repete o mesmo em seguida, fica sempre do mesmo lado da briga, corta se uma parede entra na frente e entra no prédio que cai a menos de 260 studs. O tremor respeita os ajustes.
+  - Botões "Outro ângulo", "Outra briga" e "Sair" somem depois de 3,5 s e voltam com um toque ou o mouse. Teclas: Espaço, E, X; F2 também sai. Controle: A, R1, B. Ao sair, a pessoa continua neutra.
 - **Créditos e loja:** +1.000, +5.000, +20.000 (`EconomyConfig.TestGifts`, saldo até 1.000.000, não conta como ganho); Loja de graça (atributo `ShopFree`, vale até sair do jogo); Pegar tudo da loja; Zerar créditos e compras (toque duplo; ajustes e estatísticas ficam). **Isso grava no perfil de verdade.**
 - **Bots:** colocar qualquer personagem, até 5 por time; ao lado de cada nome, a skin do próximo que for colocado (não precisa ter comprado; a do ADM, só ele; "Yourself" usa o avatar de quem pediu, atributo `AvatarOf` no bot); "Outro bot" e "Trocar a skin" mudam a de quem já está na partida, no mesmo lugar e com a mesma vida (`MatchService.setBotSkin`); Parados, Andando, Lutando; Trazer aqui; Tirar um; Tirar todos; Bots não morrem.
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
@@ -686,7 +693,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | SetSetting, ClientReady | C→S | ajuste, ou `tutorialDone`; pronto |
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
-**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
+**Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, Kind (Hero ou Variant, também no time neutro), BotWar, War ("Bot 1|Bot 2"), EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
 **Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step", "leap" ou "steal"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt, EntranceAt, TruceUntil.
@@ -706,8 +713,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 21 arquivos, 266 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen).
-City 25, CityWorld 11, Combat 28, Data 4, Debug 29, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 10, Sound 7, Street 6, Train 7, Util 4, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 22 arquivos, 276 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+City 25, CityWorld 11, Combat 29, Data 4, Debug 31, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, War 8, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -862,6 +869,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 42. Segundo emote no jogo, Konton Boogie; o primeiro passou a se chamar BirdBrain (era "Mão no queixo").
 43. Música pública do Roblox no BirdBrain; a do Konton Boogie espera a decisão dele.
 44. Mystic Bê, personagem criado por ele, como skin só de ADM para os seis personagens: primeiro corpo do jogo feito de malhas próprias.
+45. Time neutro (só do menu de teste) e Guerra bot, a câmera que filma ao vivo as brigas dos bots.
 
 `git log` tem um commit por etapa.
 
@@ -871,6 +879,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_time_neutro.rbxl`: com o Mystic Bê, antes do time neutro e da Guerra bot.
 - `Herois_vs_Variantes_antes_mystic_be.rbxl`: antes da skin de ADM.
 - `Herois_vs_Variantes_antes_musica_emotes.rbxl`: antes da música do BirdBrain.
 - `Herois_vs_Variantes_antes_konton_boogie.rbxl`: antes do segundo emote.

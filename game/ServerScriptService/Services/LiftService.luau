@@ -25,6 +25,7 @@ local LiftConfig = require(Shared:WaitForChild("Config"):WaitForChild("LiftConfi
 local LiftPose = require(Shared:WaitForChild("Combat"):WaitForChild("LiftPose"))
 local LiftRules = require(Shared:WaitForChild("Combat"):WaitForChild("LiftRules"))
 local CombatRules = require(Shared:WaitForChild("Combat"):WaitForChild("CombatRules"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 
 local LiftService = {}
@@ -71,8 +72,9 @@ end
 local function carriable(pilot: Combatant, c: Combatant): boolean
 	return c ~= pilot
 		and alive(c)
-		and c.team == "Hero"
-		and c.team == pilot.team
+		and c.team ~= "Lobby"
+		and c.kind == "Hero"
+		and Teams.friends(pilot, c)
 		and c.channel == nil
 		and c.carrying == nil
 		and c.driving == nil

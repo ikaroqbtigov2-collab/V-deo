@@ -18,6 +18,7 @@ local LiftConfig = require(Shared:WaitForChild("Config"):WaitForChild("LiftConfi
 local LiftPose = require(Combat:WaitForChild("LiftPose"))
 local LiftRules = require(Combat:WaitForChild("LiftRules"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
@@ -51,8 +52,12 @@ end
 local function allies(character: Model): { Model }
 	local out = {}
 	local team = character:GetAttribute("Team")
+	local function together(model: Model): boolean
+		local other = model:GetAttribute("Team")
+		return Teams.of(model) == "Hero" and (other == team or other == Teams.Neutral or team == Teams.Neutral)
+	end
 	for model in RigAnimator.tracked() do
-		if model ~= character and team == "Hero" and model:GetAttribute("Team") == team and model.Parent then
+		if model ~= character and model.Parent and together(model) then
 			table.insert(out, model)
 		end
 	end

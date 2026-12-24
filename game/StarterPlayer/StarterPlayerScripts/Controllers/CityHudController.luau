@@ -15,6 +15,7 @@ local City = Shared:WaitForChild("City")
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local CityLayout = require(City:WaitForChild("CityLayout"))
+local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
 
 local player = Players.LocalPlayer
@@ -174,7 +175,7 @@ end
 -- Rescue prompts: only heroes in a match can see them (the server checks again on trigger).
 local function syncPrompt(prompt: Instance)
 	if prompt:IsA("ProximityPrompt") then
-		prompt.Enabled = player:GetAttribute("Team") == "Hero" and player:GetAttribute("Alive") == true
+		prompt.Enabled = Teams.of(player) == "Hero" and player:GetAttribute("Alive") == true
 	end
 end
 
@@ -195,6 +196,7 @@ function CityHudController.start()
 	state:GetAttributeChangedSignal("NewsAt"):Connect(showNews)
 	CollectionService:GetInstanceAddedSignal("HeroOnlyPrompt"):Connect(syncPrompt)
 	player:GetAttributeChangedSignal("Team"):Connect(syncPrompts)
+	player:GetAttributeChangedSignal("Kind"):Connect(syncPrompts)
 	player:GetAttributeChangedSignal("Alive"):Connect(syncPrompts)
 	syncPrompts()
 	task.spawn(function()

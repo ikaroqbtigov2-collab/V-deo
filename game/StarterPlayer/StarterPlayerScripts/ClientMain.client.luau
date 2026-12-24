@@ -9,6 +9,7 @@
 -- city: CityHudController (news + minimap), NightController, TrafficController, StreetPropController (lamps, benches, trees up close),
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
 -- Then SoundController: everything that is heard, from the same events.
+-- WarCamController: the live camera on the bots' fights (it opens only when the server says so).
 -- Last, DebugController: the test menu (nothing happens for whoever the server does not let in).
 -- Then tells the server the client is ready so it can send the profile snapshot.
 
@@ -46,6 +47,7 @@ for _, name in {
 	"DebrisController",
 	"BuildingFxController",
 	"SoundController",
+	"WarCamController",
 	"DebugController",
 } do
 	local controller = require(Controllers:WaitForChild(name)) :: any

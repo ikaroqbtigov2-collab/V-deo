@@ -215,19 +215,29 @@ local function characters(role: string)
 	end
 end
 
+local function note(value: string)
+	text(body, "Note", value, UDim2.fromOffset(PAD, y - 6), UDim2.fromOffset(INNER, 22), SZ.caption, C.muted, LEFT, W.body)
+	y += 20
+end
+
 heading("Seu personagem")
 characters("Me")
+switches({ { "Neutral", "Time neutro" } })
+note("Os bots ignoram você. Vale com herói e com variante")
+y += 8
 row({ { "Door", "Entrar sozinho na partida" } })
 row({ { "Respawn", "Renascer" }, { "GoTo", "Ir até alguém" } })
 row({ { "StartNow", "Chamar o trem agora" } })
 row({ { "Stop", "Encerrar para todos" } })
 y += 12
 
+heading("Guerra bot")
+note("A câmera filma ao vivo os bots brigando entre si")
+y += 4
+row({ { "BotWar", "Assistir às brigas" } })
+y += 12
+
 heading("Animações, só para você")
-local function note(value: string)
-	text(body, "Note", value, UDim2.fromOffset(PAD, y - 6), UDim2.fromOffset(INNER, 22), SZ.caption, C.muted, LEFT, W.body)
-	y += 20
-end
 note("Cenas em tela cheia")
 row({ { "SeeEntrance", "Entrada das variantes" }, { "SeeDraw", "Roleta do sorteio" } })
 row({ { "SeeTrain", "Trem chegando" }, { "SeeBoarding", "Embarque" }, { "SeeTrainLeave", "Trem saindo" } })
