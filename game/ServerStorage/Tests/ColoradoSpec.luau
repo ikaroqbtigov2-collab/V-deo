@@ -475,6 +475,12 @@ return function(t: any)
 		for name, id in (require(Shared.Vfx.VfxKit) :: any).TEX do
 			t.ok(ours[id], `VfxKit.TEX.{name}: nossa`)
 		end
+		-- written in the place too, or the published game may not show them
+		local written = game:GetService("ReplicatedStorage"):FindFirstChild("FxTextures")
+		for name, id in Ids.Particles do
+			local e, d = written and written:FindFirstChild(name), written and written:FindFirstChild(`{name}Image`)
+			t.ok(e and (e :: any).Texture == id and d and (d :: any).Texture == id, `{name}: gravada no lugar`)
+		end
 		for _, root in { Shared, StarterPlayer.StarterPlayerScripts } do
 			for _, d in root:GetDescendants() do
 				if d:IsA("LuaSourceContainer") then

@@ -7,6 +7,8 @@
 -- thin cores; the flash lasts under a tenth of a second and smoke and embers outlive it.
 -- setOptions: reduceFlashes drops the layers marked `flash` and the lights; phones emit half.
 
+local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -140,10 +142,59 @@ function VfxKit.dress(e: ParticleEmitter, tex: string)
 	end
 end
 
+-- The pictures as they are written in the place (builders/fx_textures.luau): an emitter for each one.
+local templates: { [string]: ParticleEmitter } = {}
+local function ready(tex: string): ParticleEmitter
+	local from = templates[tex]
+	if from == nil then
+		local folder = ReplicatedStorage:FindFirstChild("FxTextures")
+		for name, id in OWN do
+			local found = if folder then folder:FindFirstChild(name) else nil
+			if found and found:IsA("ParticleEmitter") then
+				templates[id] = found
+			end
+		end
+		from = templates[tex]
+	end
+	if from then
+		return from:Clone()
+	end
+	local e = Instance.new("ParticleEmitter")
+	VfxKit.dress(e, tex)
+	return e
+end
+
+local WAITS = { 0, 4, 15, 45 }
+-- Loads every picture on joining, so that the first hit already shows it. Tries again if one fails, and says
+-- in the console (F9) which one.
+function VfxKit.preload()
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild("FxTextures", 10)
+		local left = if folder then folder:GetChildren() else {}
+		for try, wait in WAITS do
+			task.wait(wait)
+			local missing = {}
+			for _, item in left do
+				ContentProvider:PreloadAsync({ item }, function(_, status: Enum.AssetFetchStatus)
+					if status ~= Enum.AssetFetchStatus.Success then
+						table.insert(missing, item)
+						if try == #WAITS then
+							warn(`[Efeitos] a textura {item.Name} não carregou: {status.Name}`)
+						end
+					end
+				end)
+			end
+			left = missing
+			if #left == 0 then
+				return
+			end
+		end
+	end)
+end
+
 function VfxKit.emitter(parent: Instance, l: Layer, scale: number?): ParticleEmitter
 	local s = scale or 1
-	local e = Instance.new("ParticleEmitter")
-	VfxKit.dress(e, l.tex)
+	local e = ready(l.tex)
 	e.Color = colors(l.color)
 	e.Size = numbers(l.size, s * (FIT[l.tex] or 1))
 	e.Transparency = numbers(l.alpha, 1)

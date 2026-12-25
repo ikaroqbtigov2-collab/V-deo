@@ -617,7 +617,8 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 
 `Combat/CombatVfx` (golpes comuns: cubos, `ground` = poeira pelo chão, `impulse` = sopro do voo, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (só cacos foscos com peso; até 220, com reserva), `Vfx/ColoradoVfx` (formas mais poeira e clarão em partícula; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
 Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. **Sem anéis:** saíram todos em 25/12 (El Colorado, laser, Ímã, golpes comuns, impulso). O alvo dos prédios do Ímã é uma sombra do raio exato que escurece, com pedrinhas subindo na borda. Teste fixo no ColoradoSpec.
-**Texturas: só as nossas**, enviadas à conta do dono com o ok dele em 25/12: `AssetIds.Particles` (Smoke, Blast, Fire, Glow, Star, Glass; `art/fx/ring.png` foi enviada, mas não se usa mais), usadas por `VfxKit.TEX`. São brancas, a cor vem do efeito. Smoke, Blast e Fire são folhas de 4 × 4 quadros. Emissor novo: `VfxKit.emitter`, ou `VfxKit.dress(emissor, VfxKit.TEX.smoke)`, que liga os quadros. Nunca `rbxasset://textures/particles` (teste fixo no ColoradoSpec). Desenhos em `art/fx`, feitos por `tools/fx_textures.py` (volume de ruído com luz por cima). Trocar uma: gerar, pedir o ok para enviar, mudar o id.
+**Texturas: só as nossas**, enviadas à conta do dono com o ok dele em 25/12: `AssetIds.Particles` (Smoke, Blast, Fire, Glow, Star, Glass; `art/fx/ring.png` foi enviada, mas não se usa mais), usadas por `VfxKit.TEX`. São brancas, a cor vem do efeito. Smoke, Blast e Fire são folhas de 4 × 4 quadros. Emissor novo: `VfxKit.emitter`, ou `VfxKit.dress(emissor, VfxKit.TEX.smoke)`, que liga os quadros. Nunca `rbxasset://textures/particles` (teste fixo no ColoradoSpec). Desenhos em `art/fx`, feitos por `tools/fx_textures.py` (volume de ruído com luz por cima). Trocar uma: gerar, pedir o ok para enviar, mudar o id e rodar `builders/fx_textures.luau`.
+⚠ **Gravadas no lugar também:** `ReplicatedStorage.FxTextures` (um emissor e um Decal por imagem). Com o id só no código, as partículas sumiram no jogo publicado, e o capuz, que está no rig, apareceu. `VfxKit` clona esses emissores e carrega tudo na entrada (`VfxKit.preload`); se uma falhar, o F9 mostra "[Efeitos] a textura ... não carregou". Causa provável (permissão da imagem não dada ao publicar pelo Rustudio), **ainda não confirmada no jogo publicado**.
 
 ---
 
@@ -902,6 +903,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 50. "Evite usar partículas do Roblox": primeiro entendido errado (efeitos só de formas e roupa refeita em peças). Ele explicou: o problema são as **texturas** do Roblox. Roupa original de volta, capuz com textura nova que combina com ela, e 7 texturas de partícula próprias em todos os efeitos (Fulgor, Ímã, El Colorado, fogo, fumaça, poeira, vidro, carro).
 51. "Evite usar esses anéis neon pq é muito slop": todos os anéis fora; a paralisia virou poeira e cacos parados no ar.
+52. As partículas sumiram ao publicar (o capuz não): imagens gravadas no lugar e carregadas na entrada.
 
 `git log` tem um commit por etapa.
 

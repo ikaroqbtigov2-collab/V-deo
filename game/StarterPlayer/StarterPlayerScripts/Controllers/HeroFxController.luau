@@ -631,6 +631,7 @@ function HeroFxController.step(dt: number)
 end
 
 function HeroFxController.start()
+	VfxKit.preload()
 	VfxKit.setOptions({ reduceFlashes = SettingsController.get("reduceFlashes") })
 	SettingsController.changed:Connect(function(key: string, value: any)
 		if key == "reduceFlashes" then
