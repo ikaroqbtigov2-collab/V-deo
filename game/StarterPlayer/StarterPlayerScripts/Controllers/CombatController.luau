@@ -587,7 +587,7 @@ local function onFx(kind: string, p: any)
 		end
 	elseif kind == "Pose" then
 		if typeof(p.who) == "Instance" and type(p.pose) == "string" then
-			RigAnimator.play(p.who, Poses.ability(p.pose), tonumber(p.contact) or 0.1, 0.12)
+			RigAnimator.play(p.who, Poses.ability(p.pose), tonumber(p.contact) or 0.1, math.clamp(tonumber(p.hold) or 0.12, 0, 2))
 		end
 	elseif kind == "Hit" then
 		if p.tick then

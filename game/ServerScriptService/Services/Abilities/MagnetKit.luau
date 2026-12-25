@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Combat = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat")
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local VehicleKit = require(Combat.Parent:WaitForChild("City"):WaitForChild("VehicleKit"))
+local KitTools = require(script.Parent:WaitForChild("KitTools"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 
 local MagnetKit = {}
@@ -47,39 +48,9 @@ local function present(car: Model?): boolean
 	return car ~= nil and car.Parent ~= nil and car.PrimaryPart ~= nil
 end
 
--- Where the player is really aiming: the first solid thing under the aim, or an enemy close to the line.
+local lob = KitTools.lob
 local function aimPoint(ctx: any, c: any): Vector3
-	local origin = c.root.Position + Vector3.new(0, 1.5, 0)
-	local best, bestDot = nil, METAL.aimAssist
-	for _, v in ctx.all() do
-		if ctx.canDamage(c, v) then
-			local to = v.root.Position - origin
-			if to.Magnitude > 1 and to.Magnitude < AIM_REACH then
-				local dot = to.Unit:Dot(c.aim)
-				if dot > bestDot then
-					best, bestDot = v, dot
-				end
-			end
-		end
-	end
-	if best then
-		return best.root.Position
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { c.character, ctx.effects() }
-	local hit = Workspace:Raycast(origin, c.aim * AIM_REACH, params)
-	return if hit then hit.Position else origin + c.aim * AIM_REACH
-end
-
--- Velocity from `from` to `to` at about `speed`, aimed a little high for the fall on the way.
-local function lob(from: Vector3, to: Vector3, speed: number, gravity: number): Vector3
-	local offset = to - from
-	if offset.Magnitude < 1 then
-		return Vector3.new(0, -speed, 0)
-	end
-	local seconds = offset.Magnitude / speed
-	return offset.Unit * speed + Vector3.new(0, 0.5 * gravity * seconds, 0)
+	return KitTools.aimPoint(ctx, c, AIM_REACH, METAL.aimAssist)
 end
 
 local function throwCar(ctx: any, c: any, car: Model, speed: number)
@@ -296,24 +267,8 @@ local function metalRide(ctx: any, c: any, spec: any)
 	ctx.fx("Metal", { who = c.character, kind = "Ride", cars = { car } })
 end
 
--- The place on the ground the aim marks.
-local function groundTarget(ctx: any, c: any, range: number): Vector3
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local ignore: { Instance } = { ctx.effects() }
-	for _, v in ctx.all() do
-		table.insert(ignore, v.character)
-	end
-	params.FilterDescendantsInstances = ignore
-	local origin = c.root.Position + Vector3.new(0, 1.5, 0)
-	local hit = Workspace:Raycast(origin, c.aim * range, params)
-	local over = if hit then hit.Position - c.aim * 2 else origin + c.aim * range
-	local down = Workspace:Raycast(over + Vector3.new(0, 2, 0), Vector3.new(0, -600, 0), params)
-	return if down then down.Position else Vector3.new(over.X, c.root.Position.Y - FEET, over.Z)
-end
-
 local function skyfall(ctx: any, c: any, spec: any)
-	local target = groundTarget(ctx, c, spec.range)
+	local target = KitTools.groundTarget(ctx, c, spec.range)
 	local picked: { any } = if ctx.inMatch() and ctx.hooks.pickBuildings then ctx.hooks.pickBuildings(c.root.Position, spec.grab, spec.buildings) else {}
 	local count = math.max(#picked, 1)
 	ctx.fx("Skyfall", {

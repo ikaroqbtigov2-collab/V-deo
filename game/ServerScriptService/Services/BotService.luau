@@ -23,7 +23,9 @@ local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatC
 local ColoradoRules = require(ReplicatedStorage.Shared.Combat.ColoradoRules)
 local CombatRules = require(Shared:WaitForChild("Combat"):WaitForChild("CombatRules"))
 local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
+local LegRules = require(Shared:WaitForChild("Combat"):WaitForChild("LegRules"))
 local LiftRules = require(Shared:WaitForChild("Combat"):WaitForChild("LiftRules"))
+local Passives = require(Shared:WaitForChild("Combat"):WaitForChild("Passives"))
 local LiftConfig = require(Shared:WaitForChild("Config"):WaitForChild("LiftConfig"))
 local BotRules = require(Rules:WaitForChild("BotRules"))
 local BotBrain = require(script.Parent:WaitForChild("Bots"):WaitForChild("BotBrain"))
@@ -98,6 +100,7 @@ function BotService.create(): Folder
 		roll = 0,
 		spin = nil,
 		mind = nil,
+		leg = nil,
 	}
 	table.insert(order, seat)
 	return seat
@@ -166,7 +169,7 @@ function BotService.load(seat: Instance, cframe: CFrame): Model?
 	end)
 	bot.body = body
 	bot.held, bot.drive, bot.release, bot.goal, bot.face = nil, nil, nil, nil, nil
-	bot.rush = nil
+	bot.rush, bot.leg = nil, nil
 	bot.move = Vector3.zero
 	bot.downUntil, bot.guardUntil, bot.blocked = 0, 0, 0
 	bot.vel, bot.impulseAt, bot.boostAt = Vector3.zero, -math.huge, -math.huge
@@ -177,6 +180,16 @@ function BotService.load(seat: Instance, cframe: CFrame): Model?
 		BotService.bodyDied(seat, body)
 	end)
 	return body
+end
+
+local function flyingNow(c: CombatService.Combatant): boolean
+	return c.character:GetAttribute("Flying") == true
+end
+
+local function fly(c: CombatService.Combatant, on: boolean)
+	if (c.character:GetAttribute("Flying") == true) ~= on then
+		CombatService.act(c.character, "Fly", on)
+	end
 end
 
 -- The body is dressed and registered: hook up what hits do to it.
@@ -196,9 +209,29 @@ function BotService.ready(seat: Instance)
 		local target = if r and typeof(r.target) == "Instance" then r.target:FindFirstChild("HumanoidRootPart") else nil
 		bot.rush = if r and target then { target = target, speed = r.speed, standoff = r.standoff, reach = r.reach, untilT = os.clock() + r.seconds } else nil
 	end
+	-- a stretch of a variant's move (a player's client flies it in VariantController)
+	c.onLeg = function(leg: any?)
+		local old = bot.leg
+		if leg == nil then
+			bot.leg = nil
+			if old then
+				bot.vel *= old.leg.keep or 0.2
+				if not flyingNow(c) then
+					c.root.AssemblyLinearVelocity *= old.leg.keep or 0.2
+				elseif old.leg.land then
+					fly(c, false)
+				end
+			end
+			return
+		end
+		bot.leg = { leg = leg, untilT = os.clock() + leg.seconds }
+		if leg.fly then
+			fly(c, true)
+		end
+	end
 	c.onKnock = function(p: any)
 		local at = os.clock()
-		bot.drive, bot.rush = nil, nil
+		bot.drive, bot.rush, bot.leg = nil, nil, nil
 		if p.hold then
 			bot.held = { point = p.hold, face = p.face, untilT = at + math.clamp(p.seconds, 0.1, 2) }
 			return
@@ -277,12 +310,6 @@ function BotService.gather(pos: Vector3): number
 end
 
 -- Brain -----------------------------------------------------------------------------------------------
-
-local function fly(c: CombatService.Combatant, on: boolean)
-	if (c.character:GetAttribute("Flying") == true) ~= on then
-		CombatService.act(c.character, "Fly", on)
-	end
-end
 
 -- Has it stopped getting anywhere although it wants to move?
 local function watchProgress(bot: Bot, c: CombatService.Combatant, t: number)
@@ -434,7 +461,8 @@ local function turnTo(root: BasePart, point: Vector3)
 end
 
 local RIDE_CLEAR = 9 -- as in FlightController
-local function rideHeight(c: CombatService.Combatant): number
+-- Studs from the root to the city below, nil: further than `reach`.
+local function rideDistance(c: CombatService.Combatant, reach: number): number?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore: { Instance } = {}
@@ -442,9 +470,14 @@ local function rideHeight(c: CombatService.Combatant): number
 		table.insert(ignore, v.character)
 	end
 	params.FilterDescendantsInstances = ignore
+	local ground = Workspace:Raycast(c.root.Position, Vector3.new(0, -reach, 0), params)
+	return if ground then ground.Distance else nil
+end
+
+local function rideHeight(c: CombatService.Combatant): number
 	local clear: number = c.character:GetAttribute("RideClear") or RIDE_CLEAR
-	local ground = Workspace:Raycast(c.root.Position, Vector3.new(0, -clear, 0), params)
-	return if ground then (clear - ground.Distance) * 6 else 0
+	local distance = rideDistance(c, clear)
+	return if distance then (clear - distance) * 6 else 0
 end
 
 -- The body in the air: lying along the flight and leaning into the curves, or upright and facing somebody (or standing on
@@ -489,14 +522,33 @@ local function orient(bot: Bot, c: CombatService.Combatant, riding: boolean, dt:
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
+-- One frame of a leg. False: whoever it goes for is gone.
+local function stepLeg(bot: Bot, c: CombatService.Combatant, leg: LegRules.Leg, flying: boolean, dt: number): boolean
+	local root = c.root
+	local target = if leg.target then leg.target:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	if leg.target and (target == nil or leg.target.Parent == nil) then
+		return false
+	end
+	local v = LegRules.velocity(root.Position, leg, if target then target.Position else nil, c.aim, if leg.steer then rideDistance(c, 60) or 60 else nil)
+	bot.vel = v
+	root.AssemblyLinearVelocity = v + Vector3.new(0, Workspace.Gravity * dt, 0)
+	local way = flat(if target then target.Position - root.Position else v)
+	local yaw = if way.Magnitude > 0.3 then math.atan2(-way.X, -way.Z) else select(2, root.CFrame:ToOrientation())
+	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(if flying then LegRules.pitch(v, leg) else 0, 0, 0)
+	if flying then
+		bot.yaw, bot.attitude = yaw, root.CFrame.Rotation
+	end
+	return true
+end
+
 local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: number)
 	local root, humanoid = c.root, c.humanoid
 	c.flightVel = nil
 	if c.lifted then
 		return -- the pilot's car carries it (LiftService)
-	elseif c.frozen then
-		humanoid:Move(Vector3.zero) -- anchored: nothing may write its place, or it would drift
-		bot.held, bot.drive, bot.rush, bot.vel, bot.downUntil = nil, nil, nil, Vector3.zero, 0
+	elseif c.frozen or c.character:GetAttribute("Grabbed") then
+		humanoid:Move(Vector3.zero) -- anchored, or welded to who holds it: nothing may write its place, or it would drift
+		bot.held, bot.drive, bot.rush, bot.leg, bot.vel, bot.downUntil = nil, nil, nil, nil, Vector3.zero, 0
 		return
 	end
 	local flying = c.character:GetAttribute("Flying") == true
@@ -546,6 +598,17 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 		end
 		bot.rush = nil
 	end
+	local l = bot.leg
+	if l then
+		if t < l.untilT and not stunned and stepLeg(bot, c, l.leg, flying, dt) then
+			humanoid:Move(Vector3.zero)
+			return
+		end
+		bot.leg = nil
+		if l.leg.land then
+			fly(c, false)
+		end
+	end
 	local drive = bot.drive
 	if drive and (t >= drive.untilT or stunned) then
 		bot.drive, drive = nil, nil
@@ -571,12 +634,13 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 			if bot.vel.Magnitude > 5 and bot.vel.Unit:Dot(dir) < 0.3 then
 				bot.forwardAt = t -- a turn back starts the build-up again
 			end
+			local haste = if (c.character:GetAttribute("HasteUntil") or 0) > Workspace:GetServerTimeNow() then Passives.PREDATOR.flight else 1
 			local since = t - bot.impulseAt
 			local speed = CombatRules.flightGoalSpeed(t - bot.boostAt, t - bot.forwardAt, since, dir.Y)
 			if since > FLY.impulseHold + FLY.impulseDecay then
 				speed = math.min(speed, cap)
 			end
-			bot.vel = bot.vel:Lerp(dir * speed * math.min(move.Magnitude, 1), 1 - math.exp(-dt * (if since < FLY.impulseHold then 3 else FLY.accel)))
+			bot.vel = bot.vel:Lerp(dir * speed * haste * math.min(move.Magnitude, 1), 1 - math.exp(-dt * (if since < FLY.impulseHold then 3 else FLY.accel)))
 		end
 		local vel = bot.vel
 		if riding then

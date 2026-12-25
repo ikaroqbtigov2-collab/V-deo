@@ -54,6 +54,12 @@ function MovementController.freeMouse(on: boolean)
 	end
 end
 
+-- Something else turns the body for `seconds` (a variant's move): shift lock waits.
+local yieldUntil = 0
+function MovementController.yield(seconds: number)
+	yieldUntil = os.clock() + seconds
+end
+
 function MovementController.isRunning(): boolean
 	return running
 end
@@ -156,7 +162,7 @@ local function onRender()
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 			UserInputService.MouseIcon = LOCKED_CURSOR
 		end
-		if not inAir and not knocked then
+		if not inAir and not knocked and os.clock() > yieldUntil then
 			humanoid.AutoRotate = false
 			root.CFrame = CFrame.lookAt(root.Position, root.Position + flatLook)
 		end

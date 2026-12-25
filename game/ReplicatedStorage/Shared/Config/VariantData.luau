@@ -2,13 +2,14 @@
 -- Variants: villains drawn at random by the server. All of them fly.
 -- Each one's body is a whole R6 rig in ReplicatedStorage.VariantRigs (CharacterBuilder.wear).
 -- Adding a variant = a rig there + an entry here. VariantReserve holds four ability kits without a
--- rig, ready to move here. With fewer variants than a team has players, a variant repeats.
+-- rig, ready to move here (docs/MOVESETS_VARIANTES.md has four more movesets). With fewer variants than a team has players, a variant repeats.
 local Types = require(script.Parent.Parent.Types)
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 
+-- passive.id: Shared/Combat/Passives. The kinds of the abilities: Services/Abilities/VariantKit.
 local VariantData: { [string]: Types.VariantDef } = {
 	Tyrant = {
 		id = "Tyrant",
@@ -16,13 +17,14 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 1000,
 		style = "Equilibrado",
 		order = 1,
-		description = "Voa, agarra e arremessa. Sem ponto fraco claro e sem ponto forte também.",
+		description = "Emenda golpe em golpe e responde a quem tenta pará-lo. Fica mais perigoso a cada acerto.",
 		rig = "Tyrant", -- the body: ReplicatedStorage.VariantRigs
+		passive = { id = "adrenaline", name = "Adrenalina", text = "Cada golpe seguido que acerta aumenta o dano em 4%, até 28%. Passa depois de 4 segundos sem acertar." },
 		abilities = {
-			Q = { id = "TyrantFlyingCharge", name = "Investida voadora", kind = "dash" },
-			E = { id = "TyrantGrabThrow", name = "Agarrar e arremessar", kind = "pull" },
-			R = { id = "TyrantSonicClap", name = "Palma sônica", kind = "area" },
-			G = { id = "TyrantMeteorDrop", name = "Queda Meteoro", kind = "area" },
+			Q = { id = "TyrantFlurry", name = "Combo brutal", kind = "flurry", text = "Quatro socos seguidos e um chute que joga longe. Se errar dois socos, para." },
+			E = { id = "TyrantRiposte", name = "Contra-ataque", kind = "riposte", text = "Levanta a guarda. O próximo golpe corpo a corpo não machuca e é respondido na hora." },
+			R = { id = "TyrantSkybreak", name = "Rompe-céus", kind = "skybreak", text = "Agarra, lança para cima e chega antes para bater no ar. Bloquear não segura o agarrão." },
+			G = { id = "TyrantSupremacy", name = "Supremacia", kind = "supremacy", text = "Combo longo no chão e no ar, que termina com os dois caindo em cima da rua." },
 		},
 		palette = { primary = rgb(22, 26, 34), secondary = rgb(14, 16, 22), accent = rgb(24, 128, 190), effect = rgb(70, 170, 230) },
 	},
@@ -32,13 +34,14 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 1150,
 		style = "Lento e pesado",
 		order = 2,
-		description = "Muita vida, anda devagar. Joga carros e derruba prédios inteiros.",
+		description = "Muita vida, anda devagar. Cada golpe abre um buraco e os prédios não aguentam.",
 		rig = "Butcher", -- the body: ReplicatedStorage.VariantRigs
+		passive = { id = "siege", name = "Força devastadora", text = "Os golpes quebram 40% mais e abrem buracos maiores em prédios e estruturas." },
 		abilities = {
-			Q = { id = "ButcherChargedPunch", name = "Soco carregado", kind = "dash" },
-			E = { id = "ButcherCarThrow", name = "Arremessar carro", kind = "projectile" },
-			R = { id = "ButcherStomp", name = "Pisão", kind = "area" },
-			G = { id = "ButcherBuildingDown", name = "Prédio Abaixo", kind = "area" },
+			Q = { id = "ButcherWreck", name = "Soco demolidor", kind = "wreck", text = "Junta força em um soco só. A explosão acerta todos na frente e fura paredes." },
+			E = { id = "ButcherDebris", name = "Arremesso de destroços", kind = "debris", text = "Arranca um pedaço da rua ou da parede e joga onde a mira aponta." },
+			R = { id = "ButcherMeteor", name = "Queda meteórica", kind = "meteorfall", text = "Sobe bastante e cai no lugar mirado. A sombra no chão avisa onde." },
+			G = { id = "ButcherRuin", name = "Cidade em ruínas", kind = "ruin", text = "Quatro golpes no chão, cada um maior. Derruba prédios em volta e joga os heróis longe." },
 		},
 		palette = { primary = rgb(92, 88, 100), secondary = rgb(176, 170, 178), accent = rgb(150, 74, 66), effect = rgb(214, 120, 84) },
 	},
@@ -48,13 +51,14 @@ local VariantData: { [string]: Types.VariantDef } = {
 		health = 800,
 		style = "Muito rápido",
 		order = 3,
-		description = "O mais rápido da cidade. Bate em sequência e foge antes da resposta.",
+		description = "O mais rápido da cidade. Entra, bate e some antes da resposta.",
 		rig = "Comet", -- the body: ReplicatedStorage.VariantRigs
+		passive = { id = "predator", name = "Instinto predatório", text = "Depois de acertar alguém, corre 25% mais e voa 15% mais rápido por 3 segundos." },
 		abilities = {
-			Q = { id = "CometStrafe", name = "Rasante", kind = "dash" },
-			E = { id = "CometBarrage", name = "Golpes em sequência", kind = "area" },
-			R = { id = "CometAirSpin", name = "Giro no ar", kind = "area" },
-			G = { id = "CometSoundBarrier", name = "Barreira do Som", kind = "dash" },
+			Q = { id = "CometSwoop", name = "Rasante", kind = "swoop", text = "Mergulha no ponto mirado e solta uma onda de choque." },
+			E = { id = "CometZigzag", name = "Zigue-zague", kind = "zigzag", text = "Três avanços seguidos. Cada um vai para onde a mira estiver." },
+			R = { id = "CometSnatch", name = "Agarrão aéreo", kind = "snatch", text = "Agarra um herói e voa com ele. Mire para guiar e aperte de novo para arremessar antes." },
+			G = { id = "CometHunt", name = "Caçada aérea", kind = "hunt", text = "Acerta o alvo de todos os lados e joga contra o prédio mais próximo." },
 		},
 		palette = { primary = rgb(38, 110, 160), secondary = rgb(200, 172, 40), accent = rgb(24, 30, 38), effect = rgb(232, 200, 90) },
 	},
@@ -62,15 +66,16 @@ local VariantData: { [string]: Types.VariantDef } = {
 		id = "Ember",
 		name = "Invasor",
 		health = 900,
-		style = "Área",
+		style = "Controle",
 		order = 4,
-		description = "Atira raio pelos olhos e deixa um rastro que queima quem pisa.",
+		description = "Luta com a cabeça. Engana, derruba quem voa e aprende os golpes de quem insiste.",
 		rig = "Ember", -- the body: ReplicatedStorage.VariantRigs
+		passive = { id = "reading", name = "Leitura de combate", text = "Depois de 4 golpes seguidos do mesmo herói, sofre 30% menos dano dele enquanto ele insistir." },
 		abilities = {
-			Q = { id = "EmberEyeBeam", name = "Raio dos olhos", kind = "projectile" },
-			E = { id = "EmberBurst", name = "Explosão curta", kind = "area" },
-			R = { id = "EmberHotTrail", name = "Rastro quente", kind = "area" },
-			G = { id = "EmberFallenSun", name = "Sol Caído", kind = "area" },
+			Q = { id = "EmberFeint", name = "Finta", kind = "feint", text = "Finge que vai de frente, desvia e bate pelas costas, onde o bloqueio não ajuda." },
+			E = { id = "EmberQuake", name = "Impacto sísmico", kind = "quake", text = "Golpeia o chão e derruba quem estiver perto, até quem voa baixo." },
+			R = { id = "EmberIntercept", name = "Interceptação", kind = "intercept", text = "Dispara atrás de quem está no ar e joga no chão. Contra quem está no chão, só de perto." },
+			G = { id = "EmberDominion", name = "Domínio aéreo", kind = "dominion", text = "Vai de herói em herói batendo e no fim joga todos longe de uma vez." },
 		},
 		palette = { primary = rgb(20, 122, 130), secondary = rgb(206, 206, 212), accent = rgb(58, 66, 74), effect = rgb(255, 130, 30) },
 	},

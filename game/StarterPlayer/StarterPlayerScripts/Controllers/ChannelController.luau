@@ -1,5 +1,5 @@
 --!strict
--- The own character's side of the hero abilities (LaserKit, MagnetKit, ColoradoKit on the server): key down and up,
+-- The own character's side of the hero abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit on the server): key down and up,
 -- the aim while something runs, and the movement only this client can do.
 --   * press / release come from CombatController's input
 --   * Aim is sent about 15 times a second while the character attribute Channel is set
@@ -33,8 +33,11 @@ local GROUND_REACH = 160
 local CONFIRM = 0.6 -- seconds the server has to confirm a thrust that already started here
 local CLEAR_SECONDS = 1.3 -- the sight coming back
 
-local KINDS = { bolts = true, beam = true, thrust = true, metalThrow = true, metalBall = true, metalRide = true, skyfall = true, hammer = true, horn = true, antennae = true, surprise = true }
-local FACES_AIM = { Volley = true, Beam = true, Solar = true, Hold = true, Ball = true, Skyfall = true, Horn = true }
+local KINDS = { bolts = true, beam = true, thrust = true, metalThrow = true, metalBall = true, metalRide = true, skyfall = true, hammer = true, horn = true, antennae = true, surprise = true,
+	flurry = true, riposte = true, skybreak = true, supremacy = true, wreck = true, debris = true, meteorfall = true, ruin = true,
+	swoop = true, zigzag = true, snatch = true, hunt = true, feint = true, quake = true, intercept = true, dominion = true,
+}
+local FACES_AIM = { Volley = true, Beam = true, Solar = true, Hold = true, Ball = true, Skyfall = true, Horn = true, Debris = true, Wreck = true, Riposte = true }
 
 local player = Players.LocalPlayer
 local ChannelController = {}
@@ -144,6 +147,8 @@ function ChannelController.press(slot: string, spec: any)
 	if channel ~= nil then
 		if channel == "Ride" and spec.kind == "metalRide" then
 			remote:FireServer("Ability", slot, aim) -- throw the car we stand on
+		elseif channel == "Carry" and spec.kind == "snatch" then
+			remote:FireServer("Ability", slot, aim) -- let go of whoever we carry
 		end
 		return
 	end

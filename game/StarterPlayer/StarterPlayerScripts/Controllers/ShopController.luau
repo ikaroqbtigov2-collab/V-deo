@@ -506,7 +506,7 @@ local function renderInfo(item: Item?)
 		main(pad + dw + 6, w - dw - 6)
 	elseif pc then
 		local mw = (w - 6) / 2
-		local text = Kit.text(f, "About", if skin then skin.theme else `{def.description or ""} Toque em um golpe para saber o que ele faz.`, pad, 160, w, 58, { px = 15, color = C.muted, wrap = true })
+		local text = Kit.text(f, "About", if skin then skin.theme else `{def.description or ""} {if def.passive then `{def.passive.name}: {def.passive.text}` else "Toque em um golpe para saber o que ele faz."}`, pad, 158, w, if def.passive then 84 else 58, { px = 15, color = C.muted, wrap = true })
 		for i, key in KEYS do
 			local m = Kit.move(f, `Move{key}`, key, def.abilities[key].name, pad + ((i - 1) % 2) * (mw + 6), 62 + ((i - 1) // 2) * 50, mw, 44, 17)
 			local tap = Instance.new("TextButton")
@@ -532,7 +532,7 @@ local function renderInfo(item: Item?)
 		-- what each move does, over the list
 		s.sheet:ClearAllChildren()
 		local sw = s.sheet.Size.X.Offset
-		local rh = (s.sheet.Size.Y.Offset - 12 - 56) / 4
+		local rh = (s.sheet.Size.Y.Offset - 12 - 56) / (if def.passive then 5 else 4)
 		for i, key in KEYS do
 			local y = 8 + (i - 1) * rh
 			local row = Kit.box(s.sheet, `Row{key}`, 10, y, sw - 20, rh - 6, C.well)
@@ -542,6 +542,12 @@ local function renderInfo(item: Item?)
 			Kit.text(k, "Letter", key, 0, 0, 30, 30, { px = 17, bold = true, align = CENTER, color = if key == "G" then C.ink else C.cream })
 			Kit.text(row, "MoveName", def.abilities[key].name, 44, 3, sw - 72, 20, { px = 16, bold = true })
 			Kit.text(row, "MoveText", moveText(def, key, true), 44, 23, sw - 72, rh - 30, { px = 14, color = C.muted, wrap = true })
+		end
+		if def.passive then
+			local row = Kit.box(s.sheet, "RowPassive", 10, 8 + 4 * rh, sw - 20, rh - 6, C.well)
+			Kit.round(row)
+			Kit.text(row, "MoveName", `Passiva: {def.passive.name}`, 10, 3, sw - 38, 20, { px = 16, bold = true })
+			Kit.text(row, "MoveText", def.passive.text, 10, 23, sw - 38, rh - 30, { px = 14, color = C.muted, wrap = true })
 		end
 		Kit.button(s.sheet, "Shut", "Fechar", 10, s.sheet.Size.Y.Offset - 54, sw - 20, 44, "quiet", function()
 			s.sheet.Visible = false

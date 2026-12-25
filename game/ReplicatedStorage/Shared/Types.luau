@@ -43,6 +43,7 @@ export type VariantDef = {
 	order: number,
 	description: string,
 	car: string?, -- "drive" gets into cars; otherwise it picks them up
+	passive: { id: string, name: string, text: string }?, -- Shared/Combat/Passives
 	abilities: { [Slot]: AbilityDef },
 	palette: Palette,
 	rig: string?, -- model in ReplicatedStorage.VariantRigs

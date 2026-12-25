@@ -28,14 +28,17 @@
 -- (DestructionService.sweep); a thrown victim that breaks a wall takes Smash.slamDamage once.
 --
 -- Abilities that last (a held laser, a car in the air) are channels: one at a time per combatant, opened
--- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit) through the `kit` table below. A stun,
+-- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit) through the `kit` table below. A stun,
 -- death or the end of the match closes them.
+--
+-- Passives (VariantData.passive, Passives): hit() asks them on the way out, on the way in and when a blow landed;
+-- setHooks wraps what breaks the city. A channel with `guard` is asked before anything of a blow happens (counters).
 --
 -- Paralysis (El Colorado's horn, FreezeRules): the body is anchored where it is, in the air too, and can do nothing.
 -- Every hit goes the usual way through CombatService.hit, once, but `hurt` writes it down instead of taking health;
 -- `thaw` takes the sum in one go and credits everyone. Leaving, dying or the end of the match drops the list.
 --
--- Character attributes it keeps: Channel (kind of the open channel), AimDir, Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
+-- Character attributes it keeps: Channel (kind of the open channel), AimDir, Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil, HasteUntil, Grabbed (Grab),
 -- FrozenAt + FrozenUntil + FrozenHits (paralysed: since, until, hits kept), BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
 
 local Players = game:GetService("Players")
@@ -56,11 +59,14 @@ local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimite
 local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 local VehicleKit = require(Shared:WaitForChild("City"):WaitForChild("VehicleKit"))
 local LiftRules = require(Combat:WaitForChild("LiftRules"))
+local Passives = require(Combat:WaitForChild("Passives"))
+local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 
 local Abilities = script.Parent:WaitForChild("Abilities")
 local LaserKit = require(Abilities:WaitForChild("LaserKit"))
 local MagnetKit = require(Abilities:WaitForChild("MagnetKit"))
 local ColoradoKit = require(Abilities:WaitForChild("ColoradoKit"))
+local VariantKit = require(Abilities:WaitForChild("VariantKit"))
 local Projectiles = require(Abilities:WaitForChild("Projectiles"))
 
 local M1 = CombatConfig.M1
@@ -83,6 +89,7 @@ export type Channel = {
 	fragile: boolean?, -- any hit that lands ends it ("hurt")
 	step: ((dt: number, t: number) -> ())?,
 	recast: (() -> ())?, -- the key pressed again
+	guard: ((a: any, o: any) -> boolean)?, -- true: that blow does nothing (a counter)
 	stop: ((reason: string) -> ())?,
 	openedAt: number?,
 	released: boolean?,
@@ -96,6 +103,9 @@ export type Combatant = {
 	seat: Instance?, -- who it is in the match: the player, or a bot's seat (BotService)
 	onKnock: ((payload: any) -> ())?, -- bots: moves the body when a hit holds or throws it
 	onRush: ((rush: any?) -> ())?, -- bots: throws the body at somebody (kit.rush)
+	onLeg: ((leg: any?) -> ())?, -- bots: one stretch of movement of an ability (kit.leg, LegRules)
+	passive: string?, -- Passives
+	memo: Passives.Memo,
 	frozen: FreezeRules.Hold?, -- paralysed: the damage kept meanwhile
 	freezeReady: number, -- when it may be paralysed again
 	wasAnchored: boolean?, -- before the paralysis (training dummies)
@@ -205,6 +215,9 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		seat = info.seat or info.player,
 		onKnock = nil,
 		onRush = nil,
+		onLeg = nil,
+		passive = if VariantData[info.id] and VariantData[info.id].passive then VariantData[info.id].passive.id else nil,
+		memo = Passives.new(),
 		frozen = nil,
 		freezeReady = 0,
 		wasAnchored = nil,
@@ -238,7 +251,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	character:SetAttribute("Carrying", nil)
 	character:SetAttribute("Driving", nil)
 	character:SetAttribute("Channel", nil)
-	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits" } do
+	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "HasteUntil", "Grabbed" } do
 		character:SetAttribute(name, nil)
 	end
 	character:SetAttribute("Heat", if laser then 0 else nil)
@@ -431,6 +444,9 @@ end
 
 -- Moves the body of whoever was hit: the owner's client does it, or the bot, or the server for a dummy.
 local function shove(v: Combatant, payload: any)
+	if v.character:GetAttribute("Grabbed") then
+		return -- in somebody's hands: whoever holds it decides where it goes
+	end
 	if v.player then
 		fx:FireClient(v.player, "Knock", payload)
 	elseif v.onKnock then
@@ -541,12 +557,32 @@ export type HitOpts = {
 	heavy: boolean?,
 	ragdoll: boolean?,
 	tick: boolean?, -- one of many small hits: clients show no impact, shake or pause
+	melee: boolean?, -- by hand: a counter can answer it
 	source: string, -- "m1" | ability id
 }
+
+-- What a clean blow does to the passives of the two.
+local function learn(a: Combatant, v: Combatant, t: number)
+	Passives.landed(a.passive, a.memo, t)
+	if a.passive == "predator" then
+		local rule = Passives.PREDATOR
+		a.state.speedMult, a.state.speedMultUntil = rule.speed, t + rule.seconds
+		a.character:SetAttribute("HasteUntil", t + rule.seconds) -- FlightController, BotService
+		refreshSpeed(a)
+		task.delay(rule.seconds + 0.02, refreshSpeed, a)
+	end
+	if Passives.struck(v.passive, v.memo, a, t) and v.player then
+		fx:FireClient(v.player, "Notice", { text = `Você leu os golpes de {(a.seat and a.seat:GetAttribute("CharacterName")) or a.humanoid.DisplayName}` })
+	end
+end
 
 -- One hit from `a` on `v`. Returns true when it landed (not dodged / countered).
 function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 	if not CombatService.canDamage(a, v) then
+		return false
+	end
+	if v.channel and v.channel.guard and v.channel.guard(a, o) then
+		fx:FireAllClients("Hit", { victim = v.character, attacker = a.character, pos = v.root.Position, dodged = true })
 		return false
 	end
 	if v.driving then -- a car around it: no stun, and the push goes to the car
@@ -564,6 +600,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 	local t = now()
 	local fromFront = CombatRules.inFront(v.root.Position, v.root.CFrame.LookVector, a.root.Position, CombatConfig.Block.frontDot)
 	local amount = o.amount * ((CombatConfig.Power :: any)[Teams.role(a.team, a.kind)] or 1) * CombatRules.outgoingMult(a.state, t)
+		* Passives.outgoing(a.passive, a.memo, t) * Passives.incoming(v.passive, v.memo, a, t)
 	local r = CombatRules.resolveHit(v.state, t, { amount = amount, stun = o.stun, guardCost = o.guardCost, fromFront = fromFront })
 	local pos = v.root.Position
 	if r.dodged then
@@ -590,6 +627,9 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		if v.channel and v.channel.fragile then
 			closeChannel(v, "hurt")
 		end
+	end
+	if not o.tick and not r.blocked then
+		learn(a, v, t)
 	end
 	v.character:SetAttribute("Blocking", v.state.blocking)
 	if r.stun > 0 then
@@ -713,6 +753,7 @@ local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
 				guardCost = 1,
 				heavy = step == M1.steps,
 				ragdoll = step == M1.steps and mode == "knock",
+				melee = true,
 				source = "m1",
 			})
 		end
@@ -805,6 +846,7 @@ local function doDash(c: Combatant, spec: AbilityKit.Spec, aim: Vector3)
 							knock = look * (spec.knock or 30) + Vector3.new(0, spec.lift or 8, 0),
 							guardCost = 2,
 							heavy = (spec.knock or 0) >= 50,
+							melee = true,
 							ragdoll = (spec.knock or 0) >= 60,
 							source = spec.id,
 						})
@@ -1127,6 +1169,22 @@ local kit = {
 	slow = slow,
 	freeze = freeze,
 	shove = shove,
+	-- Can do nothing for `seconds`: what it was doing ends, a car in its hands falls.
+	stun = function(v: Combatant, seconds: number)
+		v.state.stunUntil = math.max(v.state.stunUntil, now() + seconds)
+		v.state.blocking = false
+		v.character:SetAttribute("StunUntil", v.state.stunUntil)
+		v.character:SetAttribute("Blocking", false)
+		closeChannel(v, "stunned")
+		if v.carrying then
+			releaseCar(v, nil)
+		end
+		if v.lifted and hooks.leaveLift then
+			hooks.leaveLift(v, "hit")
+		end
+		refreshSpeed(v)
+		task.delay(seconds + 0.02, refreshSpeed, v)
+	end,
 	charge = function(c: Combatant, amount: number)
 		CombatRules.addCharge(c.state, amount)
 		publishCharge(c)
@@ -1137,6 +1195,14 @@ local kit = {
 			fx:FireClient(c.player, "Rush", rush or {})
 		elseif c.onRush then
 			c.onRush(rush)
+		end
+	end,
+	-- One stretch of movement for the own body (LegRules.Leg; nil: stop). See VariantController.
+	leg = function(c: Combatant, leg: any?)
+		if c.player then
+			fx:FireClient(c.player, "Leg", leg or {})
+		elseif c.onLeg then
+			c.onLeg(leg)
 		end
 	end,
 	tell = function(player: Player, kind: string, payload: any)
@@ -1193,7 +1259,7 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	if not CombatRules.canAct(s, t) or s.blocking or c.carrying or (c.heat and HeatRules.overheated(c.heat, t)) then
 		return
 	end
-	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind]
+	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind]
 	if c.driving and not AbilityKit.atWheel(spec.kind) then
 		return
 	elseif c.lifted and (t < c.liftReady or not AbilityKit.onLift(spec.kind)) then
@@ -1791,12 +1857,32 @@ function CombatService.setHooks(h: { [string]: any })
 	for k, v in h do
 		hooks[k] = v
 	end
+	-- the passive of whoever breaks it (Passives.siege); `by` is a seat
+	for _, name in { "impact", "sweep" } do
+		local run = h[name]
+		if run then
+			hooks[name] = function(a: any, b: any, c: any, d: any, by: any)
+				local power, radius = if name == "impact" then c else d, if name == "impact" then b else c
+				local seat = if name == "impact" then d else by
+				if seat then
+					for _, who in combatants do
+						if who.seat == seat then
+							power, radius = Passives.siege(who.passive, power, radius)
+							break
+						end
+					end
+				end
+				return if name == "impact" then run(a, radius, power, seat) else run(a, b, radius, power, seat)
+			end
+		end
+	end
 end
 
 -- Ends a match cleanly: everyone stops flying, blocking and loses the charge.
 function CombatService.resetAll()
 	table.clear(cheats)
 	ColoradoKit.reset()
+	VariantKit.reset()
 	for _, c in combatants do
 		closeChannel(c, "reset")
 		thaw(c, "reset")
@@ -1817,6 +1903,7 @@ function CombatService.resetAll()
 			c.character:SetAttribute("Channel", nil)
 		end
 		c.state = CombatRules.newState()
+		c.memo = Passives.new()
 		publishCharge(c)
 		if c.character.Parent then
 			setFlying(c, false)

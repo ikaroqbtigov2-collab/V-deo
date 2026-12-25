@@ -57,6 +57,22 @@ BotRules.Use = {
 	horn = { min = 0, max = 30, hold = 0 },
 	antennae = { min = 45, max = 340, hold = 0 },
 	surprise = { min = 0, max = 42, hold = 0 },
+	flurry = { min = 0, max = 18, hold = 0 },
+	riposte = { min = 0, max = 9, hold = 0 },
+	skybreak = { min = 0, max = 24, hold = 0 },
+	supremacy = { min = 0, max = 50, hold = 0 },
+	wreck = { min = 0, max = 14, hold = 0 },
+	debris = { min = 14, max = 130, hold = 0 },
+	meteorfall = { min = 12, max = 70, hold = 0 },
+	ruin = { min = 0, max = 16, hold = 0 },
+	swoop = { min = 10, max = 55, hold = 0 },
+	zigzag = { min = 6, max = 30, hold = 0 },
+	snatch = { min = 0, max = 32, hold = 0 },
+	hunt = { min = 0, max = 70, hold = 0 },
+	feint = { min = 8, max = 28, hold = 0 },
+	quake = { min = 0, max = 12, hold = 0 },
+	intercept = { min = 0, max = 100, hold = 0 },
+	dominion = { min = 0, max = 45, hold = 0 },
 } :: { [string]: Use }
 
 -- The slots a bot could use now at this distance. `ready(slot)` says if the cooldown / charge allows it.

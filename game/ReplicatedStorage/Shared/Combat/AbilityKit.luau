@@ -31,6 +31,7 @@
 --   surprise   posing, speed + range + cone + runMax (the run), blows (seconds of each), finalAt, finalDamage, launch +
 --              launchLift, then dropAfter + dropSpeed (the fall), keep (studs the victim may be away), refund (charge)
 --   missCooldown = the wait when it caught nobody
+--   flurry .. dominion   the variants' (VariantKit), described next to their numbers
 --   skyfall    buildings, grab (reach), rise (seconds until they tear off), impactAt, gap, radius
 
 local AbilityKit = {}
@@ -87,6 +88,72 @@ local BASE: { [string]: Spec } = {
 		finalAt = 2.1, finalContact = 0.55, damage = 8, finalDamage = 34, stun = 1.5, launch = 118, launchLift = 34, dropAfter = 0.5, dropSpeed = 120,
 		keep = 10, outro = 0.8, refund = 0.4, maxTime = 5, speedMult = 0.15, pose = "Surprise",
 	},
+	-- VariantKit. missCooldown = the wait when it caught nobody; refund = the charge given back then (specials);
+	-- outro = seconds he stands there after it: the moment to hit back
+	flurry = {
+		windup = 0.16, contact = 0.16, range = 20, speed = 95, blows = 4, blowContact = 0.12, gap = 0.09, reach = 8, damage = 4, kickContact = 0.24, kickDamage = 9,
+		stun = 0.9, knock = 88, lift = 22, destroy = 35, breakRadius = 4, outro = 0.35, missCooldown = 4, maxTime = 2.6, speedMult = 0.4, pose = "Flurry1",
+	},
+	riposte = {
+		windup = 0.1, contact = 0.1, duration = 1.4, guardReach = 14, answerAt = 0.18, reach = 9, damage = 20, stun = 1.1, knock = 92, lift = 20, outro = 0.3,
+		maxTime = 2.4, speedMult = 0.45,
+	},
+	skybreak = {
+		windup = 0.2, contact = 0.2, range = 28, speed = 120, runMax = 0.45, tossDamage = 6, toss = 88, damage = 15, stun = 1, knock = 36, drop = 105, reach = 9,
+		outro = 0.3, missCooldown = 6, maxTime = 3.4, speedMult = 0.3, pose = "GrabReach",
+	},
+	supremacy = {
+		windup = 0.36, contact = 0.36, range = 60, speed = 135, runMax = 0.8, ground = 5, air = 4, damage = 5.5, toss = 82, keep = 11, dive = 200, finalDamage = 24,
+		radius = 15, stun = 1.3, breakRadius = 13, destroy = 65, outro = 0.5, refund = 0.4, maxTime = 7, speedMult = 0.2, pose = "Gather",
+	},
+	wreck = {
+		windup = 0.62, contact = 0.62, step = 70, offset = 6, radius = 10, damage = 25, stun = 1, knock = 98, lift = 20, breakRadius = 8, destroy = 55, outro = 0.4,
+		maxTime = 2, speedMult = 0.25, pose = "Wreck",
+	},
+	debris = {
+		windup = 0.42, contact = 0.42, throwAt = 0.98, size = 5.5, speed = 125, gravity = 40, range = 190, damage = 21, smallShare = 0.35, explode = 9, stun = 0.8,
+		knock = 62, lift = 18, breakRadius = 7, destroy = 48, outro = 0.35, maxTime = 2, speedMult = 0.15, pose = "Debris",
+	},
+	meteorfall = {
+		windup = 0.12, contact = 0.12, rise = 58, riseSpeed = 135, range = 95, hang = 0.2, speed = 215, radius = 16, damage = 23, stun = 1.1, knock = 66, lift = 34,
+		breakRadius = 12, destroy = 60, outro = 0.5, maxTime = 3.4, speedMult = 0.1, pose = "Leap",
+	},
+	ruin = {
+		windup = 0.4, contact = 0.4, lastContact = 0.62, gap = 0.14, waves = { 17, 21, 26, 34 }, damages = { 9, 10, 11, 26 }, reachUp = 14, stun = 1.4, knock = 125,
+		lift = 52, topple = 55, destroy = 60, outro = 0.6, maxTime = 5.5, speedMult = 0, pose = "Ruin1",
+	},
+	swoop = {
+		windup = 0.1, contact = 0.1, range = 70, speed = 195, radius = 12, damage = 14, stun = 0.8, knock = 56, lift = 22, breakRadius = 7, destroy = 35, outro = 0.18,
+		maxTime = 2, speedMult = 0.4, pose = "Leap",
+	},
+	zigzag = {
+		windup = 0.08, contact = 0.08, dashes = 3, range = 34, speed = 165, seconds = 0.19, gap = 0.13, width = 6, damage = 7.5, destroy = 40, missCooldown = 6,
+		maxTime = 1.8, speedMult = 0.4, pose = "Zigzag1",
+	},
+	snatch = {
+		windup = 0.16, contact = 0.16, range = 38, speed = 150, runMax = 0.5, carry = 1.6, carrySpeed = 105, damage = 16, stun = 1, throw = 128, destroy = 40, outro = 0.2,
+		missCooldown = 6, maxTime = 3.4, speedMult = 0.4, pose = "GrabReach",
+	},
+	hunt = {
+		windup = 0.3, contact = 0.3, range = 85, speed = 215, runMax = 0.75, passes = 5, past = 15, width = 7.5, each = 0.22, damage = 7.5, keep = 12, finalDamage = 27,
+		stun = 1.4, knock = 165, outro = 0.35, refund = 0.4, maxTime = 6, speedMult = 0.2, pose = "Gather",
+	},
+	feint = {
+		windup = 0.16, contact = 0.16, range = 32, speed = 105, lure = 0.4, slip = 140, reach = 8, damage = 18, stun = 1.1, knock = 44, lift = 10, outro = 0.25,
+		missCooldown = 4, maxTime = 2, speedMult = 0.4, pose = "FeintShow",
+	},
+	quake = {
+		windup = 0.42, contact = 0.42, radius = 16, reachUp = 10, damage = 16, stun = 1.5, knock = 20, lift = 32, breakRadius = 8, destroy = 40, outro = 0.4,
+		maxTime = 2.4, speedMult = 0.1, pose = "Quake",
+	},
+	intercept = {
+		windup = 0.14, contact = 0.14, range = 125, near = 26, speed = 225, runMax = 0.8, damage = 22, stun = 1.3, knock = 46, drop = 135, outro = 0.25, missCooldown = 6,
+		maxTime = 2.6, speedMult = 0.4, pose = "GrabReach",
+	},
+	dominion = {
+		windup = 0.3, contact = 0.3, range = 60, speed = 240, keep = 10, damage = 9, finalDamage = 22, stun = 1.3, knock = 95, lift = 30, breakRadius = 11, destroy = 55,
+		outro = 0.4, refund = 0.4, maxTime = 6, speedMult = 0.2, pose = "Gather",
+	},
 }
 
 local SLOT: { [string]: Spec } = {
@@ -121,31 +188,32 @@ local OVERRIDES: { [string]: Spec } = {
 	ColoradoHorn = { cooldown = 24 },
 	ColoradoAntennae = { cooldown = 20 },
 	ColoradoSurprise = { damage = 8, range = 48, stun = 1.5 },
-	-- Tirano
-	TyrantFlyingCharge = { dir = "look", speed = 100, duration = 0.42, damage = 18, knock = 64 },
-	TyrantGrabThrow = { range = 18, throw = 95, damage = 14 },
-	TyrantSonicClap = { radius = 13, offset = 4, damage = 15, knock = 70, destroy = 30 },
-	TyrantMeteorDrop = { radius = 22, damage = 24, lift = 40, destroy = 65, breakRadius = 15 },
-	-- Carniceiro
-	ButcherChargedPunch = { windup = 0.42, speed = 70, duration = 0.3, damage = 26, knock = 90, destroy = 55, breakRadius = 7 },
-	ButcherCarThrow = { size = 6, speed = 85, damage = 24, knock = 70, explode = 10, destroy = 50, breakRadius = 8 },
-	ButcherStomp = { radius = 14, damage = 17, lift = 30, destroy = 30 },
-	ButcherBuildingDown = { radius = 26, offset = 10, damage = 22, destroy = 80, breakRadius = 14, topple = 30 },
-	-- Cometa
-	CometStrafe = { speed = 120, duration = 0.3, damage = 12 },
-	CometBarrage = { radius = 7, offset = 4, hits = 5, interval = 0.12, damage = 5, stun = 0.4, knock = 8, lift = 0 },
-	CometAirSpin = { radius = 10, damage = 14, lift = 30 },
-	CometSoundBarrier = { dir = "look", speed = 170, duration = 0.6, hits = 3, damage = 16, knock = 70 },
+	-- The variants (kinds of VariantKit; numbers as they are, without the special's scale)
+	-- Calvo
+	TyrantFlurry = { cooldown = 7 },
+	TyrantRiposte = { cooldown = 12, missCooldown = 9 },
+	TyrantSkybreak = { cooldown = 13 },
+	TyrantSupremacy = { damage = 5.5, radius = 15, range = 60, stun = 1.3 },
+	-- Prisioneiro
+	ButcherWreck = { cooldown = 7 },
+	ButcherDebris = { cooldown = 9 },
+	ButcherMeteor = { cooldown = 14 },
+	ButcherRuin = { stun = 1.4, knock = 125 },
+	-- Mascarado
+	CometSwoop = { cooldown = 7 },
+	CometZigzag = { cooldown = 8 },
+	CometSnatch = { cooldown = 13 },
+	CometHunt = { damage = 7.5, range = 85, stun = 1.4, knock = 165 },
+	-- Invasor
+	EmberFeint = { cooldown = 7 },
+	EmberQuake = { cooldown = 10 },
+	EmberIntercept = { cooldown = 12 },
+	EmberDominion = { damage = 9, range = 60, stun = 1.3, knock = 95 },
 	-- Eclipse
 	EclipseDarkPulse = { speed = 110, damage = 14 },
 	EclipsePull = { range = 30 },
 	EclipseSlowZone = { radius = 16, damage = 4, stun = 0, knock = 0, lift = 0, slow = 0.45, slowSeconds = 4 },
 	EclipseTotalNight = { duration = 6, blind = 60 },
-	-- Brasa
-	EmberEyeBeam = { speed = 240, size = 0.8, damage = 14, destroy = 45, breakRadius = 3 },
-	EmberBurst = { radius = 10, damage = 18, knock = 55, destroy = 40, breakRadius = 6 },
-	EmberHotTrail = { radius = 9, hits = 6, interval = 0.5, damage = 5, stun = 0, knock = 0, lift = 0 },
-	EmberFallenSun = { radius = 22, offset = 6, damage = 26, destroy = 65, breakRadius = 15 },
 	-- Carcereiro
 	WardenChain = { range = 38 },
 	WardenWall = { reduction = 0.85, duration = 3.5 },

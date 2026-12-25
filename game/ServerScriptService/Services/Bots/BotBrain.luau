@@ -68,6 +68,7 @@ export type Bot = {
 	seat: Folder,
 	body: Model?,
 	died: RBXScriptConnection?,
+	leg: { leg: any, untilT: number }?, -- a stretch of a variant's move (LegRules)
 	rush: { target: BasePart, speed: number, standoff: number, reach: number, untilT: number }?, -- a move throws it at somebody
 	held: { point: Vector3, face: Vector3, untilT: number }?,
 	downUntil: number, -- thrown: physics has the body
@@ -203,7 +204,7 @@ local function canFly(c: Combatant): boolean
 end
 
 local function setFlight(bot: Bot, c: Combatant, on: boolean)
-	if flying(c) == on then
+	if flying(c) == on or bot.leg then
 		return
 	end
 	CombatService.act(c.character, "Fly", on)

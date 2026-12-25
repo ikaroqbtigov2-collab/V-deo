@@ -10,7 +10,6 @@
 -- The client moves the body (ColoradoController); the server decides whom, when and how much.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
@@ -18,6 +17,7 @@ local ColoradoRules = require(Combat:WaitForChild("ColoradoRules"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local Teams = require(Combat:WaitForChild("Teams"))
 local CityLayout = require(Shared:WaitForChild("City"):WaitForChild("CityLayout"))
+local KitTools = require(script.Parent:WaitForChild("KitTools"))
 
 local ColoradoKit = {}
 
@@ -33,58 +33,7 @@ local function after(ctx: any, seconds: number, run: () -> ())
 	table.insert(later, { at = ctx.now() + seconds, run = run })
 end
 
-local function standing(v: any): boolean
-	return v.humanoid.Health > 0 and v.character.Parent ~= nil
-end
-
-local function flat(v: Vector3, fallback: Vector3): Vector3
-	local f = Vector3.new(v.X, 0, v.Z)
-	return if f.Magnitude > 1e-3 then f.Unit else fallback
-end
-
--- Nothing solid between two points (bodies, cars at the wheel and effects do not count).
-local function clear(ctx: any, from: Vector3, to: Vector3): boolean
-	local ignore: { Instance } = { ctx.effects() }
-	for _, v in ctx.all() do
-		table.insert(ignore, v.character)
-		if v.driving then
-			table.insert(ignore, v.driving)
-		end
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore
-	return Workspace:Raycast(from, to - from, params) == nil
-end
-
--- The enemy he goes for (ColoradoRules.pick), in plain sight.
-local function choose(ctx: any, c: any, range: number, cone: number, nearCone: number?): any?
-	local who: { any }, marks: { ColoradoRules.Mark } = {}, {}
-	for _, v in ctx.all() do
-		if ctx.canDamage(c, v) then
-			local offset = v.root.Position - c.root.Position
-			if offset.Magnitude <= range and clear(ctx, c.root.Position, v.root.Position) then
-				table.insert(who, v)
-				table.insert(marks, { offset = offset })
-			end
-		end
-	end
-	local i = ColoradoRules.pick(marks, c.aim, range, cone, nearCone)
-	return if i then who[i] else nil
-end
-
--- Studs between a body and what is under it.
-local function height(ctx: any, v: any): number
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local ignore: { Instance } = { ctx.effects() }
-	for _, o in ctx.all() do
-		table.insert(ignore, o.character)
-	end
-	params.FilterDescendantsInstances = ignore
-	local hit = Workspace:Raycast(v.root.Position, Vector3.new(0, -200, 0), params)
-	return if hit then math.max(hit.Distance - 3, 0) else 200
-end
+local standing, flat, clear, choose, height = KitTools.standing, KitTools.flat, KitTools.clear, KitTools.choose, KitTools.height
 
 -- Skill 1 ----------------------------------------------------------------------------------------------
 
@@ -114,7 +63,7 @@ local function hammer(ctx: any, c: any, spec: any)
 					if flying then -- knocked off balance: back and down
 						knock = look * spec.airKnock - Vector3.new(0, spec.airDrop, 0)
 					end
-					local landed = ctx.hit(c, v, { amount = spec.damage, stun = spec.stun, knock = knock, guardCost = 2, heavy = true, ragdoll = true, source = spec.id })
+					local landed = ctx.hit(c, v, { amount = spec.damage, stun = spec.stun, knock = knock, guardCost = 2, heavy = true, ragdoll = true, melee = true, source = spec.id })
 					met = met or landed
 					if landed and low and not v.frozen and not v.state.blocking then
 						ctx.setFlying(v, false) -- a short fall; it may take off again after the stun
@@ -307,7 +256,7 @@ local function surprise(ctx: any, c: any, spec: any)
 						local dir = if (to - from).Magnitude > 0.5 then (to - from).Unit else c.root.CFrame.LookVector
 						ctx.hit(c, target, {
 							amount = spec.damage, stun = 0.9, hold = CombatRules.holdPoint(from, dir), air = true, guardCost = 1,
-							heavy = blows == #spec.blows, source = spec.id,
+							heavy = blows == #spec.blows, melee = true, source = spec.id,
 						})
 						ctx.fx("HammerTap", { who = c.character, pos = to, dir = dir, n = blows })
 					end
@@ -330,7 +279,7 @@ local function surprise(ctx: any, c: any, spec: any)
 					end
 					local landed = ctx.hit(c, v, {
 						amount = spec.finalDamage, stun = spec.stun, knock = dir * spec.launch + Vector3.new(0, spec.launchLift, 0), guardCost = 100,
-						heavy = true, ragdoll = true, source = spec.id,
+						heavy = true, ragdoll = true, melee = true, source = spec.id,
 					})
 					ctx.fx("SurpriseFinal", { who = c.character, victim = v.character, pos = v.root.Position, dir = dir, landed = landed })
 					if landed and not kept and v.driving == nil then

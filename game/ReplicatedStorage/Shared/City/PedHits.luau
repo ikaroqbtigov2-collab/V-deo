@@ -12,6 +12,7 @@ local PedHits = {}
 -- car: it follows that car.
 export type Zone = { after: number, seconds: number, radius: number, at: Vector3?, offset: Vector3?, car: Model?, burst: boolean }
 
+local VARIANT: { [string]: number } = { Punch = 3, Slam = 9, Wreck = 9, Burst = 8, Launch = 4 } -- VariantKit's blows, studs at size 1
 local BODY = 1.6 -- half a person, added to every reach
 
 local function flat(v: any): Vector3
@@ -28,6 +29,8 @@ function PedHits.zone(kind: string, p: any): Zone?
 		return { after = 0.07, seconds = 0.08, radius = reach / 2 + BODY, offset = Vector3.new(0, 0, -reach / 2 - 0.5), burst = false }
 	elseif kind == "Impact" and typeof(p.pos) == "Vector3" then
 		return { after = 0, seconds = 0, radius = math.max(tonumber(p.size) or 0, 2) + BODY, at = p.pos, burst = true }
+	elseif kind == "VariantFx" and typeof(p.pos) == "Vector3" and VARIANT[p.name] then
+		return { after = 0, seconds = 0, radius = VARIANT[p.name] * (tonumber(p.scale) or 1) + BODY, at = p.pos, burst = true }
 	elseif kind == "CarThrow" and typeof(p.car) == "Instance" then
 		return { after = 0, seconds = 2, radius = 7, car = p.car, burst = false }
 	elseif kind == "Ability" and type(p.id) == "string" then

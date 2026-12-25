@@ -646,6 +646,17 @@ return function(t: any)
 		end)
 	end)
 
+	-- until the move is over: its wait starts there
+	local function finish(l: any, c: any)
+		for _ = 1, 40 do
+			if c.channel == nil then
+				return
+			end
+			task.wait(0.05)
+			l.Combat.stepAbilities(0.05)
+		end
+	end
+
 	t.test("sem recarga: habilidade não gasta tempo e o especial fica cheio; acaba com a partida", function()
 		lab(function(l)
 			l.Debug.run(l.player, "Start", "Variant", "Ember")
@@ -654,6 +665,7 @@ return function(t: any)
 			t.eq(c.state.charge, 1, "especial cheio")
 			l.Combat.act(c.character, "Ability", "E", Vector3.new(0, 0, -1))
 			t.eq(l.seen.Ability, 1, "usou")
+			finish(l, c)
 			t.eq(c.state.cooldowns.E, nil, "sem recarga")
 			l.Debug.run(l.player, "Character", "Hero", "Flare")
 			t.eq((l.Debug.snapshot(l.player)).free, true, "continua ligado ao trocar")
@@ -661,6 +673,7 @@ return function(t: any)
 			l.Debug.run(l.player, "Start", "Variant", "Ember")
 			c = l.Combat.get(l.player.Character)
 			l.Combat.act(c.character, "Ability", "E", Vector3.new(0, 0, -1))
+			finish(l, c)
 			t.ok(c.state.cooldowns.E, "o combate esquece a ajuda no fim da partida")
 		end)
 	end)

@@ -8,7 +8,8 @@ local Projectiles = {}
 
 export type Info = {
 	owner: any, -- Combatant
-	style: string, -- how clients draw it: "bolt" | "scrap" | "ball"
+	style: string, -- how clients draw it: "bolt" | "scrap" | "ball" | "rubble"
+	colors: { Color3 }?, -- rubble: what it is made of
 	from: Vector3,
 	velocity: Vector3,
 	gravity: number?,
@@ -43,6 +44,7 @@ function Projectiles.fire(ctx: any, info: Info): number
 		vel = info.velocity,
 		gravity = info.gravity or 0,
 		size = info.size,
+		colors = info.colors,
 		life = info.range / math.max(info.velocity.Magnitude, 1) + 0.3,
 	})
 	return serial

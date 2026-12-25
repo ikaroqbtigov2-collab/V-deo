@@ -777,7 +777,7 @@ return function(t: any)
 				end
 			end
 		end
-		t.eq(special, 3, "três especiais derrubam parede (o Cometa quebra voando)")
+		t.eq(special, 2, "Supremacia e Cidade em ruínas derrubam parede")
 	end)
 
 	t.test("lobby limpo: corpo base sem fantasia, eliminado volta como jogador", function()

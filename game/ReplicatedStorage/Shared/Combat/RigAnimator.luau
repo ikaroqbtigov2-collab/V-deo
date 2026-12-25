@@ -782,6 +782,9 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	if frozen then -- El Colorado's horn: locked, shivering a little; a kept blow makes it flinch
 		top, fade, full = "frozen", FADE.frozen, true
 		upper = frozenPose(rig, t)
+	elseif model:GetAttribute("Grabbed") then -- in the hands of a variant (Grab)
+		top, fade, full = "grabbed", FADE.stun, true
+		upper = ClipPlayer.sample("agarrado", (t + rig.seed) * FPS)
 	elseif driving then
 		top, fade, full = "drive", FADE.drive, true
 		upper = driverPose(rig, vel, dt, st)

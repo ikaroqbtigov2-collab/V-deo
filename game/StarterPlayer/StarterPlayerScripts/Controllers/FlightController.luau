@@ -36,6 +36,7 @@ local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
 local LiftPose = require(Combat:WaitForChild("LiftPose"))
+local Passives = require(Combat:WaitForChild("Passives"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
@@ -63,7 +64,8 @@ local roll = 0 -- banking, radians
 local cruising = false -- lying down and flying forward (else upright, levitating)
 local attitude = CFrame.identity -- the body's current rotation (smoothed)
 local spin = { untilT = 0, length = 1, sign = 1 } -- barrel roll
-local override: { vel: Vector3, untilT: number }? = nil -- lunges and homing from the fight
+local override: { vel: Vector3, untilT: number, face: Vector3?, pitch: number? }? = nil -- lunges and homing from the fight
+local looksAt: { dir: Vector3, untilT: number }? = nil -- a move keeps the body turned to somebody
 local tumble: { untilT: number }? = nil -- thrown by a finisher
 local held: { point: Vector3, face: Vector3, untilT: number }? = nil -- held by a combo
 local riding = false -- standing on a car moved by magnetism
@@ -201,8 +203,14 @@ function FlightController.roll(side: number)
 end
 
 -- The fight drives the body for a moment (lunges, homing on a target, dash abilities).
-function FlightController.override(vel: Vector3, seconds: number)
-	override = { vel = vel, untilT = os.clock() + seconds }
+-- With `face` the body does not point along the way: it looks there, tipped by `pitch` (VariantController).
+function FlightController.override(vel: Vector3, seconds: number, face: Vector3?, pitch: number?)
+	override = { vel = vel, untilT = os.clock() + seconds, face = face, pitch = pitch }
+end
+
+-- Keeps looking that way while levitating.
+function FlightController.face(dir: Vector3, seconds: number)
+	looksAt = { dir = dir, untilT = os.clock() + seconds }
 end
 
 -- Thrown by a finisher: tumble, then fly on.
@@ -253,7 +261,7 @@ end
 -- The body's attitude; writes the root CFrame.
 --   cruising: it points along the flight (yaw + pitch from the velocity) and banks into turns
 --   otherwise: upright, facing `face`, leaning a little into the drift
-local function orient(root: BasePart, face: Vector3, dt: number, t: number)
+local function orient(root: BasePart, face: Vector3, dt: number, t: number, tip: number)
 	local goal: CFrame
 	local speed = velocity.Magnitude
 	if riding then
@@ -288,7 +296,7 @@ local function orient(root: BasePart, face: Vector3, dt: number, t: number)
 		local lean = math.rad(FLY.hoverLean)
 		local pitch = math.clamp(drift.Z / FLY.hoverSpeed, -1, 1) * lean -- backwards: chest up
 		local side = -math.clamp(drift.X / FLY.hoverSpeed, -1, 1) * lean
-		goal = facing * CFrame.Angles(pitch, 0, side)
+		goal = facing * (if tip ~= 0 then CFrame.Angles(tip, 0, 0) else CFrame.Angles(pitch, 0, side))
 	end
 	attitude = attitude:Lerp(goal, 1 - math.exp(-dt * FLY.turnSmooth))
 	local extra = 0
@@ -320,9 +328,10 @@ local function boarding(character: Model): boolean
 	return since < (character:GetAttribute("LiftRun") or 0) + LiftPose.BOARD
 end
 
--- Paralysed (El Colorado's horn): the server anchored the body; nothing here may move it.
+-- Paralysed (El Colorado's horn): the server anchored the body; held by a variant (Grab): it is welded to theirs.
+-- Nothing here may move it.
 local function frozen(character: Model?): boolean
-	return character ~= nil and (character:GetAttribute("FrozenUntil") or 0) > Workspace:GetServerTimeNow()
+	return character ~= nil and ((character:GetAttribute("FrozenUntil") or 0) > Workspace:GetServerTimeNow() or character:GetAttribute("Grabbed") ~= nil)
 end
 
 local function step(dt: number)
@@ -348,6 +357,7 @@ local function step(dt: number)
 	local flatRight = flatUnit(camera.CFrame.RightVector, Vector3.new(1, 0, 0))
 	local vertical = verticalInput()
 	local face: Vector3? = nil
+	local tip = 0
 
 	if not (override and t < override.untilT) then
 		cruising = false -- set again below when flying forward
@@ -366,7 +376,9 @@ local function step(dt: number)
 		forwardSince = t
 	elseif override and t < override.untilT then
 		velocity = override.vel
-		cruising = velocity.Magnitude > 30 -- homing on a target: point at it
+		face = override.face
+		tip = override.pitch or 0
+		cruising = face == nil and velocity.Magnitude > 30 -- homing on a target: point at it
 	elseif stunned(character) then
 		-- hit but not held: hang where we are
 		velocity *= math.exp(-dt * 6)
@@ -390,6 +402,9 @@ local function step(dt: number)
 			end
 			local dir = wish.Unit
 			local speed = CombatRules.flightGoalSpeed(t - boostAt, t - forwardSince, sinceImpulse, dir.Y)
+			if (character:GetAttribute("HasteUntil") or 0) > Workspace:GetServerTimeNow() then
+				speed *= Passives.PREDATOR.flight
+			end
 			if math.abs(f) < 0.1 and math.abs(r) < 0.1 then
 				speed = FLY.verticalSpeed
 			elseif not cruising then
@@ -436,9 +451,9 @@ local function step(dt: number)
 	root.AssemblyAngularVelocity = Vector3.zero
 	if face == nil then
 		-- upright (levitating) we face where the camera looks; cruising points along the flight
-		face = flatLook
+		face = if looksAt and t < looksAt.untilT then looksAt.dir else flatLook
 	end
-	orient(root, face :: Vector3, dt, t)
+	orient(root, face :: Vector3, dt, t, tip)
 
 	-- view: wider with speed, a kick on Impulso, speed lines when fast
 	local speed = velocity.Magnitude

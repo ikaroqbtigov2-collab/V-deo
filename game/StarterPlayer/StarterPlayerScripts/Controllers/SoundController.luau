@@ -88,7 +88,7 @@ local function onAbility(p: any)
 		elseif kind == "dash" then
 			SoundKit.play("Impulse", where)
 		elseif kind == "projectile" then
-			SoundKit.play(if p.id == "ButcherCarThrow" then "MetalThrow" else "Bolt", where)
+			SoundKit.play("Bolt", where)
 		elseif kind == "pull" then
 			SoundKit.play("SwingHeavy", where)
 		end
@@ -130,8 +130,8 @@ function SoundController.onFx(kind: string, p: any)
 		end
 	elseif kind == "Shot" then
 		local at = if typeof(p.from) == "Vector3" then p.from else positionOf(p)
-		if at then
-			SoundKit.play("Bolt", at)
+		if at and not (p.style == "rubble" and (tonumber(p.size) or 0) < 3) then
+			SoundKit.play(if p.style == "rubble" then "SwingHeavy" else "Bolt", at)
 		end
 	elseif kind == "Blast" or kind == "SkyfallHit" then
 		local at = positionOf(p)

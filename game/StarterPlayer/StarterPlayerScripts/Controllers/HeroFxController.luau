@@ -20,6 +20,7 @@ local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local LaserVfx = require(Vfx:WaitForChild("LaserVfx"))
 local MagnetVfx = require(Vfx:WaitForChild("MagnetVfx"))
+local VariantVfx = require(Shared:WaitForChild("Vfx"):WaitForChild("VariantVfx"))
 local VfxKit = require(Vfx:WaitForChild("VfxKit"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 
@@ -391,6 +392,8 @@ local function onShot(p: any)
 	elseif p.style == "scrap" then
 		mover = MagnetVfx.newScrap(p.size or 1.8)
 		MagnetVfx.play("Push", p.from, p.vel, 0.5)
+	elseif p.style == "rubble" then
+		mover = VariantVfx.newRubble(p.size or 2, if type(p.colors) == "table" then p.colors else nil)
 	else
 		local radius = (p.size or 8) / 2
 		local thrower = if typeof(p.who) == "Instance" then actors[p.who :: Model] else nil
@@ -445,6 +448,10 @@ local function onShotEnd(p: any)
 		end
 	elseif s.style == "scrap" then
 		MagnetVfx.play("ScrapHit", p.pos, normal)
+	elseif s.style == "rubble" then
+		if s.size < 3 then -- the big one bursts by order of the server (VariantFx)
+			VariantVfx.play("Punch", p.pos, normal)
+		end
 	else
 		MagnetVfx.play("BallHit", p.pos, normal)
 		shakeFrom(p.pos, 1.4, 160)
