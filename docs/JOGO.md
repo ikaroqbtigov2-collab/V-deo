@@ -125,7 +125,7 @@ vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremess
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
 van, caminhão e ônibus com passageiros, peças da rua detalhadas, sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto, dirigir e roubar van, caminhão e ônibus, entrada só com as variantes dos jogadores,
 bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas,
-time neutro, câmera Guerra bot, El Colorado inteiro (sensação da corrida do combo, buzina com vários jogadores, marcador no celular),
+time neutro, câmera Guerra bot, os 16 golpes novos das variantes e as passivas, El Colorado inteiro (sensação da corrida do combo, buzina com vários jogadores, marcador no celular),
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
@@ -140,7 +140,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 - "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
 - `AdminRules.UserIds` está vazio: com o menu fechado, o acesso depende do nick. Se um dos dois ADMs trocar de nick, perde o acesso.
 - O repositório não chega ao GitHub. Se o contêiner sumir, sobra o que está no arquivo do lugar (seção 32).
-- 4 variantes na reserva esperam rig (seção 7).
+- 4 variantes na reserva esperam rig (seção 7), e 4 movesets do dono estão livres (`docs/MOVESETS_VARIANTES.md`).
 
 ---
 
@@ -242,16 +242,23 @@ Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/Color
 | Tyrant | Calvo | 1000 | Equilibrado | Bald |
 | Butcher | Prisioneiro | 1150 | Lento e pesado | prisoner |
 | Comet | Mascarado | 800 | Muito rápido | Long mask |
-| Ember | Invasor | 900 | Área | flaxan |
+| Ember | Invasor | 900 | Controle | flaxan |
 
-Recargas: Q 6 s, E 8 s, R 10 s, G pago com a carga cheia.
+**Golpes** (rework de 25/12: 4 dos 8 movesets do dono, texto inteiro em `docs/MOVESETS_VARIANTES.md`; 1, 5, 6 e 8 estão livres).
+Números em `Combat/AbilityKit` (`BASE` e `OVERRIDES`), regras em `Services/Abilities/VariantKit`. G pago com a carga cheia; os que buscam um alvo devolvem 40% se não acharem ninguém.
 
 | Id | Q | E | R | G |
 |---|---|---|---|---|
-| Tyrant | Investida voadora: avanço 18 | Agarrar e arremessar: puxão 14, alcance 18, arremesso 95 | Palma sônica: área 15, raio 13 | Queda Meteoro: área 24, raio 22 |
-| Butcher | Soco carregado: 26, prepara .42 s | Arremessar carro: projétil 24, explode raio 10 | Pisão: área 17, raio 14 | Prédio Abaixo: área 22, raio 26, e o prédio mais perto (até 30 studs) cai inteiro |
-| Comet | Rasante: avanço 12, vel. 120 | Golpes em sequência: 5 × 5, raio 7 | Giro no ar: 14, raio 10 | Barreira do Som: avanço 3 × 16, vel. 170 |
-| Ember | Raio dos olhos: projétil 14, vel. 240 | Explosão curta: 18, raio 10 | Rastro quente: 6 × 5, raio 9 | Sol Caído: 26, raio 22 |
+| Tyrant | **Combo brutal** (7 s): 4 socos de 4 + chute 9, arremesso 88; erra 2 socos = para | **Contra-ataque** (12 s; 9 se ninguém bateu): guarda 1,4 s, só golpe corpo a corpo; resposta 20 | **Rompe-céus** (13 s): agarra a 28, lança (6) e bate no ar (15), joga para baixo | **Supremacia**: 5 golpes no chão, 4 no ar (5,5 cada), cai com o herói: 24, raio 15 |
+| Butcher | **Soco demolidor** (7 s): prepara .62 s, 25, raio 10, fura parede | **Arremesso de destroços** (9 s): pedaço do chão ou da parede, 21 + pedaços menores, explode raio 9 | **Queda meteórica** (14 s): sobe 58, cai na mira, 23, raio 16, sombra avisa | **Cidade em ruínas**: 4 golpes no chão, raio 17/21/26/34, dano 9/10/11/26; prédio por perto cai |
+| Comet | **Rasante** (7 s): mergulho até 70, 14, raio 12 | **Zigue-zague** (8 s): 3 avanços de 34, 7,5 cada, cada um para a mira | **Agarrão aéreo** (13 s): carrega 1,6 s voando para onde olha, arremessa 16; R de novo solta antes | **Caçada aérea**: 5 passadas de 7,5 e 27 contra o prédio mais perto |
+| Ember | **Finta** (7 s): vai de frente, desvia e bate por trás (18), bloqueio não ajuda | **Impacto sísmico** (10 s): 16, raio 16, derruba 1,5 s, pega até 10 de altura | **Interceptação** (12 s): até 125 em quem voa (26 em quem está no chão), 22, joga no chão | **Domínio aéreo**: vai de herói em herói (9 cada) e no fim 22 em todos |
+
+- **Agarrões** (`Services/Abilities/Grab`, atributo `Grabbed`): bloqueio não segura; não pega quem está invulnerável, dirigindo ou já preso. Soltar, morrer ou sair da partida desfaz a solda.
+- **Todo golpe tem uma espera no fim** (`outro`): é a hora de responder. Errar um agarrão recarrega mais rápido (`missCooldown`).
+- **Passivas** (`Combat/Passives`), uma por variante, texto na loja: Adrenalina (Calvo: +4% por acerto, até 28%, some em 4 s sem acertar), Força devastadora (Prisioneiro: quebra 40% mais, buraco 20% maior),
+  Instinto predatório (Mascarado: 25% de corrida e 15% de voo por 3 s depois de acertar), Leitura de combate (Invasor: depois de 4 golpes seguidos do mesmo herói em 5 s, sofre 30% menos dele).
+- **Movimento:** o servidor manda uma "perna" (`Combat/LegRules`: alvo ou ponto, velocidade, tempo) e o cliente do jogador move o próprio corpo por ela; o servidor confere a distância e decide o acerto. Bots usam a mesma conta.
 
 **Reserva** (`Config/VariantReserve`, sem rig, fora do sorteio e da loja): Eclipse, Warden (Carcereiro), Howl (Uivo), Mirror (Reflexo).
 Os golpes delas já têm números no `AbilityKit`.
@@ -277,7 +284,7 @@ tolera +9 por atraso).
 **Aliado** não leva dano. **Habilidades longas** são "canais": uma por vez; atordoar, morrer ou acabar a partida fecha.
 **Vida média:** variante deve ganhar de um herói sozinho e perder para dois ou três juntos (meta do pedido original).
 
-Tipos de habilidade: `dash`, `area`, `projectile`, `pull`, `shield`, `status`, `bolts`, `beam`, `thrust`, `metalThrow`, `metalBall`, `metalRide`, `skyfall`, `hammer`, `horn`, `antennae`, `surprise`.
+Tipos de habilidade: `dash`, `area`, `projectile`, `pull`, `shield`, `status`, `bolts`, `beam`, `thrust`, `metalThrow`, `metalBall`, `metalRide`, `skyfall`, `hammer`, `horn`, `antennae`, `surprise`; das variantes: `flurry`, `riposte`, `skybreak`, `supremacy`, `wreck`, `debris`, `meteorfall`, `ruin`, `swoop`, `zigzag`, `snatch`, `hunt`, `feint`, `quake`, `intercept`, `dominion`.
 Canal com `fragile = true` (Combo Surpresa) fecha com qualquer golpe levado, motivo `"hurt"`.
 O especial multiplica a base (dano 2,2, raio 1,6, alcance 1,4, empurrão 1,3, duração 1,5, atordoar 1,3), **mas um número próprio em `OVERRIDES`
 substitui o resultado inteiro**, sem multiplicar.
@@ -439,7 +446,7 @@ Poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, árv
 - Prédio que cai causa 120 nos inimigos de quem derrubou (vale também para um bot; créditos, só para jogador).
 - **Contra lag:** 3 ms de cortes por quadro (o resto entra na fila), 90 peças removidas por quadro, mensagens a cada .1 s, 2600 pedaços soltos no máximo, destroços só no cliente (120 PC, 50 celular).
 - O estrago fica até o fim da partida e volta sozinho.
-- **Golpes das variantes** quebram pela força `destroy` do `AbilityKit` (20 a 80; `breakRadius` separa o raio que quebra do que fere). `topple = 30` no Prédio Abaixo chama `DestructionService.demolish` no prédio mais perto.
+- **Golpes das variantes** quebram pela força `destroy` do `AbilityKit` (35 a 65; `breakRadius` separa o raio que quebra do que fere), 40% mais com o Prisioneiro. `topple = 55` na Cidade em ruínas chama `DestructionService.demolish` no prédio mais perto.
 - API: `impact(pos, raio, força, quem)`, `sweep(de, até, raio, força, quem)`, `pickBuildings`, `uproot`, `heap`, `resetAll`.
 
 ---
@@ -543,7 +550,7 @@ Layout de projeto 1280×720; escala `Fit` no HUD e `TouchFit` no toque.
 ## 17. Loja, inventário, skins, dinheiro
 
 **Créditos** (`EconomyConfig`; só `EconomyService` mexe): participar 50, vencer 150, eliminar 60, assistência 30, salvar civil 10, destruição como variante até 120 por partida. Começa com 0.
-**Loja** (só no lobby), uma janela com o saguão atrás: à esquerda o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes") e um botão de ação. Abas Heróis, Variantes (sem comprar) e Emotes. **Botão "Skins"** entre "Golpes" e equipar/comprar (no PC, embaixo dos golpes e à esquerda do equipar): a direita passa a mostrar as skins daquele personagem (Padrão, Yourself, outras que houver), com "Voltar". **Inventário:** a mesma janela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
+**Loja** (só no lobby), uma janela com o saguão atrás: à esquerda o personagem 3D na sala do alfaiate (`Lobby/ShopSet`), respirando; vira com o dedo ou o mouse e aproxima com dois dedos, roda ou + e − (até 2,1×). Vida, 4 golpes (toque explica; no celular, botão "Golpes" abre a lista, que rola) e, nas variantes, a passiva e um botão de ação. Abas Heróis, Variantes (sem comprar) e Emotes. **Botão "Skins"** entre "Golpes" e equipar/comprar (no PC, embaixo dos golpes e à esquerda do equipar): a direita passa a mostrar as skins daquele personagem (Padrão, Yourself, outras que houver), com "Voltar". **Inventário:** a mesma janela só com o que a pessoa tem; abre também na partida. Fecha sozinha quando sai o sorteio, no trem e quando a partida começa.
 Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o herói, compra durante a partida. Confirmação com preço e saldo final.
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 2, nomes dados por ele: "BirdBrain" (id `HandOnChin`, não mudar: está salvo nos perfis; dança de @tigerterritory) e "Konton Boogie" (`KontonBoogie`; @hiroskar64 e @marilumique). Grátis (preço 0 = de todo mundo e já vem na roleta; quem já jogava recebe o novo no primeiro lugar vazio, uma vez só). As danças têm autor (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
@@ -589,6 +596,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, entrada (queda das variantes, tempo fixo), laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
 - **Jeito próprio** (`Poses.STYLE`, pelo atributo `CharacterId`): parado, andar, correr, golpeado, arremessado, vitória e derrota só daquele personagem. Hoje só o El Colorado; vale também para a loja e o fim de partida. `clumsy` = o peito atrasa e os braços abrem ao virar de repente (`lurched`).
 - `Combat/ColoradoClips`: 20 clipes escritos à mão no formato de `Clips` (**não** é gerado; pode editar). `RigAnimator.doing(corpo)` diz o clipe e o quadro: é assim que a marreta e a buzina entram e saem das mãos.
+- `Combat/VariantClips`: os clipes dos golpes novos das variantes (`calvo_*`, `prisioneiro_*`, `mascarado_*`, `invasor_*`, `variante_*` comuns e `agarrado`, de quem está preso), também à mão. `VariantController` põe o bloco de rua nas mãos do Prisioneiro, move o corpo e mostra a sombra da queda.
 - **Emotes:** `docs/animacoes/danca.js` e `konton.js` (páginas `danca.html`, `konton.html`; lista `DANCES` do exportador) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. Corpo inteiro, repetem sem tranco.
   BirdBrain: 31,5 s, 160 batidas por minuto, blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; recomeça junto com ela.
@@ -615,7 +623,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 
 ## 20. Efeitos visuais
 
-`Combat/CombatVfx` (golpes comuns: cubos, `ground` = poeira pelo chão, `impulse` = sopro do voo, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (só cacos foscos com peso; até 220, com reserva), `Vfx/ColoradoVfx` (formas mais poeira e clarão em partícula; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
+`Vfx/VariantVfx` (golpes das variantes: poeira, cacos, risco de vento, bloco arrancado; sem anéis) e `Vfx/VfxLayers` (camadas comuns: poeira, faísca, clarão, ar), `Combat/CombatVfx` (golpes comuns: cubos, `ground` = poeira pelo chão, `impulse` = sopro do voo, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (só cacos foscos com peso; até 220, com reserva), `Vfx/ColoradoVfx` (formas mais poeira e clarão em partícula; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
 Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. **Sem anéis:** saíram todos em 25/12 (El Colorado, laser, Ímã, golpes comuns, impulso). O alvo dos prédios do Ímã é uma sombra do raio exato que escurece, com pedrinhas subindo na borda. Teste fixo no ColoradoSpec.
 **Texturas: só as nossas**, enviadas à conta do dono com o ok dele em 25/12: `AssetIds.Particles` (Smoke, Blast, Fire, Glow, Star, Glass; `art/fx/ring.png` foi enviada, mas não se usa mais), usadas por `VfxKit.TEX`. São brancas, a cor vem do efeito. Smoke, Blast e Fire são folhas de 4 × 4 quadros. Emissor novo: `VfxKit.emitter`, ou `VfxKit.dress(emissor, VfxKit.TEX.smoke)`, que liga os quadros. Nunca `rbxasset://textures/particles` (teste fixo no ColoradoSpec). Desenhos em `art/fx`, feitos por `tools/fx_textures.py` (volume de ruído com luz por cima). Trocar uma: gerar, pedir o ok para enviar, mudar o id e rodar `builders/fx_textures.luau`.
 ⚠ **Gravadas no lugar também:** `ReplicatedStorage.FxTextures` (um emissor e um Decal por imagem). Com o id só no código, as partículas sumiram no jogo publicado, e o capuz, que está no rig, apareceu. `VfxKit` clona esses emissores e carrega tudo na entrada (`VfxKit.preload`); se uma falhar, o F9 mostra "[Efeitos] a textura ... não carregou". Causa provável (permissão da imagem não dada ao publicar pelo Rustudio), **ainda não confirmada no jogo publicado**.
@@ -650,7 +658,7 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 - **Reveza:** no máximo 2 em cima do mesmo alvo e um combo por vez; os outros cercam, arremessam carro ou vão quebrar prédio. Quem ataca há 12 a 18 s dá a vez.
 - **Ataca** mergulhando com o Impulso, faz combo, golpes, às vezes sobe e mergulha de novo. **Defende** com tempo de reação: bloqueia ou esquiva. **Recua** com pouca vida, mas não foge para sempre.
 - **Derruba prédios:** só variantes, até 2 bots por vez. Atravessa várias vezes o andar baixo mais fraco até cair (na simulação, 10 e 18 s) e desiste depois de 14 passadas.
-- **Jeito de cada um** (`BotRules.Temper`): Carniceiro destrói e joga carro mais, Cometa quase só bate e foge, Tirano e Brasa no meio. Heróis lutam de longe (Fulgor 46, Ímã 40 studs; El Colorado chega perto) e **não** quebram a cidade.
+- **Jeito de cada um** (`BotRules.Temper`): Prisioneiro destrói e joga carro mais, Mascarado quase só bate e foge, Calvo e Invasor no meio. Quando cada golpe das variantes vale a pena: `BotRules.Use` (o Contra-ataque só quando alguém está para bater, a Interceptação em quem voa). Heróis lutam de longe (Fulgor 46, Ímã 40 studs; El Colorado chega perto) e **não** quebram a cidade.
 - Limites: não usam Propulsão, não dirigem. O Ímã monta no carro para chegar perto e depois o arremessa. "Andando" continua a pé; parados, dão e aceitam carona (seção 10).
 - Custo medido no modo edição: 1 a 2,5 ms por quadro com 4 a 6 bots lutando (chegou a 4 com o aparelho carregado). Decidem 8 vezes por segundo.
 - ⚠ Personagem novo: rodar `builders/adminmenu.luau` de novo para ganhar botão.
@@ -712,14 +720,14 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roup
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Reset |
 | PedEvent | S→C | All (quem chega ou partida nova), State (quem fugiu, caiu ou voltou), Extra (motorista expulso, civil do telhado) |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
-| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, SurpriseFinal, SurpriseEnd; só para quem interessa: Rush, Trace (time dos heróis), Notice |
+| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; variantes: Leg (movimento), Grabbed, VariantFx (Punch, Launch, Slam, Wreck, Burst, Dash, Catch, Parry, TakeOff, Mark, Rip); El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, SurpriseFinal, SurpriseEnd; só para quem interessa: Rush, Trace (time dos heróis), Notice |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste, ou `tutorialDone`; pronto |
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
 **Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, Kind (Hero ou Variant, também no time neutro), BotWar, War ("Bot 1|Bot 2"), EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
-**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, FrozenAt, FrozenUntil, FrozenHits, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
+**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Grabbed, HasteUntil, Channel (também Riposte, Answer, Carry), AimDir, FrozenAt, FrozenUntil, FrozenHits, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step", "leap" ou "steal"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt, EntranceAt, TruceUntil.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
@@ -738,8 +746,9 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 23 arquivos, 291 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-City 25, CityWorld 11, Colorado 13, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 25 arquivos; todos passando em 25/12/2026, antes disso em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+City 25, CityWorld 11, Colorado 13, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
+- `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -904,6 +913,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 50. "Evite usar partículas do Roblox": primeiro entendido errado (efeitos só de formas e roupa refeita em peças). Ele explicou: o problema são as **texturas** do Roblox. Roupa original de volta, capuz com textura nova que combina com ela, e 7 texturas de partícula próprias em todos os efeitos (Fulgor, Ímã, El Colorado, fogo, fumaça, poeira, vidro, carro).
 51. "Evite usar esses anéis neon pq é muito slop": todos os anéis fora; a paralisia virou poeira e cacos parados no ar.
 52. As partículas sumiram ao publicar (o capuz não): imagens gravadas no lugar e carregadas na entrada.
+53. Rework das 4 variantes com movesets dele: 16 golpes, 4 passivas, animações, efeitos e bots novos. "Combo Viltrumita" virou "Combo brutal" (nome de outra obra).
 
 `git log` tem um commit por etapa.
 
@@ -915,6 +925,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_movesets_variantes.rbxl`: com os golpes antigos das variantes.
 - `Herois_vs_Variantes_antes_sem_aneis.rbxl`: com os anéis neon nos efeitos.
 - `Herois_vs_Variantes_antes_texturas_proprias.rbxl`: com a roupa do El Colorado em peças e as texturas de partícula do Roblox.
 - `Herois_vs_Variantes_antes_roupa_colorado.rbxl`: com a camisa e a calça originais do El Colorado e os efeitos de partícula.

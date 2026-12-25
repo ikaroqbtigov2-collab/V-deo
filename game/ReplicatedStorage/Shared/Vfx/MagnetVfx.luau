@@ -362,7 +362,8 @@ export type Telegraph = { update: (progress: number, dt: number) -> (), destroy:
 
 local GRIT = { Color3.fromRGB(70, 68, 70), Color3.fromRGB(104, 100, 98), Color3.fromRGB(138, 132, 126) }
 
-function MagnetVfx.newTelegraph(pos: Vector3, radius: number): Telegraph
+-- `tint`: another colour for the shadow (somebody falling, not the force).
+function MagnetVfx.newTelegraph(pos: Vector3, radius: number, tint: Color3?): Telegraph
 	local folder = Instance.new("Folder")
 	folder.Name = "Telegraph"
 	folder.Parent = VfxKit.folder()
@@ -374,7 +375,7 @@ function MagnetVfx.newTelegraph(pos: Vector3, radius: number): Telegraph
 		p.CFrame = CFrame.new(pos + Vector3.new(0, lift, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 		return p
 	end
-	local area, shade = disc("Area", DEEP:Lerp(BLACK, 0.8), 0.05), disc("Shade", BLACK, 0.1)
+	local area, shade = disc("Area", tint or DEEP:Lerp(BLACK, 0.8), 0.05), disc("Shade", if tint then tint:Lerp(Color3.new(), 0.5) else BLACK, 0.1)
 	area.Size = Vector3.new(0.06, radius * 2, radius * 2)
 	local count = math.clamp(math.floor(radius * 1.6), 16, 44)
 	local grit: { { part: Part, at: Vector3, turn: CFrame, lift: number, phase: number } } = {}

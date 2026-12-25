@@ -198,7 +198,7 @@ do
 	}
 	local more = over(back, { T = { lean = -11, twist = -70, tilt = 8, up = -0.66, forward = -0.48 }, H = { nod = 6, turn = 58 }, RA = { raise = 70, swing = 24, spread = 38, forward = -0.85, up = 0.06 } })
 	local hit: Pose = {
-		T = { lean = 32, twist = 62, up = -0.85, forward = 1.05 }, H = { nod = -20, turn = -36 }, RA = { raise = 104, swing = -12, forward = 1.05 }, LA = { raise = -34, spread = 30, swing = 14, forward = -0.4 }, RL = leg(34, -54, 9), LL = leg(12, 40, 8),
+		T = { lean = 32, twist = 62, up = -0.85, forward = 1.05 }, H = { nod = -20, turn = -36 }, RA = { raise = 104, swing = -12, forward = 1.05 }, LA = { raise = -34, spread = 30, swing = 14, forward = -0.4 }, RL = leg(34, -45, 9), LL = leg(12, 38, 8),
 	}
 	clip("prisioneiro_demolidor", { len = 96, hit = 37, hold = 52, leads = { T = 1, H = -3 } }, {
 		{ 0, GUARD }, { 16, back }, { 31, more }, { 37, hit }, { 52, over(hit, { T = { lean = 35, twist = 68, up = -0.9, forward = 1.12 }, RA = { raise = 105, swing = -14, forward = 1.1 } }) },
@@ -271,9 +271,9 @@ do
 		T = { lean = 12, twist = -64, up = 0, forward = -0.2 }, H = { nod = -4, turn = 48 }, RA = { raise = 118, swing = 54, forward = 0 }, LA = { raise = 110, swing = 44, forward = 0.25 }, RL = { twist = -44, raise = 24, spread = 20, up = 0.45 }, LL = { twist = -20, raise = -16, spread = 5, up = 0.1 },
 	}
 	local heel: Pose = {
-		T = { lean = -30, twist = 48, tilt = -16, up = 0, forward = 0.35 }, H = { nod = 20, turn = -30, tilt = 8 }, RA = { raise = -34, spread = 40, swing = 0, forward = -0.2 }, LA = { raise = 100, spread = 30, swing = 30, forward = 0.1 }, RL = { twist = 48, raise = 106, spread = 4, forward = 0.85, up = 0.2 }, LL = { twist = 24, raise = -34, spread = 8, up = 0.1 },
+		T = { lean = -30, twist = 48, tilt = -16, up = 0, forward = 0.35 }, H = { nod = 20, turn = -30, tilt = 8 }, RA = { raise = -34, spread = 40, swing = 0, forward = -0.2 }, LA = { raise = 100, spread = 30, swing = 30, forward = 0.1 }, RL = { twist = 48, raise = 106, spread = 4, forward = 0.5, up = 0.2 }, LL = { twist = 24, raise = -34, spread = 8, up = 0.1 },
 	}
-	clip("mascarado_final", { len = 66, hit = 20, hold = 32, leads = { T = 1, LA = -2, H = -2 } }, { { 0, GUARD }, { 9, coil }, { 13, over(coil, { T = { lean = 14, twist = -72, up = 0, forward = -0.24 } }) }, { 20, heel }, { 32, over(heel, { T = { lean = -32, twist = 62, tilt = -17, up = 0, forward = 0.4 }, RL = { twist = 62, raise = 108, spread = 5, forward = 0.88, up = 0.2 } }) }, { 66, GUARD } })
+	clip("mascarado_final", { len = 66, hit = 20, hold = 32, leads = { T = 1, LA = -2, H = -2 } }, { { 0, GUARD }, { 9, coil }, { 13, over(coil, { T = { lean = 14, twist = -72, up = 0, forward = -0.24 } }) }, { 20, heel }, { 32, over(heel, { T = { lean = -32, twist = 62, tilt = -17, up = 0, forward = 0.4 }, RL = { twist = 62, raise = 108, spread = 5, forward = 0.52, up = 0.2 } }) }, { 66, GUARD } })
 end
 
 -- Invasor: shows one thing and does another ------------------------------------------------------------------------

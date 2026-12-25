@@ -29,6 +29,7 @@ local player = Players.LocalPlayer
 local VariantController = {}
 
 local LINES = Color3.fromRGB(206, 200, 190)
+local SHADOW = Color3.fromRGB(26, 23, 21)
 local LINE_CLIPS = { mascarado_zigue1 = true, mascarado_zigue2 = true, variante_mergulho = true, calvo_corrida = true, invasor_finta = true, invasor_desvio = true, variante_agarrar = true }
 local SHAKE: { [string]: number } = { Punch = 0.12, Launch = 0.5, Slam = 0.95, Wreck = 1.1, Burst = 0.8, Rip = 0.3, Parry = 0.45, Catch = 0.2 }
 local SOUND: { [string]: string } = { Launch = "HitWeight", Slam = "Slam", Wreck = "Blast", Burst = "Slam", Rip = "Rumble", TakeOff = "TakeOff", Dash = "Dash", Catch = "HitWeight", Parry = "Block" }
@@ -243,7 +244,7 @@ function VariantController.onFx(kind: string, p: any)
 		local colors = if type(p.colors) == "table" then p.colors else nil
 		if p.name == "Mark" then
 			local radius = math.clamp(tonumber(p.radius) or 10, 2, 40)
-			table.insert(marks, { mark = MagnetVfx.newTelegraph(p.pos, radius), from = os.clock(), seconds = math.clamp(tonumber(p.seconds) or 0.7, 0.2, 3) })
+			table.insert(marks, { mark = MagnetVfx.newTelegraph(p.pos, radius, SHADOW), from = os.clock(), seconds = math.clamp(tonumber(p.seconds) or 0.7, 0.2, 3) })
 			return
 		end
 		VariantVfx.play(p.name, p.pos, if typeof(p.dir) == "Vector3" then p.dir else nil, scale, colors)

@@ -506,7 +506,7 @@ local function renderInfo(item: Item?)
 		main(pad + dw + 6, w - dw - 6)
 	elseif pc then
 		local mw = (w - 6) / 2
-		local text = Kit.text(f, "About", if skin then skin.theme else `{def.description or ""} {if def.passive then `{def.passive.name}: {def.passive.text}` else "Toque em um golpe para saber o que ele faz."}`, pad, 158, w, if def.passive then 84 else 58, { px = 15, color = C.muted, wrap = true })
+		local text = Kit.text(f, "About", if skin then skin.theme else `{def.description or ""}{if def.passive then `\nPassiva {def.passive.name}: {def.passive.text}` else " Toque em um golpe para saber o que ele faz."}`, pad, 158, w, if def.passive then 84 else 58, { px = 15, color = C.muted, wrap = true })
 		for i, key in KEYS do
 			local m = Kit.move(f, `Move{key}`, key, def.abilities[key].name, pad + ((i - 1) % 2) * (mw + 6), 62 + ((i - 1) // 2) * 50, mw, 44, 17)
 			local tap = Instance.new("TextButton")
@@ -532,23 +532,39 @@ local function renderInfo(item: Item?)
 		-- what each move does, over the list
 		s.sheet:ClearAllChildren()
 		local sw = s.sheet.Size.X.Offset
-		local rh = (s.sheet.Size.Y.Offset - 12 - 56) / (if def.passive then 5 else 4)
-		for i, key in KEYS do
-			local y = 8 + (i - 1) * rh
-			local row = Kit.box(s.sheet, `Row{key}`, 10, y, sw - 20, rh - 6, C.well)
-			Kit.round(row)
-			local k = Kit.box(row, "Key", 6, 6, 30, 30, if key == "G" then C.amber else C.enamel)
+		local listH = s.sheet.Size.Y.Offset - 8 - 60
+		local list = Instance.new("ScrollingFrame")
+		list.Name = "List"
+		list.BackgroundTransparency = 1
+		list.BorderSizePixel = 0
+		list.ScrollBarThickness = 4
+		list.ScrollBarImageColor3 = C.muted
+		list.ScrollingDirection = Enum.ScrollingDirection.Y
+		list.Position = UDim2.fromOffset(10, 8)
+		list.Size = UDim2.fromOffset(sw - 12, listH)
+		list.ZIndex = s.sheet.ZIndex
+		list.Parent = s.sheet
+		local y, w0 = 0, sw - 24
+		-- a row as tall as what it says; the last one is the passive
+		local function row(id: string, title: string, text: string, left: number): Frame
+			local lines = math.ceil((utf8.len(text) or #text) * 7.1 / (w0 - left - 10))
+			local h = math.max(28 + lines * 17, 42)
+			local r = Kit.box(list, `Row{id}`, 0, y, w0, h, C.well)
+			Kit.round(r)
+			Kit.text(r, "MoveName", title, left, 3, w0 - left - 8, 20, { px = 16, bold = true })
+			Kit.text(r, "MoveText", text, left, 23, w0 - left - 8, h - 26, { px = 14, color = C.muted, wrap = true })
+			y += h + 6
+			return r
+		end
+		for _, key in KEYS do
+			local k = Kit.box(row(key, def.abilities[key].name, moveText(def, key, true), 44), "Key", 6, 6, 30, 30, if key == "G" then C.amber else C.enamel)
 			Kit.round(k)
 			Kit.text(k, "Letter", key, 0, 0, 30, 30, { px = 17, bold = true, align = CENTER, color = if key == "G" then C.ink else C.cream })
-			Kit.text(row, "MoveName", def.abilities[key].name, 44, 3, sw - 72, 20, { px = 16, bold = true })
-			Kit.text(row, "MoveText", moveText(def, key, true), 44, 23, sw - 72, rh - 30, { px = 14, color = C.muted, wrap = true })
 		end
 		if def.passive then
-			local row = Kit.box(s.sheet, "RowPassive", 10, 8 + 4 * rh, sw - 20, rh - 6, C.well)
-			Kit.round(row)
-			Kit.text(row, "MoveName", `Passiva: {def.passive.name}`, 10, 3, sw - 38, 20, { px = 16, bold = true })
-			Kit.text(row, "MoveText", def.passive.text, 10, 23, sw - 38, rh - 30, { px = 14, color = C.muted, wrap = true })
+			row("Passive", `Passiva: {def.passive.name}`, def.passive.text, 10)
 		end
+		list.CanvasSize = UDim2.fromOffset(0, y)
 		Kit.button(s.sheet, "Shut", "Fechar", 10, s.sheet.Size.Y.Offset - 54, sw - 20, 44, "quiet", function()
 			s.sheet.Visible = false
 		end)
@@ -850,7 +866,7 @@ function ShopController.mount(parent: Instance, view: Kit.View)
 
 	-- left (top, on a standing phone): the room and what is said about who stands in it
 	local leftW = Kit.by(v, 470, 316, v.w)
-	local infoH = Kit.by(v, 290, 100, 106)
+	local infoH = Kit.by(v, 316, 100, 106)
 	local y0 = headH + 3
 	local roomH = if port then math.floor(math.min(290, v.h * 0.37)) else v.h - y0 - infoH
 	local room = Kit.window(root, "Room", 0, y0, leftW, roomH, Color3.fromRGB(12, 16, 15))
