@@ -1,5 +1,5 @@
 --!strict
--- Turns the R6 clips (Clips) into joint CFrames. R6 has no elbow and no knee: the arm block reads as
+-- Turns the R6 clips (Clips, exported from the approved page, and ColoradoClips, written by hand) into joint CFrames. R6 has no elbow and no knee: the arm block reads as
 -- the forearm and the leg block as the shin, because each limb turns AND slides a little out of its
 -- socket. Every channel is a monotone cubic through its keys: continuous speed, never past a key.
 --
@@ -7,7 +7,13 @@
 -- planted whatever the torso does), Head and arms in the torso's space. ClipPlayer.c0s turns a Pose
 -- into the six Motor6D C0s. Clips are baked to one Pose per frame (60 fps) on first use.
 
-local Clips = require(script.Parent.Clips)
+local Baked = require(script.Parent.Clips)
+local ColoradoClips = require(script.Parent.ColoradoClips)
+
+local Clips: { [string]: Baked.Clip } = table.clone(Baked)
+for id, clip in ColoradoClips do
+	Clips[id] = clip
+end
 
 local ClipPlayer = {}
 
@@ -207,7 +213,7 @@ function ClipPlayer.exists(id: string): boolean
 	return Clips[id] ~= nil
 end
 
-function ClipPlayer.info(id: string): Clips.Clip
+function ClipPlayer.info(id: string): Baked.Clip
 	return Clips[id]
 end
 

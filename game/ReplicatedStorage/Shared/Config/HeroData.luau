@@ -2,7 +2,7 @@
 -- Heroes the player buys and equips. Adding a hero = adding an entry here, its numbers in AbilityKit
 -- and, for a whole body of its own, a rig in ReplicatedStorage.HeroRigs (`rig`).
 -- Ability `kind` names the block that runs it: the shared ones live in CombatService, the eye laser
--- in Services/Abilities/LaserKit and the magnetism in Services/Abilities/MagnetKit.
+-- in Services/Abilities/LaserKit, the magnetism in MagnetKit and El Colorado's hammer and horn in ColoradoKit.
 local Types = require(script.Parent.Parent.Types)
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -46,6 +46,25 @@ local HeroData: { [string]: Types.HeroDef } = {
 			G = { id = "MagnetSkyfall", name = "Queda dos Prédios", kind = "skyfall" },
 		},
 		palette = { primary = rgb(46, 42, 54), secondary = rgb(92, 40, 150), accent = rgb(226, 204, 255), effect = rgb(160, 66, 255) },
+	},
+	Colorado = {
+		id = "Colorado",
+		name = "El Colorado",
+		flies = false,
+		travel = "Anda, pula em cima do alvo e dirige",
+		car = "drive",
+		price = 0,
+		health = 660,
+		order = 3,
+		rig = "Colorado",
+		description = "Atrapalhado e corajoso. Causa pouco dano sozinho, mas a buzina paralisa uma variante no ar e guarda todos os golpes do time para o final.",
+		abilities = {
+			Q = { id = "ColoradoHammer", name = "Chipote Chillón", kind = "hammer" },
+			E = { id = "ColoradoHorn", name = "Buzina Paralisadora", kind = "horn" },
+			R = { id = "ColoradoAntennae", name = "Anteninhas de Vinil", kind = "antennae" },
+			G = { id = "ColoradoSurprise", name = "Combo Surpresa", kind = "surprise" },
+		},
+		palette = { primary = rgb(176, 28, 30), secondary = rgb(238, 190, 44), accent = rgb(255, 240, 200), effect = rgb(255, 196, 58) },
 	},
 }
 

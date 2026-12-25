@@ -10,6 +10,7 @@ local VALID_KINDS = {
 	dash = true, projectile = true, area = true, pull = true, shield = true, status = true,
 	bolts = true, beam = true, thrust = true, -- LaserKit
 	metalThrow = true, metalBall = true, metalRide = true, skyfall = true, -- MagnetKit
+	hammer = true, horn = true, antennae = true, surprise = true, -- ColoradoKit
 }
 
 local DataValidator = {}

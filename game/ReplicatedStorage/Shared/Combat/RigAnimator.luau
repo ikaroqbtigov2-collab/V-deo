@@ -84,6 +84,11 @@ type Rig = {
 	drop: number, -- how much lower it carries a car (attribute CarryDrop)
 	seated: number, -- see ClipPlayer.fit
 	grip: number,
+	style: Poses.Style, -- how this character stands, walks and takes a hit
+	kept: number, -- blows taken while paralysed (attribute FrozenHits), and when the last one came
+	keptAt: number,
+	lurch: { slow: Vector3, x: number, z: number }, -- see lurched
+	deadAt: number?, -- beaten: the last move, then nothing more
 }
 
 local FPS = 60
@@ -92,11 +97,12 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, exit = 0.2, walkOff = 0.34, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
+local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, frozen = 0.05, exit = 0.2, walkOff = 0.34, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
 local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
 local serial = 0
+local beaten: (rig: Rig, t: number) -> boolean -- defined below
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
@@ -117,7 +123,7 @@ function RigAnimator.track(model: Model): boolean
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if root == nil or humanoid == nil then
+	if root == nil or humanoid == nil or humanoid.Health <= 0 then
 		return false
 	end
 	local motors: { [string]: Motor6D } = {}
@@ -183,6 +189,11 @@ function RigAnimator.track(model: Model): boolean
 		drop = model:GetAttribute("CarryDrop") or 0,
 		seated = 0,
 		grip = 0,
+		style = Poses.style(model:GetAttribute("CharacterId")),
+		kept = 0,
+		keptAt = -math.huge,
+		lurch = { slow = Vector3.zero, x = 0, z = 0 },
+		deadAt = nil,
 	}
 	return true
 end
@@ -530,6 +541,33 @@ local function turned(p: Pose, turn: number): Pose
 	}
 end
 
+-- A clumsy one (Style.clumsy) is late on every sudden change of direction: the chest goes on the old way for a moment
+-- and the arms fly out. It follows a smoothed acceleration, so it dies out without swinging back.
+local LURCH = math.rad(15)
+local function lurched(rig: Rig, p: Pose, vel: Vector3, dt: number): Pose
+	local l = rig.lurch
+	local flat = Vector3.new(vel.X, 0, vel.Z)
+	l.slow = l.slow:Lerp(flat, 1 - math.exp(-dt * 6))
+	local a = rig.root.CFrame:VectorToObjectSpace(l.slow - flat) -- where the body still wants to go
+	l.x = towards(l.x, limited(a.X / 26, 1), dt, 11)
+	l.z = towards(l.z, limited(a.Z / 26, 1), dt, 11)
+	local much = math.min(math.sqrt(l.x * l.x + l.z * l.z), 1)
+	if much < 0.03 then
+		return p
+	end
+	local tilt = CFrame.Angles(l.z * LURCH, 0, -l.x * LURCH)
+	local out = math.rad(34) * much
+	return {
+		T = tilt * p.T,
+		H = CFrame.new(p.H.Position) * CFrame.Angles(-l.z * LURCH * 0.5, 0, l.x * LURCH * 0.5) * p.H.Rotation,
+		RA = CFrame.new(p.RA.Position) * CFrame.Angles(0, 0, out) * p.RA.Rotation,
+		LA = CFrame.new(p.LA.Position) * CFrame.Angles(0, 0, -out) * p.LA.Rotation,
+		RL = p.RL,
+		LL = p.LL,
+	}
+end
+RigAnimator.lurched = lurched -- tests
+
 -- `fight` = fists up (idle guard; walking keeps the guard's arms). It is its own base state, so going in
 -- and out of it cross-fades like any other change instead of mixing two far-apart arm poses.
 local function groundPose(rig: Rig, fight: boolean, vel: Vector3, dt: number, t: number): Pose
@@ -550,7 +588,8 @@ local function groundPose(rig: Rig, fight: boolean, vel: Vector3, dt: number, t:
 		rig.turn = towards(rig.turn, 0, dt, 9)
 	end
 	local clock = (t + rig.seed) * FPS
-	local idle = ClipPlayer.sample(if fight then "guarda" else "parado", clock)
+	local style = rig.style
+	local idle = ClipPlayer.sample(if fight then "guarda" else style.idle, clock)
 	local share = smooth(rig.speed / 7)
 	if share <= 0.001 then
 		return idle
@@ -559,8 +598,8 @@ local function groundPose(rig: Rig, fight: boolean, vel: Vector3, dt: number, t:
 	local stride = WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * math.clamp((rig.speed - 6) / 20, 0, 1)
 	rig.phase = (rig.phase + dt * math.min(rig.speed, 34) / stride * (if rig.backwards then -1 else 1)) % 1
 	-- the walk and the run start on opposite feet
-	local walk = ClipPlayer.sample("andar", (rig.phase + 0.5) * ClipPlayer.info("andar").len)
-	local go = if run > 0 then ClipPlayer.lerp(walk, ClipPlayer.sample("correr", rig.phase * ClipPlayer.info("correr").len), run) else walk
+	local walk = ClipPlayer.sample(style.walk, (rig.phase + 0.5) * ClipPlayer.info(style.walk).len)
+	local go = if run > 0 then ClipPlayer.lerp(walk, ClipPlayer.sample(style.run, rig.phase * ClipPlayer.info(style.run).len), run) else walk
 	if fight then
 		go = { T = go.T, H = go.H, RA = idle.RA, LA = idle.LA, RL = go.RL, LL = go.LL }
 	end
@@ -602,6 +641,24 @@ local function over(base: Pose, upper: Pose, legs: number): Pose
 	}
 end
 
+-- Locked by the horn. Only turns and tiny slides: the root itself is anchored.
+local function frozenPose(rig: Rig, t: number): Pose
+	local p = ClipPlayer.sample("paralisado", 0)
+	local kept = rig.model:GetAttribute("FrozenHits") or 0
+	if kept ~= rig.kept then
+		if kept > rig.kept then
+			rig.keptAt = t
+		end
+		rig.kept = kept
+	end
+	local shiver = math.sin((t + rig.seed) * 71) * 0.006
+	local e = (t - rig.keptAt) / 0.16
+	local blow = if e < 1 then (1 - e) * (1 - e) else 0
+	local side = if rig.kept % 2 == 0 then 1 else -1
+	local shake = CFrame.new(shiver, 0, 0) * CFrame.Angles(blow * 0.09, blow * 0.12 * side, shiver * 0.8 + blow * 0.05 * side)
+	return { T = shake * p.T, H = p.H * CFrame.Angles(blow * 0.16, -blow * 0.2 * side, 0), RA = p.RA, LA = p.LA, RL = shake * p.RL, LL = shake * p.LL }
+end
+
 local function difference(shown: CFrame, goal: CFrame): CFrame
 	return CFrame.new(shown.Position - goal.Position) * shown.Rotation * goal.Rotation:Inverse()
 end
@@ -632,6 +689,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		return
 	end
 	local model = rig.model
+	rig.style = Poses.style(model:GetAttribute("CharacterId")) -- the server may dress the body after it is tracked
 	local driving = model:GetAttribute("Driving") == true
 	if driving ~= rig.driving then
 		rig.driving = driving
@@ -677,6 +735,15 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		rig.airAt = t
 	end
 	local pose = if grounded then groundPose(rig, base == "fight", vel, dt, t) else airPose(rig, base, vel, dt, t)
+	if grounded and rig.style.clumsy then
+		pose = lurched(rig, pose, vel, dt)
+	end
+
+	local frozen = (model:GetAttribute("FrozenUntil") or 0) > st
+	if frozen then
+		rig.action = nil
+		rig.stunEnd = stunUntil -- being locked is no blow: no reaction of its own
+	end
 
 	-- a new hit restarts the reaction, on the other side each time
 	if stunned and stunUntil > rig.stunEnd + 0.05 then
@@ -712,7 +779,10 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	end
 	local top, fade, upper = "", FADE.base, nil :: Pose?
 	local full = false
-	if driving then
+	if frozen then -- El Colorado's horn: locked, shivering a little; a kept blow makes it flinch
+		top, fade, full = "frozen", FADE.frozen, true
+		upper = frozenPose(rig, t)
+	elseif driving then
 		top, fade, full = "drive", FADE.drive, true
 		upper = driverPose(rig, vel, dt, st)
 	elseif lifted then
@@ -723,10 +793,10 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		upper = ClipPlayer.sample(action.id, RigAnimator.frameAt(action, t - action.t0))
 	elseif knocked then
 		top, fade, full = "thrown", FADE.thrown, true
-		upper = ClipPlayer.sample("nocaute", (t + rig.seed) * FPS)
+		upper = ClipPlayer.sample(rig.style.thrown, (t + rig.seed) * FPS)
 	elseif stunned then
 		top, fade = `stun{rig.stunCount}`, FADE.stun
-		local id = if rig.stunSeconds >= 0.8 then "golpe_forte" else "golpeado"
+		local id = if rig.stunSeconds >= 0.8 then rig.style.hardHit else rig.style.hit
 		local rate = math.clamp(ClipPlayer.info(id).len / FPS / math.max(rig.stunSeconds, 0.1), 0.45, 1)
 		local p = ClipPlayer.sample(id, (t - rig.stunAt) * FPS * rate)
 		upper = if rig.stunCount % 2 == 0 then ClipPlayer.mirror(p) else p
@@ -812,16 +882,59 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	end
 end
 
+-- The last move of a character that has one of its own (the body falls with the physics meanwhile). False: over.
+beaten = function(rig: Rig, t: number): boolean
+	local id = rig.style.defeat
+	if id == nil then
+		return false
+	end
+	local at = rig.deadAt
+	if at == nil then
+		at = t
+		rig.deadAt = t
+		for _, part in ClipPlayer.PARTS do
+			rig.offset[part] = difference((rig.out :: any)[part], (ClipPlayer.sample(id, 0) :: any)[part])
+		end
+	end
+	local since = t - (at :: number)
+	if since > ClipPlayer.info(id).len / FPS then
+		return false
+	end
+	local goal: any = ClipPlayer.sample(id, since * FPS)
+	local left = 1 - smooth(since / 0.14)
+	local p: any = {}
+	for _, part in ClipPlayer.PARTS do
+		local d = CFrame.identity:Lerp(rig.offset[part], left)
+		p[part] = CFrame.new(goal[part].Position + d.Position) * d.Rotation * goal[part].Rotation
+	end
+	rig.out = p
+	write(rig, p)
+	return true
+end
+
+-- The one-shot move somebody is in and its frame now (props that go with a clip).
+function RigAnimator.doing(model: Model, clock: number?): (string?, number)
+	local rig = rigs[model]
+	local a = rig and rig.action
+	if a == nil or rig.deadAt then
+		return nil, 0
+	end
+	return a.id, RigAnimator.frameAt(a, (clock or os.clock()) - a.t0)
+end
+
 -- Call every frame. `focus` = camera position: far rigs move at a lower rate, very far ones not at all.
 -- `clock` and `server` replace the time and the server's time in edit-mode checks.
 function RigAnimator.step(dt: number, focus: Vector3, clock: number?, server: number?)
 	local t = clock or os.clock()
 	local st = server or serverNow()
 	for model, rig in rigs do
-		if model.Parent == nil or rig.humanoid.Health <= 0 then
+		if model.Parent == nil or (rig.humanoid.Health <= 0 and not beaten(rig, t)) then
 			RigAnimator.untrack(model)
 			continue
+		elseif rig.humanoid.Health <= 0 then
+			continue
 		end
+		rig.deadAt = nil
 		local distance = (rig.root.Position - focus).Magnitude
 		if distance < 320 then
 			rig.pending += dt

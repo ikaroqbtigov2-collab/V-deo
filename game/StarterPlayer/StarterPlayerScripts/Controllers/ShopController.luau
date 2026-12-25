@@ -66,6 +66,10 @@ local KINDS: { [string]: string } = {
 	metalBall = "Segure para juntar carros e sucata. Quanto mais tempo, maior a esfera e o dano.",
 	metalRide = "Sobe em um carro e voa. Aperte de novo para jogar o carro.",
 	skyfall = "Arranca até dois prédios próximos e derruba no lugar marcado.",
+	hammer = "Uma marretada com as duas mãos. Empurra o alvo e derruba um pouco quem voa.",
+	horn = "Paralisa a variante atingida, até no ar. Os golpes do time ficam guardados e caem todos juntos no final.",
+	antennae = "Mostra a região de uma variante para o time por alguns segundos.",
+	surprise = "Corre até o alvo e bate várias vezes. O último golpe joga longe. Se ele apanhar antes, o combo para.",
 	status = "Muda o ritmo da luta por alguns segundos.",
 }
 local KEYS = { "Q", "E", "R", "G" }
@@ -283,7 +287,7 @@ end
 
 -- The screen --------------------------------------------------------------------------------------------
 
-type Figure = { view: ViewportFrame, posed: RigPreview.Posed, emote: any? }
+type Figure = { view: ViewportFrame, posed: RigPreview.Posed, emote: any?, who: string }
 type Screen = {
 	root: Frame, view: Kit.View, cash: TextLabel, marker: Frame, tabs: { [string]: TextButton },
 	room: ViewportFrame, camera: Camera, dark: Frame, info: Frame, side: Frame, grid: ScrollingFrame, sheet: Frame, askBox: Frame, toast: Frame,
@@ -384,7 +388,7 @@ local function stand(item: Item, key: string)
 	end
 	local rig = RigPreview.build(item.palette, CFrame.Angles(0, yaw, 0), item.look, item.flies, item.rig)
 	rig.Parent = world
-	star = { view = s.room, posed = RigPreview.poser(rig, CFrame.Angles(0, yaw, 0)), emote = item.emote }
+	star = { view = s.room, posed = RigPreview.poser(rig, CFrame.Angles(0, yaw, 0)), emote = item.emote, who = skinsOf or item.id }
 	starKey = key
 end
 
@@ -624,9 +628,9 @@ local function renderCards(list: { Item })
 		local posed = if whole and not item.emote
 			then RigPreview.live(view, item.palette, item.look, item.flies, item.rig)
 			else RigPreview.showPosed(view, item.palette, item.rig, not item.emote)
-		posed.set(if item.emote then EmotePose.at(item.emote.clip, item.emote.still) else RigPreview.idle(i * 0.7))
+		posed.set(if item.emote then EmotePose.at(item.emote.clip, item.emote.still) else RigPreview.idle(i * 0.7, skinsOf or item.id))
 		if whole and not item.emote then
-			table.insert(cards, { view = view, posed = posed })
+			table.insert(cards, { view = view, posed = posed, who = skinsOf or item.id })
 		end
 		local ty = pic + 12
 		Kit.text(b, "CardName", item.name, 12, ty, cw - 24, 22, { px = Kit.by(v, 19, 17, 17), bold = true })
@@ -922,7 +926,7 @@ function ShopController.step(dt: number)
 		zoom += (wantedZoom - zoom) * k
 		aim()
 	end
-	local pose = RigPreview.idle(if Motion.reduced() then 0 else os.clock())
+	local clock = if Motion.reduced() then 0 else os.clock()
 	if s and s.posed.rig.Parent then
 		s.posed.turn(yaw)
 		local p = playing
@@ -933,13 +937,13 @@ function ShopController.step(dt: number)
 				EmoteSound.follow(p.sound, p.def, t, SettingsController.get("musicVolume"))
 			end
 		else
-			s.posed.set(if s.emote then EmotePose.at(s.emote.clip, s.emote.still) else pose)
+			s.posed.set(if s.emote then EmotePose.at(s.emote.clip, s.emote.still) else RigPreview.idle(clock, s.who))
 		end
 	end
 	odd = not odd
 	if odd then
 		for _, c in cards do
-			c.posed.set(pose)
+			c.posed.set(RigPreview.idle(clock, c.who))
 		end
 	end
 end

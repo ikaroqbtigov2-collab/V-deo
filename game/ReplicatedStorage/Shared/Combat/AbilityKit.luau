@@ -24,6 +24,13 @@
 --   metalThrow grab (reach for a car), speed; no car near: scraps, scrapDamage, scrapSpeed
 --   metalBall  radiusMin..radiusMax and damage..damageMax by charge, blast (extra radius of the burst)
 --   metalRide  grab, launchSpeed (the car when you jump off with the key)
+--   hammer     contact (seconds until the blow), reach (how far he hops to somebody), range + cone (whom it hits), knock +
+--              lift on the ground, airKnock + airDrop on a flier; under lowHeight a flier falls for a moment
+--   horn       squeezes (seconds of each), range + cone, waveSpeed, seconds (how long it paralyses)
+--   antennae   revealAt, seconds, refresh (between two positions), error (studs the position may be off)
+--   surprise   posing, speed + range + cone + runMax (the run), blows (seconds of each), finalAt, finalDamage, launch +
+--              launchLift, then dropAfter + dropSpeed (the fall), keep (studs the victim may be away), refund (charge)
+--   missCooldown = the wait when it caught nobody
 --   skyfall    buildings, grab (reach), rise (seconds until they tear off), impactAt, gap, radius
 
 local AbilityKit = {}
@@ -64,6 +71,22 @@ local BASE: { [string]: Spec } = {
 		buildings = 2, grab = 170, rise = 0.55, impactAt = 2.7, gap = 0.4, damage = 60, radius = 26, range = 170, stun = 1.2, knock = 50,
 		lift = 30, carvePower = 80, speedMult = 0.15, windup = 0, contact = 2.7, pose = "TearDown",
 	},
+	hammer = {
+		windup = 0.5, contact = 0.5, maxTime = 1.3, reach = 15, hopSpeed = 58, range = 8.5, cone = 0.25, damage = 17, stun = 0.75, knock = 76, lift = 16,
+		airKnock = 60, airDrop = 48, lowHeight = 14, carvePower = 20, breakRadius = 4, speedMult = 0.35, pose = "Hammer",
+	},
+	horn = {
+		windup = 0.34, contact = 0.34, squeezes = { 0.34, 0.64, 0.94 }, maxTime = 1.45, range = 36, cone = 0.8, waveSpeed = 110, seconds = 3.2,
+		missCooldown = 10, speedMult = 0.35, pose = "Horn",
+	},
+	antennae = {
+		windup = 0.35, contact = 0.35, revealAt = 1.05, maxTime = 1.8, seconds = 8, refresh = 1.3, error = 18, missCooldown = 6, speedMult = 0, pose = "Sense",
+	},
+	surprise = {
+		windup = 0.3, contact = 0.3, posing = 0.7, speed = 98, range = 48, cone = 0.45, runMax = 0.8, blows = { 0.16, 0.4, 0.64, 1.06, 1.28 }, blowContact = 0.13,
+		finalAt = 2.1, finalContact = 0.55, damage = 8, finalDamage = 34, stun = 1.5, launch = 118, launchLift = 34, dropAfter = 0.5, dropSpeed = 120,
+		keep = 10, outro = 0.8, refund = 0.4, maxTime = 5, speedMult = 0.15, pose = "Surprise",
+	},
 }
 
 local SLOT: { [string]: Spec } = {
@@ -93,6 +116,11 @@ local OVERRIDES: { [string]: Spec } = {
 	MagnetBall = { cooldown = 10 },
 	MagnetRide = { cooldown = 12 },
 	MagnetSkyfall = { damage = 70, radius = 30, range = 190, stun = 1.4, knock = 60 },
+	-- El Colorado (numbers as they are, without the special's scale)
+	ColoradoHammer = { cooldown = 7 },
+	ColoradoHorn = { cooldown = 24 },
+	ColoradoAntennae = { cooldown = 20 },
+	ColoradoSurprise = { damage = 8, range = 48, stun = 1.5 },
 	-- Tirano
 	TyrantFlyingCharge = { dir = "look", speed = 100, duration = 0.42, damage = 18, knock = 64 },
 	TyrantGrabThrow = { range = 18, throw = 95, damage = 14 },
@@ -173,8 +201,8 @@ function AbilityKit.atWheel(kind: string): boolean
 	return AT_WHEEL[kind] == true
 end
 
--- Riding along on someone's car: the shots, and the way off on the eye beams.
-local ON_LIFT: { [string]: boolean } = { bolts = true, beam = true, projectile = true, thrust = true }
+-- Riding along on someone's car: the shots, the horn, the antennae, and the way off on the eye beams.
+local ON_LIFT: { [string]: boolean } = { bolts = true, beam = true, projectile = true, thrust = true, horn = true, antennae = true }
 function AbilityKit.onLift(kind: string): boolean
 	return ON_LIFT[kind] == true
 end

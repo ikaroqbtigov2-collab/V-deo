@@ -34,6 +34,8 @@ for _, name in {
 	"FlightController",
 	"HeroFxController",
 	"ChannelController",
+	"ColoradoController",
+	"TraceController",
 	"CarController",
 	"DriveController",
 	"LiftController",

@@ -30,6 +30,7 @@ BotRules.Temper = {
 	Ember = { range = 0, wreck = 0.45, cars = 0.3, retreat = 0.28, rise = 0.5, react = 0.28 },
 	Flare = { range = 46, wreck = 0, cars = 0, retreat = 0.3, rise = 0, react = 0.28 },
 	Magnet = { range = 40, wreck = 0, cars = 0, retreat = 0.25, rise = 0, react = 0.32 },
+	Colorado = { range = 22, wreck = 0, cars = 0, retreat = 0.2, rise = 0, react = 0.4 },
 } :: { [string]: Temper }
 BotRules.DefaultTemper = { range = 0, wreck = 0.35, cars = 0.35, retreat = 0.25, rise = 0.35, react = 0.3 } :: Temper
 
@@ -52,6 +53,10 @@ BotRules.Use = {
 	metalThrow = { min = 14, max = 110, hold = 1.1 },
 	metalBall = { min = 14, max = 110, hold = 1.8 },
 	skyfall = { min = 20, max = 110, hold = 0 },
+	hammer = { min = 0, max = 12, hold = 0 },
+	horn = { min = 0, max = 30, hold = 0 },
+	antennae = { min = 45, max = 340, hold = 0 },
+	surprise = { min = 0, max = 42, hold = 0 },
 } :: { [string]: Use }
 
 -- The slots a bot could use now at this distance. `ready(slot)` says if the cooldown / charge allows it.

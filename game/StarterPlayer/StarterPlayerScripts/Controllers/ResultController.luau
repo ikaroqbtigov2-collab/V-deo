@@ -292,7 +292,9 @@ function ResultController.show(payload: any, preview: boolean?)
 	for _, r in rows do
 		local data = if r.team == "Variant" then VariantData[r.id] else HeroData[r.id]
 		if r.team == winner and not r.left and data then
-			table.insert(whos, EntranceController.look(data, r.skin, r.avatar or r.uid))
+			local who: any = EntranceController.look(data, r.skin, r.avatar or r.uid)
+			who.id = r.id
+			table.insert(whos, who)
 		end
 	end
 
@@ -408,7 +410,7 @@ function ResultController.preview()
 		players = {
 			{ uid = player.UserId, name = player.DisplayName, team = "Hero", id = "Flare", character = "Fulgor", earned = 370, eliminations = 2, assists = 1, saves = 2,
 				pay = { { key = "Participation", count = 1, paid = 50 }, { key = "Win", count = 1, paid = 150 }, { key = "Elimination", count = 2, paid = 120 }, { key = "Assist", count = 1, paid = 30 }, { key = "SavePedestrian", count = 2, paid = 20 } } },
-			{ uid = 0, name = "Exemplo 1", team = "Hero", id = "Magnet", character = "Ímã", earned = 290, eliminations = 1 },
+			{ uid = 0, name = "Exemplo 1", team = "Hero", id = "Colorado", character = "El Colorado", earned = 290, eliminations = 1 },
 			{ uid = 0, name = "Exemplo 2", team = "Variant", id = "Butcher", character = "Prisioneiro", earned = 230, eliminations = 1, buildings = 4, broken = 90 },
 			{ uid = 0, name = "Exemplo 3", team = "Variant", id = "Tyrant", character = "Calvo", earned = 170, broken = 60 },
 		},

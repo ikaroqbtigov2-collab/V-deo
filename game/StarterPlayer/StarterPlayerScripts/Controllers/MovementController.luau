@@ -131,7 +131,8 @@ local function onRender()
 	flatLook = if flatLook.Magnitude > 1e-3 then flatLook.Unit else Vector3.new(0, 0, -1)
 	local inAir = flying(character)
 	local stunned = (character:GetAttribute("StunUntil") or 0) > Workspace:GetServerTimeNow()
-	local knocked = humanoid.PlatformStand or (character:GetAttribute("KnockUntil") or 0) > Workspace:GetServerTimeNow()
+	local frozen = (character:GetAttribute("FrozenUntil") or 0) > Workspace:GetServerTimeNow()
+	local knocked = frozen or humanoid.PlatformStand or (character:GetAttribute("KnockUntil") or 0) > Workspace:GetServerTimeNow()
 
 	-- running
 	local move = if TouchController.isActive() then TouchController.moveVector() else humanoid.MoveDirection
@@ -141,7 +142,7 @@ local function onRender()
 		base = (CombatConfig.Speed :: any)[Teams.of(character) or "Lobby"] or CombatConfig.Speed.Lobby
 	end
 	local speed = (base :: number) * (if running then CombatConfig.Speed.runMult else 1)
-	if player:GetAttribute("GettingOut") then
+	if player:GetAttribute("GettingOut") or frozen then
 		speed, running = 0, false -- still coming out of the car (DriveController)
 	end
 	if math.abs(humanoid.WalkSpeed - speed) > 0.01 then

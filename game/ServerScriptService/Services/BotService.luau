@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = script.Parent.Parent:WaitForChild("Rules")
 local CharacterBuilder = require(Shared:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
+local ColoradoRules = require(ReplicatedStorage.Shared.Combat.ColoradoRules)
 local CombatRules = require(Shared:WaitForChild("Combat"):WaitForChild("CombatRules"))
 local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local LiftRules = require(Shared:WaitForChild("Combat"):WaitForChild("LiftRules"))
@@ -165,6 +166,7 @@ function BotService.load(seat: Instance, cframe: CFrame): Model?
 	end)
 	bot.body = body
 	bot.held, bot.drive, bot.release, bot.goal, bot.face = nil, nil, nil, nil, nil
+	bot.rush = nil
 	bot.move = Vector3.zero
 	bot.downUntil, bot.guardUntil, bot.blocked = 0, 0, 0
 	bot.vel, bot.impulseAt, bot.boostAt = Vector3.zero, -math.huge, -math.huge
@@ -189,9 +191,14 @@ function BotService.ready(seat: Instance)
 	local t = os.clock()
 	bot.thinkAt = t + rng:NextNumber(0.3, 0.7)
 	bot.castAt = t + rng:NextNumber(2, 4)
+	-- the jump at somebody of El Colorado's moves (a player's client does it in RushController)
+	c.onRush = function(r: any?)
+		local target = if r and typeof(r.target) == "Instance" then r.target:FindFirstChild("HumanoidRootPart") else nil
+		bot.rush = if r and target then { target = target, speed = r.speed, standoff = r.standoff, reach = r.reach, untilT = os.clock() + r.seconds } else nil
+	end
 	c.onKnock = function(p: any)
 		local at = os.clock()
-		bot.drive = nil
+		bot.drive, bot.rush = nil, nil
 		if p.hold then
 			bot.held = { point = p.hold, face = p.face, untilT = at + math.clamp(p.seconds, 0.1, 2) }
 			return
@@ -487,6 +494,10 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 	c.flightVel = nil
 	if c.lifted then
 		return -- the pilot's car carries it (LiftService)
+	elseif c.frozen then
+		humanoid:Move(Vector3.zero) -- anchored: nothing may write its place, or it would drift
+		bot.held, bot.drive, bot.rush, bot.vel, bot.downUntil = nil, nil, nil, Vector3.zero, 0
+		return
 	end
 	local flying = c.character:GetAttribute("Flying") == true
 	if flying and bot.yaw == nil then -- off the ground
@@ -525,6 +536,16 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 		root.CFrame = CFrame.new(root.Position + Vector3.new(0, 1, 0)) * CFrame.Angles(0, select(2, root.CFrame:ToOrientation()), 0)
 	end
 	local stunned = CombatRules.stunned(c.state, Workspace:GetServerTimeNow())
+	local rush = bot.rush
+	if rush then
+		if t < rush.untilT and not stunned and rush.target.Parent and (rush.target.Position - root.Position).Magnitude <= rush.reach then
+			humanoid:Move(Vector3.zero)
+			root.AssemblyLinearVelocity = ColoradoRules.chase(root.Position, rush.target.Position, rush.standoff, rush.speed) + Vector3.new(0, Workspace.Gravity * dt, 0)
+			turnTo(root, rush.target.Position)
+			return
+		end
+		bot.rush = nil
+	end
 	local drive = bot.drive
 	if drive and (t >= drive.untilT or stunned) then
 		bot.drive, drive = nil, nil

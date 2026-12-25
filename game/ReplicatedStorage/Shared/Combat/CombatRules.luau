@@ -17,6 +17,7 @@ export type State = {
 	nextSwingAt: number,
 	swingUntil: number, -- slower walk while swinging
 	stunUntil: number,
+	frozenUntil: number, -- paralysed (FreezeRules): cannot do anything at all
 	busyUntil: number, -- an ability or a dash is playing
 	blocking: boolean,
 	guard: number,
@@ -45,6 +46,7 @@ function CombatRules.newState(): State
 		nextSwingAt = 0,
 		swingUntil = 0,
 		stunUntil = 0,
+		frozenUntil = 0,
 		busyUntil = 0,
 		blocking = false,
 		guard = BLOCK.guard,
@@ -68,12 +70,12 @@ function CombatRules.newState(): State
 end
 
 function CombatRules.stunned(s: State, now: number): boolean
-	return now < s.stunUntil
+	return now < s.stunUntil or now < s.frozenUntil
 end
 
 -- Free to start a swing, a dash or an ability.
 function CombatRules.canAct(s: State, now: number): boolean
-	return now >= s.stunUntil and now >= s.busyUntil
+	return now >= s.stunUntil and now >= s.frozenUntil and now >= s.busyUntil
 end
 
 -- Asks for the next M1. Returns the combo step (1..steps) and updates the state, or nil.
@@ -203,6 +205,9 @@ end
 
 -- Walk speed for this moment.
 function CombatRules.speed(base: number, s: State, now: number): number
+	if now < s.frozenUntil then
+		return 0
+	end
 	local mult = 1
 	if now < s.stunUntil then
 		mult *= CombatConfig.Speed.stunMult

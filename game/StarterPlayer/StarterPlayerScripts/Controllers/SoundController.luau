@@ -107,7 +107,7 @@ function SoundController.onFx(kind: string, p: any)
 		end
 	elseif kind == "Hit" then
 		local at = if typeof(p.pos) == "Vector3" then p.pos else nil
-		if at == nil or p.tick then
+		if at == nil or p.tick or p.kept then
 			return
 		end
 		SoundKit.play(if p.dodged then "Dodge" elseif p.broke then "GuardBreak" elseif p.blocked then "Block" elseif p.heavy then "HitHeavy" else "Hit", at)

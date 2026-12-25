@@ -8,6 +8,7 @@
 local CharacterBuilder = require(script.Parent.Parent:WaitForChild("Character"):WaitForChild("CharacterBuilder"))
 local Theme = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Theme"))
 local ClipPlayer = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("ClipPlayer"))
+local Poses = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("Poses"))
 
 local RigPreview = {}
 
@@ -223,8 +224,9 @@ function RigPreview.showPosed(view: ViewportFrame, palette: Palette, rigName: st
 end
 
 -- The game's own standing pose at `seconds` (it breathes; the feet stay where they are).
-function RigPreview.idle(seconds: number): ClipPlayer.Pose
-	return ClipPlayer.sample("parado", seconds * 60)
+-- `character`: who it is, for those who stand their own way (Poses.STYLE).
+function RigPreview.idle(seconds: number, character: string?): ClipPlayer.Pose
+	return ClipPlayer.sample(Poses.style(character).idle, seconds * 60)
 end
 
 -- How much room a figure takes: the farthest any piece gets from the middle, and the top of it.

@@ -593,6 +593,9 @@ local function onFx(kind: string, p: any)
 		if p.tick then
 			return -- one of many: the beam itself shows it
 		end
+		if p.kept then
+			return -- paralysed: ColoradoVfx shows the blows that are being kept
+		end
 		local pos = if typeof(p.pos) == "Vector3" then p.pos else nil
 		local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
 		if pos then
@@ -659,6 +662,12 @@ local function onFx(kind: string, p: any)
 			local r = p.who:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local dir = if r then r.AssemblyLinearVelocity else Vector3.zero
 			CombatVfx.sonicRing(p.pos, if dir.Magnitude > 1 then dir else Vector3.new(0, 0, -1), if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1))
+		end
+	elseif kind == "Freeze" then
+		if p.who == character then
+			drive, held = nil, nil
+			ragdollUntil = if ragdollUntil > 0 then 1e-3 else 0 -- back on its feet at once
+			predicted.blocking = false
 		end
 	elseif kind == "Knock" then
 		local _, humanoid, root = me()

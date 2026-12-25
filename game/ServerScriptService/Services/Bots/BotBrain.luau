@@ -68,6 +68,7 @@ export type Bot = {
 	seat: Folder,
 	body: Model?,
 	died: RBXScriptConnection?,
+	rush: { target: BasePart, speed: number, standoff: number, reach: number, untilT: number }?, -- a move throws it at somebody
 	held: { point: Vector3, face: Vector3, untilT: number }?,
 	downUntil: number, -- thrown: physics has the body
 	drive: { vel: Vector3, untilT: number }?, -- lunge or dash

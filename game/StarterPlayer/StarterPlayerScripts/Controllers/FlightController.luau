@@ -227,6 +227,10 @@ function FlightController.jumpPressed()
 		remote:FireServer("Drive") -- lets go of whoever carries us
 		return
 	end
+	local body = player.Character
+	if body and (body:GetAttribute("FrozenUntil") or 0) > Workspace:GetServerTimeNow() then
+		return
+	end
 	local t = os.clock()
 	if CombatRules.isDoubleTap(lastJumpPress, t) then
 		lastJumpPress = -math.huge
@@ -316,11 +320,23 @@ local function boarding(character: Model): boolean
 	return since < (character:GetAttribute("LiftRun") or 0) + LiftPose.BOARD
 end
 
+-- Paralysed (El Colorado's horn): the server anchored the body; nothing here may move it.
+local function frozen(character: Model?): boolean
+	return character ~= nil and (character:GetAttribute("FrozenUntil") or 0) > Workspace:GetServerTimeNow()
+end
+
 local function step(dt: number)
 	if not flying then
 		return
 	end
 	local character, humanoid, root = parts()
+	if frozen(character) then
+		velocity = Vector3.zero
+		held, tumble, override, spin.untilT, cruising = nil, nil, nil, 0, false
+		forwardSince = os.clock()
+		CombatVfx.speedLines(dt, velocity, 0)
+		return
+	end
 	local camera = Workspace.CurrentCamera
 	if character == nil or humanoid == nil or root == nil or camera == nil or humanoid.Health <= 0 then
 		FlightController.stop()

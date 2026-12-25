@@ -1,6 +1,6 @@
 # Heróis vs Variantes: tudo sobre o jogo
 
-Memória do projeto, para consultar em vez de reler a conversa. Estado de **22/12/2026**, commit `dd342e8`.
+Memória do projeto, para consultar em vez de reler a conversa. Estado de **25/12/2026** (El Colorado).
 Conferido no código e no lugar aberto no Rustudio.
 
 **Como usar:** ache a seção no índice (ou `grep -n "palavra" docs/JOGO.md`) e leia só ela.
@@ -114,15 +114,15 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 ## 4. Estado
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
-voo, 2 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 2 danças),
-menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 6 personagens, time neutro e câmera Guerra bot no menu de teste.
+voo, 3 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 2 danças),
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 7 personagens, time neutro e câmera Guerra bot no menu de teste.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
 van, caminhão e ônibus com passageiros, peças da rua detalhadas, sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto, dirigir e roubar van, caminhão e ônibus, entrada só com as variantes dos jogadores,
 bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas,
-time neutro, câmera Guerra bot,
+time neutro, câmera Guerra bot, El Colorado inteiro (sensação da corrida do combo, buzina com vários jogadores, marcador no celular),
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
@@ -183,7 +183,7 @@ Spawns: `Workspace.MatchSpawns`, 8 por time, em esquinas. Quem cai abaixo de Y �
 
 ## 6. Heróis
 
-2 heróis, ambos **grátis**, não voam. Dados em `Config/HeroData`; números em `Combat/AbilityKit`. Padrão: Flare.
+3 heróis, todos **grátis**, não voam. Dados em `Config/HeroData`; números em `Combat/AbilityKit`. Padrão: Flare.
 Corpos em `ReplicatedStorage.HeroRigs` (⚠ **só no arquivo do lugar**, não no repositório).
 
 ### Fulgor (`Flare`): 640 de vida, dirige carros (`car = "drive"`)
@@ -209,6 +209,23 @@ Rig original: "magnet". Código: `Abilities/MagnetKit`. Sem carro por perto (65 
 | E (segurar) | Esfera de Sucata | bola de carros e sucata que cresce | 26 a 48, raio 3,5 a 7,5, estouro +11, recarga 10 s |
 | R | Montaria de Aço | voa em cima de um carro **sem limite de tempo** (pega carro a até 90 studs) | V dá carona (seção 10); R de novo arremessa o carro; pulo duplo desce; recarga 12 s |
 | G (especial) | Queda dos Prédios | arranca até 2 prédios e derruba no lugar marcado | 70 por prédio, raio 30, alcance 190, impacto em 2,7 s |
+
+### El Colorado (`Colorado`): 660 de vida, suporte e controle, dirige carros (`car = "drive"`)
+Rig do dono (`HeroRigs.Colorado`, estava no workspace), ficha escrita por ele: cômico, corajoso, atrapalhado. Não é o que mais bate: abre espaço para o time.
+Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/ColoradoRules`, clientes `ColoradoController` e `TraceController`.
+
+| Tecla | Golpe | Como funciona | Números |
+|---|---|---|---|
+| Q | Chipote Chillón | marretada de duas mãos; empurra; quem voa a menos de 14 studs do chão cai um pouco, mais alto só perde altura | 17, alcance 8,5, contato em .5 s, recarga 7 s |
+| E | Buzina Paralisadora | aperta 3 vezes; a onda prende **uma** variante, no chão ou no ar | alcance 36, 3,2 s presa, recarga 24 s (10 se errar), parede protege |
+| R | Anteninhas de Vinil | para, escuta e aponta; o time vê uma variante na tela e no minimapa | lugar com erro de até 18 studs, 8 s, recarga 20 s |
+| G (especial) | Combo Surpresa | pose, corrida até o alvo (também no ar), 5 golpes e um final que joga longe e derruba | 8 cada, final 34, alcance 48; **apanhou antes do fim, para** e volta 40% da carga |
+
+- **Paralisia:** presa, a variante não anda, voa, bate, usa golpe nem cura, e nada a empurra. Todo dano (de qualquer jogador, carro ou prédio) é **guardado** com o valor original, um registro por golpe, e sai de uma vez no fim. Quem mais bateu é o último a contar, então leva a eliminação. Depois ela fica **9 s imune** a outra buzina. Se a partida acaba ou ela sai, os golpes somem.
+- Atributos `FrozenAt`, `FrozenUntil`, `FrozenHits`. Na tela: dois anéis finos e um cubinho dourado por golpe (até 14); no fim, até 8 impactos rápidos e um grande.
+- Na corrida do combo o servidor manda (`Rush`) e o cliente dono leva o próprio corpo; o servidor confere a distância em cada golpe.
+- A marreta é montada com peças, nas proporções do `marreta_jogo.obj` dele; a malha original **não** foi enviada ao Roblox. A cabeça nunca entra no chão (`ColoradoVfx.overFloor`).
+- ⚠ Nome, golpes e o "CH" vêm do Chapolin Colorado: risco de direito autoral se publicar assim.
 
 ---
 
@@ -257,7 +274,8 @@ tolera +9 por atraso).
 **Aliado** não leva dano. **Habilidades longas** são "canais": uma por vez; atordoar, morrer ou acabar a partida fecha.
 **Vida média:** variante deve ganhar de um herói sozinho e perder para dois ou três juntos (meta do pedido original).
 
-Tipos de habilidade: `dash`, `area`, `projectile`, `pull`, `shield`, `status`, `bolts`, `beam`, `thrust`, `metalThrow`, `metalBall`, `metalRide`, `skyfall`.
+Tipos de habilidade: `dash`, `area`, `projectile`, `pull`, `shield`, `status`, `bolts`, `beam`, `thrust`, `metalThrow`, `metalBall`, `metalRide`, `skyfall`, `hammer`, `horn`, `antennae`, `surprise`.
+Canal com `fragile = true` (Combo Surpresa) fecha com qualquer golpe levado, motivo `"hurt"`.
 O especial multiplica a base (dano 2,2, raio 1,6, alcance 1,4, empurrão 1,3, duração 1,5, atordoar 1,3), **mas um número próprio em `OVERRIDES`
 substitui o resultado inteiro**, sem multiplicar.
 
@@ -527,7 +545,7 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 2, nomes dados por ele: "BirdBrain" (id `HandOnChin`, não mudar: está salvo nos perfis; dança de @tigerterritory) e "Konton Boogie" (`KontonBoogie`; @hiroskar64 e @marilumique). Grátis (preço 0 = de todo mundo e já vem na roleta; quem já jogava recebe o novo no primeiro lugar vazio, uma vez só). As danças têm autor (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
-Os 2 heróis são grátis; à venda, as 6 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
+Os 3 heróis são grátis; à venda, as 7 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
 **Mystic Bê** (skin só dos ADMs, nos 6 personagens: `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar: o dono e `hcccfbiifb` (`AdminRules.Names`). **Toda skin nova com `admin = true` já é dos dois**, sem mexer em mais nada; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só os ADMs põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
 Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar (vale também para a Prison Bean Hair).
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
@@ -566,6 +584,8 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Camadas: base (parado, andar, correr, pulo, queda, levitar, voar) < estado (canal, erguer carro, bloqueio, golpeado, arremessado) < ação (socos, esquiva, golpes). Troca sempre por transição.
 - As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, entrada (queda das variantes, tempo fixo), laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
+- **Jeito próprio** (`Poses.STYLE`, pelo atributo `CharacterId`): parado, andar, correr, golpeado, arremessado, vitória e derrota só daquele personagem. Hoje só o El Colorado; vale também para a loja e o fim de partida. `clumsy` = o peito atrasa e os braços abrem ao virar de repente (`lurched`).
+- `Combat/ColoradoClips`: 20 clipes escritos à mão no formato de `Clips` (**não** é gerado; pode editar). `RigAnimator.doing(corpo)` diz o clipe e o quadro: é assim que a marreta e a buzina entram e saem das mãos.
 - **Emotes:** `docs/animacoes/danca.js` e `konton.js` (páginas `danca.html`, `konton.html`; lista `DANCES` do exportador) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. Corpo inteiro, repetem sem tranco.
   BirdBrain: 31,5 s, 160 batidas por minuto, blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; recomeça junto com ela.
@@ -592,7 +612,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 
 ## 20. Efeitos visuais
 
-`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
+`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ColoradoVfx` (creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
 Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. Texturas só do motor (`smoke_main.dds`, `fire_main.dds` funcionam).
 
 ---
@@ -613,7 +633,7 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 - **Ajudas:** vida infinita; um golpe derruba; sem recarga com especial cheio; partida sem fim (volta em 3 s); curar.
 - **Animações, só para você**, sem precisar de partida:
   - *Cenas em tela cheia:* Entrada das variantes (com a multidão; na partida só as dos jogadores), Roleta do sorteio, Trem chegando, Embarque, Trem saindo, Fim de partida, Roleta de emotes, Dicas do começo. Se o lugar está longe, um preto "Carregando a cena" pede essa parte do mapa antes (`there`). O trem usa a linha do tempo de verdade (`TrainController.preview`: troca `TrainArriveAt` só neste cliente, então som e lâmpadas acompanham) e não roda se o trem da partida está passando.
-  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 72 movimentos em Movimento, Luta, Golpes, Carro, Van, Caminhão, Ônibus, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
+  - *Janela 3D* (`AnimationController`, `Lobby/AnimationStage`, lista em `Config/AnimationData`): 92 movimentos em Movimento, Luta, Golpes, Carro, Van, Caminhão, Ônibus, Carona e Emotes. Anterior, Repetir, Próxima; velocidade Normal, Metade, Um quarto; trocar o boneco; arrastar para virar. Só roda com o menu aberto e a janela à vista. Mostra o corpo no tempo em que foi animado, sem os efeitos; na luta o jogo ajusta o tempo de cada golpe.
 - **Som:** ouvir cada som do jogo, um por um.
 - **Cidade:** hora do dia, trazer carro, van, caminhão ou ônibus vazio com a porta na sua frente, chamar um civil, incendiar ou derrubar o prédio mais perto, consertar.
 - Partida mexida pelo menu vira teste para todos: **sem créditos nem estatísticas**. Acaba quando o último sai. Com o menu aberto a todos, qualquer um pode fazer isso com uma partida normal.
@@ -625,7 +645,7 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 - **Reveza:** no máximo 2 em cima do mesmo alvo e um combo por vez; os outros cercam, arremessam carro ou vão quebrar prédio. Quem ataca há 12 a 18 s dá a vez.
 - **Ataca** mergulhando com o Impulso, faz combo, golpes, às vezes sobe e mergulha de novo. **Defende** com tempo de reação: bloqueia ou esquiva. **Recua** com pouca vida, mas não foge para sempre.
 - **Derruba prédios:** só variantes, até 2 bots por vez. Atravessa várias vezes o andar baixo mais fraco até cair (na simulação, 10 e 18 s) e desiste depois de 14 passadas.
-- **Jeito de cada um** (`BotRules.Temper`): Carniceiro destrói e joga carro mais, Cometa quase só bate e foge, Tirano e Brasa no meio. Heróis lutam de longe (Fulgor 46, Ímã 40 studs) e **não** quebram a cidade.
+- **Jeito de cada um** (`BotRules.Temper`): Carniceiro destrói e joga carro mais, Cometa quase só bate e foge, Tirano e Brasa no meio. Heróis lutam de longe (Fulgor 46, Ímã 40 studs; El Colorado chega perto) e **não** quebram a cidade.
 - Limites: não usam Propulsão, não dirigem. O Ímã monta no carro para chegar perto e depois o arremessa. "Andando" continua a pé; parados, dão e aceitam carona (seção 10).
 - Custo medido no modo edição: 1 a 2,5 ms por quadro com 4 a 6 bots lutando (chegou a 4 com o aparelho carregado). Decidem 8 vezes por segundo.
 - ⚠ Personagem novo: rodar `builders/adminmenu.luau` de novo para ganhar botão.
@@ -687,14 +707,14 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `to
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Reset |
 | PedEvent | S→C | All (quem chega ou partida nova), State (quem fugiu, caiu ou voltou), Extra (motorista expulso, civil do telhado) |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
-| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit |
+| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, SurpriseFinal, SurpriseEnd; só para quem interessa: Rush, Trace (time dos heróis), Notice |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste, ou `tutorialDone`; pronto |
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
 **Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, Kind (Hero ou Variant, também no time neutro), BotWar, War ("Bot 1|Bot 2"), EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
-**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
+**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Channel, AimDir, FrozenAt, FrozenUntil, FrozenHits, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step", "leap" ou "steal"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt, EntranceAt, TruceUntil.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
@@ -713,8 +733,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 22 arquivos, 278 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-City 25, CityWorld 11, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 23 arquivos, 291 testes; todos passando em 23/12/2026, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+City 25, CityWorld 11, Colorado 13, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, War 8, Wiring 7.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -874,6 +894,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 47. Skin Prison Bean Hair, do Prisioneiro, com a cabeça que ele modelou.
 48. As 10 rigs (2 heróis, 4 variantes, Pim, Charlie, Prison Bean Hair, Mystic Bê) exportadas em `models/rigs/*.glb` para ele animar por fora: esqueleto R6 de 6 ossos nos pivôs do jogo, 1 unidade = 1 stud, roupas e acessórios juntos. Feitas por `tools/rig_dump.luau` (partes e juntas), `tools/rig_pull.py` (malhas e imagens) e `tools/rig_export.py` (monta o .glb); abertas, animadas e exportadas de volta no Blender 5.3. A animação que ele devolver em .glb vira clipe do jogo (o conversor ainda não existe).
 
+49. **El Colorado**, terceiro herói, com rig, marreta e ficha dele: paralisia que guarda os golpes, marcador das anteninhas, combo que para se ele apanhar, 20 animações próprias. Rodaram em 25/12 os 17 testes ligados a ele (todos menos City, CityWorld, Destruction, Street e Train).
+
 `git log` tem um commit por etapa.
 
 ---
@@ -884,6 +906,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_el_colorado.rbxl`: com o rig do El Colorado ainda no workspace, antes do herói.
 - `Herois_vs_Variantes_antes_prison_bean.rbxl`: com os dois ADMs, antes da skin Prison Bean Hair.
 - `Herois_vs_Variantes_antes_time_neutro.rbxl`: com o Mystic Bê, antes do time neutro e da Guerra bot.
 - `Herois_vs_Variantes_antes_mystic_be.rbxl`: antes da skin de ADM.

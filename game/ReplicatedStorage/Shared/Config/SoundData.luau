@@ -71,6 +71,14 @@ SoundData.List = {
 	Slam = def({ label = "Golpe em área", ids = { 9116479357, 9116476848 }, volume = 0.6, pitch = { 0.9, 1.05 }, near = 26, far = 320 }), -- Massive Footstep Impact
 	Blast = def({ label = "Explosão", ids = { 9114362774, 9117982449 }, volume = 0.55, pitch = { 0.9, 1.05 }, near = 30, far = 420, gap = 0.08, voices = 2 }),
 
+	-- El Colorado
+	Chipote = def({ label = "Marreta do Colorado", ids = { 9125994543, 9125994546, 9125994553, 9125994558, 9125994570 }, volume = 0.5, pitch = { 0.92, 1.08 }, near = 14, far = 150, voices = 2 }), -- Squeeze Toy Squeaky Rubber
+	SqueezeHorn = def({ label = "Buzina de apertar", ids = { 9113438364, 9113438365 }, volume = 0.6, pitch = { 0.96, 1.04 }, near = 20, far = 260, voices = 3, cut = 0.42 }), -- Bike Horn Squeeze
+	Stunned = def({ label = "Paralisado pela buzina", ids = { 9113496949 }, volume = 0.5, near = 16, far = 180 }), -- Body Hit Comic
+	HitKept = def({ label = "Golpe guardado", ids = { 9113566123, 9113572566 }, volume = 0.22, pitch = { 1.2, 1.4 }, near = 12, far = 100, gap = 0.05, voices = 2 }),
+	StunRelease = def({ label = "Golpes guardados soltos", ids = { 9114362774, 9117982449 }, volume = 0.55, pitch = { 1, 1.12 }, near = 26, far = 360, with = "HitWeight" }),
+	Antennae = def({ label = "Anteninhas", ids = { 9112823813 }, volume = 0.5, pitch = { 1.5, 1.6 }, near = 12, far = 80, cut = 0.8 }), -- Light Bulb Buzz
+
 	-- Lasers and metal
 	Bolt = def({ label = "Rajada ocular", ids = { 9118792325 }, volume = 0.32, pitch = { 0.95, 1.12 }, near = 18, far = 200, voices = 3 }), -- Sci-Fi Weapon 9
 	BeamStart = def({ label = "Laser começando", ids = { 9116225257 }, volume = 0.42, pitch = { 0.9, 1 }, near = 20, far = 260, cut = 1.4, gap = 0.3 }), -- Laser Blast 101

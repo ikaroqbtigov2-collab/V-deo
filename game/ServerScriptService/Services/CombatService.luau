@@ -28,11 +28,15 @@
 -- (DestructionService.sweep); a thrown victim that breaks a wall takes Smash.slamDamage once.
 --
 -- Abilities that last (a held laser, a car in the air) are channels: one at a time per combatant, opened
--- by the hero kits in Services/Abilities (LaserKit, MagnetKit) through the `kit` table below. A stun,
+-- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit) through the `kit` table below. A stun,
 -- death or the end of the match closes them.
 --
+-- Paralysis (El Colorado's horn, FreezeRules): the body is anchored where it is, in the air too, and can do nothing.
+-- Every hit goes the usual way through CombatService.hit, once, but `hurt` writes it down instead of taking health;
+-- `thaw` takes the sum in one go and credits everyone. Leaving, dying or the end of the match drops the list.
+--
 -- Character attributes it keeps: Channel (kind of the open channel), AimDir, Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil,
--- BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
+-- FrozenAt + FrozenUntil + FrozenHits (paralysed: since, until, hits kept), BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -45,6 +49,7 @@ local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
+local FreezeRules = require(Combat:WaitForChild("FreezeRules"))
 local HeatRules = require(Combat:WaitForChild("HeatRules"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local RateLimiter = require(Shared:WaitForChild("Util"):WaitForChild("RateLimiter"))
@@ -55,6 +60,7 @@ local LiftRules = require(Combat:WaitForChild("LiftRules"))
 local Abilities = script.Parent:WaitForChild("Abilities")
 local LaserKit = require(Abilities:WaitForChild("LaserKit"))
 local MagnetKit = require(Abilities:WaitForChild("MagnetKit"))
+local ColoradoKit = require(Abilities:WaitForChild("ColoradoKit"))
 local Projectiles = require(Abilities:WaitForChild("Projectiles"))
 
 local M1 = CombatConfig.M1
@@ -65,7 +71,7 @@ local SMASH = CombatConfig.Smash
 local CombatService = {}
 
 -- An ability that lasts. step(dt, t) runs every frame, t = seconds since it opened; it ends at maxTime, or
--- when the key comes up after minTime. stop(reason): "done" | "overheat" | "stunned" | "lost" | "reset" | "gone".
+-- when the key comes up after minTime. stop(reason): "done" | "overheat" | "stunned" | "hurt" | "lost" | "reset" | "gone".
 export type Channel = {
 	kind: string, -- what clients see in the attribute Channel
 	slot: string,
@@ -74,6 +80,7 @@ export type Channel = {
 	maxTime: number,
 	free: boolean?, -- dashes and flight stay allowed meanwhile
 	car: Model?, -- the real car under the feet (metalRide)
+	fragile: boolean?, -- any hit that lands ends it ("hurt")
 	step: ((dt: number, t: number) -> ())?,
 	recast: (() -> ())?, -- the key pressed again
 	stop: ((reason: string) -> ())?,
@@ -88,6 +95,10 @@ export type Combatant = {
 	player: Player?,
 	seat: Instance?, -- who it is in the match: the player, or a bot's seat (BotService)
 	onKnock: ((payload: any) -> ())?, -- bots: moves the body when a hit holds or throws it
+	onRush: ((rush: any?) -> ())?, -- bots: throws the body at somebody (kit.rush)
+	frozen: FreezeRules.Hold?, -- paralysed: the damage kept meanwhile
+	freezeReady: number, -- when it may be paralysed again
+	wasAnchored: boolean?, -- before the paralysis (training dummies)
 	team: string, -- "Hero" | "Variant" | "Lobby" | "Dummy"
 	kind: string,
 	id: string,
@@ -115,6 +126,8 @@ export type Combatant = {
 }
 
 local combatants: { [Model]: Combatant } = {}
+type DummyMotion = { vel: Vector3, hold: Vector3?, face: Vector3?, holdUntil: number, lastHit: number }
+local dummyMotion: { [Combatant]: DummyMotion } = {}
 local byPlayer: { [Player]: Combatant } = {}
 -- Test menu only (DebugService), by seat; cleared at the end of every match.
 export type Cheats = { immortal: boolean?, free: boolean?, strong: boolean? } -- free: no cooldown, full charge, no heat; strong: one hit is enough
@@ -133,6 +146,7 @@ local releaseCar: (c: any, vel: Vector3?) -> () -- defined with the car code bel
 local onGrab: (c: any, aim: any) -> () -- same
 local onDrive: (c: any) -> () -- same
 local closeChannel: (c: any, reason: string) -> () -- defined with the channels below
+local thaw: (c: any, reason: string) -> () -- defined with the damage below
 local effectsFolder: Folder
 
 local clock: (() -> number)? = nil -- tests bring their own
@@ -151,6 +165,7 @@ local function unregister(character: Model)
 		conn:Disconnect()
 	end
 	closeChannel(c, "gone")
+	thaw(c, "gone")
 	if c.carrying then
 		releaseCar(c, nil)
 	end
@@ -189,6 +204,10 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		player = info.player,
 		seat = info.seat or info.player,
 		onKnock = nil,
+		onRush = nil,
+		frozen = nil,
+		freezeReady = 0,
+		wasAnchored = nil,
 		team = info.team,
 		kind = info.kind,
 		id = info.id,
@@ -219,7 +238,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	character:SetAttribute("Carrying", nil)
 	character:SetAttribute("Driving", nil)
 	character:SetAttribute("Channel", nil)
-	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt" } do
+	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits" } do
 		character:SetAttribute(name, nil)
 	end
 	character:SetAttribute("Heat", if laser then 0 else nil)
@@ -264,7 +283,15 @@ local function cheat(c: Combatant, name: string): boolean
 	return own ~= nil and (own :: any)[name] == true
 end
 
-local function hurt(v: Combatant, amount: number)
+-- The only place that takes health. `by`: who did it (a seat, or a combatant without one).
+local function hurt(v: Combatant, amount: number, by: any?)
+	local hold = v.frozen
+	if hold then
+		if FreezeRules.store(hold, by or hold.by, amount) then
+			v.character:SetAttribute("FrozenHits", hold.hits)
+		end
+		return
+	end
 	if v.driving and hooks.carAbsorb then
 		amount = hooks.carAbsorb(v, amount) -- the bodywork takes most of it
 	end
@@ -402,6 +429,108 @@ end
 
 -- Damage ---------------------------------------------------------------------------------------
 
+-- Moves the body of whoever was hit: the owner's client does it, or the bot, or the server for a dummy.
+local function shove(v: Combatant, payload: any)
+	if v.player then
+		fx:FireClient(v.player, "Knock", payload)
+	elseif v.onKnock then
+		v.onKnock(payload)
+	elseif v.home then
+		CombatService.moveDummy(v, payload)
+	elseif not v.root.Anchored then
+		v.root.AssemblyLinearVelocity = payload.vel
+	end
+end
+
+-- Paralyses `v`. False: it cannot be right now.
+local function freeze(a: Combatant, v: Combatant, seconds: number): boolean
+	local t = now()
+	if not CombatService.canDamage(a, v) or not FreezeRules.canFreeze(v.frozen, v.freezeReady, t) or t < v.state.iframeUntil then
+		return false
+	end
+	if v.driving and hooks.leaveCar then
+		hooks.leaveCar(v, "hit")
+	end
+	if v.lifted and hooks.leaveLift then
+		hooks.leaveLift(v, "hit")
+	end
+	if v.driving or v.lifted then
+		return false
+	end
+	closeChannel(v, "stunned")
+	if v.carrying then
+		releaseCar(v, nil)
+	end
+	local hold = FreezeRules.new(a.seat or a, t, seconds)
+	local s = v.state
+	v.frozen = hold
+	s.frozenUntil = hold.untilT
+	s.stunUntil = math.max(s.stunUntil, hold.untilT) -- what clients read as "cannot act"
+	s.blocking, s.counterUntil, s.iframeUntil, s.busyUntil = false, 0, 0, 0
+	v.wasAnchored = v.root.Anchored
+	v.root.AssemblyLinearVelocity = Vector3.zero
+	v.root.AssemblyAngularVelocity = Vector3.zero
+	v.root.Anchored = true -- hangs where it is, in the air too, whatever its own client says
+	dummyMotion[v] = nil
+	v.character:SetAttribute("Blocking", false)
+	v.character:SetAttribute("KnockUntil", 0)
+	v.character:SetAttribute("StunUntil", s.stunUntil)
+	v.character:SetAttribute("FrozenHits", 0)
+	v.character:SetAttribute("FrozenAt", t)
+	v.character:SetAttribute("FrozenUntil", hold.untilT)
+	refreshSpeed(v)
+	if a.seat and v.seat and hooks.reportHit then
+		hooks.reportHit(a.seat, v.seat)
+	end
+	fx:FireAllClients("Freeze", { who = v.character, by = a.character, seconds = hold.untilT - t })
+	return true
+end
+
+-- The end of a paralysis. "done": the sum of everything kept lands now, once. Any other reason drops it.
+thaw = function(v: Combatant, reason: string)
+	local hold = v.frozen
+	if hold == nil then
+		return
+	end
+	v.frozen = nil
+	local t = now()
+	local total, list = FreezeRules.release(hold)
+	v.freezeReady = t + FreezeRules.IMMUNITY
+	v.state.frozenUntil = 0
+	v.state.stunUntil = math.min(v.state.stunUntil, t)
+	v.root.Anchored = v.wasAnchored == true
+	for _, name in { "FrozenUntil", "FrozenAt", "FrozenHits" } do
+		v.character:SetAttribute(name, nil)
+	end
+	if v.onKnock and v.character.Parent then
+		pcall(function()
+			(v.root :: any):SetNetworkOwner(nil) -- a bot's body is the server's
+		end)
+	end
+	if reason ~= "done" or v.humanoid.Health <= 0 or v.character.Parent == nil then
+		return
+	end
+	local counts = v.team == "Dummy" or inMatch()
+	if counts and total > 0 then
+		v.state.stunUntil = t + 0.9
+		v.character:SetAttribute("StunUntil", v.state.stunUntil)
+		task.delay(0.92, refreshSpeed, v)
+		for _, entry in list do -- whoever did most last: a defeat is theirs, the others assist
+			if v.seat and typeof(entry.who) == "Instance" and hooks.reportHit then
+				hooks.reportHit(entry.who, v.seat)
+			end
+		end
+	end
+	refreshSpeed(v)
+	fx:FireAllClients("Thaw", { who = v.character, hits = if counts then hold.hits else 0, share = math.clamp(total / math.max(v.humanoid.MaxHealth, 1), 0, 1), pos = v.root.Position })
+	if counts and total > 0 then
+		hurt(v, total)
+		if v.humanoid.Health > 0 then -- it drops a little, then flies on
+			shove(v, { vel = Vector3.new(0, -34, 0), ragdoll = v.character:GetAttribute("Flying") ~= true, hold = nil, face = v.root.Position, seconds = 0.9, air = false })
+		end
+	end
+end
+
 export type HitOpts = {
 	amount: number,
 	stun: number,
@@ -427,6 +556,11 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		end
 		o.stun, o.knock, o.hold = 0, nil, nil
 	end
+	local kept = v.frozen ~= nil -- paralysed: the damage is written down and nothing moves it
+	if kept then
+		o = table.clone(o)
+		o.stun, o.knock, o.hold = 0, nil, nil
+	end
 	local t = now()
 	local fromFront = CombatRules.inFront(v.root.Position, v.root.CFrame.LookVector, a.root.Position, CombatConfig.Block.frontDot)
 	local amount = o.amount * ((CombatConfig.Power :: any)[Teams.role(a.team, a.kind)] or 1) * CombatRules.outgoingMult(a.state, t)
@@ -445,13 +579,16 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		return false
 	end
 	if r.damage > 0 then
-		hurt(v, if cheat(a, "strong") then math.max(r.damage, v.humanoid.MaxHealth) else r.damage)
+		hurt(v, if cheat(a, "strong") then math.max(r.damage, v.humanoid.MaxHealth) else r.damage, a.seat or a)
 		CombatRules.addCharge(a.state, r.damage * CombatConfig.Charge.perDamageDealt)
 		CombatRules.addCharge(v.state, r.damage * CombatConfig.Charge.perDamageTaken)
 		publishCharge(a)
 		publishCharge(v)
 		if a.seat and v.seat and hooks.reportHit then
 			hooks.reportHit(a.seat, v.seat)
+		end
+		if v.channel and v.channel.fragile then
+			closeChannel(v, "hurt")
 		end
 	end
 	v.character:SetAttribute("Blocking", v.state.blocking)
@@ -491,15 +628,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 			seconds = math.max(r.stun, 0.2),
 			air = o.air == true,
 		}
-		if v.player then
-			fx:FireClient(v.player, "Knock", payload)
-		elseif v.onKnock then
-			v.onKnock(payload)
-		elseif v.home then
-			CombatService.moveDummy(v, payload)
-		elseif not v.root.Anchored then
-			v.root.AssemblyLinearVelocity = payload.vel
-		end
+		shove(v, payload)
 	end
 	fx:FireAllClients("Hit", {
 		victim = v.character,
@@ -508,6 +637,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		blocked = r.blocked,
 		broke = r.guardBroken,
 		tick = o.tick == true and not r.guardBroken,
+		kept = kept or nil,
 		heavy = o.heavy == true or r.guardBroken,
 		color = a.color,
 	})
@@ -850,6 +980,9 @@ local function doStatus(c: Combatant, spec: AbilityKit.Spec)
 	local t = now()
 	local duration = spec.duration or 5
 	local function heal(v: Combatant, amount: number)
+		if v.frozen then
+			return -- what it owes comes first
+		end
 		v.humanoid.Health = math.min(v.humanoid.MaxHealth, v.humanoid.Health + amount)
 	end
 	local group = { c }
@@ -992,6 +1125,23 @@ local kit = {
 	canDamage = CombatService.canDamage,
 	area = areaHit,
 	slow = slow,
+	freeze = freeze,
+	shove = shove,
+	charge = function(c: Combatant, amount: number)
+		CombatRules.addCharge(c.state, amount)
+		publishCharge(c)
+	end,
+	-- Throws the fighter's own body at somebody (nil: lets go). { target, speed, standoff, seconds, leap }: see RushController.
+	rush = function(c: Combatant, rush: any?)
+		if c.player then
+			fx:FireClient(c.player, "Rush", rush or {})
+		elseif c.onRush then
+			c.onRush(rush)
+		end
+	end,
+	tell = function(player: Player, kind: string, payload: any)
+		fx:FireClient(player, kind, payload)
+	end,
 	open = openChannel,
 	close = closeChannel,
 	cooldown = setCooldown,
@@ -1043,7 +1193,7 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	if not CombatRules.canAct(s, t) or s.blocking or c.carrying or (c.heat and HeatRules.overheated(c.heat, t)) then
 		return
 	end
-	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind]
+	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind]
 	if c.driving and not AbilityKit.atWheel(spec.kind) then
 		return
 	elseif c.lifted and (t < c.liftReady or not AbilityKit.onLift(spec.kind)) then
@@ -1154,6 +1304,9 @@ end
 
 local function onFly(c: Combatant, on: any)
 	if type(on) ~= "boolean" then
+		return
+	end
+	if c.frozen then
 		return
 	end
 	if on and (not c.character:GetAttribute("CanFly") or CombatRules.stunned(c.state, now())) then
@@ -1286,8 +1439,6 @@ end
 -- held in front of the attacker during a combo, thrown by finishers with gravity and drag, and back
 -- on the stand a few seconds after the last hit.
 
-type DummyMotion = { vel: Vector3, hold: Vector3?, face: Vector3?, holdUntil: number, lastHit: number }
-local dummyMotion: { [Combatant]: DummyMotion } = {}
 
 function CombatService.moveDummy(v: Combatant, p: { vel: Vector3, hold: Vector3?, face: Vector3?, seconds: number, air: boolean })
 	local t = now()
@@ -1600,7 +1751,7 @@ local function stepSmash(t: number)
 			local n = hooks.sweep(from, pos + vel * SMASH.lookAhead, Carve.radiusFor(vel.Magnitude), power, by.seat)
 			if n > 0 and knocked and not c.slammed and c.lastHitBy and CombatService.canDamage(c.lastHitBy, c) then
 				c.slammed = true
-				hurt(c, SMASH.slamDamage)
+				hurt(c, SMASH.slamDamage, c.lastHitBy.seat or c.lastHitBy)
 				fx:FireAllClients("Hit", { victim = c.character, attacker = c.lastHitBy.character, pos = pos, heavy = true, color = c.lastHitBy.color })
 			end
 		end
@@ -1645,8 +1796,11 @@ end
 -- Ends a match cleanly: everyone stops flying, blocking and loses the charge.
 function CombatService.resetAll()
 	table.clear(cheats)
+	ColoradoKit.reset()
 	for _, c in combatants do
 		closeChannel(c, "reset")
+		thaw(c, "reset")
+		c.freezeReady = 0
 		if c.carrying then
 			releaseCar(c, nil)
 		end
@@ -1673,10 +1827,17 @@ end
 
 -- One server frame of everything that lasts: channels, shots in flight, heat.
 function CombatService.stepAbilities(dt: number)
+	local t = now()
+	for _, c in combatants do
+		if c.frozen and t >= c.frozen.untilT then
+			thaw(c, "done")
+		end
+	end
 	stepChannels(dt)
 	Projectiles.step(kit, dt)
 	LaserKit.step(kit, dt)
 	MagnetKit.step(kit, dt)
+	ColoradoKit.step(kit, dt)
 end
 
 -- What the service needs before anyone is registered. Tests pass their own `events` (with FireAllClients

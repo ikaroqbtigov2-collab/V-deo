@@ -5,10 +5,11 @@
 
 local RigPreview = require(script.Parent:WaitForChild("RigPreview"))
 local ClipPlayer = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("ClipPlayer"))
+local Poses = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("Poses"))
 
 local ResultSet = {}
 
-export type Who = { palette: any, rig: string?, look: { string }? }
+export type Who = { palette: any, rig: string?, look: { string }?, id: string? } -- id: the character, for its own victory
 export type Scene = { set: (t: number, view: { device: string, w: number, h: number }) -> (CFrame, number), destroy: () -> () }
 
 ResultSet.SITE = CFrame.new(-125, 0.55, -60) * CFrame.Angles(0, math.pi, 0) -- an avenue of the centre; they look at +z
@@ -56,7 +57,9 @@ function ResultSet.new(parent: Instance, list: { Who }): Scene
 				-- they finish straightening up as the picture opens, then stand and breathe, each at its own time
 				local up = ClipPlayer.sample("entrada", 150 + math.clamp(t * 60, 0, 46))
 				local w = math.clamp((t - 0.5) / 0.9, 0, 1)
-				p.set(ClipPlayer.lerp(up, ClipPlayer.sample("parado", (t + i * 0.7) * 60), w * w * (3 - 2 * w)))
+				local win = Poses.style(list[i].id).win
+				local stand = if win then ClipPlayer.sample(win, math.max(t - 0.5, 0) * 60) else ClipPlayer.sample("parado", (t + i * 0.7) * 60)
+				p.set(ClipPlayer.lerp(up, stand, w * w * (3 - 2 * w)))
 			end
 			local port = view.device == "port"
 			return ResultSet.camera(n, t, view.w / view.h, if port then 0 else 0.34, if port then 0.46 else 0)
