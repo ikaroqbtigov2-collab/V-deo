@@ -400,20 +400,21 @@ return function(t: any)
 			CharacterBuilder.wear(rig, source) -- twice: nothing doubles
 			local worn, wanted = 0, 0
 			for _, d in source:GetChildren() do
-				wanted += if d:IsA("Accessory") then 1 else 0
+				wanted += if d:IsA("Accessory") or (d:IsA("BasePart") and d:GetAttribute("Costume")) then 1 else 0
 			end
 			local shoulders = rig:FindFirstChild("Torso") :: BasePart
 			for _, d in rig:GetChildren() do
 				if d:IsA("BasePart") and d:GetAttribute("Costume") then
 					worn += 1
 					local w = d:FindFirstChildWhichIsA("Weld") :: Weld
-					t.ok(w.Part0 == d and w.Part1 and w.Part1.Parent == rig, `{id}.{d.Name}: preso no corpo certo`)
+					local onto = if w.Part0 == d then w.Part1 else w.Part0 -- accessories weld to the body, drawn clothes from it
+					t.ok((w.Part0 == d or w.Part1 == d) and onto and onto ~= d and onto.Parent == rig, `{id}.{d.Name}: preso no corpo certo`)
 					t.ok(not d.CanCollide and d.Massless, `{id}.{d.Name}: sem peso nem colisão`)
 					t.ok((d.Position - shoulders.Position).Magnitude < 4, `{id}.{d.Name}: no lugar`)
 				end
 			end
-			t.eq(worn, wanted, `{id}: acessórios`)
-			t.ok(rig:FindFirstChildOfClass("Shirt") and rig:FindFirstChildOfClass("Pants"), `{id}: roupa`)
+			t.eq(worn, wanted, `{id}: acessórios e roupa de peças`)
+			t.ok(rig:FindFirstChild("Belt") or (rig:FindFirstChildOfClass("Shirt") and rig:FindFirstChildOfClass("Pants")), `{id}: roupa`)
 			t.eq(#rig.Head:GetChildren() > 0 and rig.Head:FindFirstChildWhichIsA("DataModelMesh") ~= nil, true, `{id}: cabeça`)
 			for _, slot in { "Q", "E", "R", "G" } do
 				t.ok(string.sub(def.abilities[slot].id, 1, #id) == id, `{id}: golpe {slot} mantido`)

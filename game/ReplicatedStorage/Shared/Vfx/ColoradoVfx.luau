@@ -4,11 +4,11 @@
 -- blows it keeps, and the impacts. Client only. Comic but short: small bursts, and only the release and the last blow
 -- of the special are big.
 
+local ShapeFx = require(script.Parent.ShapeFx)
 local VfxKit = require(script.Parent.VfxKit)
 
 local ColoradoVfx = {}
 
-local TEX = VfxKit.TEX
 local CREAM = Color3.fromRGB(255, 244, 214)
 local GOLD = Color3.fromRGB(255, 190, 52)
 local ORANGE = Color3.fromRGB(226, 104, 26)
@@ -25,86 +25,82 @@ local BRASS_LOW = Color3.fromRGB(158, 112, 40)
 local RUBBER = Color3.fromRGB(30, 28, 30)
 
 local rng = Random.new()
+local HIT = { GOLD, CREAM, ORANGE }
+-- the same for shapes that shine: Neon turns the plain gold into lemon
+local SHINE = { Color3.fromRGB(216, 112, 14), CREAM, Color3.fromRGB(208, 78, 12) }
+local RUBBLE = { DUST, GOLD, PALE, RED }
+local SMOKE = { DUST, PALE }
 
-local EFFECTS: { [string]: VfxKit.Effect } = {
-	-- the hammer on the ground or on somebody: small on purpose
-	Knock = {
-		layers = {
-			{ tex = TEX.spark, color = { CREAM, GOLD }, size = { { 0, 6 }, { 1, 1 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.08 }, light = 1, turned = true, flash = true, z = 1 },
-			{ tex = TEX.ring, color = { CREAM, GOLD }, size = { { 0, 1.5 }, { 0.5, 8 }, { 1, 10 } }, alpha = { { 0, 0.1 }, { 1, 1 } }, life = { 0.24 }, light = 0.5, flat = true },
-			{ tex = TEX.glow, color = { GOLD, ORANGE }, size = { { 0, 0.6 }, { 1, 0 } }, alpha = { { 0, 0 }, { 1, 0.7 } }, life = { 0.18, 0.36 }, speed = { 14, 30 }, spread = 75, drag = 3, accel = Vector3.new(0, -40, 0), light = 0.7, along = true, squash = 1.6, count = 9 },
-			{ tex = TEX.smoke, color = { DUST, PALE }, size = { { 0, 1.6 }, { 1, 5 } }, alpha = { { 0, 0.5 }, { 1, 1 } }, life = { 0.45, 0.8 }, speed = { 6, 12 }, spread = 85, drag = 3, lit = 1, turned = true, count = 6, delay = 0.02, z = -0.4 },
-		},
-	},
-	Tap = {
-		layers = {
-			{ tex = TEX.spark, color = { CREAM, GOLD }, size = { { 0, 6 }, { 1, 1 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.09 }, light = 1, turned = true, flash = true, z = 1.4 },
-			{ tex = TEX.ring, color = { CREAM, ORANGE }, size = { { 0, 1 }, { 1, 8 } }, alpha = { { 0, 0.1 }, { 1, 1 } }, life = { 0.18 }, light = 0.5, flat = true, z = 0.5 },
-			{ tex = TEX.glow, color = { CREAM, GOLD }, size = { { 0, 0.7 }, { 1, 0 } }, alpha = { { 0, 0 }, { 1, 0.7 } }, life = { 0.16, 0.34 }, speed = { 22, 48 }, spread = 55, drag = 3, light = 0.7, along = true, squash = 1.8, count = 10 },
-		},
-	},
-	-- one wave of the horn: thin rings that travel and open (up axis = where it goes; 110 studs a second for 36 studs)
-	Wave = {
-		layers = {
-			{ tex = TEX.fine, color = { CREAM, GOLD }, size = { { 0, 1.6 }, { 1, 21 } }, alpha = { { 0, 0 }, { 0.75, 0.15 }, { 1, 1 } }, life = { 0.33 }, speed = { 110 }, light = 0.5, flat = true },
-			{ tex = TEX.ring, color = { CREAM, CREAM }, size = { { 0, 1.2 }, { 1, 17 } }, alpha = { { 0, 0.3 }, { 0.75, 0.55 }, { 1, 1 } }, life = { 0.33 }, speed = { 104 }, light = 0.2, flat = true, delay = 0.04 },
-			{ tex = TEX.fine, color = { GOLD, ORANGE }, size = { { 0, 1 }, { 1, 15 } }, alpha = { { 0, 0.05 }, { 0.75, 0.25 }, { 1, 1 } }, life = { 0.33 }, speed = { 100 }, light = 0.4, flat = true, delay = 0.08 },
-			{ tex = TEX.fine, color = { DARK }, size = { { 0, 2 }, { 1, 24 } }, alpha = { { 0, 0.7 }, { 1, 1 } }, life = { 0.33 }, speed = { 106 }, flat = true, z = -0.6 },
-			{ tex = TEX.smoke, color = { CREAM }, size = { { 0, 0.8 }, { 1, 2.6 } }, alpha = { { 0, 0.7 }, { 1, 1 } }, life = { 0.18, 0.3 }, speed = { 12, 24 }, spread = 14, drag = 3, turned = true, count = 3 },
-		},
-	},
+-- Every effect is drawn with shapes (ShapeFx): `up` is where it points, `s` its size.
+local EFFECTS: { [string]: (at: Vector3, up: Vector3, s: number) -> () } = {
+	-- the hammer on the ground: small on purpose
+	Knock = function(at, up, s)
+		ShapeFx.flash(at, 0.8 * s, CREAM, GOLD)
+		ShapeFx.ring(at, up, { from = 1, to = 7 * s, width = 0.5, life = 0.3, color = CREAM })
+		ShapeFx.ring(at, up, { from = 0.6, to = 4.6 * s, width = 0.3, life = 0.3, color = GOLD, delay = 0.05 })
+		ShapeFx.spikes(at, up, { count = 7, long = 3.4 * s, thick = 0.26, life = 0.2, colors = SHINE, spread = 72 })
+		ShapeFx.chips(at, up, { count = 8, size = 0.34 * s, speed = 24, life = 0.5, colors = RUBBLE, spread = 62 })
+		ShapeFx.puffs(at, up, { count = 14, size = 0.62 * s, reach = 4.4 * s, life = 0.5, colors = SMOKE, spread = 88, rise = 0.6 })
+	end,
+	-- the hammer on somebody
+	Tap = function(at, up, s)
+		ShapeFx.flash(at, 0.9 * s, CREAM, GOLD)
+		ShapeFx.ring(at, up, { from = 0.8, to = 4.4 * s, width = 0.4, life = 0.22, color = GOLD })
+		ShapeFx.spikes(at, up, { count = 9, long = 3.6 * s, thick = 0.28, life = 0.2, colors = SHINE })
+		ShapeFx.chips(at, up, { count = 6, size = 0.3 * s, speed = 28, life = 0.4, colors = HIT, spread = 70 })
+	end,
+	-- one wave of the horn: circles that travel and open (110 studs a second, for 36 studs)
+	Wave = function(at, up, s)
+		for i, c in { CREAM, GOLD, CREAM, ORANGE } do
+			ShapeFx.ring(at, up, { from = 0.8 * s, to = (11.5 - i * 1.5) * s, width = 0.62 - i * 0.09, life = 0.33, color = c, travel = 110, delay = (i - 1) * 0.045 })
+		end
+		ShapeFx.spikes(at, up, { count = 6, long = 3, thick = 0.16, life = 0.16, colors = SHINE, spread = 38, from = 0.8 })
+	end,
 	-- the sound closes around somebody
-	Lock = {
-		layers = {
-			{ tex = TEX.fine, color = { GOLD, CREAM }, size = { { 0, 17 }, { 1, 5 } }, alpha = { { 0, 1 }, { 0.4, 0.2 }, { 1, 0 } }, life = { 0.2 }, light = 0.6, z = 1 },
-			{ tex = TEX.glow, color = { DARK }, size = { { 0, 11 }, { 1, 8 } }, alpha = { { 0, 0.5 }, { 1, 1 } }, life = { 0.35 }, z = -1 },
-			{ tex = TEX.spark, color = { CREAM, GOLD }, size = { { 0, 8 }, { 1, 1 } }, alpha = { { 0, 0 }, { 1, 0.4 } }, life = { 0.09 }, light = 1, flash = true, delay = 0.18, z = 1.5 },
-		},
-		light = { color = GOLD, range = 14, seconds = 0.3, bright = 3 },
-	},
+	Lock = function(at, up, s)
+		for i, tilt in { up, Vector3.new(0.8, 0.6, 0), Vector3.new(-0.5, 0.6, 0.7) } do
+			ShapeFx.ring(at, tilt, { from = 8.5 * s, to = 2.6 * s, width = 0.34, life = 0.26, color = if i == 2 then CREAM else GOLD, delay = (i - 1) * 0.04 })
+		end
+		ShapeFx.chips(at, up, { count = 6, size = 0.26, speed = 12, life = 0.4, colors = HIT, spread = 180, drop = 6, delay = 0.2 })
+	end,
 	-- a blow that is being kept: hardly anything
-	Kept = {
-		layers = {
-			{ tex = TEX.fine, color = { CREAM, GOLD }, size = { { 0, 1 }, { 1, 4.5 } }, alpha = { { 0, 0.2 }, { 1, 1 } }, life = { 0.2 }, light = 0.4, z = 1.4 },
-		},
-	},
+	Kept = function(at, up, s)
+		ShapeFx.ring(at, up, { from = 0.3, to = 1.9 * s, width = 0.18, life = 0.2, color = CREAM })
+		ShapeFx.chips(at, up, { count = 3, size = 0.2, speed = 9, life = 0.28, colors = HIT, spread = 180, drop = 10 })
+	end,
 	-- everything at once
-	Release = {
-		layers = {
-			{ tex = TEX.glow, color = { DARK }, size = { { 0, 17 }, { 1, 26 } }, alpha = { { 0, 0.2 }, { 1, 1 } }, life = { 0.32 }, z = -2 },
-			{ tex = TEX.spark, color = { CREAM, GOLD }, size = { { 0, 24 }, { 1, 3 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.1 }, light = 1, turned = true, flash = true, z = 3 },
-			{ tex = TEX.ring, color = { CREAM, ORANGE }, size = { { 0, 3 }, { 0.4, 25 }, { 1, 33 } }, alpha = { { 0, 0 }, { 0.5, 0.4 }, { 1, 1 } }, life = { 0.38 }, light = 0.6, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { CREAM, GOLD }, size = { { 0, 3 }, { 0.5, 17 }, { 1, 22 } }, alpha = { { 0, 0.1 }, { 1, 1 } }, life = { 0.3 }, light = 0.6, z = 1 },
-			{ tex = TEX.puff, color = { GOLD, ORANGE }, size = { { 0, 4 }, { 0.3, 11 }, { 1, 15 } }, alpha = { { 0, 0.1 }, { 0.4, 0.4 }, { 1, 1 } }, life = { 0.3, 0.5 }, speed = { 6, 20 }, spread = 180, drag = 4, light = 0.4, turned = true, spin = 60, count = 8, z = 1 },
-			{ tex = TEX.glow, color = { CREAM, ORANGE }, size = { { 0, 1.5 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }, life = { 0.35, 0.8 }, speed = { 36, 90 }, spread = 180, drag = 2.6, accel = Vector3.new(0, -60, 0), light = 0.8, along = true, squash = 1.8, count = 24 },
-			{ tex = TEX.smoke, color = { DUST, PALE }, size = { { 0, 4 }, { 1, 16 } }, alpha = { { 0, 0.45 }, { 1, 1 } }, life = { 0.8, 1.5 }, speed = { 10, 26 }, spread = 180, drag = 2.6, lit = 1, turned = true, spin = 25, count = 10, delay = 0.05, z = -1 },
-		},
-		light = { color = GOLD, range = 34, seconds = 0.4, bright = 5 },
-	},
-	-- the last blow of the special (up axis = where the victim goes)
-	Launch = {
-		layers = {
-			{ tex = TEX.glow, color = { DARK }, size = { { 0, 14 }, { 1, 22 } }, alpha = { { 0, 0.2 }, { 1, 1 } }, life = { 0.3 }, z = -2 },
-			{ tex = TEX.spark, color = { CREAM, GOLD }, size = { { 0, 22 }, { 1, 3 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.1 }, light = 1, turned = true, flash = true, z = 3 },
-			{ tex = TEX.ring, color = { CREAM, ORANGE }, size = { { 0, 3 }, { 0.4, 21 }, { 1, 28 } }, alpha = { { 0, 0 }, { 0.5, 0.35 }, { 1, 1 } }, life = { 0.36 }, light = 0.6, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { CREAM, GOLD }, size = { { 0, 2 }, { 1, 15 } }, alpha = { { 0, 0.1 }, { 1, 1 } }, life = { 0.34 }, speed = { 60 }, light = 0.6, flat = true, delay = 0.05 },
-			{ tex = TEX.glow, color = { CREAM, ORANGE }, size = { { 0, 1.4 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }, life = { 0.3, 0.6 }, speed = { 60, 140 }, spread = 22, drag = 2.4, light = 0.8, along = true, squash = 2.2, count = 22 },
-			{ tex = TEX.smoke, color = { DUST, PALE }, size = { { 0, 4 }, { 1, 15 } }, alpha = { { 0, 0.45 }, { 1, 1 } }, life = { 0.8, 1.4 }, speed = { 14, 40 }, spread = 60, drag = 2.6, lit = 1, turned = true, spin = 25, count = 10, delay = 0.04, z = -1 },
-		},
-		light = { color = GOLD, range = 32, seconds = 0.35, bright = 5 },
-	},
+	Release = function(at, up, s)
+		ShapeFx.flash(at, 1.7 * s, CREAM, GOLD)
+		ShapeFx.ring(at, up, { from = 2, to = 17 * s, width = 0.8, life = 0.42, color = CREAM })
+		ShapeFx.ring(at, up, { from = 1.5, to = 12 * s, width = 0.6, life = 0.42, color = ORANGE, delay = 0.05 })
+		ShapeFx.ring(at, Vector3.new(0.75, 0.5, 0.4), { from = 2, to = 11 * s, width = 0.7, life = 0.36, color = GOLD })
+		ShapeFx.ring(at, Vector3.new(-0.6, 0.5, 0.6), { from = 2, to = 9 * s, width = 0.45, life = 0.36, color = CREAM, delay = 0.03 })
+		ShapeFx.spikes(at, up, { count = 18, long = 10 * s, thick = 0.62, life = 0.3, colors = SHINE, from = 1.5 })
+		ShapeFx.chips(at, up, { count = 22, size = 0.62 * s, speed = 58, life = 0.75, colors = { GOLD, ORANGE, CREAM, RED }, spread = 180 })
+		ShapeFx.puffs(at, up, { count = 26, size = 1.05 * s, reach = 9 * s, life = 0.7, colors = SMOKE, spread = 180, rise = 2, delay = 0.04 })
+	end,
+	-- the last blow of the special (`up` = where the victim goes)
+	Launch = function(at, up, s)
+		ShapeFx.flash(at, 1.4 * s, CREAM, GOLD)
+		ShapeFx.ring(at, up, { from = 1.5, to = 9 * s, width = 0.5, life = 0.36, color = CREAM })
+		for i, c in { GOLD, CREAM, ORANGE } do
+			ShapeFx.ring(at, up, { from = 1.4, to = (7.5 - i) * s, width = 0.6 - i * 0.1, life = 0.34, color = c, travel = 70, delay = 0.03 + i * 0.05 })
+		end
+		ShapeFx.spikes(at, up, { count = 10, long = 13 * s, thick = 0.6, life = 0.3, colors = SHINE, spread = 26, from = 1.5 })
+		ShapeFx.spikes(at, up, { count = 9, long = 5.5 * s, thick = 0.4, life = 0.22, colors = SHINE, from = 1 })
+		ShapeFx.chips(at, up, { count = 18, size = 0.5 * s, speed = 74, life = 0.6, colors = { GOLD, ORANGE, CREAM, RED }, spread = 42 })
+		ShapeFx.puffs(at, up, { count = 20, size = 0.95 * s, reach = 9 * s, life = 0.7, colors = SMOKE, spread = 70, rise = 1, delay = 0.04 })
+	end,
 	-- the hammer or the horn comes out of nowhere
-	Pop = {
-		layers = {
-			{ tex = TEX.smoke, color = { CREAM, PALE }, size = { { 0, 1 }, { 1, 3 } }, alpha = { { 0, 0.55 }, { 1, 1 } }, life = { 0.22, 0.36 }, speed = { 4, 8 }, spread = 180, drag = 4, turned = true, count = 4 },
-		},
-	},
+	Pop = function(at, up, s)
+		ShapeFx.puffs(at, up, { count = 8, size = 0.36 * s, reach = 1.7 * s, life = 0.26, colors = { CREAM, PALE }, spread = 180, rise = 0.3 })
+	end,
 }
 
 function ColoradoVfx.play(name: string, pos: Vector3, up: Vector3?, scale: number?)
 	local effect = EFFECTS[name]
 	if effect then
-		VfxKit.play(`Colorado{name}`, effect, VfxKit.onSurface(pos, up or Vector3.yAxis), scale)
+		effect(pos, if up and up.Magnitude > 1e-3 then up.Unit else Vector3.yAxis, scale or 1)
 	end
 end
 
@@ -295,16 +291,7 @@ local MOST = 14 -- cubes: more blows than this only make them faster
 
 function ColoradoVfx.newHold(size: number): Hold
 	local part = VfxKit.holder("Paralysis")
-	local rings = {}
-	for i, y in { 1.1, -1.4 } do
-		local a = VfxKit.attach(part, Vector3.new(0, y, 0) * size)
-		rings[i] = VfxKit.emitter(a, {
-			tex = TEX.fine, color = { CREAM, GOLD }, size = { { 0, 4.4 }, { 0.5, 6 }, { 1, 6.6 } }, alpha = { { 0, 1 }, { 0.25, 0.4 }, { 1, 1 } }, life = { 0.55 },
-			speed = { 0.02 }, light = 0.4, flat = true, locked = true, rate = 7,
-		}, size)
-		rings[i].Rate = 6 -- few enough for a phone too
-		rings[i].Enabled = true
-	end
+	local rings = { ShapeFx.circle(GOLD, part), ShapeFx.circle(CREAM, part), ShapeFx.circle(ORANGE, part) }
 	local cubes: { Part } = {}
 	local t, spin = 0, 0
 	local function place(at: Vector3, hits: number, left: number)
@@ -320,6 +307,11 @@ function ColoradoVfx.newHold(size: number): Hold
 			t += dt
 			spin += dt * (0.8 + math.min(hits, 40) * 0.07)
 			part.CFrame = CFrame.new(at)
+			local pulse = 1 + math.sin(t * 9) * 0.03
+			for i, r in rings do -- three hoops that turn slowly and close in as the time runs out
+				local turn = CFrame.Angles(0, t * (0.7 + i * 0.25), 0) * CFrame.Angles(math.rad(14 + i * 22) * (if i == 2 then -1 else 1), 0, 0)
+				r.set(CFrame.new(at) * turn, (2.5 + 1.1 * left + i * 0.22) * size * pulse, (if i == 1 then 0.2 else 0.12) * size)
+			end
 			while #cubes < math.min(hits, MOST) do
 				local c = VfxKit.holder("Kept", part)
 				c.Size = Vector3.one * 0.34 * size
@@ -332,7 +324,7 @@ function ColoradoVfx.newHold(size: number): Hold
 		end,
 		release = function(at)
 			for _, r in rings do
-				r.Enabled = false
+				r.destroy()
 			end
 			for i, c in cubes do -- they fall into the body one after the other
 				local from = c.Position

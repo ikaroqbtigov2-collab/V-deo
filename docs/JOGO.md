@@ -103,6 +103,8 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Prédios | Quebram **exatamente onde** encostou; mais rápido, buraco maior; fogo e desabamento; **sem lag** |
 | Carro | **Sensação boa de pilotar** (prioridade). Detalhado de perto, com ajuste nas configurações. Raspar não pode arremessar |
 | VFX e código | "Preze qualidade" nos dois |
+| Partículas | **Evitar as do Roblox**, "são bem feias". Efeito novo é feito de formas (`Vfx/ShapeFx`) |
+| Cores do modelo | A roupa inteira no mesmo tom: reclamou do braço com vermelho diferente da cabeça |
 | Quem dirige | **Todos.** Antes era só quem não erguia carro; depois pediu que quem ergue também dirija |
 | Botões do carro (celular) | Longe do direcional, longe dos ataques e **fora de onde o polegar arrasta a câmera** (metade direita da tela). Só na beira de cima |
 | Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
@@ -211,7 +213,7 @@ Rig original: "magnet". Código: `Abilities/MagnetKit`. Sem carro por perto (65 
 | G (especial) | Queda dos Prédios | arranca até 2 prédios e derruba no lugar marcado | 70 por prédio, raio 30, alcance 190, impacto em 2,7 s |
 
 ### El Colorado (`Colorado`): 660 de vida, suporte e controle, dirige carros (`car = "drive"`)
-Rig do dono (`HeroRigs.Colorado`, estava no workspace), ficha escrita por ele: cômico, corajoso, atrapalhado. Não é o que mais bate: abre espaço para o time.
+Rig do dono (`HeroRigs.Colorado`, estava no workspace). A roupa são 23 peças soldadas no vermelho do capuz (189, 1, 0), no lugar da camisa e da calça dele, que tinham outro tom, mãos cinza e riscos do molde: `builders/colorado.luau` refaz. Ficha escrita por ele: cômico, corajoso, atrapalhado. Não é o que mais bate: abre espaço para o time.
 Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/ColoradoRules`, clientes `ColoradoController` e `TraceController`.
 
 | Tecla | Golpe | Como funciona | Números |
@@ -222,7 +224,7 @@ Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/Color
 | G (especial) | Combo Surpresa | pose, corrida até o alvo (também no ar), 5 golpes e um final que joga longe e derruba | 8 cada, final 34, alcance 48; **apanhou antes do fim, para** e volta 40% da carga |
 
 - **Paralisia:** presa, a variante não anda, voa, bate, usa golpe nem cura, e nada a empurra. Todo dano (de qualquer jogador, carro ou prédio) é **guardado** com o valor original, um registro por golpe, e sai de uma vez no fim. Quem mais bateu é o último a contar, então leva a eliminação. Depois ela fica **9 s imune** a outra buzina. Se a partida acaba ou ela sai, os golpes somem.
-- Atributos `FrozenAt`, `FrozenUntil`, `FrozenHits`. Na tela: dois anéis finos e um cubinho dourado por golpe (até 14); no fim, até 8 impactos rápidos e um grande.
+- Atributos `FrozenAt`, `FrozenUntil`, `FrozenHits`. Na tela: três aros finos girando e um cubinho dourado por golpe (até 14); no fim, até 8 impactos rápidos e um grande.
 - Na corrida do combo o servidor manda (`Rush`) e o cliente dono leva o próprio corpo; o servidor confere a distância em cada golpe.
 - A marreta é montada com peças, nas proporções do `marreta_jogo.obj` dele; a malha original **não** foi enviada ao Roblox. A cabeça nunca entra no chão (`ColoradoVfx.overFloor`).
 - ⚠ Nome, golpes e o "CH" vêm do Chapolin Colorado: risco de direito autoral se publicar assim.
@@ -612,8 +614,8 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 
 ## 20. Efeitos visuais
 
-`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ColoradoVfx` (creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
-Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. Texturas só do motor (`smoke_main.dds`, `fire_main.dds` funcionam).
+`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (efeitos **sem partícula e sem figura**: aros, cacos, cubos, poeira em blocos, clarão; até 220 peças e 36 aros, com reserva), `Vfx/ColoradoVfx` (só `ShapeFx`; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
+Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. **Efeito novo não usa `ParticleEmitter`** (o dono acha feio); teste fixo no ColoradoSpec. Ainda usam partículas: laser do Fulgor, Ímã, fogo, fumaça e poeira da cidade, carro. Neon deixa o dourado cor de limão: usar tom mais escuro (`SHINE`). Bola grande lisa parece balão: poeira é em blocos. Texturas só do motor (`smoke_main.dds`, `fire_main.dds` funcionam).
 
 ---
 
@@ -691,7 +693,7 @@ Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotB
 
 "Seat" no MatchService = participante: um Player ou a pasta de um bot.
 
-Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial), `tools/` (geradores e envio), `ui/mockups/` (HTML: UI, trem, carro), `docs/` (animações, plano de dirigir, crítica do "adolescente de 16 anos" com ideias de nomes, fotos).
+Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roupa do El Colorado), `tools/` (geradores e envio), `ui/mockups/` (HTML: UI, trem, carro), `docs/` (animações, plano de dirigir, crítica do "adolescente de 16 anos" com ideias de nomes, fotos).
 
 ---
 
@@ -896,6 +898,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 49. **El Colorado**, terceiro herói, com rig, marreta e ficha dele: paralisia que guarda os golpes, marcador das anteninhas, combo que para se ele apanhar, 20 animações próprias. Rodaram em 25/12 os 17 testes ligados a ele (todos menos City, CityWorld, Destruction, Street e Train).
 
+50. "Evite usar partículas do Roblox": efeitos do El Colorado refeitos com formas próprias; roupa dele refeita em peças, tudo no mesmo vermelho.
+
 `git log` tem um commit por etapa.
 
 ---
@@ -906,6 +910,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_roupa_colorado.rbxl`: com a camisa e a calça originais do El Colorado e os efeitos de partícula.
 - `Herois_vs_Variantes_antes_el_colorado.rbxl`: com o rig do El Colorado ainda no workspace, antes do herói.
 - `Herois_vs_Variantes_antes_prison_bean.rbxl`: com os dois ADMs, antes da skin Prison Bean Hair.
 - `Herois_vs_Variantes_antes_time_neutro.rbxl`: com o Mystic Bê, antes do time neutro e da Guerra bot.

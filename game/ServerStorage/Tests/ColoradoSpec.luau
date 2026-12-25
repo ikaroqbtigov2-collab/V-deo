@@ -457,10 +457,41 @@ return function(t: any)
 		rig:Destroy()
 		Controller.step(1 / 60);
 		(require(Shared.Audio.SoundKit) :: any).clear()
+		local Shapes = require(Shared.Vfx.ShapeFx) :: any
+		Shapes.clear()
 		VfxKit.folder():Destroy()
 		if not ok then
 			error(err, 0)
 		end
+	end)
+
+	t.test("efeitos: só formas, nenhuma partícula nem figura do Roblox, com limite, e tudo volta para a reserva", function()
+		for _, name in { "ColoradoVfx", "ShapeFx" } do
+			local source = (Shared.Vfx[name] :: ModuleScript).Source
+			for _, bad in { 'Instance.new("ParticleEmitter")', "VfxKit.emitter", "VfxKit.play", "VfxKit.TEX", "rbxasset", "Texture" } do
+				t.ok(string.find(source, bad, 1, true) == nil, `{name}: {bad}`)
+			end
+		end
+		local Shapes = require(Shared.Vfx.ShapeFx) :: any
+		local Kit = require(Shared.Vfx.VfxKit) :: any
+		local own = require(Shared.Vfx.ColoradoVfx) :: any
+		for _, name in { "Knock", "Tap", "Wave", "Lock", "Kept", "Release", "Launch", "Pop" } do
+			for _ = 1, 8 do
+				own.play(name, AT, LOOK)
+			end
+			local parts, rings = Shapes.count()
+			t.ok(parts + rings > 0 and parts <= 220 and rings <= 36, `{name}: {parts} peças, {rings} anéis`)
+			for _ = 1, 90 do
+				Shapes.step(1 / 60)
+			end
+			parts, rings = Shapes.count()
+			t.eq(parts + rings, 0, `{name}: acabou`)
+		end
+		for _, d in Kit.folder():GetDescendants() do
+			t.ok(not d:IsA("ParticleEmitter"), "sem partícula")
+		end
+		Shapes.clear()
+		Kit.folder():Destroy()
 	end)
 
 	t.test("virar de repente desequilibra um pouco, uma vez, sem balançar de volta", function()
