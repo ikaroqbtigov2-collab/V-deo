@@ -465,11 +465,22 @@ return function(t: any)
 		end
 	end)
 
-	t.test("efeitos: só formas, nenhuma partícula nem figura do Roblox, com limite, e tudo volta para a reserva", function()
-		for _, name in { "ColoradoVfx", "ShapeFx" } do
-			local source = (Shared.Vfx[name] :: ModuleScript).Source
-			for _, bad in { 'Instance.new("ParticleEmitter")', "VfxKit.emitter", "VfxKit.play", "VfxKit.TEX", "rbxasset", "Texture" } do
-				t.ok(string.find(source, bad, 1, true) == nil, `{name}: {bad}`)
+	t.test("efeitos: partículas só com as nossas texturas, formas com limite, e tudo volta para a reserva", function()
+		local Ids = require(Shared.Config.AssetIds) :: any
+		local ours = {}
+		for name, id in Ids.Particles do
+			t.ok(Ids.has(id), `{name}: id`)
+			ours[id] = true
+		end
+		for name, id in (require(Shared.Vfx.VfxKit) :: any).TEX do
+			t.ok(ours[id], `VfxKit.TEX.{name}: nossa`)
+		end
+		for _, root in { Shared, StarterPlayer.StarterPlayerScripts } do
+			for _, d in root:GetDescendants() do
+				if d:IsA("LuaSourceContainer") then
+					local source = string.gsub((d :: any).Source, "%-%-[^\n]*", "")
+					t.ok(string.find(source, "textures/particles", 1, true) == nil, `{d.Name}: textura de partícula do Roblox`)
+				end
 			end
 		end
 		local Shapes = require(Shared.Vfx.ShapeFx) :: any
@@ -480,7 +491,7 @@ return function(t: any)
 				own.play(name, AT, LOOK)
 			end
 			local parts, rings = Shapes.count()
-			t.ok(parts + rings > 0 and parts <= 220 and rings <= 36, `{name}: {parts} peças, {rings} anéis`)
+			t.ok((parts + rings > 0 or name == "Pop") and parts <= 220 and rings <= 36, `{name}: {parts} peças, {rings} anéis`)
 			for _ = 1, 90 do
 				Shapes.step(1 / 60)
 			end
@@ -488,7 +499,9 @@ return function(t: any)
 			t.eq(parts + rings, 0, `{name}: acabou`)
 		end
 		for _, d in Kit.folder():GetDescendants() do
-			t.ok(not d:IsA("ParticleEmitter"), "sem partícula")
+			if d:IsA("ParticleEmitter") then
+				t.ok(ours[d.Texture], `partícula com textura nossa: {d.Texture}`)
+			end
 		end
 		Shapes.clear()
 		Kit.folder():Destroy()

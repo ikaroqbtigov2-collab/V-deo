@@ -57,7 +57,7 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 		layers = {
 			{ tex = TEX.glow, color = { BLACK }, size = { { 0, 22 }, { 1, 32 } }, alpha = { { 0, 0.15 }, { 1, 1 } }, life = { 0.32 }, z = -2 },
 			{ tex = TEX.spark, color = { WHITE, LILAC }, size = { { 0, 30 }, { 1, 4 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.1 }, light = 1, turned = true, flash = true, count = 2, z = 3 },
-			{ tex = TEX.smoke, color = { VIOLET, DEEP }, size = { { 0, 6 }, { 0.25, 17 }, { 1, 22 } }, alpha = { { 0, 0.1 }, { 0.35, 0.35 }, { 1, 1 } }, life = { 0.32, 0.5 }, speed = { 8, 30 }, spread = 90, drag = 4, light = 0.3, turned = true, spin = 60, count = 11, delay = 0.02, z = 1 },
+			{ tex = TEX.smoke, color = { Color3.fromRGB(122, 78, 186), DEEP }, size = { { 0, 6 }, { 0.25, 17 }, { 1, 22 } }, alpha = { { 0, 0.1 }, { 0.35, 0.35 }, { 1, 1 } }, life = { 0.32, 0.5 }, speed = { 8, 30 }, spread = 90, drag = 4, light = 0.3, turned = true, spin = 60, count = 11, delay = 0.02, z = 1 },
 			{ tex = TEX.ring, color = { WHITE, VIOLET }, size = { { 0, 4 }, { 0.4, 34 }, { 1, 44 } }, alpha = { { 0, 0 }, { 0.5, 0.35 }, { 1, 1 } }, life = { 0.36 }, light = 0.7, flat = true, count = 2 },
 			{ tex = TEX.ring, color = { BLACK }, size = { { 0, 4 }, { 0.5, 40 }, { 1, 52 } }, alpha = { { 0, 0.3 }, { 1, 1 } }, life = { 0.5 }, flat = true, delay = 0.04, z = -0.5 },
 			{ tex = TEX.glow, color = { WHITE, VIOLET }, size = { { 0, 1.9 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }, life = { 0.35, 0.85 }, speed = { 40, 100 }, spread = 80, drag = 2.6, accel = Vector3.new(0, -70, 0), light = 0.8, along = true, squash = 1.8, count = 26 },

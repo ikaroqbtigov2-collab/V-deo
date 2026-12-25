@@ -14,13 +14,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 local Controllers = script.Parent
 local CombatVfx = require(Shared:WaitForChild("Combat"):WaitForChild("CombatVfx"))
 local DebrisController = require(Controllers:WaitForChild("DebrisController")) :: any
 
 local CFG = CityConfig.Building
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
 local BuildingFxController = {}
 
@@ -43,7 +42,7 @@ local lifts: { Lift } = {}
 local rng = Random.new()
 
 local function smokeInto(e: ParticleEmitter)
-	e.Texture = SMOKE
+	VfxKit.dress(e, VfxKit.TEX.smoke)
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-18, 18)
 	e.LightInfluence = 1
@@ -57,27 +56,29 @@ local function newSet(holder: BasePart): Set
 	smoke.Name = "Smoke"
 	smokeInto(smoke)
 	smoke.Color = ColorSequence.new(Color3.fromRGB(46, 43, 41), Color3.fromRGB(96, 93, 90))
-	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 28) })
-	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.15, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 8), NumberSequenceKeypoint.new(1, 36) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.75), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 1) })
 	smoke.Lifetime = NumberRange.new(3, 5)
 	smoke.Speed = NumberRange.new(9, 14)
 	smoke.SpreadAngle = Vector2.new(14, 14)
+	smoke.ZOffset = -2
 	smoke.Acceleration = Vector3.new(2.5, 1, 0) -- a steady wind
 	smoke.Rate = if mobile then 5 else 11
 	smoke.Enabled = false
 	smoke.Parent = at
 	local flame = Instance.new("ParticleEmitter")
 	flame.Name = "Flame"
-	flame.Texture = FIRE
+	VfxKit.dress(flame, VfxKit.TEX.fire)
 	flame.Color = ColorSequence.new(Color3.fromRGB(255, 176, 92), Color3.fromRGB(150, 44, 18))
-	flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7), NumberSequenceKeypoint.new(0.3, 10), NumberSequenceKeypoint.new(1, 2) })
+	flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7), NumberSequenceKeypoint.new(0.3, 13), NumberSequenceKeypoint.new(1, 8) })
 	flame.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.2, 0.15), NumberSequenceKeypoint.new(1, 1) })
 	flame.LightEmission = 0.7
 	flame.LightInfluence = 0
+	flame.ZOffset = 4 -- in front of its own smoke
 	flame.Lifetime = NumberRange.new(0.7, 1.2)
-	flame.Speed = NumberRange.new(6, 11)
+	flame.Speed = NumberRange.new(3, 7)
 	flame.SpreadAngle = Vector2.new(18, 18)
-	flame.Rotation = NumberRange.new(-25, 25)
+	flame.Rotation = NumberRange.new(-14, 14)
 	flame.Rate = if mobile then 9 else 18
 	flame.Enabled = false
 	flame.Parent = at
@@ -220,7 +221,7 @@ local function letFall(copies: { Copy }, min: Vector3, max: Vector3, seconds: nu
 	local e = Instance.new("ParticleEmitter")
 	smokeInto(e)
 	e.Color = ColorSequence.new(Color3.fromRGB(136, 131, 123), Color3.fromRGB(112, 108, 103))
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 12), NumberSequenceKeypoint.new(1, 38) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 15), NumberSequenceKeypoint.new(1, 48) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.1, 0.2), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 1) })
 	e.Lifetime = NumberRange.new(2.5, 4.5)
 	e.Speed = NumberRange.new(8, 24)

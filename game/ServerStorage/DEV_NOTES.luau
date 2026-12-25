@@ -342,7 +342,7 @@ NEXT STEP
     * measured in edit mode, same path: a sweep 2.1 -> 0.13 ms average; worst frame 7.8 -> 4.8 ms.
   Client: DebrisController moves its pieces itself (no physics; 120 PC / 50 mobile). BuildingFxController
     draws smoke / fire (nearest 12 / 6 points) and drops copies of the falling parts (220 / 80).
-    Engine particle textures smoke_main.dds and fire_main.dds draw in Rustudio.
+    Particle pictures are our own (AssetIds.Particles, VfxKit.dress); flipbook sheets play in Rustudio.
 
 --- Round 20: the two new heroes ------------------------------------------------------------------------
   The 8 old heroes and their 16 skins are gone (git has them). A profile that still names one falls back to

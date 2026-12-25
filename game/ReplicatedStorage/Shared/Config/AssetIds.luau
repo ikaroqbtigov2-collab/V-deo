@@ -11,7 +11,19 @@ local AssetIds = {
 	Animations = {
 		-- Slice 3 animates joints from pose data, so these stay empty unless published ids exist.
 	},
+	-- Drawn for this game (art/fx, made by tools/fx_textures.py) and uploaded with the owner's yes. Smoke, Blast and
+	-- Fire are sheets of 4 x 4 frames; all are white, so an effect gives them their colour.
+	Particles = {
+		Smoke = "rbxassetid://140440159558483",
+		Blast = "rbxassetid://87899792804763",
+		Fire = "rbxassetid://126543112297253",
+		Glow = "rbxassetid://77575805457668",
+		Ring = "rbxassetid://124045160443664",
+		Star = "rbxassetid://125715836371007",
+		Glass = "rbxassetid://79300273680995",
+	},
 	Images = {
+		ColoradoHood = "rbxassetid://113405895525222", -- on the rig itself (builders/colorado.luau)
 		Logo = "",
 	},
 }

@@ -103,8 +103,8 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Prédios | Quebram **exatamente onde** encostou; mais rápido, buraco maior; fogo e desabamento; **sem lag** |
 | Carro | **Sensação boa de pilotar** (prioridade). Detalhado de perto, com ajuste nas configurações. Raspar não pode arremessar |
 | VFX e código | "Preze qualidade" nos dois |
-| Partículas | **Evitar as do Roblox**, "são bem feias". Efeito novo é feito de formas (`Vfx/ShapeFx`) |
-| Cores do modelo | A roupa inteira no mesmo tom: reclamou do braço com vermelho diferente da cabeça |
+| Partículas | Pode usar partícula, mas **nunca com as texturas do Roblox** ("são meio ruins"): só as nossas (`AssetIds.Particles`, desenhos em `art/fx`) |
+| Cores do modelo | A roupa inteira no mesmo tom: reclamou do braço com vermelho diferente da cabeça. **Manter a roupa que ele fez** e ajustar a outra parte (o capuz) |
 | Quem dirige | **Todos.** Antes era só quem não erguia carro; depois pediu que quem ergue também dirija |
 | Botões do carro (celular) | Longe do direcional, longe dos ataques e **fora de onde o polegar arrasta a câmera** (metade direita da tela). Só na beira de cima |
 | Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
@@ -213,7 +213,7 @@ Rig original: "magnet". Código: `Abilities/MagnetKit`. Sem carro por perto (65 
 | G (especial) | Queda dos Prédios | arranca até 2 prédios e derruba no lugar marcado | 70 por prédio, raio 30, alcance 190, impacto em 2,7 s |
 
 ### El Colorado (`Colorado`): 660 de vida, suporte e controle, dirige carros (`car = "drive"`)
-Rig do dono (`HeroRigs.Colorado`, estava no workspace). A roupa são 23 peças soldadas no vermelho do capuz (189, 1, 0), no lugar da camisa e da calça dele, que tinham outro tom, mãos cinza e riscos do molde: `builders/colorado.luau` refaz. Ficha escrita por ele: cômico, corajoso, atrapalhado. Não é o que mais bate: abre espaço para o time.
+Rig do dono (`HeroRigs.Colorado`, estava no workspace). A camisa e a calça são as dele; o capuz usa uma textura nossa (`art/fx/hood.png`, feita por `tools/hood_texture.py` a partir da malha) no mesmo vermelho e com as dobras da camisa, barra e costura. O que a camisa deixa aberto (ponta dos braços) é cor de pele. `builders/colorado.luau` refaz. Ficha escrita por ele: cômico, corajoso, atrapalhado. Não é o que mais bate: abre espaço para o time.
 Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/ColoradoRules`, clientes `ColoradoController` e `TraceController`.
 
 | Tecla | Golpe | Como funciona | Números |
@@ -614,8 +614,9 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 
 ## 20. Efeitos visuais
 
-`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (efeitos **sem partícula e sem figura**: aros, cacos, cubos, poeira em blocos, clarão; até 220 peças e 36 aros, com reserva), `Vfx/ColoradoVfx` (só `ShapeFx`; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
-Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. **Efeito novo não usa `ParticleEmitter`** (o dono acha feio); teste fixo no ColoradoSpec. Ainda usam partículas: laser do Fulgor, Ímã, fogo, fumaça e poeira da cidade, carro. Neon deixa o dourado cor de limão: usar tom mais escuro (`SHINE`). Bola grande lisa parece balão: poeira é em blocos. Texturas só do motor (`smoke_main.dds`, `fire_main.dds` funcionam).
+`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (as partes duras de um efeito, feitas de peças: aros, cacos, cubos; até 220 peças e 36 aros, com reserva), `Vfx/ColoradoVfx` (formas mais poeira e clarão em partícula; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
+Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. Neon deixa o dourado cor de limão: usar tom mais escuro (`SHINE`).
+**Texturas: só as nossas**, enviadas à conta do dono com o ok dele em 25/12: `AssetIds.Particles` (Smoke, Blast, Fire, Glow, Ring, Star, Glass), usadas por `VfxKit.TEX`. São brancas, a cor vem do efeito. Smoke, Blast e Fire são folhas de 4 × 4 quadros. Emissor novo: `VfxKit.emitter`, ou `VfxKit.dress(emissor, VfxKit.TEX.smoke)`, que liga os quadros. Nunca `rbxasset://textures/particles` (teste fixo no ColoradoSpec). Desenhos em `art/fx`, feitos por `tools/fx_textures.py` (volume de ruído com luz por cima). Trocar uma: gerar, pedir o ok para enviar, mudar o id.
 
 ---
 
@@ -898,7 +899,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 49. **El Colorado**, terceiro herói, com rig, marreta e ficha dele: paralisia que guarda os golpes, marcador das anteninhas, combo que para se ele apanhar, 20 animações próprias. Rodaram em 25/12 os 17 testes ligados a ele (todos menos City, CityWorld, Destruction, Street e Train).
 
-50. "Evite usar partículas do Roblox": efeitos do El Colorado refeitos com formas próprias; roupa dele refeita em peças, tudo no mesmo vermelho.
+50. "Evite usar partículas do Roblox": primeiro entendido errado (efeitos só de formas e roupa refeita em peças). Ele explicou: o problema são as **texturas** do Roblox. Roupa original de volta, capuz com textura nova que combina com ela, e 7 texturas de partícula próprias em todos os efeitos (Fulgor, Ímã, El Colorado, fogo, fumaça, poeira, vidro, carro).
 
 `git log` tem um commit por etapa.
 
@@ -910,6 +911,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_texturas_proprias.rbxl`: com a roupa do El Colorado em peças e as texturas de partícula do Roblox.
 - `Herois_vs_Variantes_antes_roupa_colorado.rbxl`: com a camisa e a calça originais do El Colorado e os efeitos de partícula.
 - `Herois_vs_Variantes_antes_el_colorado.rbxl`: com o rig do El Colorado ainda no workspace, antes do herói.
 - `Herois_vs_Variantes_antes_prison_bean.rbxl`: com os dois ADMs, antes da skin Prison Bean Hair.

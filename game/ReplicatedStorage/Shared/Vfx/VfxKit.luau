@@ -1,6 +1,7 @@
 --!strict
 -- Building blocks of the hero effects (client only): pooled one-shot effects made of timed particle
--- layers, energy beams, jagged arcs, short lights and burn marks. Textures are the engine's own.
+-- layers, energy beams, jagged arcs, short lights and burn marks. The pictures are the game's own (AssetIds.Particles):
+-- the owner finds the engine's ugly, so never rbxasset://textures/particles.
 --
 -- Rules the effects follow: about five colours each; a dark layer under every bright one; white only in
 -- thin cores; the flash lasts under a tenth of a second and smoke and embers outlive it.
@@ -9,20 +10,25 @@
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local AssetIds = require(script.Parent.Parent:WaitForChild("Config"):WaitForChild("AssetIds"))
 local Quality = require(script.Parent.Parent:WaitForChild("Util"):WaitForChild("Quality"))
 
 local VfxKit = {}
 
-local DIR = "rbxasset://textures/particles/"
+local OWN = AssetIds.Particles
 VfxKit.TEX = {
-	glow = DIR .. "explosion01_implosion_main.dds", -- soft round glow
-	ring = DIR .. "explosion01_shockwave_main.dds", -- soft ring
-	fine = DIR .. "forcefield_vortex_main.dds", -- thin ring
-	puff = DIR .. "explosion01_core_main.dds", -- fiery puff
-	smoke = DIR .. "smoke_main.dds",
-	spark = DIR .. "sparkles_main.dds",
-	fire = DIR .. "fire_main.dds",
+	glow = OWN.Glow, -- soft round light
+	ring = OWN.Ring, -- shock wave: a sharp front with threads behind it
+	puff = OWN.Blast, -- a ball of fire that bursts, cools and is eaten away
+	smoke = OWN.Smoke,
+	spark = OWN.Star, -- flash with thin points
+	fire = OWN.Fire,
+	glass = OWN.Glass,
 }
+-- The sheets: one run through the 16 frames in a particle's life, or a loop at so many frames a second.
+local SHEETS: { [string]: number } = { [OWN.Smoke] = 0, [OWN.Blast] = 0, [OWN.Fire] = 18 }
+-- How much bigger a picture is drawn, so that what it shows is as big as the size asked for.
+local FIT: { [string]: number } = { [OWN.Smoke] = 1.3, [OWN.Blast] = 1.2, [OWN.Glow] = 1.25, [OWN.Star] = 1.25 }
 local FLAT = Enum.ParticleOrientation.VelocityPerpendicular
 local ALONG = Enum.ParticleOrientation.VelocityParallel
 
@@ -120,12 +126,29 @@ local function colors(list: { Color3 }): ColorSequence
 	return if #list == 1 then ColorSequence.new(list[1]) else ColorSequence.new(list[1], list[2])
 end
 
+-- Gives an emitter one of our pictures, with its frames if it is a sheet.
+function VfxKit.dress(e: ParticleEmitter, tex: string)
+	e.Texture = tex
+	local rate = SHEETS[tex]
+	if rate == nil then
+		return
+	end
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	if rate > 0 then
+		e.FlipbookMode = Enum.ParticleFlipbookMode.Loop
+		e.FlipbookFramerate = NumberRange.new(rate * 0.85, rate * 1.15)
+		e.FlipbookStartRandom = true
+	else
+		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	end
+end
+
 function VfxKit.emitter(parent: Instance, l: Layer, scale: number?): ParticleEmitter
 	local s = scale or 1
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = l.tex
+	VfxKit.dress(e, l.tex)
 	e.Color = colors(l.color)
-	e.Size = numbers(l.size, s)
+	e.Size = numbers(l.size, s * (FIT[l.tex] or 1))
 	e.Transparency = numbers(l.alpha, 1)
 	e.Lifetime = NumberRange.new(l.life[1], l.life[2] or l.life[1])
 	local speed = l.speed or { 0.001 }

@@ -29,22 +29,42 @@ local HIT = { GOLD, CREAM, ORANGE }
 -- the same for shapes that shine: Neon turns the plain gold into lemon
 local SHINE = { Color3.fromRGB(216, 112, 14), CREAM, Color3.fromRGB(208, 78, 12) }
 local RUBBLE = { DUST, GOLD, PALE, RED }
-local SMOKE = { DUST, PALE }
 
--- Every effect is drawn with shapes (ShapeFx): `up` is where it points, `s` its size.
+-- The soft parts: dust and the flash, particles with the game's own pictures.
+local TEX = VfxKit.TEX
+local HAZE = Color3.fromRGB(226, 214, 192)
+local function dust(count: number, from: number, to: number, reach: number, life: number, up: number?): VfxKit.Layer
+	return {
+		tex = TEX.smoke, color = { HAZE, PALE }, size = { { 0, from }, { 0.35, to * 0.8 }, { 1, to } }, alpha = { { 0, 0.45 }, { 0.35, 0.62 }, { 1, 1 } },
+		life = { life * 0.7, life }, speed = { reach * 0.8, reach * 1.8 }, spread = 85, drag = 3.2, accel = Vector3.new(0, up or 2, 0),
+		lit = 1, turned = true, spin = 35, count = count, z = -0.4,
+	}
+end
+local function star(size: number): VfxKit.Layer
+	return { tex = TEX.spark, color = { CREAM, GOLD }, size = { { 0, size }, { 1, size * 0.3 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.1 }, light = 0.8, turned = true, flash = true, z = 1 }
+end
+local function glow(size: number, life: number): VfxKit.Layer
+	return { tex = TEX.glow, color = { GOLD, ORANGE }, size = { { 0, size }, { 1, size * 0.5 } }, alpha = { { 0, 0.25 }, { 1, 1 } }, life = { life }, light = 0.7, flash = true, z = 0.5 }
+end
+local SOFT: { [string]: VfxKit.Effect } = {
+	Knock = { layers = { star(6), glow(7, 0.16), dust(8, 0.7, 3.2, 8, 0.65) }, light = { color = GOLD, range = 12, seconds = 0.16 } },
+	Tap = { layers = { star(7), glow(6, 0.14) }, light = { color = GOLD, range = 10, seconds = 0.14 } },
+	Release = { layers = { star(19), glow(20, 0.22), dust(12, 2, 6.5, 26, 0.85, 3) }, light = { color = GOLD, range = 34, seconds = 0.26 } },
+	Launch = { layers = { star(15), glow(14, 0.2), dust(10, 1.5, 5, 22, 0.75) }, light = { color = GOLD, range = 28, seconds = 0.22 } },
+	Pop = { layers = { dust(5, 0.4, 1.7, 3, 0.4) } },
+}
+
+-- Every effect: the hard parts are shapes (ShapeFx): `up` is where it points, `s` its size.
 local EFFECTS: { [string]: (at: Vector3, up: Vector3, s: number) -> () } = {
 	-- the hammer on the ground: small on purpose
 	Knock = function(at, up, s)
-		ShapeFx.flash(at, 0.8 * s, CREAM, GOLD)
 		ShapeFx.ring(at, up, { from = 1, to = 7 * s, width = 0.5, life = 0.3, color = CREAM })
 		ShapeFx.ring(at, up, { from = 0.6, to = 4.6 * s, width = 0.3, life = 0.3, color = GOLD, delay = 0.05 })
 		ShapeFx.spikes(at, up, { count = 7, long = 3.4 * s, thick = 0.26, life = 0.2, colors = SHINE, spread = 72 })
 		ShapeFx.chips(at, up, { count = 8, size = 0.34 * s, speed = 24, life = 0.5, colors = RUBBLE, spread = 62 })
-		ShapeFx.puffs(at, up, { count = 14, size = 0.62 * s, reach = 4.4 * s, life = 0.5, colors = SMOKE, spread = 88, rise = 0.6 })
 	end,
 	-- the hammer on somebody
 	Tap = function(at, up, s)
-		ShapeFx.flash(at, 0.9 * s, CREAM, GOLD)
 		ShapeFx.ring(at, up, { from = 0.8, to = 4.4 * s, width = 0.4, life = 0.22, color = GOLD })
 		ShapeFx.spikes(at, up, { count = 9, long = 3.6 * s, thick = 0.28, life = 0.2, colors = SHINE })
 		ShapeFx.chips(at, up, { count = 6, size = 0.3 * s, speed = 28, life = 0.4, colors = HIT, spread = 70 })
@@ -70,18 +90,15 @@ local EFFECTS: { [string]: (at: Vector3, up: Vector3, s: number) -> () } = {
 	end,
 	-- everything at once
 	Release = function(at, up, s)
-		ShapeFx.flash(at, 1.7 * s, CREAM, GOLD)
 		ShapeFx.ring(at, up, { from = 2, to = 17 * s, width = 0.8, life = 0.42, color = CREAM })
 		ShapeFx.ring(at, up, { from = 1.5, to = 12 * s, width = 0.6, life = 0.42, color = ORANGE, delay = 0.05 })
 		ShapeFx.ring(at, Vector3.new(0.75, 0.5, 0.4), { from = 2, to = 11 * s, width = 0.7, life = 0.36, color = GOLD })
 		ShapeFx.ring(at, Vector3.new(-0.6, 0.5, 0.6), { from = 2, to = 9 * s, width = 0.45, life = 0.36, color = CREAM, delay = 0.03 })
 		ShapeFx.spikes(at, up, { count = 18, long = 10 * s, thick = 0.62, life = 0.3, colors = SHINE, from = 1.5 })
 		ShapeFx.chips(at, up, { count = 22, size = 0.62 * s, speed = 58, life = 0.75, colors = { GOLD, ORANGE, CREAM, RED }, spread = 180 })
-		ShapeFx.puffs(at, up, { count = 26, size = 1.05 * s, reach = 9 * s, life = 0.7, colors = SMOKE, spread = 180, rise = 2, delay = 0.04 })
 	end,
 	-- the last blow of the special (`up` = where the victim goes)
 	Launch = function(at, up, s)
-		ShapeFx.flash(at, 1.4 * s, CREAM, GOLD)
 		ShapeFx.ring(at, up, { from = 1.5, to = 9 * s, width = 0.5, life = 0.36, color = CREAM })
 		for i, c in { GOLD, CREAM, ORANGE } do
 			ShapeFx.ring(at, up, { from = 1.4, to = (7.5 - i) * s, width = 0.6 - i * 0.1, life = 0.34, color = c, travel = 70, delay = 0.03 + i * 0.05 })
@@ -89,18 +106,17 @@ local EFFECTS: { [string]: (at: Vector3, up: Vector3, s: number) -> () } = {
 		ShapeFx.spikes(at, up, { count = 10, long = 13 * s, thick = 0.6, life = 0.3, colors = SHINE, spread = 26, from = 1.5 })
 		ShapeFx.spikes(at, up, { count = 9, long = 5.5 * s, thick = 0.4, life = 0.22, colors = SHINE, from = 1 })
 		ShapeFx.chips(at, up, { count = 18, size = 0.5 * s, speed = 74, life = 0.6, colors = { GOLD, ORANGE, CREAM, RED }, spread = 42 })
-		ShapeFx.puffs(at, up, { count = 20, size = 0.95 * s, reach = 9 * s, life = 0.7, colors = SMOKE, spread = 70, rise = 1, delay = 0.04 })
-	end,
-	-- the hammer or the horn comes out of nowhere
-	Pop = function(at, up, s)
-		ShapeFx.puffs(at, up, { count = 8, size = 0.36 * s, reach = 1.7 * s, life = 0.26, colors = { CREAM, PALE }, spread = 180, rise = 0.3 })
 	end,
 }
 
 function ColoradoVfx.play(name: string, pos: Vector3, up: Vector3?, scale: number?)
-	local effect = EFFECTS[name]
-	if effect then
-		effect(pos, if up and up.Magnitude > 1e-3 then up.Unit else Vector3.yAxis, scale or 1)
+	local way = if up and up.Magnitude > 1e-3 then up.Unit else Vector3.yAxis
+	local shapes, soft = EFFECTS[name], SOFT[name]
+	if shapes then
+		shapes(pos, way, scale or 1)
+	end
+	if soft then
+		VfxKit.play(`Colorado{name}`, soft, VfxKit.onSurface(pos, way), scale)
 	end
 end
 

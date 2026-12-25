@@ -13,10 +13,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityConfig = require(Shared:WaitForChild("Config"):WaitForChild("CityConfig"))
 local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
+local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
 local CFG = CityConfig.Destruction
 local GRAVITY = 90
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 local DebrisController = {}
 
@@ -116,7 +116,7 @@ local function puff(at: Vector3, glass: boolean, scale: number)
 	if glass then
 		p.glass:Emit(Quality.pick(3, 5, 9))
 	else
-		p.dust.Size = NumberSequence.new(2 * scale, 7 * scale)
+		p.dust.Size = NumberSequence.new(2.6 * scale, 9 * scale)
 		p.dust:Emit(Quality.pick(2, 4, 8))
 	end
 end
@@ -253,7 +253,7 @@ function DebrisController.build(parent: Instance)
 		at.Name = `Puff{i}`
 		at.Parent = holder
 		local dust = emitter("Dust", at)
-		dust.Texture = SMOKE
+		VfxKit.dress(dust, VfxKit.TEX.smoke)
 		dust.Color = ColorSequence.new(Color3.fromRGB(168, 162, 152), Color3.fromRGB(140, 136, 130))
 		dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
 		dust.Lifetime = NumberRange.new(0.8, 1.6)
@@ -262,8 +262,11 @@ function DebrisController.build(parent: Instance)
 		dust.RotSpeed = NumberRange.new(-30, 30)
 		dust.Drag = 3
 		local glass = emitter("GlassBits", at)
+		VfxKit.dress(glass, VfxKit.TEX.glass)
+		glass.Rotation = NumberRange.new(0, 360)
+		glass.RotSpeed = NumberRange.new(-420, 420)
 		glass.Color = ColorSequence.new(Color3.fromRGB(190, 208, 216))
-		glass.Size = NumberSequence.new(0.35)
+		glass.Size = NumberSequence.new(0.9)
 		glass.Transparency = NumberSequence.new(0.2, 1)
 		glass.Lifetime = NumberRange.new(0.6, 1)
 		glass.Speed = NumberRange.new(10, 20)

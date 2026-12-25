@@ -1,13 +1,9 @@
 --!strict
--- Effects made of real shapes: no ParticleEmitter and no picture (the owner finds the engine's particles ugly).
+-- The hard parts of an effect, made of real shapes (the soft ones, dust and light, are particles: VfxKit).
 --   ring    a thin circle that opens (or closes) and tapers away, drawn by four plain beams; it can travel
 --   spikes  long pointed shards that shoot out of a point: the drawn "hit" star
 --   chips   small cubes thrown out, with weight
---   puffs   small matte blocks that drift, turn and shrink: dust
---   flash   one short bright ball and a light
 -- Everything is pooled and moved by one step(dt) a frame. Things end by getting thin or small, not see-through.
-
-local Lighting = game:GetService("Lighting")
 
 local VfxKit = require(script.Parent.VfxKit)
 local Quality = require(script.Parent.Parent:WaitForChild("Util"):WaitForChild("Quality"))
@@ -184,48 +180,6 @@ function ShapeFx.chips(pos: Vector3, dir: Vector3, l: ChipLook)
 	end
 end
 
-export type PuffLook = { count: number, size: number, reach: number, life: number, colors: { Color3 }, spread: number?, rise: number?, delay: number? }
-
-function ShapeFx.puffs(pos: Vector3, dir: Vector3, l: PuffLook)
-	local n = math.max(math.floor(l.count * density() + 0.5), 2)
-	for i = 1, n do
-		local d = scatter(dir, math.rad(l.spread or 90))
-		local far, s = l.reach * rng:NextNumber(0.5, 1.1), l.size * rng:NextNumber(0.6, 1.2)
-		local turn, spin = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)), rng:NextNumber(-1.6, 1.6)
-		start(Enum.PartType.Block, l.colors[(i - 1) % #l.colors + 1], false, l.delay or 0, l.life * rng:NextNumber(0.75, 1.2), function(p, k)
-			local swell = if k < 0.25 then out3(k / 0.25) else 1 - ((k - 0.25) / 0.75) ^ 1.6
-			p.Size = Vector3.one * math.max(s * swell, 0.05)
-			p.CFrame = CFrame.new(pos + d * far * out3(k) + Vector3.new(0, (l.rise or 1) * k, 0)) * CFrame.Angles(0, spin * k, spin * k) * turn
-		end)
-	end
-end
-
-local light: PointLight? = nil
-local lightUntil, lightSeconds, lightBright = 0, 0.1, 0
-
-function ShapeFx.flash(pos: Vector3, radius: number, color: Color3, glow: Color3)
-	if VfxKit.calm() then
-		return
-	end
-	start(Enum.PartType.Ball, color, true, 0, 0.085, function(p, k)
-		p.Size = Vector3.one * math.max(radius * 2 * (0.55 + 0.45 * out3(math.min(k * 2.5, 1))) * (1 - k ^ 3), 0.05)
-		p.CFrame = CFrame.new(pos)
-	end)
-	local l = light
-	if l == nil or l.Parent == nil then
-		l = Instance.new("PointLight")
-		l.Shadows = false
-		l.Parent = VfxKit.holder("Light")
-		light = l
-	end
-	local lamp = l :: PointLight;
-	(lamp.Parent :: Part).CFrame = CFrame.new(pos)
-	lamp.Color = glow
-	lamp.Range = math.min(radius * 11, 40)
-	lightSeconds = 0.22
-	lightUntil, lightBright = clock + lightSeconds, if Lighting.ClockTime > 6 and Lighting.ClockTime < 18 then 1.2 else 2
-end
-
 -- One frame of everything.
 function ShapeFx.step(dt: number)
 	clock += dt
@@ -259,9 +213,6 @@ function ShapeFx.step(dt: number)
 			r.circle.show(true)
 		end
 	end
-	if light and light.Parent then
-		light.Brightness = lightBright * math.max((lightUntil - clock) / lightSeconds, 0)
-	end
 end
 
 function ShapeFx.count(): (number, number)
@@ -288,10 +239,6 @@ function ShapeFx.clear()
 	table.clear(free)
 	table.clear(rings)
 	table.clear(freeRings)
-	if light and light.Parent then
-		light.Parent:Destroy()
-	end
-	light = nil
 end
 
 return ShapeFx
