@@ -606,7 +606,7 @@ local function onFx(kind: string, p: any)
 			else
 				CombatVfx.burst(pos, color, p.heavy or p.broke)
 				if p.heavy or p.broke then
-					CombatVfx.ring(pos - Vector3.new(0, 2.5, 0), if p.broke then 7 else 5, color)
+					CombatVfx.ground(pos - Vector3.new(0, 2.5, 0), if p.broke then 7 else 5, color)
 				end
 			end
 		end
@@ -642,7 +642,7 @@ local function onFx(kind: string, p: any)
 		if root and (p.kind == "area" or p.kind == "status" or p.kind == "shield") then
 			task.delay(if p.echo then 0 else (p.windup or 0.1), function()
 				local at = if typeof(p.pos) == "Vector3" then p.pos else root.Position
-				CombatVfx.ring(at - Vector3.new(0, 2.6, 0), if type(p.radius) == "number" then p.radius else 6, color, 0.45)
+				CombatVfx.ground(at - Vector3.new(0, 2.6, 0), if type(p.radius) == "number" then p.radius else 6, color)
 			end)
 		end
 	elseif kind == "Impact" then
@@ -650,7 +650,7 @@ local function onFx(kind: string, p: any)
 			local color = if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1)
 			CombatVfx.burst(p.pos, color, (p.size or 0) > 3)
 			if (p.size or 0) > 3 then
-				CombatVfx.ring(p.pos, p.size, color)
+				CombatVfx.ground(p.pos, p.size, color)
 			end
 		end
 	elseif kind == "Dash" then
@@ -661,7 +661,7 @@ local function onFx(kind: string, p: any)
 		if p.who ~= character and typeof(p.pos) == "Vector3" and typeof(p.who) == "Instance" then
 			local r = p.who:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local dir = if r then r.AssemblyLinearVelocity else Vector3.zero
-			CombatVfx.sonicRing(p.pos, if dir.Magnitude > 1 then dir else Vector3.new(0, 0, -1), if typeof(p.color) == "Color3" then p.color else Color3.new(1, 1, 1))
+			CombatVfx.impulse(p.pos, if dir.Magnitude > 1 then dir else Vector3.new(0, 0, -1))
 		end
 	elseif kind == "Freeze" then
 		if p.who == character then

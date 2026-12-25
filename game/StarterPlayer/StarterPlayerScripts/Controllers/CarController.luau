@@ -456,7 +456,7 @@ function CarController.start()
 		if kind == "CarBroken" and type(p) == "table" and typeof(p.pos) == "Vector3" then
 			CombatVfx.burst(p.pos, Color3.fromRGB(214, 150, 74), true)
 			CombatVfx.burst(p.pos + Vector3.new(0, 1, 0), Color3.fromRGB(46, 42, 40), true)
-			CombatVfx.ring(p.pos - Vector3.new(0, PIVOT - 0.3, 0), 13, Color3.fromRGB(206, 170, 96))
+			CombatVfx.ground(p.pos - Vector3.new(0, PIVOT - 0.3, 0), 13, Color3.fromRGB(206, 170, 96))
 			VfxKit.scorch(p.pos - Vector3.new(0, PIVOT - 0.05, 0), Vector3.yAxis, 13)
 			local camera = Workspace.CurrentCamera
 			local far = if camera then (camera.CFrame.Position - p.pos).Magnitude else 1000

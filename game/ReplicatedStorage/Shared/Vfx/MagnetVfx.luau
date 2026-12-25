@@ -2,7 +2,7 @@
 -- The look of magnetism: violet and white over black, and always real metal in it. Scraps are the only
 -- solid pieces (plates, beams, blocks); the force itself is arcs, rings and glows.
 -- newField = the pull around a held thing, newSwarm = scraps that orbit, pack into a ball or fly out,
--- newScrap = one thrown piece, newTelegraph = the ring on the ground where the buildings will land.
+-- newScrap = one thrown piece, newTelegraph = the shadow on the ground where the buildings will land.
 
 local Workspace = game:GetService("Workspace")
 
@@ -28,7 +28,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 	-- the force takes hold of something
 	Catch = {
 		layers = {
-			{ tex = TEX.ring, color = { DEEP, WHITE }, size = { { 0, 15 }, { 1, 2 } }, alpha = { { 0, 1 }, { 0.5, 0.3 }, { 1, 0 } }, life = { 0.2 }, light = 0.7, z = 0.5 },
 			{ tex = TEX.glow, color = { BLACK }, size = { { 0, 10 }, { 1, 6 } }, alpha = { { 0, 0.4 }, { 1, 1 } }, life = { 0.3 }, delay = 0.1, z = -1 },
 			{ tex = TEX.spark, color = { WHITE, LILAC }, size = { { 0, 7 }, { 1, 0 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.09 }, light = 1, turned = true, delay = 0.19, flash = true, z = 1 },
 			{ tex = TEX.glow, color = { WHITE, VIOLET }, size = { { 0, 0.76 }, { 1, 0 } }, alpha = { { 0, 0 }, { 1, 0.7 } }, life = { 0.2, 0.45 }, speed = { 12, 30 }, spread = 180, drag = 4, light = 0.8, along = true, squash = 1.6, count = 12, delay = 0.19 },
@@ -38,9 +37,8 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 	-- thrown from the hand
 	Push = {
 		layers = {
+			{ tex = TEX.smoke, color = { DUST, PALE }, size = { { 0, 1.2 }, { 0.4, 4.5 }, { 1, 6.5 } }, alpha = { { 0, 0.35 }, { 0.4, 0.6 }, { 1, 1 } }, life = { 0.4, 0.75 }, speed = { 14, 48 }, spread = 60, drag = 3.2, lit = 1, turned = true, spin = 40, count = 12, z = -0.5 },
 			{ tex = TEX.spark, color = { WHITE, LILAC }, size = { { 0, 9 }, { 1, 1 } }, alpha = { { 0, 0 }, { 1, 0.4 } }, life = { 0.09 }, light = 1, flash = true, z = 1 },
-			{ tex = TEX.ring, color = { WHITE, VIOLET }, size = { { 0, 2 }, { 0.5, 12 }, { 1, 16 } }, alpha = { { 0, 0 }, { 1, 1 } }, life = { 0.26 }, light = 0.7, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { BLACK }, size = { { 0, 3 }, { 0.5, 14 }, { 1, 20 } }, alpha = { { 0, 0.25 }, { 1, 1 } }, life = { 0.34 }, flat = true, delay = 0.04, z = -0.4 },
 			{ tex = TEX.glow, color = { LILAC, VIOLET }, size = { { 0, 1.04 }, { 1, 0 } }, alpha = { { 0, 0 }, { 1, 0.7 } }, life = { 0.16, 0.34 }, speed = { 50, 110 }, spread = 16, drag = 3, light = 0.8, along = true, squash = 2.2, count = 12 },
 		},
 		light = { color = VIOLET, range = 20, seconds = 0.25, bright = 4 },
@@ -58,8 +56,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 			{ tex = TEX.glow, color = { BLACK }, size = { { 0, 22 }, { 1, 32 } }, alpha = { { 0, 0.15 }, { 1, 1 } }, life = { 0.32 }, z = -2 },
 			{ tex = TEX.spark, color = { WHITE, LILAC }, size = { { 0, 30 }, { 1, 4 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.1 }, light = 1, turned = true, flash = true, count = 2, z = 3 },
 			{ tex = TEX.smoke, color = { Color3.fromRGB(122, 78, 186), DEEP }, size = { { 0, 6 }, { 0.25, 17 }, { 1, 22 } }, alpha = { { 0, 0.1 }, { 0.35, 0.35 }, { 1, 1 } }, life = { 0.32, 0.5 }, speed = { 8, 30 }, spread = 90, drag = 4, light = 0.3, turned = true, spin = 60, count = 11, delay = 0.02, z = 1 },
-			{ tex = TEX.ring, color = { WHITE, VIOLET }, size = { { 0, 4 }, { 0.4, 34 }, { 1, 44 } }, alpha = { { 0, 0 }, { 0.5, 0.35 }, { 1, 1 } }, life = { 0.36 }, light = 0.7, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { BLACK }, size = { { 0, 4 }, { 0.5, 40 }, { 1, 52 } }, alpha = { { 0, 0.3 }, { 1, 1 } }, life = { 0.5 }, flat = true, delay = 0.04, z = -0.5 },
 			{ tex = TEX.glow, color = { WHITE, VIOLET }, size = { { 0, 1.9 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }, life = { 0.35, 0.85 }, speed = { 40, 100 }, spread = 80, drag = 2.6, accel = Vector3.new(0, -70, 0), light = 0.8, along = true, squash = 1.8, count = 26 },
 			{ tex = TEX.smoke, color = { DUST, PALE }, size = { { 0, 6 }, { 0.3, 14 }, { 1, 26 } }, alpha = { { 0, 0.35 }, { 0.4, 0.5 }, { 1, 1 } }, life = { 1.1, 2.1 }, speed = { 18, 44 }, spread = 85, drag = 2.6, lit = 1, turned = true, spin = 25, count = 20, delay = 0.06, z = -1 },
 		},
@@ -68,8 +64,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 	-- feet on the car
 	Mount = {
 		layers = {
-			{ tex = TEX.ring, color = { WHITE, VIOLET }, size = { { 0, 3 }, { 0.5, 15 }, { 1, 19 } }, alpha = { { 0, 0 }, { 1, 1 } }, life = { 0.3 }, light = 0.7, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { BLACK }, size = { { 0, 3 }, { 1, 23 } }, alpha = { { 0, 0.3 }, { 1, 1 } }, life = { 0.4 }, flat = true, delay = 0.03, z = -0.4 },
 			{ tex = TEX.smoke, color = { DUST, PALE }, size = { { 0, 3 }, { 1, 11 } }, alpha = { { 0, 0.45 }, { 1, 1 } }, life = { 0.6, 1.1 }, speed = { 14, 24 }, spread = 88, drag = 3, lit = 1, turned = true, count = 8 },
 		},
 		light = { color = VIOLET, range = 18, seconds = 0.3, bright = 3 },
@@ -77,7 +71,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 	-- a building comes out of the ground
 	Tear = {
 		layers = {
-			{ tex = TEX.ring, color = { WHITE, VIOLET }, size = { { 0, 14 }, { 0.5, 50 }, { 1, 62 } }, alpha = { { 0, 0.1 }, { 1, 1 } }, life = { 0.5 }, light = 0.6, flat = true, count = 2 },
 			{ tex = TEX.smoke, color = { DUST, PALE }, size = { { 0, 10 }, { 0.3, 22 }, { 1, 40 } }, alpha = { { 0, 0.4 }, { 0.4, 0.45 }, { 1, 1 } }, life = { 1.4, 2.6 }, speed = { 24, 46 }, spread = 85, drag = 2, lit = 1, turned = true, spin = 20, count = 22 },
 			{ tex = TEX.glow, color = { LILAC, VIOLET }, size = { { 0, 2.28 }, { 1, 0 } }, alpha = { { 0, 0.1 }, { 1, 1 } }, life = { 0.6, 1.3 }, speed = { 20, 60 }, spread = 40, drag = 1.2, light = 0.8, along = true, squash = 1.6, count = 20 },
 		},
@@ -86,8 +79,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 	Landing = {
 		layers = {
 			{ tex = TEX.spark, color = { WHITE, LILAC }, size = { { 0, 56 }, { 1, 10 } }, alpha = { { 0, 0.05 }, { 1, 0.5 } }, life = { 0.1 }, light = 1, flash = true, z = 4 },
-			{ tex = TEX.ring, color = { WHITE, VIOLET }, size = { { 0, 6 }, { 0.4, 56 }, { 1, 72 } }, alpha = { { 0, 0 }, { 0.5, 0.35 }, { 1, 1 } }, life = { 0.45 }, light = 0.7, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { BLACK }, size = { { 0, 6 }, { 0.5, 64 }, { 1, 84 } }, alpha = { { 0, 0.3 }, { 1, 1 } }, life = { 0.6 }, flat = true, delay = 0.04, z = -0.5 },
 			{ tex = TEX.smoke, color = { Color3.fromRGB(84, 80, 78), PALE }, size = { { 0, 12 }, { 0.3, 30 }, { 1, 52 } }, alpha = { { 0, 0.25 }, { 0.4, 0.4 }, { 1, 1 } }, life = { 1.8, 3.4 }, speed = { 30, 80 }, spread = 86, drag = 2, lit = 1, turned = true, spin = 18, count = 34, delay = 0.03, z = -2 },
 			{ tex = TEX.glow, color = { LILAC, VIOLET }, size = { { 0, 2.66 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }, life = { 0.5, 1.1 }, speed = { 50, 120 }, spread = 75, drag = 2, accel = Vector3.new(0, -80, 0), light = 0.8, along = true, squash = 1.8, count = 30 },
 		},
@@ -102,7 +93,7 @@ function MagnetVfx.play(name: string, pos: Vector3, up: Vector3?, scale: number?
 	end
 end
 
--- The pull on one thing: arcs from the hand, a dark halo, rings closing in ------------------------------
+-- The pull on one thing: arcs from the hand and a dark halo ------------------------------
 
 export type Field = { update: (hand: Vector3?, at: Vector3, radius: number, dt: number) -> (), destroy: () -> () }
 
@@ -110,7 +101,6 @@ function MagnetVfx.newField(size: number): Field
 	local part = VfxKit.holder("MagnetField")
 	local at = VfxKit.attach(part)
 	local running = {
-		VfxKit.emitter(at, { tex = TEX.ring, color = { DEEP, LILAC }, size = { { 0, 2.6 }, { 1, 1 } }, alpha = { { 0, 1 }, { 0.5, 0.45 }, { 1, 0.9 } }, life = { 0.45 }, light = 0.6, rate = 6, locked = true, z = 1 }, size),
 		VfxKit.emitter(at, { tex = TEX.glow, color = { BLACK }, size = { { 0, 2.3 }, { 1, 1.9 } }, alpha = { { 0, 1 }, { 0.5, 0.6 }, { 1, 1 } }, life = { 0.5 }, rate = 6, locked = true, z = -size }, size),
 		VfxKit.emitter(at, { tex = TEX.glow, color = { VIOLET, DEEP }, size = { { 0, 3.4 }, { 1, 3 } }, alpha = { { 0, 1 }, { 0.5, 0.45 }, { 1, 1 } }, life = { 0.5 }, light = 0.8, rate = 7, locked = true, z = -size * 1.2 }, size),
 		VfxKit.emitter(at, { tex = TEX.glow, color = { WHITE, VIOLET }, size = { { 0, 0.8 }, { 1, 0 } }, alpha = { { 0, 0.1 }, { 1, 0.8 } }, life = { 0.3, 0.6 }, speed = { 6, 16 }, spread = 180, drag = 2, light = 0.8, along = true, squash = 1.4, rate = 18 }),
@@ -365,57 +355,50 @@ function MagnetVfx.newScrap(size: number): Mover
 	}
 end
 
--- Where the buildings will land: the exact radius, a second ring closing in as the time runs out ----------
+-- Where the buildings will land: a shadow of the exact radius, a darker one that fills it as the time runs out,
+-- and the grit along its edge, which the pull lifts off the street.
 
 export type Telegraph = { update: (progress: number, dt: number) -> (), destroy: () -> () }
 
-local SEGMENTS = 28
+local GRIT = { Color3.fromRGB(70, 68, 70), Color3.fromRGB(104, 100, 98), Color3.fromRGB(138, 132, 126) }
 
 function MagnetVfx.newTelegraph(pos: Vector3, radius: number): Telegraph
 	local folder = Instance.new("Folder")
 	folder.Name = "Telegraph"
 	folder.Parent = VfxKit.folder()
-	local function ring(width: number, color: Color3, lift: number): { Part }
-		local out = {}
-		for i = 1, SEGMENTS do
-			local p = VfxKit.holder("Mark", folder)
-			p.Transparency = 0.15
-			p.Material = if color == BLACK then Enum.Material.SmoothPlastic else Enum.Material.Neon
-			p.Color = color
-			p.Size = Vector3.new(width, 0.08 + lift, 1)
-			out[i] = p
-		end
-		return out
+	local function disc(name: string, color: Color3, lift: number): Part
+		local p = VfxKit.holder(name, folder)
+		p.Shape = Enum.PartType.Cylinder
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.CFrame = CFrame.new(pos + Vector3.new(0, lift, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		return p
 	end
-	local function lay(list: { Part }, r: number, turn: number, share: number)
-		local parts, frames = {}, {}
-		local arc = 2 * math.pi / SEGMENTS
-		for i, p in list do
-			local a = i * arc + turn
-			local dir = Vector3.new(math.cos(a), 0, math.sin(a))
-			p.Size = Vector3.new(p.Size.X, p.Size.Y, 2 * r * math.sin(arc / 2) * share)
-			table.insert(parts, p)
-			table.insert(frames, CFrame.lookAt(pos + dir * r + Vector3.new(0, 0.1, 0), pos + dir * r + Vector3.new(-dir.Z, 0.1, dir.X)))
-		end
-		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	local area, shade = disc("Area", DEEP:Lerp(BLACK, 0.8), 0.05), disc("Shade", BLACK, 0.1)
+	area.Size = Vector3.new(0.06, radius * 2, radius * 2)
+	local count = math.clamp(math.floor(radius * 1.6), 16, 44)
+	local grit: { { part: Part, at: Vector3, turn: CFrame, lift: number, phase: number } } = {}
+	for i = 1, count do
+		local p = VfxKit.holder("Grit", folder)
+		p.Transparency = 0
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color = GRIT[rng:NextInteger(1, #GRIT)]
+		p.Size = Vector3.new(rng:NextNumber(0.25, 0.9), rng:NextNumber(0.2, 0.6), rng:NextNumber(0.25, 0.8))
+		local a, r = (i + rng:NextNumber(-0.35, 0.35)) / count * math.pi * 2, radius + rng:NextNumber(-0.6, 0.4)
+		grit[i] = { part = p, at = pos + Vector3.new(math.cos(a) * r, 0.2, math.sin(a) * r), turn = CFrame.Angles(0, rng:NextNumber(0, 6), 0), lift = rng:NextNumber(1, 4.5), phase = rng:NextNumber(0, 6) }
 	end
-	local edge, under, closing = ring(0.7, VIOLET, 0.04), ring(2, BLACK, 0), ring(0.45, LILAC, 0.06)
-	local shade = VfxKit.holder("Shade", folder)
-	shade.Shape = Enum.PartType.Cylinder
-	shade.Color = BLACK
-	shade.Material = Enum.Material.SmoothPlastic
-	shade.CFrame = CFrame.new(pos + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	local turn = 0
+	local t = 0
 	return {
 		update = function(progress: number, dt: number)
-			turn += dt * 0.35
-			lay(edge, radius, turn, 0.72)
-			lay(under, radius, 0, 1.03)
-			lay(closing, math.max(radius * (1 - progress), 0.5), -turn * 2, 0.6)
-			-- the shadow of what is coming down
-			local d = radius * 2 * (0.25 + 0.7 * progress)
-			shade.Size = Vector3.new(0.06, d, d)
-			shade.Transparency = 0.85 - 0.4 * progress
+			t += dt
+			local k = math.clamp(progress, 0, 1)
+			area.Transparency = 1 - 0.55 * math.min(k * 6, 1)
+			shade.Size = Vector3.new(0.06, math.max(radius * 2 * k, 0.1), math.max(radius * 2 * k, 0.1))
+			shade.Transparency = 0.7 - 0.3 * k
+			for _, g in grit do
+				local up = g.lift * k * k + math.sin(t * 40 + g.phase) * 0.05 * k
+				g.part.CFrame = CFrame.new(g.at + Vector3.new(0, up, 0)) * g.turn * CFrame.Angles(k * g.phase, 0, k * g.lift)
+			end
 		end,
 		destroy = function()
 			folder:Destroy()

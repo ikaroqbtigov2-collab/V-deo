@@ -18,7 +18,6 @@ local VfxKit = {}
 local OWN = AssetIds.Particles
 VfxKit.TEX = {
 	glow = OWN.Glow, -- soft round light
-	ring = OWN.Ring, -- shock wave: a sharp front with threads behind it
 	puff = OWN.Blast, -- a ball of fire that bursts, cools and is eaten away
 	smoke = OWN.Smoke,
 	spark = OWN.Star, -- flash with thin points
@@ -29,7 +28,6 @@ VfxKit.TEX = {
 local SHEETS: { [string]: number } = { [OWN.Smoke] = 0, [OWN.Blast] = 0, [OWN.Fire] = 18 }
 -- How much bigger a picture is drawn, so that what it shows is as big as the size asked for.
 local FIT: { [string]: number } = { [OWN.Smoke] = 1.3, [OWN.Blast] = 1.2, [OWN.Glow] = 1.25, [OWN.Star] = 1.25 }
-local FLAT = Enum.ParticleOrientation.VelocityPerpendicular
 local ALONG = Enum.ParticleOrientation.VelocityParallel
 
 export type Curve = { { number } } -- { time 0..1, value }
@@ -48,7 +46,6 @@ export type Layer = {
 	bright: number?,
 	spin: number?,
 	turned: boolean?, -- random start rotation
-	flat: boolean?, -- lies across the way it moves (ground rings)
 	along: boolean?, -- stretched along the way it moves (sparks)
 	squash: number?,
 	dir: Enum.NormalId?,
@@ -169,9 +166,7 @@ function VfxKit.emitter(parent: Instance, l: Layer, scale: number?): ParticleEmi
 	if l.spin then
 		e.RotSpeed = NumberRange.new(-l.spin, l.spin)
 	end
-	if l.flat then
-		e.Orientation = FLAT
-	elseif l.along then
+	if l.along then
 		e.Orientation = ALONG
 	end
 	if l.squash then

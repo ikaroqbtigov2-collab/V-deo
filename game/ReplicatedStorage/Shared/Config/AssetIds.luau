@@ -18,7 +18,6 @@ local AssetIds = {
 		Blast = "rbxassetid://87899792804763",
 		Fire = "rbxassetid://126543112297253",
 		Glow = "rbxassetid://77575805457668",
-		Ring = "rbxassetid://124045160443664",
 		Star = "rbxassetid://125715836371007",
 		Glass = "rbxassetid://79300273680995",
 	},

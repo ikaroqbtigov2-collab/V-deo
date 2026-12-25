@@ -177,7 +177,7 @@ function FlightController.impulse(): boolean
 	velocity = dir * FLY.impulse
 	tumble, held = nil, nil
 	local belt = character:FindFirstChild("Belt") :: BasePart?
-	CombatVfx.sonicRing(root.Position, dir, if belt then belt.Color else Color3.new(1, 1, 1))
+	CombatVfx.impulse(root.Position, dir)
 	CombatVfx.shake(CombatConfig.Shake.light)
 	SoundKit.play("Impulse", root.Position)
 	remote:FireServer("Dash", "F")

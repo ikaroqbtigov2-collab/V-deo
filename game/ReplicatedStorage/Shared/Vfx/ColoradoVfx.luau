@@ -25,14 +25,11 @@ local BRASS_LOW = Color3.fromRGB(158, 112, 40)
 local RUBBER = Color3.fromRGB(30, 28, 30)
 
 local rng = Random.new()
-local HIT = { GOLD, CREAM, ORANGE }
--- the same for shapes that shine: Neon turns the plain gold into lemon
-local SHINE = { Color3.fromRGB(216, 112, 14), CREAM, Color3.fromRGB(208, 78, 12) }
-local RUBBLE = { DUST, GOLD, PALE, RED }
+local HAZE = Color3.fromRGB(226, 214, 192)
+local RUBBLE = { DUST, PALE, Color3.fromRGB(70, 64, 58), Color3.fromRGB(168, 158, 142) }
 
 -- The soft parts: dust and the flash, particles with the game's own pictures.
 local TEX = VfxKit.TEX
-local HAZE = Color3.fromRGB(226, 214, 192)
 local function dust(count: number, from: number, to: number, reach: number, life: number, up: number?): VfxKit.Layer
 	return {
 		tex = TEX.smoke, color = { HAZE, PALE }, size = { { 0, from }, { 0.35, to * 0.8 }, { 1, to } }, alpha = { { 0, 0.45 }, { 0.35, 0.62 }, { 1, 1 } },
@@ -46,66 +43,49 @@ end
 local function glow(size: number, life: number): VfxKit.Layer
 	return { tex = TEX.glow, color = { GOLD, ORANGE }, size = { { 0, size }, { 1, size * 0.5 } }, alpha = { { 0, 0.25 }, { 1, 1 } }, life = { life }, light = 0.7, flash = true, z = 0.5 }
 end
+-- thin streaks of light, stretched along the way they fly
+local function sparks(count: number, size: number, speed: number, spread: number, life: number): VfxKit.Layer
+	return {
+		tex = TEX.glow, color = { CREAM, ORANGE }, size = { { 0, size }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } }, life = { life * 0.5, life },
+		speed = { speed * 0.4, speed }, spread = spread, drag = 4, accel = Vector3.new(0, -30, 0), light = 0.6, along = true, squash = 2, count = count, z = 0.6,
+	}
+end
+-- air pushed out of the horn: it goes where the horn points and dies at the end of its reach (36 studs)
+local function air(count: number, to: number, slow: number, fast: number, spread: number, alpha: number): VfxKit.Layer
+	return {
+		tex = TEX.smoke, color = { HAZE, PALE }, size = { { 0, 0.7 }, { 1, to } }, alpha = { { 0, alpha }, { 0.5, alpha + 0.15 }, { 1, 1 } },
+		life = { 0.32, 0.5 }, speed = { slow, fast }, spread = spread, drag = 3, lit = 1, turned = true, spin = 60, count = count, z = -0.2,
+	}
+end
+
 local SOFT: { [string]: VfxKit.Effect } = {
-	Knock = { layers = { star(6), glow(7, 0.16), dust(8, 0.7, 3.2, 8, 0.65) }, light = { color = GOLD, range = 12, seconds = 0.16 } },
-	Tap = { layers = { star(7), glow(6, 0.14) }, light = { color = GOLD, range = 10, seconds = 0.14 } },
-	Release = { layers = { star(19), glow(20, 0.22), dust(12, 2, 6.5, 26, 0.85, 3) }, light = { color = GOLD, range = 34, seconds = 0.26 } },
-	Launch = { layers = { star(15), glow(14, 0.2), dust(10, 1.5, 5, 22, 0.75) }, light = { color = GOLD, range = 28, seconds = 0.22 } },
+	-- the hammer on the ground: small on purpose
+	Knock = { layers = { star(6), glow(7, 0.16), sparks(8, 0.4, 26, 70, 0.3), dust(9, 0.7, 3.4, 10, 0.65) }, light = { color = GOLD, range = 12, seconds = 0.16 } },
+	-- the hammer on somebody
+	Tap = { layers = { star(7), glow(6, 0.14), sparks(8, 0.36, 30, 75, 0.24) }, light = { color = GOLD, range = 10, seconds = 0.14 } },
+	-- one push of the horn
+	Wave = { layers = { air(20, 4.6, 30, 125, 10, 0.5), air(6, 3, 15, 45, 24, 0.6), sparks(14, 0.42, 150, 8, 0.36) } },
+	-- the air stops around somebody
+	Lock = { layers = { glow(8, 0.18), dust(9, 0.8, 3, 7, 0.8) }, light = { color = GOLD, range = 12, seconds = 0.2 } },
+	-- a blow that is being kept: hardly anything
+	Kept = { layers = { dust(3, 0.3, 1.3, 2, 0.4), sparks(3, 0.22, 10, 180, 0.2) } },
+	-- everything at once
+	Release = { layers = { star(19), glow(20, 0.22), sparks(26, 0.9, 85, 180, 0.45), dust(14, 2, 6.5, 30, 0.85, 3) }, light = { color = GOLD, range = 34, seconds = 0.26 } },
+	-- the last blow of the special (points where the victim goes)
+	Launch = { layers = { star(15), glow(14, 0.2), sparks(20, 0.8, 120, 24, 0.4), air(9, 5, 30, 95, 16, 0.4), dust(9, 1.5, 5, 22, 0.75) }, light = { color = GOLD, range = 28, seconds = 0.22 } },
 	Pop = { layers = { dust(5, 0.4, 1.7, 3, 0.4) } },
 }
 
--- Every effect: the hard parts are shapes (ShapeFx): `up` is where it points, `s` its size.
+-- The hard parts: bits of the ground and of what was hit (ShapeFx). `up` is where it points, `s` its size.
 local EFFECTS: { [string]: (at: Vector3, up: Vector3, s: number) -> () } = {
-	-- the hammer on the ground: small on purpose
 	Knock = function(at, up, s)
-		ShapeFx.ring(at, up, { from = 1, to = 7 * s, width = 0.5, life = 0.3, color = CREAM })
-		ShapeFx.ring(at, up, { from = 0.6, to = 4.6 * s, width = 0.3, life = 0.3, color = GOLD, delay = 0.05 })
-		ShapeFx.spikes(at, up, { count = 7, long = 3.4 * s, thick = 0.26, life = 0.2, colors = SHINE, spread = 72 })
-		ShapeFx.chips(at, up, { count = 8, size = 0.34 * s, speed = 24, life = 0.5, colors = RUBBLE, spread = 62 })
+		ShapeFx.chips(at, up, { count = 9, size = 0.3 * s, speed = 24, life = 0.5, colors = RUBBLE, spread = 62 })
 	end,
-	-- the hammer on somebody
-	Tap = function(at, up, s)
-		ShapeFx.ring(at, up, { from = 0.8, to = 4.4 * s, width = 0.4, life = 0.22, color = GOLD })
-		ShapeFx.spikes(at, up, { count = 9, long = 3.6 * s, thick = 0.28, life = 0.2, colors = SHINE })
-		ShapeFx.chips(at, up, { count = 6, size = 0.3 * s, speed = 28, life = 0.4, colors = HIT, spread = 70 })
-	end,
-	-- one wave of the horn: circles that travel and open (110 studs a second, for 36 studs)
-	Wave = function(at, up, s)
-		for i, c in { CREAM, GOLD, CREAM, ORANGE } do
-			ShapeFx.ring(at, up, { from = 0.8 * s, to = (11.5 - i * 1.5) * s, width = 0.62 - i * 0.09, life = 0.33, color = c, travel = 110, delay = (i - 1) * 0.045 })
-		end
-		ShapeFx.spikes(at, up, { count = 6, long = 3, thick = 0.16, life = 0.16, colors = SHINE, spread = 38, from = 0.8 })
-	end,
-	-- the sound closes around somebody
-	Lock = function(at, up, s)
-		for i, tilt in { up, Vector3.new(0.8, 0.6, 0), Vector3.new(-0.5, 0.6, 0.7) } do
-			ShapeFx.ring(at, tilt, { from = 8.5 * s, to = 2.6 * s, width = 0.34, life = 0.26, color = if i == 2 then CREAM else GOLD, delay = (i - 1) * 0.04 })
-		end
-		ShapeFx.chips(at, up, { count = 6, size = 0.26, speed = 12, life = 0.4, colors = HIT, spread = 180, drop = 6, delay = 0.2 })
-	end,
-	-- a blow that is being kept: hardly anything
-	Kept = function(at, up, s)
-		ShapeFx.ring(at, up, { from = 0.3, to = 1.9 * s, width = 0.18, life = 0.2, color = CREAM })
-		ShapeFx.chips(at, up, { count = 3, size = 0.2, speed = 9, life = 0.28, colors = HIT, spread = 180, drop = 10 })
-	end,
-	-- everything at once
 	Release = function(at, up, s)
-		ShapeFx.ring(at, up, { from = 2, to = 17 * s, width = 0.8, life = 0.42, color = CREAM })
-		ShapeFx.ring(at, up, { from = 1.5, to = 12 * s, width = 0.6, life = 0.42, color = ORANGE, delay = 0.05 })
-		ShapeFx.ring(at, Vector3.new(0.75, 0.5, 0.4), { from = 2, to = 11 * s, width = 0.7, life = 0.36, color = GOLD })
-		ShapeFx.ring(at, Vector3.new(-0.6, 0.5, 0.6), { from = 2, to = 9 * s, width = 0.45, life = 0.36, color = CREAM, delay = 0.03 })
-		ShapeFx.spikes(at, up, { count = 18, long = 10 * s, thick = 0.62, life = 0.3, colors = SHINE, from = 1.5 })
-		ShapeFx.chips(at, up, { count = 22, size = 0.62 * s, speed = 58, life = 0.75, colors = { GOLD, ORANGE, CREAM, RED }, spread = 180 })
+		ShapeFx.chips(at, up, { count = 20, size = 0.5 * s, speed = 58, life = 0.75, colors = RUBBLE, spread = 180 })
 	end,
-	-- the last blow of the special (`up` = where the victim goes)
 	Launch = function(at, up, s)
-		ShapeFx.ring(at, up, { from = 1.5, to = 9 * s, width = 0.5, life = 0.36, color = CREAM })
-		for i, c in { GOLD, CREAM, ORANGE } do
-			ShapeFx.ring(at, up, { from = 1.4, to = (7.5 - i) * s, width = 0.6 - i * 0.1, life = 0.34, color = c, travel = 70, delay = 0.03 + i * 0.05 })
-		end
-		ShapeFx.spikes(at, up, { count = 10, long = 13 * s, thick = 0.6, life = 0.3, colors = SHINE, spread = 26, from = 1.5 })
-		ShapeFx.spikes(at, up, { count = 9, long = 5.5 * s, thick = 0.4, life = 0.22, colors = SHINE, from = 1 })
-		ShapeFx.chips(at, up, { count = 18, size = 0.5 * s, speed = 74, life = 0.6, colors = { GOLD, ORANGE, CREAM, RED }, spread = 42 })
+		ShapeFx.chips(at, up, { count = 16, size = 0.42 * s, speed = 74, life = 0.6, colors = RUBBLE, spread = 42 })
 	end,
 }
 
@@ -299,66 +279,67 @@ function ColoradoVfx.inHands(right: BasePart, left: BasePart?, two: boolean, rol
 end
 
 -- The paralysis ----------------------------------------------------------------------------------------------
--- A thin ring of sound that closes in as the time runs out, and one small golden cube for every blow kept.
+-- The air stands still around them: haze and bits of rubble hang where they are. One bit more for every blow
+-- kept, close to where it landed, and all of it trembles harder as the time runs out.
 
 export type Hold = { update: (at: Vector3, hits: number, left: number, dt: number) -> (), release: (at: Vector3) -> (), destroy: () -> () }
 
-local MOST = 14 -- cubes: more blows than this only make them faster
+local HANGING, MOST = 9, 24 -- bits at the start, and at most
 
 function ColoradoVfx.newHold(size: number): Hold
 	local part = VfxKit.holder("Paralysis")
-	local rings = { ShapeFx.circle(GOLD, part), ShapeFx.circle(CREAM, part), ShapeFx.circle(ORANGE, part) }
-	local cubes: { Part } = {}
-	local t, spin = 0, 0
-	local function place(at: Vector3, hits: number, left: number)
-		for i, c in cubes do
-			local a = spin + i / #cubes * math.pi * 2
-			local r = (2.7 + 1.3 * left) * size
-			local y = math.sin(t * 2.2 + i * 1.7) * 0.5 * size
-			c.CFrame = CFrame.new(at + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)) * CFrame.Angles(t * 2 + i, t * 1.4, 0)
-		end
+	local haze = VfxKit.emitter(VfxKit.attach(part), {
+		tex = TEX.smoke, color = { HAZE, PALE }, size = { { 0, 2.2 }, { 1, 3.4 } }, alpha = { { 0, 1 }, { 0.3, 0.84 }, { 0.7, 0.86 }, { 1, 1 } },
+		life = { 0.9, 1.3 }, speed = { 0.6, 1.8 }, spread = 180, drag = 1, lit = 1, turned = true, spin = 6, rate = 7, z = -1.5,
+	}, size)
+	haze.Enabled = true
+	local bits: { { part: Part, at: Vector3, turn: CFrame, phase: number } } = {}
+	local t = 0
+	local function add()
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(1.9, 3.4) * size
+		local b = VfxKit.holder("Hanging", part)
+		b.Transparency = 0
+		b.Material = Enum.Material.SmoothPlastic
+		b.Color = RUBBLE[rng:NextInteger(1, #RUBBLE)]
+		b.Size = Vector3.new(rng:NextNumber(0.14, 0.42), rng:NextNumber(0.12, 0.3), rng:NextNumber(0.14, 0.36)) * size
+		table.insert(bits, {
+			part = b, at = Vector3.new(math.cos(a) * r, rng:NextNumber(-2.4, 2.6) * size, math.sin(a) * r),
+			turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)), phase = rng:NextNumber(0, 6),
+		})
 	end
 	return {
 		update = function(at, hits, left, dt)
 			t += dt
-			spin += dt * (0.8 + math.min(hits, 40) * 0.07)
 			part.CFrame = CFrame.new(at)
-			local pulse = 1 + math.sin(t * 9) * 0.03
-			for i, r in rings do -- three hoops that turn slowly and close in as the time runs out
-				local turn = CFrame.Angles(0, t * (0.7 + i * 0.25), 0) * CFrame.Angles(math.rad(14 + i * 22) * (if i == 2 then -1 else 1), 0, 0)
-				r.set(CFrame.new(at) * turn, (2.5 + 1.1 * left + i * 0.22) * size * pulse, (if i == 1 then 0.2 else 0.12) * size)
+			while #bits < math.min(HANGING + hits, MOST) do
+				add()
 			end
-			while #cubes < math.min(hits, MOST) do
-				local c = VfxKit.holder("Kept", part)
-				c.Size = Vector3.one * 0.34 * size
-				c.Transparency = 0
-				c.Color = if #cubes % 3 == 0 then CREAM else GOLD
-				c.Material = if VfxKit.calm() then Enum.Material.SmoothPlastic else Enum.Material.Neon
-				table.insert(cubes, c)
+			local shake = (0.01 + 0.09 * (1 - left) ^ 2) * size
+			for _, b in bits do
+				local jolt = Vector3.new(math.sin(t * 47 + b.phase), math.sin(t * 53 + b.phase * 2), math.sin(t * 43 + b.phase * 3)) * shake
+				local drift = Vector3.new(0, math.sin(t * 0.9 + b.phase) * 0.12 * size, 0)
+				b.part.CFrame = CFrame.new(at + b.at + drift + jolt) * CFrame.Angles(0, t * 0.15, 0) * b.turn
 			end
-			place(at, hits, left)
 		end,
 		release = function(at)
-			for _, r in rings do
-				r.destroy()
-			end
-			for i, c in cubes do -- they fall into the body one after the other
-				local from = c.Position
+			haze.Enabled = false
+			for i, b in bits do -- they are pulled into the body one after the other
+				local from = b.part.Position
 				task.spawn(function()
-					local start, seconds = os.clock() + (i - 1) * 0.022, 0.12
-					while c.Parent do
+					local start, seconds = os.clock() + (i - 1) * 0.014, 0.12
+					while b.part.Parent do
 						local k = (os.clock() - start) / seconds
 						if k >= 1 then
 							break
 						elseif k > 0 then
-							c.CFrame = CFrame.new(from:Lerp(at, k * k))
+							b.part.CFrame = CFrame.new(from:Lerp(at, k * k)) * b.turn
 						end
 						task.wait()
 					end
-					c:Destroy()
+					b.part:Destroy()
 				end)
 			end
-			task.delay(1.2, function()
+			task.delay(1.4, function()
 				part:Destroy()
 			end)
 		end,

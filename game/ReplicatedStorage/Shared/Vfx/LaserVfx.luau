@@ -40,7 +40,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 		layers = {
 			{ tex = TEX.spark, color = { CORE, HOT }, size = { { 0, 4 }, { 1, 0.4 } }, alpha = { { 0, 0 }, { 1, 0.4 } }, life = { 0.08 }, light = 1, turned = true, flash = true, z = 0.6 },
 			{ tex = TEX.puff, color = { RED, DEEP }, size = { { 0, 1.4 }, { 0.3, 3.8 }, { 1, 4.4 } }, alpha = { { 0, 0.1 }, { 0.4, 0.3 }, { 1, 1 } }, life = { 0.18, 0.28 }, light = 0.5, turned = true, count = 2, z = 0.3 },
-			{ tex = TEX.ring, color = { HOT, RED }, size = { { 0, 0.8 }, { 0.5, 5 }, { 1, 6.2 } }, alpha = { { 0, 0.1 }, { 1, 1 } }, life = { 0.22 }, light = 0.6, flat = true, z = 0.2 },
 			{ tex = TEX.glow, color = { HOT, RED }, size = { { 0, 0.8 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.7, 0 }, { 1, 1 } }, life = { 0.16, 0.36 }, speed = { 22, 46 }, spread = 70, drag = 4, light = 0.8, along = true, squash = 1.6, count = 9 },
 			{ tex = TEX.smoke, color = { SOOT, ASH }, size = { { 0, 1.2 }, { 1, 4 } }, alpha = { { 0, 0.55 }, { 0.3, 0.6 }, { 1, 1 } }, life = { 0.5, 0.9 }, speed = { 2, 6 }, spread = 40, drag = 2, lit = 1, turned = true, spin = 40, count = 3, delay = 0.05, z = -0.4 },
 		},
@@ -52,8 +51,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 			{ tex = TEX.glow, color = { BLACK }, size = { { 0, 13 }, { 1, 17 } }, alpha = { { 0, 0.25 }, { 1, 1 } }, life = { 0.22 }, z = -1 },
 			{ tex = TEX.glow, color = { CORE }, size = { { 0, 11 }, { 1, 2 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.09 }, light = 1, flash = true, z = 1.4 },
 			{ tex = TEX.puff, color = { HOT, DEEP }, size = { { 0, 3 }, { 0.25, 9 }, { 1, 11 } }, alpha = { { 0, 0 }, { 0.35, 0.2 }, { 1, 1 } }, life = { 0.28, 0.42 }, speed = { 6, 16 }, spread = 55, drag = 4, light = 0.45, turned = true, spin = 60, count = 6, delay = 0.02, z = 0.6 },
-			{ tex = TEX.ring, color = { CORE, RED }, size = { { 0, 2 }, { 0.4, 17 }, { 1, 22 } }, alpha = { { 0, 0 }, { 0.5, 0.35 }, { 1, 1 } }, life = { 0.3 }, light = 0.7, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { BLACK }, size = { { 0, 2 }, { 0.5, 20 }, { 1, 26 } }, alpha = { { 0, 0.3 }, { 1, 1 } }, life = { 0.42 }, flat = true, delay = 0.03, z = -0.3 },
 			{ tex = TEX.glow, color = { HOT, RED }, size = { { 0, 1.33 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.75, 0 }, { 1, 1 } }, life = { 0.3, 0.7 }, speed = { 30, 74 }, spread = 62, drag = 3, accel = Vector3.new(0, -70, 0), light = 0.8, along = true, squash = 1.8, count = 22 },
 			{ tex = TEX.smoke, color = { SOOT, ASH }, size = { { 0, 3 }, { 0.3, 8 }, { 1, 15 } }, alpha = { { 0, 0.35 }, { 0.4, 0.5 }, { 1, 1 } }, life = { 0.8, 1.5 }, speed = { 18, 34 }, spread = 88, drag = 3.2, lit = 1, turned = true, spin = 30, count = 16, delay = 0.05, z = -0.6 },
 		},
@@ -73,8 +70,6 @@ local EFFECTS: { [string]: VfxKit.Effect } = {
 	Release = {
 		layers = {
 			{ tex = TEX.glow, color = { CORE }, size = { { 0, 14 }, { 1, 3 } }, alpha = { { 0, 0 }, { 1, 0.3 } }, life = { 0.1 }, light = 1, flash = true, z = 1.5 },
-			{ tex = TEX.ring, color = { CORE, RED }, size = { { 0, 2 }, { 0.5, 14 }, { 1, 18 } }, alpha = { { 0, 0 }, { 1, 1 } }, life = { 0.28 }, light = 0.7, flat = true, count = 2 },
-			{ tex = TEX.ring, color = { BLACK }, size = { { 0, 3 }, { 0.5, 18 }, { 1, 24 } }, alpha = { { 0, 0.2 }, { 1, 1 } }, life = { 0.36 }, flat = true, delay = 0.04, z = -0.5 },
 		},
 		light = { color = RED, range = 30, seconds = 0.4, bright = 6 },
 	},
@@ -108,7 +103,7 @@ function LaserVfx.eyes(head: BasePart): Eyes
 		glow = VfxKit.emitter(at, { tex = TEX.glow, color = { RED }, size = { { 0, 1.5 }, { 0.5, 2.1 }, { 1, 1.2 } }, alpha = { { 0, 0.7 }, { 0.5, 0.35 }, { 1, 1 } }, life = { 0.12, 0.2 }, light = 0.8, rate = 24, locked = true, z = 0.3 }),
 		embers = VfxKit.emitter(at, { tex = TEX.glow, color = { HOT, RED }, size = { { 0, 0.28 }, { 1, 0 } }, alpha = { { 0, 0 }, { 1, 0.6 } }, life = { 0.3, 0.7 }, speed = { 2, 7 }, spread = 60, accel = Vector3.new(0, 6, 0), light = 0.8, rate = 22 }),
 		steam = VfxKit.emitter(at, { tex = TEX.smoke, color = { Color3.fromRGB(196, 190, 186), ASH }, size = { { 0, 0.6 }, { 1, 3.4 } }, alpha = { { 0, 0.6 }, { 0.2, 0.45 }, { 1, 1 } }, life = { 0.6, 1.1 }, speed = { 3, 7 }, spread = 24, accel = Vector3.new(0, 7, 0), lit = 0.8, turned = true, spin = 60, rate = 16 }),
-		charge = VfxKit.emitter(at, { tex = TEX.ring, color = { DEEP, CORE }, size = { { 0, 9 }, { 1, 0.4 } }, alpha = { { 0, 1 }, { 0.4, 0.4 }, { 1, 0 } }, life = { 0.3 }, light = 0.6, rate = 15, locked = true, z = 0.5 }),
+		charge = VfxKit.emitter(at, { tex = TEX.glow, color = { DEEP, HOT }, size = { { 0, 6 }, { 1, 0.6 } }, alpha = { { 0, 1 }, { 0.4, 0.6 }, { 1, 0 } }, life = { 0.3 }, light = 0.6, rate = 15, locked = true, z = 0.5 }),
 		light = light,
 	}
 end
@@ -179,7 +174,6 @@ function LaserVfx.newBeam(width: number): LaserBeam
 	local surface = {
 		VfxKit.emitter(at, { tex = TEX.glow, color = { HOT, RED }, size = { { 0, 0.9 }, { 1, 0 } }, alpha = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }, life = { 0.25, 0.6 }, speed = { 20, 46 }, spread = 62, drag = 3, accel = Vector3.new(0, -60, 0), light = 0.8, along = true, squash = 1.7, rate = 70 }, math.sqrt(width)),
 		VfxKit.emitter(at, { tex = TEX.smoke, color = { SOOT, ASH }, size = { { 0, 2 }, { 1, 9 } }, alpha = { { 0, 0.2 }, { 0.3, 0.35 }, { 1, 1 } }, life = { 0.8, 1.6 }, speed = { 5, 12 }, spread = 40, drag = 1.6, accel = Vector3.new(0, 7, 0), lit = 1, turned = true, spin = 30, rate = 18, z = -0.6 }, math.sqrt(width)),
-		VfxKit.emitter(at, { tex = TEX.ring, color = { HOT, RED }, size = { { 0, 1 }, { 1, 6 } }, alpha = { { 0, 0.2 }, { 1, 1 } }, life = { 0.2 }, light = 0.6, flat = true, rate = 9 }, width),
 	}
 	table.insert(surface, VfxKit.emitter(at, { tex = TEX.puff, color = { HOT, DEEP }, size = { { 0, 1.4 }, { 0.4, 3.6 }, { 1, 4.2 } }, alpha = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 } }, life = { 0.14, 0.24 }, speed = { 1, 5 }, spread = 60, light = 0.5, turned = true, spin = 80, rate = 24, z = 0.2 }, width))
 	local light = Instance.new("PointLight")

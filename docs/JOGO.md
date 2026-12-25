@@ -104,6 +104,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Carro | **Sensação boa de pilotar** (prioridade). Detalhado de perto, com ajuste nas configurações. Raspar não pode arremessar |
 | VFX e código | "Preze qualidade" nos dois |
 | Partículas | Pode usar partícula, mas **nunca com as texturas do Roblox** ("são meio ruins"): só as nossas (`AssetIds.Particles`, desenhos em `art/fx`) |
+| Anéis | **Nunca anel, aro ou disco neon em efeito**: "é muito slop". Impacto é poeira, clarão, faísca e cacos foscos |
 | Cores do modelo | A roupa inteira no mesmo tom: reclamou do braço com vermelho diferente da cabeça. **Manter a roupa que ele fez** e ajustar a outra parte (o capuz) |
 | Quem dirige | **Todos.** Antes era só quem não erguia carro; depois pediu que quem ergue também dirija |
 | Botões do carro (celular) | Longe do direcional, longe dos ataques e **fora de onde o polegar arrasta a câmera** (metade direita da tela). Só na beira de cima |
@@ -224,7 +225,7 @@ Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/Color
 | G (especial) | Combo Surpresa | pose, corrida até o alvo (também no ar), 5 golpes e um final que joga longe e derruba | 8 cada, final 34, alcance 48; **apanhou antes do fim, para** e volta 40% da carga |
 
 - **Paralisia:** presa, a variante não anda, voa, bate, usa golpe nem cura, e nada a empurra. Todo dano (de qualquer jogador, carro ou prédio) é **guardado** com o valor original, um registro por golpe, e sai de uma vez no fim. Quem mais bateu é o último a contar, então leva a eliminação. Depois ela fica **9 s imune** a outra buzina. Se a partida acaba ou ela sai, os golpes somem.
-- Atributos `FrozenAt`, `FrozenUntil`, `FrozenHits`. Na tela: três aros finos girando e um cubinho dourado por golpe (até 14); no fim, até 8 impactos rápidos e um grande.
+- Atributos `FrozenAt`, `FrozenUntil`, `FrozenHits`. Na tela: o ar para em volta da vítima, com névoa e cacos parados no ar, um a mais por golpe (até 24), que tremem mais perto do fim; no fim, até 8 impactos rápidos e um grande.
 - Na corrida do combo o servidor manda (`Rush`) e o cliente dono leva o próprio corpo; o servidor confere a distância em cada golpe.
 - A marreta é montada com peças, nas proporções do `marreta_jogo.obj` dele; a malha original **não** foi enviada ao Roblox. A cabeça nunca entra no chão (`ColoradoVfx.overFloor`).
 - ⚠ Nome, golpes e o "CH" vêm do Chapolin Colorado: risco de direito autoral se publicar assim.
@@ -293,7 +294,7 @@ substitui o resultado inteiro**, sem multiplicar.
 **Voo** (`FlightController`): dois toques em pular ligam e desligam. Só na partida e só para quem tem `CanFly` (hoje, as variantes). No lobby aparece
 "Só dá para voar durante a partida".
 - Cruzeiro 52, sobe até 96 após 3 s em linha reta. Arrancada +54. Mergulho +40, subida −14.
-- **Impulso:** pico 220 por .35 s, recarga 2,2 s; anel, linhas de velocidade, câmera abre.
+- **Impulso:** pico 220 por .35 s, recarga 2,2 s; sopro de ar para trás, linhas de velocidade, câmera abre.
 - Para frente o corpo **deita na direção do voo** (até 80° para cima ou baixo) e inclina nas curvas; de lado e para trás **levita em pé** (30).
 - Acima de 40 de velocidade atravessa e quebra parede. Servidor interrompe voo acima de 280 por muito tempo.
 - Golpe não encerra o voo. Pousa devagar perto do chão.
@@ -614,9 +615,9 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 
 ## 20. Efeitos visuais
 
-`Combat/CombatVfx` (golpes comuns: cubos, anéis, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (as partes duras de um efeito, feitas de peças: aros, cacos, cubos; até 220 peças e 36 aros, com reserva), `Vfx/ColoradoVfx` (formas mais poeira e clarão em partícula; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
-Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. Neon deixa o dourado cor de limão: usar tom mais escuro (`SHINE`).
-**Texturas: só as nossas**, enviadas à conta do dono com o ok dele em 25/12: `AssetIds.Particles` (Smoke, Blast, Fire, Glow, Ring, Star, Glass), usadas por `VfxKit.TEX`. São brancas, a cor vem do efeito. Smoke, Blast e Fire são folhas de 4 × 4 quadros. Emissor novo: `VfxKit.emitter`, ou `VfxKit.dress(emissor, VfxKit.TEX.smoke)`, que liga os quadros. Nunca `rbxasset://textures/particles` (teste fixo no ColoradoSpec). Desenhos em `art/fx`, feitos por `tools/fx_textures.py` (volume de ruído com luz por cima). Trocar uma: gerar, pedir o ok para enviar, mudar o id.
+`Combat/CombatVfx` (golpes comuns: cubos, `ground` = poeira pelo chão, `impulse` = sopro do voo, clarão, tremor), `Vfx/VfxKit` (base com reaproveitamento), `Vfx/ShapeFx` (só cacos foscos com peso; até 220, com reserva), `Vfx/ColoradoVfx` (formas mais poeira e clarão em partícula; creme, dourado e laranja; marreta, buzina, ondas, paralisia), `Vfx/LaserVfx` (vermelho com núcleo branco e borda preta), `Vfx/MagnetVfx` (violeta e branco sobre preto, sempre com metal de verdade), `HeroFxController` (decide quando).
+Regras: umas 5 cores por efeito, camada escura sob a clara, branco só em núcleo fino, clarão < .1 s, celular emite metade. **Sem anéis:** saíram todos em 25/12 (El Colorado, laser, Ímã, golpes comuns, impulso). O alvo dos prédios do Ímã é uma sombra do raio exato que escurece, com pedrinhas subindo na borda. Teste fixo no ColoradoSpec.
+**Texturas: só as nossas**, enviadas à conta do dono com o ok dele em 25/12: `AssetIds.Particles` (Smoke, Blast, Fire, Glow, Star, Glass; `art/fx/ring.png` foi enviada, mas não se usa mais), usadas por `VfxKit.TEX`. São brancas, a cor vem do efeito. Smoke, Blast e Fire são folhas de 4 × 4 quadros. Emissor novo: `VfxKit.emitter`, ou `VfxKit.dress(emissor, VfxKit.TEX.smoke)`, que liga os quadros. Nunca `rbxasset://textures/particles` (teste fixo no ColoradoSpec). Desenhos em `art/fx`, feitos por `tools/fx_textures.py` (volume de ruído com luz por cima). Trocar uma: gerar, pedir o ok para enviar, mudar o id.
 
 ---
 
@@ -900,6 +901,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 49. **El Colorado**, terceiro herói, com rig, marreta e ficha dele: paralisia que guarda os golpes, marcador das anteninhas, combo que para se ele apanhar, 20 animações próprias. Rodaram em 25/12 os 17 testes ligados a ele (todos menos City, CityWorld, Destruction, Street e Train).
 
 50. "Evite usar partículas do Roblox": primeiro entendido errado (efeitos só de formas e roupa refeita em peças). Ele explicou: o problema são as **texturas** do Roblox. Roupa original de volta, capuz com textura nova que combina com ela, e 7 texturas de partícula próprias em todos os efeitos (Fulgor, Ímã, El Colorado, fogo, fumaça, poeira, vidro, carro).
+51. "Evite usar esses anéis neon pq é muito slop": todos os anéis fora; a paralisia virou poeira e cacos parados no ar.
 
 `git log` tem um commit por etapa.
 
@@ -911,6 +913,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `Herois_vs_Variantes_antes_sem_aneis.rbxl`: com os anéis neon nos efeitos.
 - `Herois_vs_Variantes_antes_texturas_proprias.rbxl`: com a roupa do El Colorado em peças e as texturas de partícula do Roblox.
 - `Herois_vs_Variantes_antes_roupa_colorado.rbxl`: com a camisa e a calça originais do El Colorado e os efeitos de partícula.
 - `Herois_vs_Variantes_antes_el_colorado.rbxl`: com o rig do El Colorado ainda no workspace, antes do herói.

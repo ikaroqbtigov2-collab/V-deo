@@ -1,12 +1,15 @@
 --!strict
--- Client-only hit and ability effects, built from parts (no textures, no asset ids):
--- burst = small cubes thrown out of the impact point, ring = a flat disc that grows and fades,
+-- Client-only hit and ability effects:
+-- burst = small cubes thrown out of the impact point, ground = dust pushed out along the ground,
+-- impulse = air torn open by a sudden acceleration (both particles, VfxKit; no glowing discs or rings),
 -- flash = a white highlight on the victim for a few frames, shake = camera kick.
 -- Everything lives in a local folder and removes itself. reduceFlashes keeps the cubes but drops
 -- Neon and the flash.
 
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+
+local VfxKit = require(script.Parent.Parent:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
 local CombatVfx = {}
 
@@ -77,12 +80,26 @@ function CombatVfx.burst(pos: Vector3, color: Color3, heavy: boolean?)
 	end
 end
 
--- A flat ring on the ground plane through `pos`, growing to `radius`.
-function CombatVfx.ring(pos: Vector3, radius: number, color: Color3, seconds: number?)
-	local p = piece(Vector3.new(0.2, 1, 1), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), color, true)
-	p.Shape = Enum.PartType.Cylinder
-	p.Transparency = 0.35
-	fadeAway(p, seconds or 0.35, { Size = Vector3.new(0.2, radius * 2, radius * 2) })
+local HAZE, PALE = Color3.fromRGB(214, 204, 188), Color3.fromRGB(122, 114, 104)
+local grounds: { [string]: VfxKit.Effect } = {}
+
+-- Dust running out along the ground to about `radius`, with a trace of `color`.
+function CombatVfx.ground(pos: Vector3, radius: number, color: Color3)
+	local tint = color:ToHex()
+	local effect = grounds[tint]
+	if effect == nil then
+		effect = {
+			layers = {
+				{
+					tex = VfxKit.TEX.smoke, color = { HAZE:Lerp(color, 0.25), PALE }, size = { { 0, 0.8 }, { 0.4, 2.6 }, { 1, 3.4 } }, alpha = { { 0, 0.4 }, { 0.4, 0.6 }, { 1, 1 } },
+					life = { 0.45, 0.75 }, speed = { 9, 19 }, spread = 88, drag = 3.4, accel = Vector3.new(0, -3, 0), lit = 1, turned = true, spin = 40, count = 12, z = -0.3,
+				},
+			},
+		}
+		grounds[tint] = effect
+	end
+	-- a few fixed sizes, so that the ready ones are used again
+	VfxKit.play(`Ground{tint}`, effect, CFrame.new(pos), math.clamp(math.round(radius / 2.5), 1, 12) / 2)
 end
 
 -- A short white flash on a character.
@@ -113,21 +130,22 @@ function CombatVfx.streak(from: Vector3, to: Vector3, color: Color3)
 	fadeAway(p, 0.25, { Size = Vector3.new(0.05, 0.05, d.Magnitude) })
 end
 
--- Impulso: a ring standing across the flight line that opens and fades (the "sonic" ring), plus a
--- second, smaller one a moment later.
-function CombatVfx.sonicRing(pos: Vector3, dir: Vector3, color: Color3)
-	if dir.Magnitude < 1e-3 then
-		return
-	end
-	for i, size in { 9, 5 } do
-		task.delay((i - 1) * 0.06, function()
-			-- a cylinder's axis is its X: point X along the flight line
-			local cf = CFrame.lookAt(pos - dir.Unit * (i - 1) * 3, pos + dir.Unit) * CFrame.Angles(0, math.rad(90), 0)
-			local p = piece(Vector3.new(0.15, 1.5, 1.5), cf, color:Lerp(Color3.new(1, 1, 1), 0.5), true)
-			p.Shape = Enum.PartType.Cylinder
-			p.Transparency = 0.3
-			fadeAway(p, 0.4, { Size = Vector3.new(0.15, size * 2, size * 2) })
-		end)
+-- Impulso: the air is torn open where they were and thrown back.
+local IMPULSE: VfxKit.Effect = {
+	layers = {
+		{
+			tex = VfxKit.TEX.smoke, color = { Color3.fromRGB(226, 230, 234), Color3.fromRGB(150, 160, 170) }, size = { { 0, 0.8 }, { 0.4, 3 }, { 1, 4.6 } }, alpha = { { 0, 0.5 }, { 0.4, 0.7 }, { 1, 1 } },
+			life = { 0.35, 0.6 }, speed = { 20, 62 }, spread = 48, drag = 3.5, lit = 1, turned = true, spin = 50, count = 16, z = -0.3,
+		},
+		{
+			tex = VfxKit.TEX.glow, color = { Color3.fromRGB(236, 238, 240) }, size = { { 0, 0.55 }, { 1, 0 } }, alpha = { { 0, 0.25 }, { 1, 1 } },
+			life = { 0.2, 0.4 }, speed = { 40, 95 }, spread = 26, drag = 2, lit = 0.5, along = true, squash = 2, count = 16,
+		},
+	},
+}
+function CombatVfx.impulse(pos: Vector3, dir: Vector3)
+	if dir.Magnitude > 1e-3 then
+		VfxKit.play("Impulse", IMPULSE, VfxKit.onSurface(pos, -dir.Unit))
 	end
 end
 

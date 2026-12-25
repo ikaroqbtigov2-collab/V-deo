@@ -394,7 +394,7 @@ return function(t: any)
 		end
 	end)
 
-	t.test("no cliente: marreta e buzina nas mãos na hora certa, paralisia com um cubo por golpe, tudo some", function()
+	t.test("no cliente: marreta e buzina nas mãos na hora certa, paralisia com um caco por golpe, tudo some", function()
 		local RigAnimator = require(Shared.Combat.RigAnimator) :: any
 		local Controller = require(StarterPlayer.StarterPlayerScripts.Controllers.ColoradoController) :: any
 		local VfxKit = require(Shared.Vfx.VfxKit) :: any
@@ -444,11 +444,11 @@ return function(t: any)
 			Controller.step(1 / 60, clock)
 			local hold = shown("Paralysis") :: any
 			t.ok(hold, "paralisia aparece")
-			local cubes = 0
+			local bits = 0
 			for _, c in hold:GetChildren() do
-				cubes += if c.Name == "Kept" then 1 else 0
+				bits += if c.Name == "Hanging" then 1 else 0
 			end
-			t.eq(cubes, 5, "um cubo por golpe")
+			t.eq(bits, 9 + 5, "9 cacos e um por golpe")
 			rig:SetAttribute("FrozenUntil", nil)
 			Controller.step(1 / 60, clock)
 			t.eq(shown("Paralysis"), nil, "some com o fim")
@@ -490,19 +490,28 @@ return function(t: any)
 			for _ = 1, 8 do
 				own.play(name, AT, LOOK)
 			end
-			local parts, rings = Shapes.count()
-			t.ok((parts + rings > 0 or name == "Pop") and parts <= 220 and rings <= 36, `{name}: {parts} peças, {rings} anéis`)
+			t.ok(Shapes.count() <= 220, `{name}: {Shapes.count()} peças`)
 			for _ = 1, 90 do
 				Shapes.step(1 / 60)
 			end
-			parts, rings = Shapes.count()
-			t.eq(parts + rings, 0, `{name}: acabou`)
+			t.eq(Shapes.count(), 0, `{name}: acabou`)
 		end
 		for _, d in Kit.folder():GetDescendants() do
 			if d:IsA("ParticleEmitter") then
 				t.ok(ours[d.Texture], `partícula com textura nossa: {d.Texture}`)
 			end
 		end
+		-- no glowing hoops: the owner finds them cheap
+		for _, name in { "LaserVfx", "MagnetVfx", "ColoradoVfx" } do
+			t.ok(string.find((Shared.Vfx[name] :: any).Source, "TEX.ring", 1, true) == nil, `{name}: sem anel`)
+		end
+		local hold = own.newHold(1)
+		hold.update(AT, 6, 0.5, 1 / 60)
+		for _, d in Kit.folder():GetDescendants() do
+			t.ok(not d:IsA("Beam"), `sem anel: {d:GetFullName()}`)
+			t.ok(not d:IsA("BasePart") or d.Material ~= Enum.Material.Neon, `sem neon: {d:GetFullName()}`)
+		end
+		hold.destroy()
 		Shapes.clear()
 		Kit.folder():Destroy()
 	end)
