@@ -23,16 +23,26 @@ const ARM = {
 	claspUp: [[1.6, 0.0, -0.5], [0.2, 0.55, -1.4]],
 	loose: [[1.5, 0.97, 0], [1.8, -0.98, -0.1]],
 	open: [[1.35, 0.75, 0], [2.45, -0.8, -0.35]],
+	openUp: [[1.4, 0.8, 0], [2.6, -0.35, -0.5]],
 	knees: [[1.2, 0.5, -0.35], [0.6, -1.1, -1.25]],
 	reach: [[1.35, 0.35, -0.95], [1.2, 0.62, -2.85]],
-	mic: [[1.45, 0.05, -0.65], [0.3, 1.1, -1.35]],
-	micLow: [[1.5, -0.2, -0.55], [0.3, 0.6, -1.35]],
+	reachUp: [[1.35, 0.5, -0.95], [1.1, 1.0, -2.85]],
+	strumUp: [[1.8, -0.15, -0.35], [0.42, -0.2, -1.4]],
+	strumDown: [[1.8, -0.2, -0.35], [0.34, -0.68, -1.4]],
+	drumUp: [[1.6, 0.1, -0.6], [1.1, 0.95, -1.6]],
+	drumDown: [[1.6, -0.1, -0.7], [0.9, -0.1, -2.1]],
+	keyUp: [[1.4, -0.3, -0.6], [1.0, 0.1, -2.15]],
+	keyDown: [[1.4, -0.35, -0.6], [0.8, -0.25, -2.2]],
+	mic: [[1.5, -0.2, -0.7], [0.34, 0.78, -1.45]],
+	micLow: [[1.5, -0.45, -0.6], [0.36, 0.3, -1.45]],
 	neckHold: [[1.65, -0.1, -0.3], [2.5, 0.85, -1.35]], // the hand on the neck of an unseen bass
 	hood: [[1.55, 0.95, -1.1], [0.85, 1.85, 0.05]],
 	hoodUp: [[1.6, 1.15, -1.0], [0.9, 2.1, 0.15]],
+	nape: [[1.6, -0.35, -0.6], [1.15, 0.7, 0.2]],
 	letGo: [[1.45, 0.8, -0.1], [2.35, 1.75, 0.85]],
 	lips: [[1.4, -0.15, -0.8], [0.35, 1.02, -1.3]],
 	fold: [[1.6, -0.25, -0.45], [0.25, -0.2, -1.25]],
+	offer: [[1.5, 0.35, -0.6], [1.7, 1.35, -2.1]],
 	blow: [[1.35, 0.35, -0.85], [0.75, 1.0, -2.55]],
 	chin: [[1.15, -0.5, -1.15], [0.42, 1.0, -1.05]],
 	swingFront: [[1.5, 0.4, -0.45], [1.3, -0.45, -1.85]],
@@ -48,59 +58,67 @@ const ARM = {
 };
 
 // ---------------------------------------------------------------- body
-// one line a beat (or part of one): when, [right arm, left arm], torso [turn, lean, tilt], head [turn, nod, tilt], hips x
+// one line a pose: when, [right arm, left arm], torso [turn, lean, tilt], head [turn, nod, tilt], hips x
+// A pose arrives on the cut, so the picture changes and the body is already there; the second line of a shot is where it
+// drifts to while the shot lasts.
 const LOOK = [
 	[0, 'heart', 'heart', [0, 2, 0], [0, 6, 0], 0],
-	[b(0, -1.2), 'heart', 'heart', [4, 0, 0], [0, 0, 0], 0],
-	[b(0, 1.2), 'clasp', 'clasp', [22, -5, -5], [8, -11, -12], -0.12], // head thrown back, hands on the heart
-	[b(1, 0.4), 'claspUp', 'claspUp', [16, -3, 6], [6, -9, 12], 0.12],
-	[b(1, 3.6), 'clasp', 'clasp', [10, 0, 0], [2, 0, 3], 0.02],
-	[b(2, 0.4), 'open', 'open', [0, 0, 0], [0, 4, 0], 0], // alone in the dark
-	[b(3, -0.2), 'open', 'open', [0, 2, 0], [0, 0, 0], 0],
-	[b(3, 3), 'loose', 'loose', [-4, 1, 0], [-2, -3, -3], 0],
-	[b(4, 0.3), 'loose', 'loose', [-6, 3, -3], [10, 3, 9], 0], // eyes to the side
-	[b(4, 4), 'loose', 'loose', [-6, 3, -3], [-8, 3, 9], 0],
-	[b(5, 1), 'open', 'open', [0, -2, 0], [0, -4, 0], 0],
-	[b(6, 0.2), 'loose', 'loose', [0, 0, 0], [0, 0, 0], 0], // straight, quiet
-	[b(7, -0.4), 'loose', 'loose', [2, 0, 2], [0, 2, 3], 0.08],
-	[b(7, 2.6), 'loose', 'loose', [0, 0, 0], [0, 2, -3], 0],
-	[b(8, 0.2), 'knees', 'knees', [0, 34, 0], [0, -30, 0], 0], // leans in, looks up
-	[b(8, 4), 'knees', 'knees', [0, 31, 3], [0, -29, 6], 0.04],
-	[b(9, 0.4), 'loose', 'reach', [-12, 4, 3], [9, 1, 5], 0], // a hand for whoever is watching
-	[b(9, 4.6), 'loose', 'reach', [-15, 7, 3], [12, 0, 7], 0.05],
-	[b(10, 0.6), 'mic', 'neckHold', [8, 2, -4], [-4, 4, -4], -0.1], // sings
-	[b(10, 3.4), 'mic', 'neckHold', [2, -3, 4], [0, -6, 4], 0.1],
-	[b(11, 0.4), 'mic', 'micLow', [0, 5, 0], [0, 5, -5], 0],
-	[b(11, 3.4), 'mic', 'micLow', [0, 0, 0], [0, -4, 5], 0.04],
-	[b(12, 0.2), 'hood', 'fold', [6, -2, 0], [4, -6, 0], 0], // the wind takes the scarf
-	[b(12, 4.4), 'hoodUp', 'fold', [6, -4, 0], [4, -9, 0], 0],
-	[b(13, 1), 'hood', 'clasp', [10, 2, 0], [8, 8, 0], 0],
-	[b(13, 5), 'hoodUp', 'claspUp', [8, 0, 0], [6, -3, 0], 0],
-	[b(14, 0.8), 'hood', 'clasp', [4, 2, 0], [0, 4, 0], 0],
-	[b(14, 3.6), 'letGo', 'letGo', [0, -5, 0], [0, -10, 0], 0],
-	[b(15, 0.6), 'lips', 'fold', [6, -2, 0], [0, -14, 0], 0], // watches it go, blows a kiss
-	[b(15, 3.4), 'blow', 'fold', [10, 4, 0], [-4, -6, 0], 0],
-	[b(16, 0.6), 'lips', 'fold', [6, 2, 0], [6, 0, 4], 0],
-	[b(16, 4.4), 'lips', 'fold', [2, 4, 0], [0, 6, 0], 0],
-	[b(17, 0.2), 'chin', 'chin', [0, 10, 0], [-14, -2, 6], 0], // chin on the hands
-	[b(17, 4.4), 'chin', 'chin', [0, 9, 0], [-20, 6, 9], 0],
-	[b(18, 0.4), 'swingFront', 'swingBack', [8, 3, 0], [-4, -2, 0], 0], // walks
-	[b(18, 3.4), 'swingBack', 'swingFront', [-8, 3, 0], [4, 0, 0], 0],
-	[b(19, 0.4), 'loose', 'loose', [-6, 0, 0], [10, 2, 0], 0], // looks round, startled
-	[b(19, 2.4), 'startle', 'loose', [14, -3, 0], [26, -3, 3], 0],
-	[b(19, 5), 'startle', 'loose', [12, -1, 0], [25, 0, 5], 0],
-	[b(20, 0.4), 'across', 'berryChest', [0, 0, 0], [0, 3, 3], 0.05], // the berry goes round
-	[b(20, 3.6), 'berryUp', 'across', [-12, 0, 5], [6, 0, 8], 0.12],
-	[b(21, 0.4), 'hip', 'berryUp', [12, 0, -5], [-6, 0, -8], -0.12],
-	[b(21, 3.6), 'berryOut', 'hip', [-8, 0, 5], [-10, 3, 6], 0.12],
-	[b(22, 0.4), 'hip', 'berryUp', [-6, 0, -3], [4, 0, -4], -0.06],
-	[b(22, 5), 'hip', 'berryUp', [-4, 0, -4], [2, 2, -7], -0.08],
-	[b(23, 1.6), 'loose', 'eye', [4, 0, 2], [-3, 0, 4], 0], // the star over one eye
-	[b(24, 0.4), 'loose', 'eye', [0, 2, -4], [0, 2, -9], -0.08],
-	[b(24, 4.4), 'loose', 'eye', [0, 1, -3], [0, 0, -7], -0.05],
-	[b(25, 0.4), 'loose', 'eye', [0, 0, 3], [0, 2, 8], 0.06],
-	[b(25, 3.8), 'loose', 'beside', [-6, -2, 4], [5, -3, 11], 0.08], // and off it: the wink
-	[b(26, 0.6), 'loose', 'beside', [-5, -1, 3], [4, -1, 9], 0.06],
+	[b(0, -1.4), 'heart', 'heart', [3, 0, 0], [0, 2, 0], 0],
+	[b(0, 0.6), 'clasp', 'clasp', [24, -7, -7], [8, -13, -14], -0.16], // head thrown back, hands on the heart
+	[b(1, 0.2), 'claspUp', 'claspUp', [14, -5, 7], [6, -10, 13], 0.16],
+	[b(1, 4.2), 'clasp', 'clasp', [20, -6, -4], [6, -12, -8], -0.08],
+	[b(2), 'open', 'open', [0, 0, 0], [0, 6, 0], 0], // in the dark
+	[b(2, 4.4), 'openUp', 'openUp', [-3, -2, 0], [0, -3, 0], 0],
+	[b(3), 'open', 'open', [-4, 2, 0], [0, 0, -2], 0],
+	[b(3, 4.4), 'loose', 'loose', [-6, 0, 0], [2, -4, -5], 0],
+	[b(4), 'loose', 'loose', [-6, 4, -4], [14, 4, 10], 0], // eyes to the side
+	[b(4, 4.4), 'loose', 'loose', [-6, 3, -3], [-12, 2, 8], 0],
+	[b(5), 'openUp', 'openUp', [0, -4, 0], [0, -7, 0], 0],
+	[b(5, 4.2), 'open', 'open', [0, 0, 0], [0, 0, 0], 0],
+	[b(6), 'loose', 'loose', [0, 0, 0], [0, 0, 0], 0], // straight, quiet
+	[b(7), 'loose', 'loose', [3, 0, 3], [0, 3, 5], 0.1],
+	[b(7, 4.4), 'loose', 'loose', [-2, 0, -2], [0, 2, -5], -0.04],
+	[b(8), 'knees', 'knees', [0, 34, 0], [0, -32, 0], 0], // leans in, looks up
+	[b(8, 4.2), 'knees', 'knees', [2, 30, 5], [0, -29, 10], 0.08],
+	[b(9), 'loose', 'reach', [-14, 6, 4], [10, 2, 6], 0], // a hand for whoever is watching
+	[b(9, 4.2), 'loose', 'reachUp', [-18, 9, 4], [15, 0, 9], 0.06],
+	[b(10), 'strumUp', 'neckHold', [8, 2, -5], [-10, 5, -5], -0.12], // the band
+	[b(10, 1.5), 'strumDown', 'neckHold', [5, 5, -2], [-7, 9, -2], -0.04],
+	[b(10, 3), 'strumUp', 'neckHold', [1, -3, 5], [0, -8, 6], 0.12],
+	[b(10, 4.5), 'strumDown', 'neckHold', [4, 4, 2], [-4, 7, 0], 0.04],
+	[b(11, 0.2), 'mic', 'micLow', [0, 6, -2], [0, 7, -8], 0],
+	[b(11, 3), 'mic', 'micLow', [0, -4, 2], [0, -9, 7], 0.05],
+	[b(12), 'hoodUp', 'nape', [5, -5, 0], [2, -9, 0], 0], // the wind takes the cloth
+	[b(12, 4.2), 'hood', 'nape', [8, -2, 0], [4, -4, 0], 0],
+	[b(13), 'hoodUp', 'nape', [12, 0, 0], [8, 6, 0], 0],
+	[b(13, 4.2), 'hood', 'nape', [8, 2, 0], [12, 9, 4], 0],
+	[b(14), 'hoodUp', 'nape', [4, 0, 0], [0, 2, 0], 0],
+	[b(14, 2.8), 'letGo', 'letGo', [0, -7, 0], [0, -14, 0], 0],
+	[b(15), 'offer', 'fold', [8, -3, 0], [0, -15, 0], 0], // watches it go, a kiss after it
+	[b(15, 4), 'blow', 'fold', [12, 4, 0], [-4, -8, 0], 0],
+	[b(16), 'lips', 'fold', [6, 6, 0], [0, 4, 4], 0],
+	[b(16, 4.2), 'lips', 'fold', [2, 9, 0], [-4, 8, 6], 0],
+	[b(17), 'chin', 'chin', [0, 15, 0], [-12, -6, 9], 0], // chin on the hands
+	[b(17, 4.2), 'chin', 'chin', [0, 13, 0], [-20, 4, 14], 0],
+	[b(18), 'swingFront', 'swingBack', [10, 3, 0], [-6, -2, 0], 0], // walks
+	[b(18, 3), 'swingBack', 'swingFront', [-10, 3, 0], [6, 0, 0], 0],
+	[b(18, 5.4), 'swingFront', 'swingBack', [6, 3, 0], [2, 0, 0], 0],
+	[b(19, 0.8), 'startle', 'loose', [14, -4, 0], [28, -5, 3], 0], // looks round, startled
+	[b(19, 4.4), 'startle', 'loose', [10, 0, 0], [25, 1, 7], 0],
+	[b(20), 'berryUp', 'across', [-14, 0, 6], [8, 0, 9], 0.12], // the berry goes round
+	[b(20, 3), 'berryChest', 'berryUp', [14, 0, -6], [-8, 0, -9], -0.12],
+	[b(21), 'across', 'berryChest', [0, 2, 0], [0, 4, 4], 0.05],
+	[b(21, 3), 'berryOut', 'hip', [-10, 0, 6], [-12, 3, 7], 0.12],
+	[b(22), 'hip', 'berryUp', [-6, 0, -4], [4, 0, -5], -0.06],
+	[b(22, 4.4), 'hip', 'berryUp', [-3, 0, -6], [2, 3, -10], -0.1],
+	[b(23), 'loose', 'eye', [2, 0, 3], [-2, 0, 5], 0], // the star over one eye
+	[b(23, 3), 'loose', 'eye', [0, 2, -3], [0, 2, -5], -0.05],
+	[b(24), 'loose', 'eye', [3, 0, 3], [-3, 2, 6], 0.05],
+	[b(24, 3), 'loose', 'eye', [-2, 1, -4], [2, 0, -8], -0.06],
+	[b(25), 'loose', 'eye', [0, 0, 3], [0, 3, 9], 0.06],
+	[b(25, 3), 'loose', 'beside', [-6, -2, 5], [5, -4, 13], 0.09], // and off it: the wink
+	[b(26), 'loose', 'beside', [-5, -1, 3], [4, -1, 9], 0.06],
+	[b(26, 2.4), 'open', 'open', [2, 0, 0], [0, 6, 0], 0],
 	[END - 1.6, 'heart', 'heart', [0, 2, 0], [0, 7, 0], 0],
 	[END, 'heart', 'heart', [0, 2, 0], [0, 6, 0], 0],
 ];
@@ -144,7 +162,7 @@ const LEFT_YAW = [[0, 0], [b(0, 0.8), 0], [b(0, 2), 12], [b(1, 4.6), 12], [b(2, 
 export { PARTS };
 export const poseAt = makeDance({
 	step: STEP, pelvis: PELVIS, torso: TORSO, head: HEAD, poses: ARM, hands: HANDS,
-	rightFoot: RIGHT_FOOT, leftFoot: LEFT_FOOT, rightYaw: RIGHT_YAW, leftYaw: LEFT_YAW, facing: 'auto', swing: true, hips: 0.5,
+	rightFoot: RIGHT_FOOT, leftFoot: LEFT_FOOT, rightYaw: RIGHT_YAW, leftYaw: LEFT_YAW, facing: 'auto', swing: true, hips: 0.5, loop: true,
 });
 for (const [name, keys] of Object.entries({ PELVIS, HANDS, RIGHT_FOOT, LEFT_FOOT })) {
 	for (let i = 1; i < keys.length; i++) if (keys[i][0] <= keys[i - 1][0]) throw new Error(`edit ${name}: ${keys[i - 1][0]} then ${keys[i][0]}`);
@@ -153,104 +171,154 @@ for (const [name, keys] of Object.entries({ PELVIS, HANDS, RIGHT_FOOT, LEFT_FOOT
 export const PARTS_OF_DANCE = [
 	{ n: 0, name: 'Coração', note: 'As mãos fazem o coração, a câmera recua e ele se abre em corações menores.' },
 	{ n: b(2), name: 'No escuro', note: 'Sozinho no palco escuro; corta para o rosto, para os olhos e volta.' },
-	{ n: b(6), name: 'Mostarda', note: 'Parado de frente, depois inclina e olha para cima.' },
+	{ n: b(6), name: 'Grupo', note: 'O elenco inteiro de frente. Depois só quem dança, que inclina e olha para cima.' },
 	{ n: b(9), name: 'Mão estendida', note: 'Estende a mão para a câmera.' },
-	{ n: b(10), name: 'Microfone', note: 'Canta no estúdio branco e a câmera entra.' },
-	{ n: b(12), name: 'Lenço ao vento', note: 'De lado, segura o lenço no vento até soltar.' },
-	{ n: b(15), name: 'Beijo', note: 'Olha o lenço ir embora, sopra um beijo e apoia o queixo nas mãos.' },
-	{ n: b(18), name: 'Passeio', note: 'Dois passos de perfil e vira o rosto, com susto.' },
-	{ n: b(20), name: 'Morango', note: 'Quatro poses rápidas com o morango, trocando de mão.' },
-	{ n: b(23), name: 'Estrela', note: 'Cobre um olho com a estrela, tira no fim e as mãos voltam ao coração.' },
+	{ n: b(10), name: 'Banda', note: 'O elenco toca junto no estúdio branco, depois a câmera entra no microfone.' },
+	{ n: b(12), name: 'Pano ao vento', note: 'De lado, segura o pano no vento até soltar.' },
+	{ n: b(15), name: 'Beijo', note: 'Olha o pano ir embora, sopra um beijo e apoia o queixo nas mãos.' },
+	{ n: b(18), name: 'Passeio', note: 'O elenco anda em fila na frente do bolo, depois vira o rosto com susto.' },
+	{ n: b(20), name: 'Morango', note: 'Poses rápidas com o morango, trocando de pessoa a cada meia batida.' },
+	{ n: b(23), name: 'Estrela', note: 'Cobre um olho com a estrela, que muda de cor e de dono. Tira no fim e as mãos voltam ao coração.' },
 ];
+
+// ---------------------------------------------------------------- the others: the band and the group round the player
+// Only the dancer's own camera sees them. Slot 0 is the player; 1 and 2 take the smallest of the others, 3 and 4 the rest.
+const still = (arms, torso = [0, 0, 0], head = [0, 0, 0], sit = 0) => ({ pelvis: [[0, [0, 2 - sit, 0]]], torso: [[0, torso]], head: [[0, head]], hands: [[0, arms, arms]] });
+const role = ({ pelvis, torso, head, hands }, feet = 0) => makeDance({
+	step: STEP, pelvis, torso, head, poses: ARM, hands, rightFoot: [[0, [0.42 + feet * 0.3, 0, -feet], K0]], leftFoot: [[0, [-0.42 - feet * 0.3, 0, -feet], K0]],
+	rightYaw: [[0, 0]], leftYaw: [[0, 0]], facing: 'auto', swing: true, hips: 0.5,
+});
+const halves = make => Array.from({ length: 13 }, (_, i) => make(b(9.5) + i * 1.5, i));
+const ROLES = {
+	stand: role(still('loose', [0, 0, 0], [0, 0, 0])),
+	hands: role(still('clasp', [0, 0, 0], [0, 5, 0])),
+	guitar: role({
+		pelvis: halves((n, i) => [n, [i % 4 < 2 ? 0.1 : -0.1, i % 2 ? 1.9 : 1.99, 0]]), torso: halves((n, i) => [n, [i % 4 < 2 ? 8 : -4, i % 2 ? 9 : 0, i % 4 < 2 ? 4 : -4]]),
+		head: halves((n, i) => [n, [0, i % 2 ? 14 : -4, 0]]), hands: halves((n, i) => [n, i % 2 ? 'strumDown' : 'strumUp', 'neckHold']),
+	}, 0.15),
+	drums: role({
+		pelvis: halves((n, i) => [n, [0, 1.55, 0]]), torso: halves((n, i) => [n, [i % 2 ? 10 : -10, 6, 0]]),
+		head: halves((n, i) => [n, [0, i % 2 ? 12 : -2, i % 4 < 2 ? 5 : -5]]), hands: halves((n, i) => [n, i % 2 ? 'drumDown' : 'drumUp', i % 2 ? 'drumUp' : 'drumDown']),
+	}, 0.9),
+	keys: role({
+		pelvis: halves((n, i) => [n, [i % 4 < 2 ? 0.12 : -0.12, 1.95, 0]]), torso: halves((n, i) => [n, [i % 4 < 2 ? 7 : -7, 10, 0]]),
+		head: halves((n, i) => [n, [i % 4 < 2 ? 6 : -6, i % 2 ? 10 : 0, 0]]), hands: halves((n, i) => [n, i % 2 ? 'keyDown' : 'keyUp', i % 2 ? 'keyUp' : 'keyDown']),
+	}),
+};
+// [slot, role ('dance' = the player's own dance), x, z, turn (degrees), up, tool]
+const GROUP = [[1, 'stand', 2.05, -0.5, -8], [2, 'stand', -2.05, -0.55, 8], [3, 'stand', 2.95, 1.2, -5], [4, 'stand', -2.95, 1.2, 5]];
+const BAND = [[1, 'keys', 2.9, 4.4, -18, 1.7, 'organ'], [2, 'drums', -2.9, 4.6, 14, 1.7, 'drums'], [3, 'guitar', 5.6, 0.1, -24, 0, 'guitar'], [4, 'guitar', -5.6, 0.1, 24, 0, 'bass']];
+const LINE = [1, 2, 3, 4].map(i => [i, 'dance', 0, i * 2.7 - (i < 3 ? 0.3 : 0), 0]);
+export const castAt = (list, f) => list.map(([slot, name, x, z, turn, up = 0, tool]) => ({ slot, pose: name === 'dance' ? poseAt(f) : ROLES[name](f), x, z, turn, up, tool }));
 
 // ---------------------------------------------------------------- camera: one shot a line
 // a = way round, degrees (0 = in front of the face, + to the dancer's left); up = degrees above; d = studs away;
-// p = the point it looks at; roll in degrees. `to` = where it ends. enter / leave: how much farther (+) or nearer (-)
-// it starts and ends, the whip between two shots. set = the painted wall behind.
-const S = (k, set, from, to = {}, enter = 0.35, leave = 0) => ({ t: k < 0 ? 0 : sec(k), set, from, to: { ...from, ...to }, enter, leave });
+// p = the point it looks at (x, y, z of the dancer); roll in degrees. The shot goes from `from` to `from` + `to`.
+// by = how the picture gets here from the one before:
+//   ['push', x, y]  the last shot runs x of its distance forward (- = back), this one arrives from y farther
+//   ['whip', turn]  both swing `turn` degrees sideways, blurred
+//   ['window', s]   the next picture opens from the middle during the last s seconds of this one
+//   ['rise', s]     the next picture comes up from below
+//   ['sides', s]    the next picture closes in from both sides behind the dancer
+//   ['cut']
+// who = the slot that dances in this shot; cast = the others; face = way round of the set, when it is not the camera's.
+const S = (k, set, from, to = {}, by = ['cut'], more = {}) => ({ t: k < 0 ? 0 : sec(k), set, from: { up: 0, roll: 0, ...from }, to: { up: 0, roll: 0, ...from, ...to }, by, who: 0, cast: [], ...more });
 export const SHOTS = [
-	S(-1, 'sonho', { a: 0, up: 4, d: 3.7, p: [0, 3.5, -1.7], roll: 0 }, { d: 3.45 }, 0, -0.55),
-	S(0, 'sonho', { a: 8, up: 3, d: 11.6, p: [0, 3.25, 0], roll: -3 }, { a: 14, d: 10.4, roll: 2 }, -0.75, -0.3),
-	S(2, 'noite', { a: -6, up: 2, d: 13.5, p: [0.9, 3.1, 0], roll: 0 }, { a: 0, d: 11.6, p: [0.3, 3.1, 0] }, 0.5, -0.4),
-	S(3, 'noite', { a: 0, up: 0, d: 4.7, p: [0, 4.35, 0], roll: 0 }, { d: 4.35 }, 0.7, -0.35),
-	S(4, 'noite', { a: 5, up: 3, d: 2.5, p: [0, 4.62, 0], roll: 9 }, { a: -4, d: 2.35, roll: 11 }, 0.5, 0.25),
-	S(5, 'aurora', { a: 0, up: -2, d: 4.6, p: [0, 4.2, 0], roll: 0 }, { d: 7.2, p: [0, 3.9, 0] }, -0.4, 0),
-	S(6, 'mostarda', { a: 0, up: 2, d: 9.4, p: [0, 3.45, 0], roll: 0 }, { d: 8.9 }, -0.45, -0.25),
-	S(7, 'mostarda', { a: 3, up: 0, d: 6.0, p: [0, 3.95, 0], roll: 0 }, { a: 0, d: 5.5 }, 0.3, 0),
-	S(8, 'creme', { a: 0, up: 13, d: 6.9, p: [0, 3.35, -0.7], roll: 0 }, { d: 6.4 }, 0.25, 0),
-	S(9, 'mostarda', { a: 7, up: 2, d: 7.4, p: [-0.2, 3.7, -0.8], roll: 0 }, { a: 10, d: 6.7, roll: -2 }, 0.3, 0.35),
-	S(10, 'estudio', { a: -10, up: 1, d: 11.2, p: [-0.1, 3.3, 0], roll: 3 }, { a: -3, d: 10.2, roll: 0 }, 0.45, -0.45),
-	S(11, 'estudio', { a: -6, up: 0, d: 5.0, p: [0, 4.25, -0.3], roll: 0 }, { a: 2, d: 4.7, roll: -3 }, 0.6, 0),
-	S(12, 'ceu', { a: 72, up: -3, d: 12.6, p: [0, 3.9, 2.0], roll: 0 }, { a: 76, d: 11.6 }, 0.3, -0.4),
-	S(13, 'mar', { a: 56, up: 2, d: 6.6, p: [0, 4.3, 0.5], roll: 0 }, { a: 64, d: 6.0 }, 0.5, -0.4),
-	S(14, 'ceu', { a: 84, up: 2, d: 7.4, p: [0, 4.6, 1.4], roll: 0 }, { a: 78, d: 8.0 }, 0.35, 0.25),
-	S(15, 'anil', { a: -62, up: -6, d: 9.4, p: [0, 4.2, -1.9], roll: 0 }, { a: -56, d: 8.6 }, 0.4, 0),
-	S(16, 'bolo', { a: -52, up: 2, d: 7.4, p: [0, 3.95, -0.6], roll: 0 }, { a: -46, d: 6.9 }, 0.3, -0.4),
-	S(17, 'bolo', { a: -42, up: 1, d: 4.9, p: [0, 4.3, -0.4], roll: 0 }, { a: -36, d: 4.6, roll: 3 }, 0.45, -0.35),
-	S(18, 'bolo', { a: 62, up: 3, d: 9.8, p: [0, 3.2, 1.2], roll: 0 }, { a: 56, p: [0, 3.2, -0.6], d: 9.2 }, 0.45, -0.4),
-	S(19, 'bolo', { a: 52, up: 0, d: 5.6, p: [0, 4.3, -0.4], roll: 0 }, { a: 44, d: 4.9 }, 0.5, 0.3),
-	S(20, 'listras', { a: 0, up: 1, d: 10.0, p: [0.6, 3.5, 0], roll: 0 }, { d: 9.7 }, -0.4, 0),
-	S(20.5, 'listras', { a: 4, up: 1, d: 9.2, p: [0.5, 3.6, 0], roll: 0 }, { d: 9.0 }, 0.12, 0),
-	S(21, 'listras', { a: -4, up: 1, d: 9.2, p: [-0.4, 3.6, 0], roll: 0 }, { d: 9.0 }, 0.12, 0),
-	S(21.5, 'listras', { a: 6, up: 1, d: 9.2, p: [0.5, 3.6, 0], roll: 0 }, { d: 8.8 }, 0.12, 0),
-	S(22, 'rosa', { a: 0, up: 1, d: 9.6, p: [0, 3.5, 0], roll: 0 }, { d: 9.1 }, 0.25, -0.35),
-	S(23, 'rosa', { a: 2, up: 0, d: 5.4, p: [0, 4.35, 0], roll: 0 }, { a: 0, d: 5.0 }, 0.5, 0),
-	S(24, 'rosa', { a: -5, up: 0, d: 5.0, p: [0, 4.35, 0], roll: -3 }, { a: -2, d: 4.7 }, 0.2, 0),
-	S(25, 'amarelo', { a: 3, up: 1, d: 5.6, p: [-0.1, 4.3, 0], roll: 2 }, { a: 0, d: 5.2, roll: 0 }, 0.3, 0),
-	S(26, 'noite', { a: 0, up: 1, d: 8.4, p: [0, 3.9, 0], roll: 0 }, { up: 4, d: 3.7, p: [0, 3.5, -1.7] }, 0.1, 0),
+	S(-1, 'sonho', { a: 0, up: 3, d: 3.3, p: [0, 3.35, -1.7] }, { d: 2.9 }),
+	S(0, 'sonho', { a: 6, up: 1, d: 8.6, p: [0, 3.35, 0], roll: -4 }, { a: 14, d: 7.7, roll: 3 }, ['push', 0.72, -0.55]),
+	S(2, 'noite', { a: -4, up: 1, d: 11.6, p: [1.1, 3.2, 0] }, { a: 0, d: 9.6, p: [0.3, 3.3, 0] }, ['window', 0.3], { cast: [[1, 'hands', 3.3, 0.5, -10]] }),
+	S(3, 'noite', { a: 0, d: 4.4, p: [0, 4.2, 0] }, { d: 3.9, roll: 2 }, ['push', 0.4, 0.5]),
+	S(4, 'noite', { a: 5, up: 2, d: 2.25, p: [0, 4.62, 0], roll: 10 }, { a: -4, d: 2.05, roll: 13 }, ['push', 0.35, 0.4]),
+	S(5, 'aurora', { a: 0, up: -3, d: 3.6, p: [0, 4.35, 0], roll: -4 }, { d: 7.0, p: [0, 3.9, 0], roll: 0 }, ['push', -0.3, -0.35]),
+	S(6, 'mostarda', { a: 0, up: 1, d: 8.4, p: [0, 3.35, 0] }, { d: 7.9 }, ['rise', 0.24], { cast: GROUP }),
+	S(7, 'mostarda', { a: 3, d: 4.6, p: [0, 4.0, 0] }, { a: 0, d: 4.15, p: [0, 4.1, 0] }, ['push', 0.42, 0.35]),
+	S(8, 'creme', { a: 0, up: 9, d: 5.6, p: [0, 3.5, -0.9] }, { d: 5.0, roll: 2 }, ['push', 0.25, -0.3]),
+	S(9, 'mostarda', { a: 7, up: 1, d: 5.4, p: [-0.35, 3.85, -0.7] }, { a: 11, d: 4.8, roll: -3 }, ['push', 0.3, 0.3]),
+	S(10, 'estudio', { a: -7, up: 7, d: 13.6, p: [0, 3.2, 0], roll: 2 }, { a: 1, d: 12.0, roll: 0 }, ['sides', 0.28], { cast: BAND }),
+	S(11, 'estudio', { a: -6, d: 4.1, p: [0, 4.2, -0.3], roll: 2 }, { a: 2, d: 3.6, roll: -3 }, ['push', 0.5, 0.55]),
+	S(12, 'ceu', { a: 74, up: -4, d: 11.4, p: [0, 4.2, 2.8] }, { a: 78, d: 10.4 }, ['whip', 38]),
+	S(13, 'mar', { a: 54, d: 5.0, p: [0, 4.4, 0.4] }, { a: 62, d: 4.5 }, ['push', 0.42, 0.45]),
+	S(14, 'ceu', { a: 96, up: 1, d: 5.6, p: [0, 4.7, 1.6] }, { a: 88, d: 6.6 }, ['whip', 36]),
+	S(15, 'anil', { a: -66, up: -7, d: 7.6, p: [0, 4.6, -1.7] }, { a: -58, d: 6.8 }, ['push', -0.25, 0.3]),
+	S(16, 'bolo', { a: -46, up: 1, d: 6.8, p: [0.4, 4.0, -0.7] }, { a: -40, d: 6.2 }, ['push', 0.3, -0.25]),
+	S(17, 'bolo', { a: -26, d: 3.9, p: [0, 4.15, -0.7], roll: 2 }, { a: -21, d: 3.5, roll: 5 }, ['push', 0.4, 0.45]),
+	S(18, 'bolo', { a: 74, up: 1, d: 11.6, p: [0, 3.0, 4.6] }, { a: 70, p: [0, 3.0, 3.0], d: 11.0 }, ['window', 0.24], { cast: LINE, face: 86 }),
+	S(19, 'bolo', { a: 46, d: 4.3, p: [0, 4.3, -0.2] }, { a: 38, d: 3.7, roll: 2 }, ['whip', -36]),
+	S(20, 'listras', { a: 5, up: 1, d: 7.4, p: [1.3, 3.75, 0] }, { d: 7.1 }, ['window', 0.24]),
+	S(20.5, 'listras', { a: 2, up: 1, d: 6.6, p: [1.0, 3.7, 0] }, { d: 6.3 }, ['cut'], { who: 1 }),
+	S(21, 'listras', { a: -3, up: 1, d: 6.6, p: [-1.0, 3.7, 0] }, { d: 6.3 }, ['cut'], { who: 2 }),
+	S(21.5, 'listras', { a: 4, up: 1, d: 6.8, p: [-0.9, 3.7, 0] }, { d: 6.4 }),
+	S(22, 'rosa', { a: 2, up: 1, d: 7.6, p: [-0.2, 3.6, 0] }, { a: 0, d: 7.0 }, ['push', 0.12, 0.3]),
+	S(23, 'rosa', { a: 2, d: 4.3, p: [-0.1, 4.25, 0] }, { d: 4.1 }, ['push', 0.42, 0.45]),
+	S(23.5, 'rosa', { a: 0, d: 3.9, p: [-0.1, 4.3, 0], roll: -2 }, { d: 3.75 }),
+	S(24, 'rosa', { a: -4, d: 4.2, p: [-0.1, 4.25, 0], roll: 2 }, { d: 4.0 }, ['cut'], { who: 3 }),
+	S(24.5, 'rosa', { a: 2, d: 3.8, p: [-0.1, 4.3, 0], roll: -2 }, { d: 3.6 }),
+	S(25, 'amarelo', { a: 3, up: 1, d: 4.6, p: [-0.2, 4.2, 0], roll: 2 }, { a: 0, d: 4.2, roll: 0 }, ['push', 0.1, 0.35]),
+	S(26, 'sonho', { a: 0, d: 7.0, p: [0, 3.8, 0] }, { up: 3, d: 3.3, p: [0, 3.35, -1.7] }, ['push', -0.3, 0.4], { ease: true }),
 ];
 export const FOV = 40;
 const mix = (x, y, s) => x + (y - x) * s;
 const smooth = s => { const k = Math.min(1, Math.max(0, s)); return k * k * (3 - 2 * k); };
 const settle = s => 1 - (1 - Math.min(1, Math.max(0, s))) ** 3;
-const WHIP_IN = 0.24, WHIP_OUT = 0.11;
+const IN = 0.26, OUT = 0.13; // seconds a push or a whip takes to arrive and to leave
 export function shotAt(t) {
 	let i = SHOTS.length - 1;
 	while (i > 0 && SHOTS[i].t > t + 1e-6) i--;
 	return i;
 }
-// { a, up, d, p, roll, blur, set }: blur = 0..1, how hard it whips
-export function cameraAt(t) {
-	const i = shotAt(t), s = SHOTS[i], till = SHOTS[i + 1]?.t ?? LENGTH / FPS;
-	const w = (t - s.t) / (till - s.t), k = i === SHOTS.length - 1 ? smooth(w) : w;
-	const inn = 1 - settle((t - s.t) / WHIP_IN), out = s.leave ? Math.min(1, Math.max(0, 1 - (till - t) / WHIP_OUT)) ** 2 : 0;
-	const c = { set: s.set, shot: i, blur: Math.min(1, Math.abs(s.enter) * inn ** 2 * 1.5 + Math.abs(s.leave) * out * 1.5) };
+// where shot i puts the camera at t: { a, up, d, p, roll, pan } (pan = degrees it is turned off its point, sideways)
+export function placeAt(i, t) {
+	const s = SHOTS[i], next = SHOTS[i + 1], till = next?.t ?? LENGTH / FPS, w = Math.min(1, Math.max(0, (t - s.t) / (till - s.t))), k = s.ease ? smooth(w) : w;
+	const c = { pan: 0 };
 	for (const q of ['a', 'up', 'd', 'roll']) c[q] = mix(s.from[q], s.to[q], k);
 	c.p = s.from.p.map((v, j) => mix(v, s.to.p[j], k));
-	c.d *= (1 + s.enter * inn) * (1 + s.leave * out);
+	const inn = 1 - settle((t - s.t) / IN), out = Math.min(1, Math.max(0, 1 - (till - t) / OUT)) ** 2;
+	if (s.by[0] === 'push') c.d *= 1 + s.by[2] * inn;
+	if (s.by[0] === 'whip') c.pan -= s.by[1] * inn;
+	if (next?.by[0] === 'push') c.d *= 1 - next.by[1] * out;
+	if (next?.by[0] === 'whip') c.pan += next.by[1] * out;
 	return c;
 }
+// what the screen shows at t: { shot, blur, next } - blur: { zoom, pan }, how much the picture moves in a thirtieth of a
+// second; next: { shot, kind, w }: the picture on its way in, w from 0 to 1
+export function pictureAt(t) {
+	const shot = shotAt(t), next = SHOTS[shot + 1], c = placeAt(shot, t);
+	const e = placeAt(shot, Math.max(SHOTS[shot].t, t - 1 / 60)), g = placeAt(shot, Math.min((next?.t ?? LENGTH / FPS) - 1e-4, t + 1 / 60));
+	const out = { shot, blur: { zoom: g.d / e.d - 1, pan: g.pan - e.pan }, next: null };
+	if (Math.abs(out.blur.zoom) < 0.02) out.blur.zoom = 0;
+	const long = next && ['window', 'rise', 'sides'].includes(next.by[0]) ? next.by[1] : 0;
+	if (long && t > next.t - long) out.next = { shot: shot + 1, kind: next.by[0], w: smooth((t - next.t + long) / long) };
+	return out;
+}
 
-// ---------------------------------------------------------------- what is in the hands: [name, arm, from, to] in seconds
+// ---------------------------------------------------------------- what is in the hands: [name, arm, from, to, kind] in seconds
+const CUT = [23, 23.5, 24, 24.5, 25].map(k => sec(k));
 export const PROPS = [
-	['mic', 'RightArm', sec(9, 4.4), sec(12, -1)],
-	['berry', 'LeftArm', sec(19, 5), sec(20, 2)], ['berry', 'RightArm', sec(20, 2), sec(21, -1)], ['berry', 'LeftArm', sec(21, -1), sec(21, 2)], ['berry', 'RightArm', sec(21, 2), sec(22, -1)], ['berry', 'LeftArm', sec(22, -1), sec(23, 0.8)],
-	['star', 'LeftArm', sec(23, 0.8), sec(26, 2.6)],
+	['bass', 'Torso', sec(10, -0.8), sec(11, -0.9)], ['mic', 'RightArm', sec(11, -0.9), sec(12, -0.8)],
+	['berry', 'RightArm', sec(20, -0.6), sec(20.5)], ['berry', 'LeftArm', sec(20.5), sec(21.5)], ['berry', 'RightArm', sec(21.5), sec(22, -0.6)], ['berry', 'LeftArm', sec(22, -0.6), sec(23, -0.4)],
+	['star', 'LeftArm', sec(23, -0.4), CUT[1], 0], ['star', 'LeftArm', CUT[1], CUT[2], 1], ['star', 'LeftArm', CUT[2], CUT[3], 2], ['star', 'LeftArm', CUT[3], CUT[4], 1], ['star', 'LeftArm', CUT[4], sec(26, 0.8), 0],
 ];
 export const propsAt = t => PROPS.filter(p => t >= p[2] && t < p[3]);
-// The scarf: a ribbon held at the neck, blowing back; let go it folds up and leaves. Points in the body's space, or null.
-const TAKE = sec(12, -1.6), GO = sec(14, 3), GONE = sec(15, 5);
-export function scarfAt(t) {
+// The cloth: held by the two hands behind the head, blowing back; let go it folds up and leaves.
+// { hold, grow, away, far }: hold = still in the hands; grow 0..1; away = seconds since it left; far = seconds of the last
+// look at it, off in front of the face (-1 before that)
+const TAKE = sec(12, -1.4), GO = sec(14, 2.4), GONE = sec(16, -0.4);
+export function clothAt(t) {
 	if (t < TAKE || t > GONE) return null;
-	const grown = smooth((t - TAKE) / 0.3), away = Math.max(0, t - GO), free = smooth(away / 0.25);
-	const pts = [];
-	for (let i = 0; i <= 14; i++) {
-		const u = i / 14, wave = Math.sin(u * 5.2 - t * 9) * (0.16 + u * 0.55) + Math.sin(u * 9 - t * 13) * 0.12 * u;
-		const long = 8.5 * grown * (1 - 0.86 * smooth(away / 0.4));
-		pts.push({
-			x: Math.sin(u * 4 - t * 6) * 0.3 * u + free * Math.sin(t * 5) * 0.3,
-			y: 4.9 + u * 1.9 * grown + wave + away * 4.2 * (1 - away * 0.35), z: 0.7 + u * long + away * 15 * (1 - Math.min(away, 0.5) * 0.6),
-			w: mix(0.35, 1.15, Math.min(1, u * 2.2)) * mix(1, 0.6, free),
-		});
+	return { hold: 1 - smooth((t - GO) / 0.12), grow: smooth((t - TAKE) / 0.26), away: Math.max(0, t - GO), far: t < sec(15) ? -1 : t - sec(15) };
+}
+export const CLOTH = [28, 14]; // cells along and across
+// a point of it: u along (0 = at the hands), v across (0 = right hand, 1 = left hand); hands = the two points
+export function clothPoint({ hold, grow, away, far }, u, v, t, [r, l]) {
+	if (far >= 0) {
+		const x = u - 0.5, y = v - 0.5, s = 0.72 - far * 0.35, flap = Math.sin(t * 15 + u * 4) * 0.45 * Math.abs(x) * 2;
+		return [Math.sin(t * 4) * 0.25 + y * 0.5 * s, 5.75 + far * 2.1 + Math.sin(t * 6) * 0.12 + (flap + x * 0.5 - y * 0.7) * s, -3.9 - far * 2.6 + (x * 1.7 + y * 0.4) * s];
 	}
-	// the last look at it, far off in front of the face
-	const z0 = pts[0].z;
-	if (t > sec(15)) for (const p of pts) {
-		const s = t - sec(15), u = (p.z - z0) / 2.6;
-		Object.assign(p, { x: Math.sin(t * 7 + p.w * 9) * 0.12 });
-		p.z = -4.4 - s * 2.2 + Math.cos(t * 6) * 0.2 - u * 2.6; p.y = 5.5 + s * 1.3 + Math.sin(t * 9 - u * 6) * 0.3; p.w *= 1.15;
-	}
-	return pts;
+	const long = 12.5 * grow * mix(0.55, 1, hold), tall = (0.5 + 3.4 * Math.sqrt(u) * (1 - 0.25 * u)) * grow, side = r.map((x, i) => mix(x, l[i], v));
+	const wave = Math.sin(u * 7 - t * 11 + v * 1.4) * 0.85 * u + Math.sin(u * 15 - t * 17 + v * 3) * 0.24 * u;
+	const fold = (Math.sin(v * 15 + u * 5 - t * 6) * 0.34 + Math.sin(v * 26 - u * 9) * 0.1) * Math.min(1, u * 3);
+	const gone = away * 15;
+	return [side[0] * (1 - 0.8 * u) + wave * 0.8 + fold + (v - 0.5) * u * 0.8, side[1] + (0.5 - v) * tall + u * u * 2.2 * grow + wave * 0.55 + away * 5, side[2] + 0.35 + u * long + gone];
 }
 
 // ---------------------------------------------------------------- hearts, dots and sparkles
@@ -261,32 +329,33 @@ const curve = a => [Math.sin(a) ** 3, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 
 const rnd = i => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const RING = 40;
 export function fxAt(t) {
-	const out = [], T = LENGTH / FPS;
-	// drawn round the hands at the end of a turn, whole at the start of the next, then it opens
-	const draw = t > T - 0.3 ? smooth((t - T + 0.3) / 0.26) : t < 1.4 ? 1 : 0;
-	if (draw > 0) {
-		const o = t > 2 ? 0 : settle((t - 0.3) / 0.42), slow = t > 2 ? 0 : Math.max(0, t - 0.6);
-		const gone = t > 2 ? 0 : smooth((t - 1.05) / 0.3);
-		const R = mix(1.02, 2.95, o) + slow * 0.75, size = mix(0.1, 0.62, o) * (1 - gone), split = t < 2 && t > 0.44;
-		for (let i = 0; i < RING * draw; i++) {
-			if (split && i % 2) continue; // half of them: room between the hearts
-			const a = (i / RING) * Math.PI * 2, [x, y] = curve(a);
-			const z = mix(2.7, -1.4, o), up = mix(3.5, 3.35, o);
-			if (split) out.push(['heart', x * R, up + y * R, z, size, -x * 14, PINK[i % 4 === 0 ? 0 : 1]]);
-			else {
-				const [x3, y3] = curve(((i + 1) / RING) * Math.PI * 2);
-				out.push(['dash', ((x + x3) / 2) * R, up + ((y + y3) / 2) * R, z, size * mix(1, 0.5, o), (Math.atan2(y3 - y, x3 - x) * 180) / Math.PI, PINK[0], Math.hypot(x3 - x, y3 - y) * R + 0.05]);
-			}
+	const out = [], T = LENGTH / FPS, first = sec(0);
+	// drawn round the hands at the end of a turn and whole at the start of the next
+	const draw = t > T - 0.36 ? smooth((t - T + 0.36) / 0.3) : t < first ? 1 : 0;
+	for (let i = 0; i < RING * draw; i++) {
+		const a = (i / RING) * Math.PI * 2, c = (i + 1) / RING * Math.PI * 2, [x, y] = curve(a), [x2, y2] = curve(c), R = 1.02, turn = (Math.atan2(y2 - y, x2 - x) * 180) / Math.PI, long = Math.hypot(x2 - x, y2 - y) * R;
+		out.push(['dash', ((x + x2) / 2) * R, 3.45 + ((y + y2) / 2) * R, 2.7, 0.17, turn, PINK[0], long + 0.09]);
+		out.push(['dash', ((x + x2) / 2) * R, 3.45 + ((y + y2) / 2) * R, 2.72, 0.055, turn, PINK[3], long + 0.03]);
+	}
+	// then it opens: a chain of hearts round the body that keeps growing until it leaves the picture, and one more behind it
+	const s = t - first;
+	if (s > 0 && t < sec(2)) for (const [late, count, size, z] of [[0, 30, 0.95, -1.2], [0.3, 26, 0.7, -2.2], [0.58, 24, 0.6, -3]]) {
+		const w = s - late;
+		if (w <= 0) continue;
+		const R = mix(0.7, 2.75, settle(w / 0.3)) + Math.max(0, w - 0.16) * 3.1, near = Math.min(1, w / 0.12);
+		for (let i = 0; i < count; i++) {
+			const a = ((i + 0.5) / count) * Math.PI * 2, [x, y] = curve(a);
+			out.push(['heart', x * R, 3.35 + y * R, z - (i % 2) * 0.05, size * near * mix(1, 1.25, Math.min(1, w)) * (i % 2 ? 1 : 0.86), -x * 16, PINK[late ? 1 + ((i + count) % 3) : i % 3 === 0 ? 2 : i % 3 - 1]]);
 		}
 	}
 	// loose hearts and sparkles while it is open
-	if (t > 0.4 && t < 1.5) for (let i = 0; i < 16; i++) {
-		const s = (t - 0.4 - rnd(i) * 0.25) / 0.85;
+	if (t > 0.4 && t < sec(2)) for (let i = 0; i < 26; i++) {
+		const s = (t - 0.4 - rnd(i) * 0.25) / 0.95;
 		if (s <= 0 || s >= 1) continue;
 		const big = Math.sin(Math.min(1, s * 1.25) * Math.PI * 0.8);
 		const side = i % 2 ? 1 : -1, x = side * (1.7 + rnd(i + 40) * 4.2), y = 1.2 + rnd(i + 80) * 4.6 + s * 0.9;
-		if (i < 11) out.push(['heart', x, y, -0.6 - rnd(i + 9) * 1.6, (0.34 + rnd(i + 3) * 0.4) * big, side * 12 + s * 10, PINK[i % 4]]);
-		else out.push(['spark', x * 0.9, y, -0.4, (0.9 + rnd(i) * 0.8) * Math.sin(s * Math.PI), 0, '#ffffff']);
+		if (i < 14) out.push(['heart', x, y, -0.6 - rnd(i + 9) * 1.6, (0.34 + rnd(i + 3) * 0.4) * big, side * 12 + s * 10, PINK[i % 4]]);
+		else out.push(['spark', x * 0.9, y, -0.4, (0.8 + rnd(i) * 1.1) * Math.sin(s * Math.PI), 0, '#ffffff']);
 	}
 	// from the open hand, and from the wink
 	const puff = (from, x, y, z, count, seed, way) => {
@@ -302,26 +371,3 @@ export function fxAt(t) {
 	puff(sec(25, 3.4), 1.35, 4.75, 1.1, 8, 300, 0.25);
 	return out;
 }
-
-// ---------------------------------------------------------------- the painted walls
-// base = [top, bottom, floor]; shapes in the wall's own space (0..1 from the top left): [kind, x, y, w, h, colour, alpha, turn]
-// kinds: r rectangle, c ellipse, g soft glow, star, heart
-const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
-const cloud = (x, y, s) => [['g', x, y, 0.34 * s, 0.13 * s, '#e6ecea', 0.85], ['g', x + 0.1 * s, y + 0.02, 0.26 * s, 0.1 * s, '#d3dedd', 0.8], ['g', x - 0.12 * s, y + 0.025, 0.22 * s, 0.08 * s, '#c3d2d2', 0.8]];
-const berries = [['r', 0.5, 0.2, 1, 0.4, '#7a5423', 1], ['r', 0.5, 0.56, 1, 0.3, '#ead9b4', 1], ['r', 0.5, 0.88, 1, 0.3, '#b08a34', 1], ...many(9, i => ['c', i / 8, 0.41 + (i % 2) * 0.012, 0.15, 0.06, i % 2 ? '#ead9b4' : '#e2cfa6', 1]),
-	...many(5, i => ['c', 0.08 + i * 0.21, 0.6, 0.15, 0.27, '#a8493a', 1]), ...many(5, i => ['c', 0.08 + i * 0.21, 0.615, 0.115, 0.21, '#cf8168', 1]), ...many(5, i => ['c', 0.08 + i * 0.21, 0.635, 0.04, 0.1, '#ead0b4', 1]), ['r', 0.5, 0.78, 1, 0.08, '#c9a44a', 1]];
-export const SETS = {
-	sonho: { base: ['#f3e6ef', '#f0e3d2', '#e7d6dc'], shapes: [['g', 0.12, 0.7, 0.5, 0.8, '#e2c25a', 0.75], ['g', 0.88, 0.2, 0.5, 0.7, '#8d6bc0', 0.6], ['g', 0.2, 0.15, 0.5, 0.5, '#d77fb8', 0.6], ['g', 0.85, 0.85, 0.5, 0.6, '#d77fb8', 0.55], ['g', 0.5, 0.45, 0.6, 0.8, '#ffffff', 0.9]] },
-	noite: { base: ['#0b0e0f', '#0d1112', '#0a0d0e'], shapes: many(9, i => [['r', 0.05 + i * 0.112, 0.06 + rnd(i) * 0.07, 0.0016, 0.12 + rnd(i) * 0.14, '#2c6d62', 0.7], ['star', 0.05 + i * 0.112, 0.13 + rnd(i) * 0.14, 0.034, 0.06, i % 3 ? '#2f8f7f' : '#55c0aa', 0.95]]).flat() },
-	aurora: { base: ['#0a1a1b', '#0d2a29', '#0a1718'], shapes: [['g', 0.3, 0.4, 0.7, 0.5, '#1c6f66', 0.7], ['g', 0.75, 0.45, 0.6, 0.6, '#17544f', 0.8], ...many(26, i => ['r', rnd(i), 0.12 + rnd(i + 50) * 0.75, 0.02 + rnd(i + 9) * 0.05, 0.003 + rnd(i + 3) * 0.004, i % 3 ? '#4fae9d' : '#a9d8cc', 0.75, (Math.atan2((rnd(i + 50) * 0.75 - 0.38) * 0.56, rnd(i) - 0.5) * 180) / Math.PI])] },
-	mostarda: { base: ['#b98f34', '#c59d42', '#a9822f'], shapes: [['g', 0.5, 0.45, 0.9, 0.9, '#d8b75e', 0.8], ...many(30, i => ['c', rnd(i + 5), rnd(i + 70), 0.006 + rnd(i) * 0.012, 0.012 + rnd(i + 2) * 0.018, '#8f6a20', 0.75, 20])] },
-	creme: { base: ['#c3a02f', '#c8a83c', '#ded3b4'], shapes: [['r', 0.5, 0.02, 1, 0.09, '#e9dfc2', 1], ...many(26, i => ['c', rnd(i + 5), 0.1 + rnd(i + 70) * 0.55, 0.008 + rnd(i) * 0.014, 0.014 + rnd(i + 2) * 0.02, '#a98521', 0.8, 20]), ...many(12, i => ['c', i / 11, 0.87 + (i % 3) * 0.02, 0.14, 0.2, '#eee6cf', 1]), ...many(22, i => ['c', rnd(i + 31), 0.55 + rnd(i + 12) * 0.25, 0.006 + rnd(i) * 0.008, 0.011 + rnd(i) * 0.014, '#f2ecd8', 0.95])] },
-	estudio: { base: ['#dfdfdd', '#eeeeec', '#d6d6d3'], shapes: [['r', 0.5, 0.8, 1, 0.42, '#cfcfcd', 1], ['g', 0.5, 0.4, 0.9, 0.8, '#ffffff', 0.9], ['heart', 0.12, 0.42, 0.13, 0.23, '#cf8d93', 1, -8], ['heart', 0.88, 0.42, 0.13, 0.23, '#cf8d93', 1, 8]] },
-	ceu: { base: ['#24505a', '#5f9793', '#2b3a29'], shapes: [...cloud(0.2, 0.22, 1.3), ...cloud(0.7, 0.14, 1.5), ...cloud(0.9, 0.36, 1.1), ...cloud(0.42, 0.42, 1), ['r', 0.5, 0.9, 1.1, 0.42, '#2b3a29', 1, -3], ['r', 0.6, 0.76, 0.9, 0.022, '#c9c59e', 0.9, -2]] },
-	mar: { base: ['#b9c9cc', '#24495c', '#1d3338'], shapes: [...cloud(0.25, 0.2, 1.8), ...cloud(0.8, 0.28, 1.8), ['g', 0.5, 0.75, 1.4, 0.7, '#1f4256', 0.9], ...many(24, i => ['c', rnd(i + 3), 0.52 + rnd(i + 44) * 0.42, 0.03 + rnd(i) * 0.03, 0.053 + rnd(i) * 0.053, '#7fa7ae', 0.22])] },
-	anil: { base: ['#10283f', '#1f4a5e', '#14242c'], shapes: [['g', 0.85, 0.6, 0.35, 0.12, '#7f9c7a', 0.6], ['g', 0.65, 0.75, 0.45, 0.14, '#7f9c7a', 0.5], ['g', 0.2, 0.3, 0.6, 0.5, '#0c2034', 0.9]] },
-	bolo: { base: ['#7a5423', '#b08a34', '#8d6b27'], shapes: berries },
-	listras: { base: ['#dcd3e0', '#e9e4ea', '#c9c0cf'], shapes: [...many(13, i => ['r', i / 12, 0.5, 0.04, 1, i % 2 ? '#8d6ba0' : '#a083b1', 1]), ['g', 0.45, 0.45, 0.8, 0.9, '#ffffff', 0.35]] },
-	rosa: { base: ['#c98a88', '#d8a09c', '#b87c7b'], shapes: [['g', 0.45, 0.4, 1, 1, '#eec6bf', 0.85], ['g', 0.02, 0.95, 0.6, 0.6, '#a05f60', 0.6], ['g', 0.98, 0.95, 0.6, 0.6, '#a05f60', 0.6]] },
-	amarelo: { base: ['#8d741f', '#a68a2c', '#75601a'], shapes: [['g', 0.5, 0.35, 0.95, 1, '#dcc862', 0.95], ['g', 0.0, 1, 0.8, 0.9, '#3d300c', 0.8], ['g', 1, 1, 0.8, 0.9, '#3d300c', 0.8]] },
-};

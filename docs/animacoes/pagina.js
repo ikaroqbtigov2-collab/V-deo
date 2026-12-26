@@ -4,8 +4,7 @@ import * as THREE from './three.module.min.js';
 // dance: { poseAt, PARTS, LENGTH, FPS, VIDEO_FPS, PARTS_OF_DANCE }. beat: seconds of the clicks ({ every, first, until, bar }).
 // videos: the takes he may open beside it, told apart by their length in seconds; `at` is the second of the video where
 // the dance starts, `rate` how fast the video runs against it, `end` where the video stops being useful.
-// scenery (optional): scene builder of the emote ({ hide, frame }, see edit_cena.js). It adds the view "emote", where the
-// emote's own camera drives the picture.
+// scenery (optional): the emote's own characters, sets and camera (see edit_cena.js). It adds the view "emote", drawn by it.
 export function page({ dance, beat, videos, scenery }) {
 	const { poseAt, PARTS, LENGTH, FPS, VIDEO_FPS, PARTS_OF_DANCE } = dance;
 	const $ = id => document.getElementById(id), clamp = (x, a, z) => Math.min(z, Math.max(a, x));
@@ -44,10 +43,9 @@ export function page({ dance, beat, videos, scenery }) {
 	}
 	ground.push(flat(15.3, 15.3, 0x4d5653, -.03));
 
-	const rig = {}, cine = scenery?.({ scene, rig });
-	cine?.hide(...ground);
-	const shows = new THREE.PerspectiveCamera(), box = { x: 0, y: 0, w: 1, h: 1 }; // the emote's camera and its part of the window
-	const st = { f: 0, play: !reduce, speed: 1, view: cine ? 'emote' : 'frente', beat: false, video: false };
+	const rig = {}, box = { x: 0, y: 0, w: 1, h: 1 }; // box: the part of the window the emote's camera fills
+	let cine = null;
+	const st = { f: 0, play: !reduce, speed: 1, view: scenery ? 'emote' : 'frente', beat: false, video: false };
 	const VIEWS = {
 		frente: { yaw: Math.PI, pitch: .1 }, tres: { yaw: Math.PI - .72, pitch: .2 }, lado: { yaw: Math.PI / 2, pitch: .1 },
 		costas: { yaw: 0, pitch: .3 }, volta: { yaw: Math.PI, pitch: .2 },
@@ -194,7 +192,7 @@ export function page({ dance, beat, videos, scenery }) {
 		}
 		beats();
 		pose();
-		cine?.frame(st.f, st.view === 'emote' ? shows : null, box.w / box.h);
+		if (st.view !== 'emote') cine?.outside(st.f);
 		follow();
 		if (st.view === 'volta' && !goal && !reduce) orb.yaw += dt * .45;
 		if (goal) {
@@ -228,19 +226,8 @@ export function page({ dance, beat, videos, scenery }) {
 
 	function draw() {
 		const on = st.view === 'emote';
-		if (on) {
-			renderer.setScissorTest(false);
-			renderer.setClearColor(0x111514);
-			const sky = scene.background;
-			renderer.setViewport(0, 0, innerWidth, innerHeight);
-			renderer.clear();
-			renderer.setViewport(box.x, box.y, box.w, box.h);
-			renderer.setScissor(box.x, box.y, box.w, box.h);
-			renderer.setScissorTest(true);
-			scene.background = null;
-			renderer.render(scene, shows);
-			scene.background = sky;
-		} else {
+		if (on) cine.draw(renderer, st.f, box);
+		else {
 			renderer.setScissorTest(false);
 			renderer.setViewport(0, 0, innerWidth, innerHeight);
 			renderer.render(scene, camera);
@@ -267,6 +254,17 @@ export function page({ dance, beat, videos, scenery }) {
 			m.frustumCulled = false;
 			scene.add(m);
 		}
+		if (scenery) {
+			cine = await scenery({ scene, rig });
+			cine.hide(...ground);
+			const who = $('who'), say = () => (who.textContent = `Quem dança: ${cine.who()}`);
+			who.onclick = () => { cine.change(); say(); };
+			say();
+			$('load').textContent = 'Trazendo o elenco';
+			await cine.rest;
+			who.disabled = false;
+			cine.warm(renderer);
+		}
 		addEventListener('resize', size);
 		size();
 		speed(1);
@@ -274,14 +272,14 @@ export function page({ dance, beat, videos, scenery }) {
 		const hot = window.claude?.hot, back = d => {
 			if (!d || typeof d.f !== 'number') return;
 			go(d.f);
-			if (VIEWS[d.view] || (cine && d.view === 'emote')) view(d.view, true);
+			if (VIEWS[d.view] || (scenery && d.view === 'emote')) view(d.view, true);
 			if (d.speed) speed(d.speed);
 			play(!!d.play);
 		};
 		hot?.snapshot?.(() => ({ f: st.f, view: st.view, speed: st.speed, play: st.play }));
 		if (hot?.ready) hot.ready(back);
 		else back(hot?.data);
-		window.__palco = { box, st, go, play, view, step, orb, camera, size, draw: () => { step(0); draw(); } };
+		window.__palco = { box, cine: () => cine, st, go, play, view, step, orb, camera, size, draw: () => { step(0); draw(); } };
 		let last = performance.now();
 		(function frame(t) {
 			if (!window.__hold) {

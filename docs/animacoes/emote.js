@@ -78,9 +78,11 @@ function blockTurn(dir, front) {
 const quarter = [0, 1, 2, 3].map(i => new THREE.Quaternion().setFromAxisAngle(UP, (i * Math.PI) / 2));
 // The block is square, so each pose can be reached by four equal turns. Pick, over the whole dance, the ones that
 // spin the arm least and keep its front to the front (quarter turn 0) whenever that costs little.
-function leastTwist(poses) {
+// loop: the last pose is the first one again, so it must end on the quarter turn it began with.
+function leastTwist(poses, loop, begin = -1) {
 	const off = [0, 90, 180, 90], angle = (a, b) => (2 * Math.acos(Math.min(1, Math.abs(a.dot(b))))) / D;
-	let cost = off.map(o => o);
+	if (loop && begin < 0) return off.map((_, i) => leastTwist(poses, true, i)).reduce((a, b) => (b.cost < a.cost ? b : a));
+	let cost = off.map((o, i) => (begin < 0 || i === begin ? o : Infinity));
 	const from = [];
 	for (let i = 1; i < poses.length; i++) {
 		const time = poses[i].n - poses[i - 1].n, pick = [];
@@ -91,18 +93,20 @@ function leastTwist(poses) {
 		});
 		from.push(pick);
 	}
-	let k = cost.indexOf(Math.min(...cost));
+	let k = begin < 0 ? cost.indexOf(Math.min(...cost)) : begin;
+	const total = cost[k];
 	const chosen = [k];
 	for (let i = from.length - 1; i >= 0; i--) chosen.unshift((k = from[i][k]));
 	let last = null;
-	return poses.map(({ n, c, turns }, i) => {
+	const keys = poses.map(({ n, c, turns }, i) => {
 		const q = turns[chosen[i]].clone();
 		if (last && q.dot(last) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
 		last = q;
 		return [n, [...c, q.x, q.y, q.z, q.w]];
 	});
+	return Object.assign(keys, { cost: total });
 }
-function armKeys(side, { poses, hands, facing, rolling }) {
+function armKeys(side, { poses, hands, facing, rolling, loop }) {
 	const keys = [];
 	const auto = [];
 	let last = null;
@@ -139,7 +143,7 @@ function armKeys(side, { poses, hands, facing, rolling }) {
 		last = q;
 		keys.push([n, [c.x, c.y, c.z, q.x, q.y, q.z, q.w]]);
 	}
-	return facing === 'auto' ? leastTwist(auto) : keys;
+	return facing === 'auto' ? leastTwist(auto, loop) : keys;
 }
 const turned = (a, b) => (2 * Math.acos(Math.min(1, Math.abs(a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6])))) / D + 14 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -178,8 +182,9 @@ function legAt(foot, yaw, hip, frame, swing) {
 //   spin     [a, b, c, d]: from b to c the feet turn with the body (a..b and c..d blend in and out)
 //   swing    shins swing from the hip instead of keeping their front to the front (see shinTurn)
 //   hips     share of the torso's turn that the hips take over the shoes (1 = all of it)
-export function makeDance({ step, pelvis, torso, head, poses, hands, rightFoot, leftFoot, rightYaw, leftYaw, facing = [], rolling = [0, 0], spin = null, swing = false, hips = 1 }) {
-	const arms = { poses, hands, facing, rolling };
+//   loop     the last pose of the table is the first one again (only 'auto' needs to know)
+export function makeDance({ step, pelvis, torso, head, poses, hands, rightFoot, leftFoot, rightYaw, leftYaw, facing = [], rolling = [0, 0], spin = null, swing = false, hips = 1, loop = false }) {
+	const arms = { poses, hands, facing, rolling, loop };
 	const flatFeet = keys => keys.map(k => [k[0], [...k[1], ...k[2]]]), single = keys => keys.map(k => [k[0], [k[1]]]);
 	const T = {
 		pelvis: track(step, pelvis, far(90), { travel: 1.8, perStep: 40 }),

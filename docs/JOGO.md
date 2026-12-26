@@ -602,7 +602,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; recomeça junto com ela.
   As contas de pose são de `docs/animacoes/emote.js` (as duas danças usam); a página é `pagina.js` + `pagina.css`; cada dança é só a tabela de poses (`danca.js`, `konton.js`).
 - **Konton Boogie** (`konton.js`), no jogo: 25,3 s em laço, 13 partes, 94,9 batidas por minuto, contada em oitavos de batida (320 por volta).
-- **Emote da edit** (`edit.js` + `edit_cena.js`), **só na página, ainda fora do jogo**: 12,8 s em laço (28 batidas de 0,4577 s), 28 tomadas, uma por batida. `SHOTS`/`cameraAt` = câmera de quem dança (volta, altura, distância, ponto, inclinação); `SETS` = parede pintada + chão; `propsAt` = microfone, morango, estrela; `scarfAt` = lenço; `fxAt` = corações e brilhos. Tudo é conta só do tempo, para passar ao Luau igual. Quem está perto vê dança, objetos e corações, sem câmera nem cenário.
+- **Emote da edit** (`edit.js` + `edit_cena.js` + `elenco.js`), **só na página, ainda fora do jogo**: 12,8 s em laço (28 batidas de 0,4577 s), 31 tomadas. `SHOTS`/`placeAt` = câmera de quem dança (volta, altura, distância, ponto, inclinação, como entra: empurrão, chicote, janela, sobe, fecha dos lados); `pictureAt` = desfoque e a tomada seguinte; `castAt`/`ROLES` = o elenco em volta (grupo, banda, fila); `SETS` = 13 cenários com luz própria; `propsAt` = baixo, microfone, morango, estrela; `clothAt` = pano; `fxAt` = corações e brilhos. Tudo é conta só do tempo, para passar ao Luau igual. Os corpos são os rigs do jogo (`docs/animacoes/elenco/*.glb`, feitos por `tools/shrink_rigs.py`). Dança em laço usa `loop: true` no `makeDance` (sem isso o braço dá um quarto de volta na emenda). Quem está perto vê dança, objetos e corações, sem câmera, elenco nem cenário.
   Música: `rbxassetid://81771642499583` ("Anwave_724", pública e grátis), tocada a 1,08×; pela conta começa em 0:00, falta ouvir. `EmoteSound` ainda não tem início nem velocidade.
   Blocada a olho dos três vídeos dele (a volta 2 do vídeo de dia manda).
 - Dirigir: `DrivePose` + `DriveFrames` (gerado por `tools/drive_pose_export.js` a partir de `ui/mockups/carro/entrar.js`, `sair.js` e `roubar.js`; precisa do three.js em `.cjs`).
@@ -917,6 +917,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 52. As partículas sumiram ao publicar (o capuz não): imagens gravadas no lugar e carregadas na entrada.
 53. Rework das 4 variantes com movesets dele: 16 golpes, 4 passivas, animações, efeitos e bots novos. "Combo Viltrumita" virou "Combo brutal" (nome de outra obra).
 54. Página do emote da edit (vídeo de @world__103): dança, câmera própria, cenários e corações. Esperando ele ver antes de ir para o jogo.
+55. Emote da edit refeito ("dá pra fazer melhor"): personagens do jogo no lugar do boneco, transições da edit, grupo, banda, fila, cenários 3D com luz e sombra. Esperando ele ver.
 
 `git log` tem um commit por etapa.
 

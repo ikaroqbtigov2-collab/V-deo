@@ -34,3 +34,4 @@ label.pick input{position:absolute;width:1px;height:1px;opacity:0}
 @media(max-width:760px){#ref video{max-height:30vh}}
 body.cine #top #note,body.cine #top #credit{display:none}
 body.cine{background:#111514}
+body.cine #top{width:auto;padding:7px 12px 9px}body.cine h1{font-size:19px}body.cine #top #now{font-size:15px;margin-top:1px}
