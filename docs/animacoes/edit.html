@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emote da edit</title>
+<meta name="claude:search" content="Animação 3D de um emote R6 de 12,8 segundos feito a partir de uma edit de anime: a câmera corta a cada batida, com corações, cenários pintados, microfone, lenço ao vento, morango e estrela. A pessoa toca, pausa, pula para uma parte, troca entre a câmera do emote e a vista de quem está perto, e pode abrir o vídeo da edit ao lado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pagina.css">
+</head>
+<body>
+<div id="load">Montando a cena</div>
+<div id="stage"></div>
+<div id="top" class="plate">
+<h1>Emote da edit</h1>
+<p id="now"></p>
+<p id="note"></p>
+<p id="credit">Feito a partir da edit de @world__103</p>
+</div>
+<div id="ref" class="plate" hidden><video id="video" playsinline preload="auto"></video></div>
+<div id="bar" class="plate">
+<div id="time"><button id="play">Pausar</button><input id="scrub" type="range" min="0" step="0.5" value="0" aria-label="Momento da dança"><span id="clock"></span></div>
+<div class="line" id="parts" role="group" aria-label="Partes da dança"></div>
+<div class="line" id="views" role="group" aria-label="Câmera"><button data-view="emote">Câmera do emote</button><button data-view="frente">Quem vê de fora</button><button data-view="tres">De canto</button><button data-view="lado">Lado</button><button data-view="costas">Costas</button><button data-view="volta">Girar em volta</button></div>
+<div class="line" id="opts" role="group" aria-label="Opções"><button data-speed=".25">0,25×</button><button data-speed=".5">0,5×</button><button data-speed="1">Normal</button><button id="beat" aria-pressed="false">Batida</button><label class="pick"><span id="pickText">Abrir o vídeo ao lado</span><input id="file" type="file" accept="video/*"></label></div>
+</div>
+<script type="module">
+import * as dance from './edit.js';
+import { cena } from './edit_cena.js';
+import { page } from './pagina.js';
+page({
+	dance,
+	scenery: cena,
+	beat: { every: dance.BEAT, first: dance.FIRST, until: 99, bar: 4 },
+	videos: [{ length: 16.53, at: 0, rate: 1, end: 12.3 }],
+});
+</script>
+</body>
+</html>

@@ -4,7 +4,9 @@ import * as THREE from './three.module.min.js';
 // dance: { poseAt, PARTS, LENGTH, FPS, VIDEO_FPS, PARTS_OF_DANCE }. beat: seconds of the clicks ({ every, first, until, bar }).
 // videos: the takes he may open beside it, told apart by their length in seconds; `at` is the second of the video where
 // the dance starts, `rate` how fast the video runs against it, `end` where the video stops being useful.
-export function page({ dance, beat, videos }) {
+// scenery (optional): scene builder of the emote ({ hide, frame }, see edit_cena.js). It adds the view "emote", where the
+// emote's own camera drives the picture.
+export function page({ dance, beat, videos, scenery }) {
 	const { poseAt, PARTS, LENGTH, FPS, VIDEO_FPS, PARTS_OF_DANCE } = dance;
 	const $ = id => document.getElementById(id), clamp = (x, a, z) => Math.min(z, Math.max(a, x));
 	const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,17 +34,20 @@ export function page({ dance, beat, videos }) {
 		scene.add(m);
 		return m;
 	};
-	flat(160, 160, 0x9aa2a1, -.14);
+	const ground = [flat(160, 160, 0x9aa2a1, -.14)];
 	// a low platform of wide slabs, like the station floor
 	for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
 		const s = flat(2.94, 2.94, (i + j) % 2 ? 0x868e8b : 0x8d9592, 0);
 		s.position.x = i * 3;
 		s.position.z = j * 3;
+		ground.push(s);
 	}
-	flat(15.3, 15.3, 0x4d5653, -.03);
+	ground.push(flat(15.3, 15.3, 0x4d5653, -.03));
 
-	const rig = {};
-	const st = { f: 0, play: !reduce, speed: 1, view: 'frente', beat: false, video: false };
+	const rig = {}, cine = scenery?.({ scene, rig });
+	cine?.hide(...ground);
+	const shows = new THREE.PerspectiveCamera(), box = { x: 0, y: 0, w: 1, h: 1 }; // the emote's camera and its part of the window
+	const st = { f: 0, play: !reduce, speed: 1, view: cine ? 'emote' : 'frente', beat: false, video: false };
 	const VIEWS = {
 		frente: { yaw: Math.PI, pitch: .1 }, tres: { yaw: Math.PI - .72, pitch: .2 }, lado: { yaw: Math.PI / 2, pitch: .1 },
 		costas: { yaw: 0, pitch: .3 }, volta: { yaw: Math.PI, pitch: .2 },
@@ -58,7 +63,8 @@ export function page({ dance, beat, videos }) {
 	}
 	function view(name, jump) {
 		st.view = name;
-		goal = { ...VIEWS[name] };
+		document.body.classList.toggle('cine', name === 'emote');
+		goal = { ...VIEWS[name === 'emote' ? 'frente' : name] };
 		goal.dist = fit;
 		goal.yaw += Math.round((orb.yaw - goal.yaw) / (2 * Math.PI)) * 2 * Math.PI;
 		if (jump || reduce) Object.assign(orb, goal), (goal = null);
@@ -149,7 +155,7 @@ export function page({ dance, beat, videos }) {
 
 	const pts = new Map(), cv = renderer.domElement;
 	const gap = () => { const [a, z] = [...pts.values()]; return Math.hypot(a[0] - z[0], a[1] - z[1]); };
-	cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); goal = null; if (st.view === 'volta') st.view = ''; cv.setPointerCapture(e.pointerId); });
+	cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (st.view === 'emote') return; goal = null; if (st.view === 'volta') st.view = ''; cv.setPointerCapture(e.pointerId); });
 	cv.addEventListener('pointermove', e => {
 		const p = pts.get(e.pointerId);
 		if (!p) return;
@@ -160,7 +166,7 @@ export function page({ dance, beat, videos }) {
 		orb.pitch = clamp(orb.pitch + (e.clientY - p[1]) * .006, -.05, 1.45);
 	});
 	for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => pts.delete(e.pointerId));
-	cv.addEventListener('wheel', e => { e.preventDefault(); goal = null; orb.dist = clamp(orb.dist * (1 + Math.sign(e.deltaY) * .09), 5, 60); }, { passive: false });
+	cv.addEventListener('wheel', e => { e.preventDefault(); if (st.view === 'emote') return; goal = null; orb.dist = clamp(orb.dist * (1 + Math.sign(e.deltaY) * .09), 5, 60); }, { passive: false });
 
 	let shown = -1;
 	const time = s => s.toFixed(1).replace('.', ',');
@@ -188,6 +194,7 @@ export function page({ dance, beat, videos }) {
 		}
 		beats();
 		pose();
+		cine?.frame(st.f, st.view === 'emote' ? shows : null, box.w / box.h);
 		follow();
 		if (st.view === 'volta' && !goal && !reduce) orb.yaw += dt * .45;
 		if (goal) {
@@ -209,9 +216,35 @@ export function page({ dance, beat, videos }) {
 		const top = narrow ? (video ?? $('top').getBoundingClientRect()).bottom : 0;
 		const tall = 2 * Math.tan((camera.fov * Math.PI) / 360);
 		fit = Math.max((6.9 * h) / ((bottom - top) * tall), ((narrow ? 6.6 : 8) * h) / (right * tall));
+		box.h = Math.min(bottom - top, h);
+		box.w = Math.min(right, box.h * 2.2);
+		box.h = Math.min(box.h, box.w / (narrow ? 1.25 : 1.3));
+		box.x = (right - box.w) / 2;
+		box.y = h - (top + bottom) / 2 - box.h / 2;
 		camera.setViewOffset(w, h, (w - right) / 2, h / 2 - (top + bottom) / 2, w, h);
 		camera.updateProjectionMatrix();
 		view(st.view || 'frente', true);
+	}
+
+	function draw() {
+		const on = st.view === 'emote';
+		if (on) {
+			renderer.setScissorTest(false);
+			renderer.setClearColor(0x111514);
+			const sky = scene.background;
+			renderer.setViewport(0, 0, innerWidth, innerHeight);
+			renderer.clear();
+			renderer.setViewport(box.x, box.y, box.w, box.h);
+			renderer.setScissor(box.x, box.y, box.w, box.h);
+			renderer.setScissorTest(true);
+			scene.background = null;
+			renderer.render(scene, shows);
+			scene.background = sky;
+		} else {
+			renderer.setScissorTest(false);
+			renderer.setViewport(0, 0, innerWidth, innerHeight);
+			renderer.render(scene, camera);
+		}
 	}
 
 	async function start() {
@@ -241,19 +274,19 @@ export function page({ dance, beat, videos }) {
 		const hot = window.claude?.hot, back = d => {
 			if (!d || typeof d.f !== 'number') return;
 			go(d.f);
-			if (VIEWS[d.view]) view(d.view, true);
+			if (VIEWS[d.view] || (cine && d.view === 'emote')) view(d.view, true);
 			if (d.speed) speed(d.speed);
 			play(!!d.play);
 		};
 		hot?.snapshot?.(() => ({ f: st.f, view: st.view, speed: st.speed, play: st.play }));
 		if (hot?.ready) hot.ready(back);
 		else back(hot?.data);
-		window.__palco = { st, go, play, view, step, orb, camera, size, draw: () => { step(0); renderer.render(scene, camera); } };
+		window.__palco = { box, st, go, play, view, step, orb, camera, size, draw: () => { step(0); draw(); } };
 		let last = performance.now();
 		(function frame(t) {
 			if (!window.__hold) {
 				step(Math.min(.05, Math.max(0, t - last) / 1000));
-				renderer.render(scene, camera);
+				draw();
 			}
 			last = t;
 			requestAnimationFrame(frame);
