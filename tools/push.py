@@ -10,14 +10,21 @@ Mapping (Rojo-like):
 Usage: push.py [path-filter ...]     e.g. push.py Rules MatchService
 Needs RS_CLIENT pointing at the guarded MCP client (rs.py). Never starts Play.
 """
-import json, os, subprocess, sys
+import json, os, subprocess, sys, tempfile
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game")
 CLIENT = os.environ.get("RS_CLIENT", "rs.py")
 
 
 def call(tool, args):
-    r = subprocess.run([sys.executable, CLIENT, tool, json.dumps(args)], capture_output=True, text=True)
+    text = json.dumps(args)
+    if len(text) < 100_000:
+        r = subprocess.run([sys.executable, CLIENT, tool, text], capture_output=True, text=True)
+    else:  # too long for a command line: the client reads "@file"
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            f.write(text)
+            f.flush()
+            r = subprocess.run([sys.executable, CLIENT, tool, "@" + f.name], capture_output=True, text=True)
     return r.returncode, (r.stdout + r.stderr).strip()
 
 

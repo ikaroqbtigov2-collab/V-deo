@@ -30,6 +30,7 @@ function EmoteSound.new(def: EmoteData.EmoteDef, parent: Instance): Sound?
 	sound.Name = "EmoteSound"
 	sound.SoundId = id
 	sound.Volume = 0
+	sound.PlaybackSpeed = def.soundSpeed or 1
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = 14
 	sound.RollOffMaxDistance = 110
@@ -37,10 +38,10 @@ function EmoteSound.new(def: EmoteData.EmoteDef, parent: Instance): Sound?
 	return sound
 end
 
--- Where the music is `elapsed` seconds into the emote; nil = silence until the next round.
+-- Where in the music it is `elapsed` seconds into the emote; nil = silence until the next round.
 function EmoteSound.position(def: EmoteData.EmoteDef, elapsed: number): number?
 	local t = math.max(elapsed, 0) % def.seconds
-	return if t < def.soundSeconds then t else nil
+	return if t < def.soundSeconds then t * (def.soundSpeed or 1) else nil
 end
 
 function EmoteSound.follow(sound: Sound, def: EmoteData.EmoteDef, elapsed: number, volume: number)

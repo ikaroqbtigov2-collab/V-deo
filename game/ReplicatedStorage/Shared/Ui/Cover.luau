@@ -10,8 +10,14 @@ local Cover = {}
 local UNDER = { "HUD", "ShiftLock", "AdminMenu" } -- TouchController and EmoteController read the attribute themselves
 local reasons: { [string]: boolean } = {}
 
-function Cover.on(): boolean
-	return next(reasons) ~= nil
+-- `but` = a reason that does not count (whoever asks is that one).
+function Cover.on(but: string?): boolean
+	for reason in reasons do
+		if reason ~= but then
+			return true
+		end
+	end
+	return false
 end
 
 function Cover.set(reason: string, on: boolean)

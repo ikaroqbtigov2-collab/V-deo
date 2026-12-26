@@ -44,7 +44,7 @@ local over: number? = nil
 local angle = 0 -- of the hand, degrees; keeps counting so it always takes the short way
 local pressedAt = 0
 local closing = 0
-local sounds: { [Model]: { id: string, sound: Sound? } } = {}
+local sounds: { [Model]: { id: string, staged: boolean, sound: Sound? } } = {}
 local lastScan = 0
 
 local function part(name: string): any
@@ -222,18 +222,20 @@ local function hear()
 		local def = if type(id) == "string" then EmoteData.ById[id] else nil
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local s = sounds[model]
-		if def == nil or root == nil or (root.Position - ear).Magnitude > HEAR then
+		-- the own dance on its stage (EditController) moves the camera away from the body: heard flat, not from there
+		local staged = def ~= nil and def.show ~= nil and model == player.Character and player:GetAttribute("EmoteShow") == true
+		if def == nil or root == nil or (not staged and (root.Position - ear).Magnitude > HEAR) then
 			if s then
 				drop(model)
 			end
 			continue
 		end
-		if s and s.id ~= def.id then
+		if s and (s.id ~= def.id or s.staged ~= staged) then
 			drop(model)
 			s = nil
 		end
 		if s == nil then
-			s = { id = def.id, sound = EmoteSound.new(def, root) }
+			s = { id = def.id, staged = staged, sound = EmoteSound.new(def, if staged then player:WaitForChild("PlayerGui") else root) }
 			sounds[model] = s :: any
 		end
 		local sound = (s :: any).sound :: Sound?

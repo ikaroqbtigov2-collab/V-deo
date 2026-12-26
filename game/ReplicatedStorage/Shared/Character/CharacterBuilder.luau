@@ -553,12 +553,20 @@ function CharacterBuilder.wear(model: Model, template: Model)
 			d:Clone().Parent = model
 		elseif d:IsA("BasePart") and d:GetAttribute("Costume") then -- drawn pieces (a plain body's eyes)
 			local weld = d:FindFirstChildWhichIsA("Weld")
-			local onto = if weld and weld.Part0 then model:FindFirstChild(weld.Part0.Name) else nil
+			-- a body that already wears a template holds its accessories the other way round (the piece is Part0)
+			local held = weld ~= nil and weld.Part0 == d
+			local limb = if weld then (if held then weld.Part1 else weld.Part0) else nil
+			local onto = if limb then model:FindFirstChild(limb.Name) else nil
 			if weld and onto and onto:IsA("BasePart") then
 				local piece = d:Clone()
 				local w = piece:FindFirstChildWhichIsA("Weld") :: Weld
-				w.Part0, w.Part1 = onto, piece
-				piece.CFrame = onto.CFrame * w.C0 * w.C1:Inverse()
+				if held then
+					w.Part0, w.Part1 = piece, onto
+					piece.CFrame = onto.CFrame * w.C1 * w.C0:Inverse()
+				else
+					w.Part0, w.Part1 = onto, piece
+					piece.CFrame = onto.CFrame * w.C0 * w.C1:Inverse()
+				end
 				piece.Anchored = false
 				piece.Parent = model
 			end

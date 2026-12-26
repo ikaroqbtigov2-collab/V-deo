@@ -170,6 +170,7 @@ local Groups: { Group } = {
 		list = {
 			{ name = "BirdBrain", kind = "emote", id = "danca" },
 			{ name = "Konton Boogie", kind = "emote", id = "konton" },
+			{ name = "Edit", kind = "emote", id = "edit" },
 		},
 	},
 }

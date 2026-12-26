@@ -189,7 +189,7 @@ const role = ({ pelvis, torso, head, hands }, feet = 0) => makeDance({
 	rightYaw: [[0, 0]], leftYaw: [[0, 0]], facing: 'auto', swing: true, hips: 0.5,
 });
 const halves = make => Array.from({ length: 13 }, (_, i) => make(b(9.5) + i * 1.5, i));
-const ROLES = {
+export const ROLES = {
 	stand: role(still('loose', [0, 0, 0], [0, 0, 0])),
 	hands: role(still('clasp', [0, 0, 0], [0, 5, 0])),
 	guitar: role({

@@ -15,6 +15,8 @@ export type EmoteDef = {
 	still: number, -- the moment shown on cards and in the wheel, seconds
 	sound: string?, -- AssetIds.Sounds
 	soundSeconds: number, -- the music stops here and waits for the next round
+	soundSpeed: number?, -- how much faster than recorded it plays
+	show: string?, -- whoever dances sees it staged, through a camera of its own: "edit" (EditController)
 }
 
 local List: { EmoteDef } = {
@@ -43,6 +45,21 @@ local List: { EmoteDef } = {
 		still = 23.4,
 		sound = "EmoteKonton",
 		soundSeconds = 1517 / 60, -- the music turns with the moves
+	},
+	{
+		id = "Edit",
+		name = "Edit",
+		description = "Uma edit ao vivo: a câmera corta na batida, com cenários, elenco, banda e corações. Os outros veem só a dança.",
+		credit = "Edição de @world__103",
+		price = 0,
+		order = 3,
+		clip = "edit",
+		seconds = 769 / 60,
+		still = 0.2,
+		sound = "EmoteEdit",
+		soundSeconds = 769 / 60,
+		soundSpeed = 1.08,
+		show = "edit",
 	},
 }
 

@@ -5,7 +5,7 @@
 -- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
 -- CarController = the cars on screen, DriveController = the own car, LiftController = riding along,
--- CombatController = input + poses, EmoteController = the wheel + its music), then the
+-- CombatController = input + poses, EmoteController = the wheel + its music, EditController = the emote with a camera and sets of its own), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController, StreetPropController (lamps, benches, trees up close),
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
 -- Then SoundController: everything that is heard, from the same events.
@@ -42,6 +42,7 @@ for _, name in {
 	"LiftController",
 	"CombatController",
 	"EmoteController",
+	"EditController",
 	"CityHudController",
 	"NightController",
 	"TrafficController",
