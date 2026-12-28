@@ -248,7 +248,7 @@ Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/Color
 | Id | Nome no jogo | Vida | Estilo | Rig original |
 |---|---|---|---|---|
 | Tyrant | Calvo | 1000 | Equilibrado | Bald |
-| Butcher | Prisioneiro | 1150 | Lento e pesado | prisoner |
+| Butcher | Prisioneiro | 1450 | Lento e pesado | prisoner |
 | Comet | Mascarado | 800 | Muito rápido | Long mask |
 | Ember | Invasor | 900 | Controle | flaxan |
 
@@ -806,7 +806,7 @@ Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32,
 - ⚠ `DebugSpec` leva ~32 s (bots lutam em tempo real). Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
 - **Testes sem o Rustudio, em menos de 1 s:** `python3 tools/sim/run.py AirSpec,VariantSpec --world` (mundo de mentira em `tools/sim/world.luau`; os que precisam dos rigs ou de `Source` falham lá, só por isso). `FightLab` é o laboratório de luta que os testes dividem.
 - **Teclas sem Play:** `tools/sim/run.py tools/sim/client.luau /dev/null --world` liga os controles de verdade num jogador falso e aperta soco, C, Ctrl, Espaço.
-- **Equilíbrio:** `python3 tools/sim/duels.py 16` põe os bots para lutar partidas inteiras (4 variantes contra 1, 2 e 3 heróis, ~75 s). `Tyrant=930` testa outra vida, `with Magnet` só as lutas dele, `show` conta os golpes. Limites: rua vazia, sem prédio, carro nem gente de verdade. ±12 pontos com 16 lutas.
+- **Equilíbrio:** `python3 tools/sim/duels.py 16` põe os bots para lutar partidas inteiras (4 variantes contra 1, 2 e 3 heróis, ~75 s). `Tyrant=930` testa outra vida, `with Magnet` só as lutas dele, `show` conta os golpes. `FlareBeam.damage=3` testa outro número de um golpe; `solo` e `duo` escolhem as lutas. Limites: rua vazia, sem carro nem gente de verdade. ±12 pontos com 16 lutas.
 - **Sem o Rustudio:** `tools/sim/run.py` roda os módulos da cidade no `luau` de linha de comando com um motor de mentira (`shim.luau`); `scene.luau` monta a rua e `shot.js` a desenha. Serve para contas e para ver modelos; três testes de pedestres falham nele por limite dele. Ele também roda contas de um teste qualquer (o GraphicsSpec quase inteiro). A prova é sempre o Rustudio.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação e rede ficam para o teste manual. Os testes de bots movem o corpo à mão.
 
@@ -984,10 +984,11 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 62. Plano do combate aéreo pedido por ele (`docs/PLANO_COMBATE_AEREO.md`): problemas achados no código e três etapas. Ele corrigiu: "Eu tô falando de lutar no ar", então o centro virou a troca de golpes no céu (combo próprio, perseguir, aparar). **Só plano**, esperando o sim para a página HTML.
 63. Ele pediu bom combate **no chão** para quem voa ("maioria dos ataques estão focados em combate no céu mais maioria dos heróis são terrestres"). Página "Luta no chão e no céu" com 8 cenas: combo próprio
     de cada variante e a habilidade do céu que muda com o pé no chão (Cravada, Carga, Rasteira, Captura), mais os três finais do ar e a troca de golpes. Página aprovada.
-64. "Coloca tudo no jogo" (28/12): a página inteira e o plano do céu foram para o jogo (seções 7 e 8). Bots, textos da loja e dica "Luta no ar" para quem voa. Equilíbrio simulado antes e depois: a luta nova quase não mudou nada.
-    Medido com as vidas de hoje (16 lutas cada): contra um herói, Calvo, Mascarado e Invasor ganham 100% e o **Prisioneiro só 56 a 96%**; contra três, todos perdem; contra dois, depende da dupla, e **Calvo e Mascarado ainda ganham 65 a 87% das duplas com o Ímã**.
-    Proposta simulada, **não aplicada** porque as vidas vieram do pedido dele: Calvo 930, Prisioneiro 1300, Mascarado 700, Invasor 860. Mais vida para o Ímã não ajuda.
+64. "Coloca tudo no jogo" (28/12): a página inteira e o plano do céu foram para o jogo (seções 7 e 8). Bots, textos da loja e dica "Luta no ar" para quem voa. (As primeiras contas de equilíbrio deste dia valem nada: na simulação os projéteis atravessavam as pessoas. Ver 65.)
     O app caiu durante os testes e a versão 69 do lugar ficou com 102 sobras (corpos, `ServicesLab`, `Remotes`, `CityState`, `MatchBots`). Foram apagadas. **Depois de uma queda, conferir a cena e comparar os scripts antes de salvar.**
+65. "Balanceia" (28/12). A simulação foi corrigida (projétil acerta gente, prédio para o especial do Ímã) e tudo foi medido de novo. **Só mudou a vida do Prisioneiro: 1150 → 1450** (perdia para o Fulgor: ganhava 35%). Mais dano ou menos recarga nele não ajudavam.
+    Os bots do Ímã soltam o arremesso em .45 s (era 1,1) e a esfera em 1,2 s, também de perto. Resultado, em vitórias da variante: contra **um** herói, Calvo 92 a 100%, Mascarado 92 a 100%, Invasor 75 a 100%, Prisioneiro 63 a 95%; contra **dois**, de 0 a 32%; contra **três**, 0%.
+    A proposta antiga (baixar Calvo, Mascarado e Invasor) foi descartada: vinha da simulação errada.
 
 `git log` tem um commit por etapa.
 

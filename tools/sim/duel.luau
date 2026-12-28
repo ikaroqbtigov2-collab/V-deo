@@ -17,12 +17,36 @@ local SSS, RS = game:GetService("ServerScriptService"), game:GetService("Replica
 local S, Bots, Brain = require(SSS.Services.CombatService), require(SSS.Services.BotService), require(SSS.Services.Bots.BotBrain)
 local V, H = require(RS.Shared.Config.VariantData), require(RS.Shared.Config.HeroData)
 local fx = {}
+do -- other numbers for some abilities, before anybody is dressed
+	local Kit = require(RS.Shared.Combat.AbilityKit) local get = Kit.get
+	Kit.get = function(ability, slot)
+		local spec = get(ability, slot)
+		for path, v in JOB.tweak or {} do local id, k = string.match(path, "(%w+)%.(%w+)") if id == ability.id then assert(spec[k] ~= nil, path) spec[k] = v end end
+		return spec
+	end
+end
 S.prepare({ FireAllClients = function(_, k, p) if k == "Swing" then fx[p.style] = (fx[p.style] or 0) + 1 elseif k == "Pose" or k == "VariantFx" then local id = k .. ":" .. tostring(p.pose or p.name) fx[id] = (fx[id] or 0) + 1 end end, FireClient = function() end }, function() return sg.clock end)
-S.setHooks({ phase = function() return "Match" end, impact = function() return 0 end, sweep = function() return 0 end, pickBuildings = function() return {} end, demolish = function() end })
+S.setHooks({ phase = function() return "Match" end, impact = function() return 0 end, sweep = function() return 0 end, pickBuildings = function(_, _, n) return if n == 2 then { { model = floor }, { model = floor } } else {} end, uproot = function() return {} end, heap = function() end, demolish = function() end })
 Bots.setMode("Fight")
+-- what flies meets bodies too: a body is a 4.6 tall capsule round its root
+local bodies = {}
+getmetatable(floor).Spherecast = function(_, from, r, d, params)
+	local best, len = nil, d.Magnitude
+	for body, root in bodies do
+		if body.Parent and body.Humanoid.Health > 0 and not table.find(params.FilterDescendantsInstances, body) then
+			local p = root.Position
+			for i = 0, 8 do
+				local at = from + d * (i / 8) local v = p - at
+				local gap = Vector3.new(v.X, math.max(math.abs(v.Y) - 1.6, 0), v.Z).Magnitude
+				if gap < 1.3 + r and (best == nil or i < best.i) then best = { i = i, Instance = root, Position = at, Normal = -d.Unit, Distance = len * i / 8 } break end
+			end
+		end
+	end
+	return best or workspace:Raycast(from, d, params)
+end
 local function place(id, at)
 	local seat = Bots.create() local variant = V[id] ~= nil local def = table.clone(V[id] or H[id]) def.health = (JOB.health or {})[id] or def.health
-	local body = Bots.load(seat, CFrame.new(at)) body.PrimaryPart = body.HumanoidRootPart
+	local body = Bots.load(seat, CFrame.new(at)) body.PrimaryPart = body.HumanoidRootPart bodies[body] = body.HumanoidRootPart
 	local team = if variant then "Variant" else "Hero"
 	seat:SetAttribute("Team", team) seat:SetAttribute("Character", id)
 	body.Humanoid.MaxHealth = def.health body.Humanoid.Health = def.health
@@ -50,7 +74,7 @@ local function physics(b, dt)
 	h.MoveDirection = h.MoveDirection
 end
 local DT = 1 / 30
-local wins, seconds, left, hand = 0, 0, 0, 0
+local wins, seconds, left, open = 0, 0, 0, 0 -- open: nobody won in 150 s (counts as half)
 for i = 1, JOB.seeds do
 	n = (JOB.from or 0) + i * 1000
 	local list = { place(JOB.variant, Vector3.new(0, 3, 0)) }
@@ -66,9 +90,10 @@ for i = 1, JOB.seeds do
 	local won = alive.Hero == 0
 	wins += if won then 1 elseif alive.Variant > 0 then 0.5 else 0
 	seconds += now - t0
+	if not won and alive.Variant > 0 then open += 1 end
 	left += if won then list[1].c.humanoid.Health / list[1].c.humanoid.MaxHealth else 0
-	S.resetAll() Bots.clear() later = {} now += 10 sg.clock += 10
+	S.resetAll() Bots.clear() table.clear(bodies) later = {} now += 10 sg.clock += 10
 end
 local top = {} for k, c in fx do table.insert(top, k .. "=" .. math.floor(c / JOB.seeds * 10) / 10) end table.sort(top)
-print(`{JOB.variant} x {table.concat(JOB.heroes, "+")}: {math.floor(wins / JOB.seeds * 100)}% em {math.floor(seconds / JOB.seeds)}s, sobra {math.floor(left / math.max(wins, 1) * 100)}%`)
+print(`{JOB.variant} x {table.concat(JOB.heroes, "+")}: {math.floor(wins / JOB.seeds * 100)}% em {math.floor(seconds / JOB.seeds)}s, sobra {math.floor(left / math.max(wins, 1) * 100)}%{if open > 0 then `, sem fim {open} de {JOB.seeds}` else ""}`)
 if JOB.show then print("  " .. table.concat(top, "  ")) end
