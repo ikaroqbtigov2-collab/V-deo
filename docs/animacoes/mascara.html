@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Máscara do Mascarado</title>
+<meta name="claude:search" content="Demonstração 3D da máscara de pano do Mascarado, com o modelo do jogo: a faixa e os olhos ficam presos na cabeça e o pano rasgado é movido só por código, separado da animação. A pessoa escolhe parado, olhar, andar, correr, curvas, voar, pular, lutar ou apanhar, muda a força e o lado do vento, vê só a máscara extraída, compara com a máscara dura de hoje e vê em câmera lenta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pagina.css">
+<style>
+#bar{gap:8px}
+#turn{gap:8px}
+#arrow{width:18px;height:18px}
+@media(max-height:520px){#bar .line{grid-column:auto}}
+</style>
+</head>
+<body>
+<div id="load">Montando a cena</div>
+<div id="stage"></div>
+<div id="top" class="plate">
+<h1>Máscara do Mascarado</h1>
+<p id="now"></p>
+<p id="note"></p>
+</div>
+<div id="bar" class="plate">
+<div class="line" role="group" aria-label="Movimento"><button data-mode="parado">Parado</button><button data-mode="olhar">Olhar</button><button data-mode="andar">Andar</button><button data-mode="correr">Correr</button><button data-mode="curvas">Curvas</button><button data-mode="voar">Voar</button><button data-mode="pular">Pular</button><button data-mode="lutar">Lutar</button><button data-mode="apanhar">Apanhar</button><button id="slow">Câmera lenta</button><button id="before">Máscara de hoje</button></div>
+<div class="line" role="group" aria-label="Vento e câmera"><button data-wind="0">Sem vento</button><button data-wind="1">Brisa</button><button data-wind="2">Vento forte</button><button id="turn"><svg id="arrow" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1 15 9H11V17H7V9H3Z" fill="currentColor"/></svg>Virar o vento</button><button data-view="canto">De canto</button><button data-view="frente">Frente</button><button data-view="lado">Lado</button><button data-view="longe">Corpo inteiro</button><button id="alone">Só a máscara</button></div>
+</div>
+<script type="module" src="mascara_cena.js"></script>
+</body>
+</html>

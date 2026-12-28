@@ -124,6 +124,8 @@ menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (ent
 
 **Unbreakable** (28/12, seção 6): herói novo, o único que voa sozinho. No jogo, conferido no modo edição; **falta ele jogar**.
 
+**Máscara de pano do Mascarado** (28/12): só na página HTML, esperando ele ver. No jogo ela continua dura.
+
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
@@ -1012,6 +1014,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
     A proposta antiga (baixar Calvo, Mascarado e Invasor) foi descartada: vinha da simulação errada.
 66. **Unbreakable**, quarto herói (28/12), com rig e ficha dele, e "vai lutar tanto aéreo quanto terrestre como todos os personagens que voam". Quatro golpes com forma de chão e de ar, passiva com barra, combo próprio, 28 animações, bots, testes e página HTML. Foi direto para o jogo, como os outros heróis de ficha, com a página ao lado.
     No caminho: a pose de uma pegada cobria a do trecho seguinte (arrastar, carregar). `RigAnimator` agora solta a pose quando o golpe muda de `Channel` no meio; vale também para o Mascarado. Os bots não gastam mais golpe de chão em quem está alto demais (`reachUp`).
+67. **Máscara do Mascarado com física** (28/12: "extrai o modelo... usando exatamente aquele modelo... primeiro em html"). `tools/mask_model.py` tira o acessório "Shiesty Mark Variant" do rig para `models/mascara/` (glb, obj, textura; 384 cantos, 523 triângulos, sem redesenhar nada).
+    `docs/animacoes/mascara.js` é só código, separado da animação, como a capa: rede de 9 x 7 pontos presa no nariz; faixa e olhos firmes. Bate no rosto (cilindro com queixo chanfrado), no peito e nas mãos; nunca cobre os olhos. Parada, é idêntica ao original.
+    Para o jogo: vira malha com ossos, como a capa, e isso pede **um envio com o sim dele**. ⚠ Aprendido: peito e braços têm de andar junto com a cabeça **dentro** de cada quadro (sem isso o pano treme correndo). A capa do jogo (`CapeSim.step`) ainda recebe os blocos já na posição final: arrumar junto, com o ok dele.
 
 `git log` tem um commit por etapa.
 
@@ -1070,6 +1075,7 @@ Emote da edit https://claude.ai/artifact/E1jLwPZWYf12nMhQRSA9C3 (`docs/animacoes
 capa ao vento https://claude.ai/artifact/JUmuKceEDSa82Vn9HhF6oU (`docs/animacoes/capa.html`),
 gráficos avançados https://claude.ai/artifact/BZJc6dHL6MEdZmWiU7mG7K (`docs/animacoes/graficos.html`; `tools/pagina_graficos.sh <pasta>` junta os arquivos),
 El Colorado, três golpes https://claude.ai/artifact/UVpQaZEHQvy2o6F6Sg1mbs (`docs/animacoes/colorado.html`; `tools/pagina_colorado.sh <pasta>` junta os arquivos),
+máscara do Mascarado https://claude.ai/artifact/5wedfUzU52gLbTUwFswHbG (`docs/animacoes/mascara.html`; `tools/pagina_mascara.sh <pasta>` junta os arquivos),
 Unbreakable, golpes no chão e no ar https://claude.ai/artifact/C11YqNrZ2f4dqobKHCPBkP (`docs/animacoes/unbreakable.html`; cenas em `unbreakable.js`; `tools/pagina_briga.sh <pasta> unbreakable` junta os arquivos),
 luta no chão e no céu https://claude.ai/artifact/UY3T1ZYnStDr3xsJFDfLsr (`docs/animacoes/briga.html`; golpes em `briga_clips.js`, no formato de `Clips`; `tools/pagina_briga.sh <pasta>` junta os arquivos),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
