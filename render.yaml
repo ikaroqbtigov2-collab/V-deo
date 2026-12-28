@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: pixel-painter
+    runtime: docker
+    plan: free
+    region: virginia
+    healthCheckPath: /
+    envVars:
+      - key: PIN
+        sync: false
+      - key: CHAVE
+        generateValue: true
