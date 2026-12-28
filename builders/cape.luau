@@ -1,7 +1,7 @@
 -- Run in edit mode (run_luau). Gives the Magnet and the Charlie skin their mantle: one mesh of our own with 25 bones in the
--- cape (tools/cape_mesh.py models it; uploaded once, on 28/12, with the owner's yes), in the place of the store piece that
+-- cape (tools/cape_mesh.py models it; second shape, close to the old one, uploaded on 28/12 with the owner's yes), in the place of the store piece that
 -- could not bend. Safe to run again. The bones stand where CapeNet says; CapeController moves them in the game.
-local MESH = "rbxassetid://97468734771341"
+local MESH = "rbxassetid://106523696361710"
 local OLD = "rbxassetid://87869721048068" -- the store piece (mantle and stiff cape in one)
 local COLOR = Color3.fromRGB(34, 34, 37)
 local AssetService = game:GetService("AssetService")

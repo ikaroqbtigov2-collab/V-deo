@@ -5,14 +5,14 @@ return {
 	COLS = 5,
 	ROWS = 7,
 	PINNED = 2, -- the first rows are sewn under the cowl and have no bone
-	CENTRE = Vector3.new(0.001081, -0.7846, 0.4005), -- of the mesh, from the centre of the torso
+	CENTRE = Vector3.new(0, -0.8425, 0.345), -- of the mesh, from the centre of the torso
 	REST = {
-		Vector3.new(-0.95, 0.55, 0.66), Vector3.new(-0.475, 0.55, 0.69), Vector3.new(0, 0.55, 0.7), Vector3.new(0.475, 0.55, 0.69), Vector3.new(0.95, 0.55, 0.66),
-		Vector3.new(-1.03, 0.1, 0.67), Vector3.new(-0.515, 0.1, 0.7225), Vector3.new(0, 0.1, 0.74), Vector3.new(0.515, 0.1, 0.7225), Vector3.new(1.03, 0.1, 0.67),
-		Vector3.new(-1.17, -0.45, 0.68), Vector3.new(-0.585, -0.45, 0.785), Vector3.new(0, -0.45, 0.82), Vector3.new(0.585, -0.45, 0.785), Vector3.new(1.17, -0.45, 0.68),
-		Vector3.new(-1.34, -1.05, 0.69), Vector3.new(-0.67, -1.05, 0.8475), Vector3.new(0, -1.05, 0.9), Vector3.new(0.67, -1.05, 0.8475), Vector3.new(1.34, -1.05, 0.69),
-		Vector3.new(-1.51, -1.65, 0.7), Vector3.new(-0.755, -1.65, 0.925), Vector3.new(0, -1.65, 1), Vector3.new(0.755, -1.65, 0.925), Vector3.new(1.51, -1.65, 0.7),
-		Vector3.new(-1.74, -2.25, 0.72), Vector3.new(-0.87, -2.25, 1.042), Vector3.new(0, -2.25, 1.15), Vector3.new(0.87, -2.25, 1.042), Vector3.new(1.74, -2.25, 0.72),
-		Vector3.new(-1.92, -2.8, 0.7), Vector3.new(-0.96, -2.8, 1.195), Vector3.new(0, -2.8, 1.36), Vector3.new(0.96, -2.8, 1.195), Vector3.new(1.92, -2.8, 0.7),
+		Vector3.new(-1, 0.55, 0.66), Vector3.new(-0.5, 0.55, 0.69), Vector3.new(0, 0.55, 0.7), Vector3.new(0.5, 0.55, 0.69), Vector3.new(1, 0.55, 0.66),
+		Vector3.new(-1.06, 0.1, 0.67), Vector3.new(-0.53, 0.1, 0.715), Vector3.new(0, 0.1, 0.73), Vector3.new(0.53, 0.1, 0.715), Vector3.new(1.06, 0.1, 0.67),
+		Vector3.new(-1.14, -0.45, 0.68), Vector3.new(-0.57, -0.45, 0.785), Vector3.new(0, -0.45, 0.82), Vector3.new(0.57, -0.45, 0.785), Vector3.new(1.14, -0.45, 0.68),
+		Vector3.new(-1.3, -1.05, 0.68), Vector3.new(-0.65, -1.05, 0.8675), Vector3.new(0, -1.05, 0.93), Vector3.new(0.65, -1.05, 0.8675), Vector3.new(1.3, -1.05, 0.68),
+		Vector3.new(-1.5, -1.65, 0.66), Vector3.new(-0.75, -1.65, 0.945), Vector3.new(0, -1.65, 1.04), Vector3.new(0.75, -1.65, 0.945), Vector3.new(1.5, -1.65, 0.66),
+		Vector3.new(-1.73, -2.25, 0.62), Vector3.new(-0.865, -2.25, 1.032), Vector3.new(0, -2.25, 1.17), Vector3.new(0.865, -2.25, 1.032), Vector3.new(1.73, -2.25, 0.62),
+		Vector3.new(-2.06, -2.8, 0.56), Vector3.new(-1.03, -2.8, 1.145), Vector3.new(0, -2.8, 1.34), Vector3.new(1.03, -2.8, 1.145), Vector3.new(2.06, -2.8, 0.56),
 	} :: { Vector3 },
 }
