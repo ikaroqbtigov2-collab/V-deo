@@ -1,0 +1,269 @@
+--!strict
+--!native
+--!optimize 2
+-- How a cape hangs, sways and flies. Sums only, and no animation: it is told where the torso is, how it moved and how
+-- the air blows, and a small net of points (CapeNet: 5 x 7, the first two rows sewn under the cowl) finds its own way.
+-- The first version, approved by the owner, is docs/animacoes/capa.js. CapeController draws it with the mesh's bones.
+-- Lengths are studs; in the space of a torso the back is +Z.
+
+local CapeNet = require(script.Parent.CapeNet)
+
+local CapeSim = {}
+
+local COLS, ROWS = CapeNet.COLS, CapeNet.ROWS
+local SEWN = COLS * CapeNet.PINNED
+local REST = CapeNet.REST
+local COUNT = #REST
+
+CapeSim.FEEL = {
+	gravity = 40, -- heavy cloth: it falls soon and never floats
+	push = 1.15, -- how much the air pushes the face of the cloth
+	drag = 0.35, -- and slides along it
+	follow = 0.3, -- share of the body's own movement the cloth gets for free (less whip on a dash)
+	calm = 1.5, -- how fast a swing dies
+	bend = 0.3, -- how much a fold resists
+	wave = 0.42, -- ripples that run down to the hem when air passes
+	top = 60, -- air faster than this (studs/s) pushes no harder
+}
+CapeSim.STEP = 1 / 60
+CapeSim.ROUNDS = 4 -- the body is only felt in every other one
+local SKIN = 0.2 -- the cloth stays this far from the body: the folds need room
+local STEP = CapeSim.STEP
+
+export type Block = { cf: CFrame, half: Vector3 }
+export type Cape = { p: { Vector3 }, old: { Vector3 }, last: CFrame?, left: number, time: number }
+
+-- What holds two points together: from, to, its length at rest and the share of a round each end moves.
+local FROM: { number }, TO: { number }, LENGTH: { number }, KA: { number }, KB: { number } = {}, {}, {}, {}, {}
+local ROPE: { number } = {} -- how far down its column a point is: the cloth is never longer
+do
+	local function link(a: number, b: number, k: number)
+		local wa, wb = if a <= SEWN then 0 else 1, if b <= SEWN then 0 else 1
+		if wa + wb > 0 then
+			table.insert(FROM, a)
+			table.insert(TO, b)
+			table.insert(LENGTH, (REST[a] - REST[b]).Magnitude)
+			table.insert(KA, k * wa / (wa + wb))
+			table.insert(KB, k * wb / (wa + wb))
+		end
+	end
+	local bend = CapeSim.FEEL.bend
+	for j = 0, ROWS - 1 do
+		for i = 1, COLS do
+			local n = j * COLS + i
+			if i < COLS then
+				link(n, n + 1, 1)
+			end
+			if j < ROWS - 1 then
+				link(n, n + COLS, 1)
+				if i < COLS then
+					link(n, n + COLS + 1, 0.5)
+					link(n + 1, n + COLS, 0.5)
+				end
+			end
+			if i < COLS - 1 then
+				link(n, n + 2, bend)
+			end
+			if j < ROWS - 2 then
+				link(n, n + 2 * COLS, bend)
+			end
+			ROPE[n] = if n <= SEWN then 0 else ROPE[n - COLS] + (REST[n] - REST[n - COLS]).Magnitude
+		end
+	end
+end
+
+-- The wind at a place: a steady part, and gusts that travel with it. `toward` = the way it blows, radians about Y (0 = +Z).
+function CapeSim.wind(t: number, at: Vector3, toward: number, force: number): Vector3
+	local dx, dz = math.sin(toward), math.cos(toward)
+	local along = (at.X * dx + at.Z * dz) / 22
+	local p = t * 0.9 - along
+	local gust = 0.5 + 0.5 * math.sin(p) * math.sin(p * 0.43 + 1.3) + 0.22 * math.sin(p * 2.7 + 0.6)
+	local side = 0.3 * math.sin(t * 0.61 - along * 0.7) + 0.12 * math.sin(t * 1.9 + along)
+	local f = force * (0.45 + 0.75 * math.max(gust, 0))
+	return Vector3.new((dx + dz * side) * f, f * 0.1 * math.sin(t * 1.3 - along * 1.6), (dz - dx * side) * f)
+end
+
+function CapeSim.new(): Cape
+	return { p = table.create(COUNT, Vector3.zero), old = table.create(COUNT, Vector3.zero), last = nil, left = 0, time = 0 }
+end
+
+-- Back to how it hangs at rest.
+function CapeSim.reset(cape: Cape, torso: CFrame)
+	for n = 1, COUNT do
+		local at = torso * REST[n]
+		cape.p[n], cape.old[n] = at, at
+	end
+	cape.last, cape.left = torso, 0
+end
+
+-- A block, ready for the question "how far along `back` until I am out?" (e = the face on that side, i = 1 / speed).
+type Wall = { at: Vector3, x: Vector3, y: Vector3, z: Vector3, hx: number, hy: number, hz: number, ex: number, ey: number, ez: number, ix: number, iy: number, iz: number }
+local function wall(block: Block, back: Vector3): Wall
+	local cf, half = block.cf, block.half
+	local x, y, z = cf.XVector, cf.YVector, cf.ZVector
+	local dx, dy, dz = back:Dot(x), back:Dot(y), back:Dot(z)
+	local hx, hy, hz = half.X + SKIN, half.Y + SKIN, half.Z + SKIN
+	local function inverse(d: number): number
+		return if math.abs(d) > 1e-3 then 1 / d else 1e3
+	end
+	local ix, iy, iz = inverse(dx), inverse(dy), inverse(dz)
+	return {
+		at = cf.Position, x = x, y = y, z = z, hx = hx, hy = hy, hz = hz, ix = ix, iy = iy, iz = iz,
+		ex = if ix > 0 then hx else -hx, ey = if iy > 0 then hy else -hy, ez = if iz > 0 then hz else -hz,
+	}
+end
+
+local function tick(cape: Cape, torso: CFrame, blocks: { Block }, blow: Vector3, floor: number)
+	local feel = CapeSim.FEEL
+	local p, old = cape.p, cape.old
+	cape.time += STEP
+	local time = cape.time
+	local keep, sq = math.exp(-feel.calm * STEP), STEP * STEP
+	local fall = Vector3.new(0, -feel.gravity * sq, 0)
+	local push, drag, wave, top = feel.push, feel.drag, feel.wave, feel.top
+	for j = CapeNet.PINNED, ROWS - 1 do
+		local row = j / (ROWS - 1)
+		for i = 1, COLS do
+			local n = j * COLS + i
+			local at = p[n]
+			-- which way the cloth faces here
+			local across = p[if i < COLS then n + 1 else n] - p[if i > 1 then n - 1 else n]
+			local down = p[if j < ROWS - 1 then n + COLS else n] - p[n - COLS]
+			local out = across:Cross(down)
+			local size = out.Magnitude
+			out = if size > 1e-6 then out / size else Vector3.zero
+			local v = (at - old[n]) * keep
+			local air = blow - v / STEP
+			local speed = air.Magnitude
+			if speed > top then
+				air *= top / speed
+				speed = top
+			end
+			local face = air:Dot(out)
+			local ripple = wave * speed * row * math.sin(row * 6.5 - time * (3.2 + speed * 0.16) + i * 0.75)
+			old[n] = at
+			p[n] = at + v + fall + out * ((push * face * (1 + math.abs(face) / 34) + ripple) * sq) + air * (drag * sq)
+		end
+	end
+	for n = 1, SEWN do
+		old[n] = p[n]
+		p[n] = torso * REST[n]
+	end
+	local back, up = torso.ZVector, torso.YVector
+	local walls = table.create(#blocks) :: { Wall }
+	for k, block in blocks do
+		walls[k] = wall(block, back)
+	end
+	for round = 1, CapeSim.ROUNDS do
+		for c, a in FROM do
+			local b = TO[c]
+			local pa, pb = p[a], p[b]
+			local gap = pb - pa
+			local d = gap.Magnitude
+			local e = (d - LENGTH[c]) / (d + 1e-9)
+			p[a] = pa + gap * (e * KA[c])
+			p[b] = pb - gap * (e * KB[c])
+		end
+		if round % 2 == 1 then
+			continue
+		end
+		for n = SEWN + 1, COUNT do
+			local at = p[n]
+			-- out of the body, towards its back
+			for _, w in walls do
+				local r = at - w.at
+				local qz = r:Dot(w.z)
+				if qz < w.hz and qz > -w.hz then
+					local qx = r:Dot(w.x)
+					if qx < w.hx and qx > -w.hx then
+						local qy = r:Dot(w.y)
+						if qy < w.hy and qy > -w.hy then
+							local move = math.min(0.9, (w.ex - qx) * w.ix, (w.ey - qy) * w.iy, (w.ez - qz) * w.iz)
+							at += back * move
+							old[n] += (at - old[n]) * 0.2 -- cloth on the body drags instead of sliding
+						end
+					end
+				end
+			end
+			-- it stays behind the back and never turns over the head
+			local pin = p[SEWN - COLS + 1 + (n - 1) % COLS]
+			local r = at - pin
+			local high = r:Dot(up) - r.Magnitude * 0.3
+			if high > 0 then
+				at -= up * high
+			end
+			local front = -0.3 - r:Dot(back)
+			if front > 0 then
+				at += back * front
+			end
+			r = at - pin
+			local long = r.Magnitude
+			if long > ROPE[n] then
+				at = pin + r * (ROPE[n] / long)
+			end
+			if at.Y < floor then
+				at = Vector3.new(at.X, floor, at.Z)
+				local o = old[n]
+				old[n] = Vector3.new(o.X + (at.X - o.X) * 0.3, o.Y, o.Z + (at.Z - o.Z) * 0.3)
+			end
+			p[n] = at
+		end
+	end
+end
+
+-- Moves the cape on. `torso` where it is now, `blocks` what the cloth must not cross, `air` the wind at the body,
+-- `floor` the height of the ground.
+function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, air: Vector3, floor: number)
+	local last = cape.last
+	if last == nil or (torso.Position - last.Position).Magnitude > 25 then -- born, or put somewhere else
+		CapeSim.reset(cape, torso)
+		return
+	end
+	cape.left = math.min(cape.left + dt, 1 / 20)
+	local ticks = math.floor(cape.left / STEP + 1e-6)
+	if ticks == 0 then
+		return
+	end
+	cape.left -= ticks * STEP
+	local carried = (torso.Position - last.Position) * (CapeSim.FEEL.follow / ticks)
+	local p, old = cape.p, cape.old
+	for k = 1, ticks do
+		for n = SEWN + 1, COUNT do
+			p[n] += carried
+			old[n] += carried
+		end
+		tick(cape, last:Lerp(torso, k / ticks), blocks, air, floor)
+	end
+	cape.last = torso
+end
+
+-- How the net is turned at a point (across, down).
+local function facing(p: { Vector3 }, n: number, i: number, j: number): CFrame
+	local across = p[if i < COLS then n + 1 else n] - p[if i > 1 then n - 1 else n]
+	local down = p[if j < ROWS - 1 then n + COLS else n] - p[n - COLS]
+	local up = -down.Unit
+	local x = (across - up * across:Dot(up)).Unit
+	return CFrame.fromMatrix(p[n], x, up, x:Cross(up))
+end
+
+local HOME: { CFrame } = {} -- bone at rest <- how the net is turned there
+for n = SEWN + 1, COUNT do
+	HOME[n] = facing(REST, n, (n - 1) % COLS + 1, (n - 1) // COLS):Inverse() * CFrame.new(REST[n])
+end
+
+-- Where each bone goes, as Bone.Transform (from its own rest, in the space of the torso). Fills `into`, from the first
+-- point that is not sewn.
+function CapeSim.pose(cape: Cape, into: { CFrame })
+	local last = cape.last
+	if last == nil then
+		return
+	end
+	local p = cape.p
+	for n = SEWN + 1, COUNT do
+		local rest = REST[n]
+		local now = last:ToObjectSpace(facing(p, n, (n - 1) % COLS + 1, (n - 1) // COLS) * HOME[n])
+		into[n - SEWN] = CFrame.new(-rest) * now
+	end
+end
+
+return CapeSim
