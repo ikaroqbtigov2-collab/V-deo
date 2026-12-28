@@ -148,7 +148,7 @@ export async function mantle(url, color) {
 			const k = stiff * stiff * (3 - 2 * stiff), e = torso.elements, p = cape.p;
 			for (let n = 0; n < COUNT; n++) {
 				const r = REST[n], j = Math.floor(n / COLS), row = Math.max(0, j - 1) / (ROWS - 2);
-				const fold = fine ? .11 * row * Math.sin(time * 7.5 - j * 1.9 + (n % COLS) * 2.4) + .055 * row * Math.sin(time * 12.3 + j * 2.7 - (n % COLS) * 1.6) : 0;
+				const fold = fine ? .15 * row * Math.sin(time * 7.5 - j * 1.9 + (n % COLS) * 2.4) + .08 * row * Math.sin(time * 12.3 + j * 2.7 - (n % COLS) * 1.6) : 0;
 				for (let a = 0; a < 3; a++) {
 					const hard = e[a] * r[0] + e[4 + a] * r[1] + e[8 + a] * r[2] + e[12 + a];
 					shown[n * 3 + a] = p[n * 3 + a] + (hard - p[n * 3 + a]) * k + e[8 + a] * fold;

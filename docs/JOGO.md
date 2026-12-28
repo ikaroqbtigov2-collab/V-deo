@@ -931,6 +931,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
     testes de capa sobe num elevador, placas num poste. Ajustes: Capas (simples, normal, detalhada), Distância do detalhe 20 a 160 (sai de Ajustes e vem
     para cá), Distância de desenho 300 a 1500 (padrão 900), Sombras e Partículas (as duas são sugestão nossa). Ele reage a cada ajuste e a cada toque
     (cabeça, tronco, braço, perna, costas, muitos toques). No jogo o boneco pode ser feito de peças e do manto já enviado: nenhum envio novo.
+    Segunda versão ("Da pra fazer melhor kk mais tá legal DMS"): boca e expressões, portas no chão, ventilador que sobe e sopra a capa, carro vermelho que
+    troca do modelo completo para o leve ao passar da linha (com o número pintado na rua), "Peso estimado", dois gestos novos (toca aqui, cansado quando
+    está pesado) e todas as opções sem rolar no celular.
 
 `git log` tem um commit por etapa.
 

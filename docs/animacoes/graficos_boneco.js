@@ -77,7 +77,7 @@ const BODY = {
 		lathe([[0, 0], [.34, 0], [.34, .16], [0, .16]], SEAM, 0, .98, 0), // neck
 	],
 	Head: () => [
-		lathe(pill(.6, 1.2, .2), SKIN), lathe([[.603, -.02], [.603, .02]], SEAM, 0, -.32, 0), // the seam of the two halves
+		lathe(pill(.6, 1.2, .2), SKIN), lathe([[.603, -.015], [.603, .015]], SEAM, 0, -.47, 0), // the seam of the two halves
 		lathe([[.6, -.2], [.635, -.18], [.635, .2], [.6, .22]], RED, 0, .13, 0), // mask
 		block(.24, .22, .14, 0, .13, .65, RED, { r: .05 }), block(.16, .5, .07, -.16, -.12, .7, RED, { turn: [-14, 0, -18] }), block(.16, .42, .07, .15, -.09, .71, RED, { turn: [-20, 0, 22] }), // its knot
 		...[-1, 1].flatMap(s => mark('x', s, .26, s * .59, -.12, .02)),
@@ -98,14 +98,22 @@ export function makeBody() {
 		eye.add(lens, ball); meshes.Head.add(eye, brow);
 		return { s, eye, ball, brow };
 	});
+	const lips = [-2, -1, 0, 1, 2].map(i => { // the mouth: five pieces along the curve of the face, each one a Part in the game
+		const m = new THREE.Mesh(block(.096, 1, .04, 0, 0, 0, BLACK, { r: .012 }), new THREE.MeshStandardMaterial({ color: 0x260e0c, roughness: 1 })), a = i * 7.6 * D;
+		m.position.set(Math.sin(a) * .597, -.27, -Math.cos(a) * .597); m.rotation.y = -a;
+		meshes.Head.add(m);
+		return { i, m };
+	});
 	const parts = Object.fromEntries(PARTS.map(p => [p, meshes[p].matrix]));
 	return {
 		group, meshes: Object.values(meshes), parts,
-		face({ open = 1, brow = 0, lift = 0, x = 0, y = 0 }) {
+		face({ open = 1, brow = 0, lift = 0, x = 0, y = 0, smile = 0, say = 0 }) {
+			for (const { i, m } of lips) { const wide = Math.max(0, say), bend = smile * (1 - .55 * wide), tall = .042 + wide * .17 * (1 - i * i * .15); m.scale.y = tall; m.position.y = -.27 + bend * (i * i - 1.6) * .017 + Math.max(0, smile) * wide * (.212 - tall) / 2; // laughing, the upper edge stays straight
+				 m.rotation.z = Math.atan(bend * i * .43) * (1 - wide); }
 			for (const e of eyes) {
 				e.eye.scale.y = Math.max(.07, open);
 				e.ball.position.set(x * .065, y * .05, 0);
-				e.brow.rotation.z = e.s * brow * D; e.brow.position.y = .345 + lift * .09;
+				e.brow.rotation.z = -e.s * brow * D; e.brow.position.y = .345 + lift * .09;
 			}
 		},
 		update() { for (const m of Object.values(meshes)) m.updateMatrixWorld(true); },
@@ -144,11 +152,21 @@ function track(list, loop) { // [frame, number]: at rest at each key, no oversho
 		return x + (y - x) * k * k * (3 - 2 * k);
 	};
 }
+// What the mouth does in each move: [frame, smile (-1 to 1), how open (0 to 1)]. He rests with half a smile.
+const REST = .45, MOUTH = {
+	subir: [[0, 0, 0], [176, 0, 0], [196, .9, 0], [280, .9, 0]], capa_normal: [[30, REST, 0], [54, 1, .35], [130, 1, .2], [170, REST, 0]], capa_detalhada: [[10, 0, 0], [40, 1, .7], [96, 1, .9], [200, 1, .9], [236, .9, 0], [300, .9, 0], [322, REST, 0]],
+	capa_simples: [[36, REST, 0], [84, REST, 0], [104, -.6, 0], [170, -.6, 0], [208, -.8, 0], [256, -.8, 0], [280, REST, 0]], longe: [[30, 0, 0], [170, 0, 0], [200, REST, 0]], binoculo: [[30, REST, 0], [56, .4, .45], [190, .4, .45], [214, REST, 0]],
+	sombra_on: [[14, 0, 0], [36, 1, .3], [84, 1, .3], [108, REST, 0]], sombra_off: [[8, 0, 0], [22, -.4, .7], [86, -.4, .7], [112, -.7, .1], [180, -.7, 0], [204, REST, 0]], poeira: [[10, -.5, 0], [30, -.6, .6], [56, -.8, .5], [100, -.4, 0], [128, .9, 0], [160, .9, 0], [184, REST, 0]],
+	acenar: [[8, REST, 0], [22, 1, .5], [70, 1, .5], [96, REST, 0]], cabeca: [[0, -.8, .6], [40, -1, .2], [60, -.8, 0], [88, REST, 0]], musculo: [[14, -.4, 0], [40, .9, 0], [104, 1, .25], [126, REST, 0]], pulinho: [[8, REST, 0], [22, 1, 1], [46, 1, .8], [76, REST, 0]],
+	susto: [[0, -.3, 1], [44, -.3, .8], [70, REST, 0]], bravo: [[0, 0, 0], [14, -1, 0], [196, -1, 0], [222, REST, 0]], gola: [[0, REST, 0], [20, -.3, 0], [56, -.3, 0], [84, REST, 0]], espiar: [[0, REST, 0], [20, -.2, 0], [150, -.2, 0], [176, REST, 0]],
+	cansado: [[0, REST, 0], [24, -.5, .6], [190, -.5, .5], [226, REST, 0]], soco: [[0, REST, 0], [20, 1, 0], [80, 1, .4], [104, REST, 0]], padrao: [[0, 0, 0], [60, 0, 0], [78, REST, 0]], descer: [[0, REST, 0], [18, .7, 0]], parado: [[0, REST, 0]],
+};
 function move(id, poses, o = {}) {
 	const c = { id, loop: !!o.loop, leads: { Head: 2, ...o.leads }, keys: Object.entries(poses).map(([f, pose]) => ({ f: +f, pose })) };
 	c.len = Math.max(...c.keys.map(k => k.f));
 	prepare(c);
 	const yaw = track(o.yaw), up = track(o.up), eye = Object.fromEntries(['open', 'brow', 'lift', 'x', 'y'].map(k => [k, o.eyes ? track(o.eyes.map(([f, e]) => [f, e[k] ?? (k === 'open' ? 1 : 0)])) : () => (k === 'open' ? 1 : 0)]));
+	eye.smile = track(MOUTH[id].map(m => [m[0], m[1]])); eye.say = track(MOUTH[id].map(m => [m[0], m[2]]));
 	return { ...c, ...o, id, len: c.len, clip: c, yawAt: yaw, upAt: up, eyesAt: f => Object.fromEntries(Object.entries(eye).map(([k, t]) => [k, t(f)])) };
 }
 const sway = (k, base) => on(base, { Torso: { tilt: 9 * k, twist: 7 * k, pos: { right: .2 * k, up: -.12 } }, Head: { tilt: -9 * k }, RightLeg: { spread: 5 - 9 * k, raise: -2 }, LeftLeg: { spread: 5 + 9 * k, raise: 2 } });
@@ -156,6 +174,9 @@ const BACK = swap(S, { RightArm: R([1.72, .3, .02], [2.0, -1.45, -.12]), LeftArm
 const PEEK = { turn: -64, nod: 4, tilt: -4 }; // over his right shoulder
 const LOOK = swap(S, { Torso: { lean: 13, pos: { up: -.1, forward: .15 } }, Head: { nod: -9 }, RightArm: R([1.86, .74, -.66], [.74, 1.94, -.72]), LeftArm: L(...HIPS), RightLeg: leg(-16, 6), LeftLeg: leg(17, 6) });
 const GLASS = swap(S, { Torso: { lean: -3, pos: { up: 0 } }, Head: { nod: -5 }, RightArm: R([1.62, .5, -.82], [.42, 1.6, -1.18]), LeftArm: L([1.62, .5, -.82], [.42, 1.6, -1.18]), RightLeg: leg(-6, 9), LeftLeg: leg(6, 9) });
+const SAIL = swap(BACK, { ...two([[1.72, .62, .02], [3.42, 1.0, .12]]), Torso: { lean: 9, pos: { up: -.08 } }, Head: { nod: -16 }, RightLeg: leg(-10, 7), LeftLeg: leg(12, 7) }); // facing the wind
+const KNEES = swap(S, { Torso: { lean: 34, pos: { up: -.32, forward: -.12 } }, Head: { nod: -4 }, ...two([[1.62, -.05, -.05], [1.0, -1.42, -1.0]]), RightLeg: leg(8, 11), LeftLeg: leg(8, 11) });
+const PUNCH = swap(S, { Torso: { twist: 26, lean: 8, pos: { up: -.12, forward: .3 } }, Head: { turn: -20 }, RightArm: R([1.12, .42, -1.0], [.62, .5, -2.9]), RightLeg: leg(-14, 6), LeftLeg: leg(14, 6) });
 const CROUCH = o => swap(S, { Torso: { lean: 32, pos: { up: -.85, forward: .05 } }, Head: { nod: -14 }, RightLeg: leg(-24, 6), LeftLeg: leg(26, 6), ...o });
 const FIST = CROUCH({ Torso: { lean: 58, twist: 22, tilt: 10, pos: { up: -1.25, forward: .45 } }, Head: { nod: -22, turn: -12 }, RightArm: R([1.2, .15, -.7], [.75, -.95, -2.3]), LeftArm: L([1.5, .4, .35], [2.1, -.5, 2.0]), RightLeg: leg(-52, 8), LeftLeg: leg(46, 8) });
 
@@ -164,8 +185,8 @@ export const MOVES = Object.fromEntries([
 		{ eyes: [[0, { open: .1 }], [158, { open: .1 }], [168, { open: 1.05 }], [184, { open: .55, brow: -12 }], [262, { open: .6, brow: -12 }], [286, {}]] }),
 	move('capa_normal', { 0: S, 26: BACK, 40: on(BACK, { Head: PEEK }), 56: sway(1, on(BACK, { Head: PEEK })), 74: sway(-1, on(BACK, { Head: PEEK })), 92: sway(1, on(BACK, { Head: PEEK })), 110: sway(-1, on(BACK, { Head: PEEK })), 128: sway(.8, on(BACK, { Head: PEEK })), 146: on(BACK, { Head: PEEK }), 172: BACK, 202: S },
 		{ yaw: [[4, 0], [36, 180], [160, 180], [194, 360]], eyes: [[36, {}], [48, { x: -1, open: .8 }], [120, { x: -1, open: .8 }], [132, { x: -1, open: .12 }], [140, { x: -1, open: .9 }], [160, {}]] }),
-	move('capa_detalhada', { 0: S, 14: on(S, { Torso: { twist: -24, lean: 5, pos: { up: -.2 } }, ...two([[1.5, .2, -.1], [.9, -1.3, -.9]]) }), 40: swap(BACK, { ...two([[1.62, .56, .1], [3.1, 1.2, .5]]), Torso: { lean: -5 } }), 66: swap(BACK, { ...two([[1.62, .56, .1], [3.1, 1.2, .5]]), Torso: { lean: -5 } }), 92: BACK, 108: on(BACK, { Head: PEEK }), 126: sway(1.1, on(BACK, { Head: PEEK })), 146: sway(-1.1, on(BACK, { Head: PEEK })), 166: sway(1.1, on(BACK, { Head: PEEK })), 186: sway(-.9, on(BACK, { Head: PEEK })), 206: on(BACK, { Head: PEEK }), 232: BACK, 262: HERO, 296: HERO, 322: S },
-		{ yaw: [[10, 0], [92, 540], [222, 540], [254, 720]], eyes: [[10, { brow: -10, open: .7 }], [96, { x: -1 }], [190, { x: -1, open: .85, lift: 1 }], [222, {}], [262, { brow: -12, open: .6 }], [296, { brow: -12, open: .6 }], [312, {}]] }),
+	move('capa_detalhada', { 0: S, 14: on(S, { Torso: { twist: -24, lean: 5, pos: { up: -.2 } }, ...two([[1.5, .2, -.1], [.9, -1.3, -.9]]) }), 40: swap(BACK, { ...two([[1.62, .56, .1], [3.1, 1.2, .5]]), Torso: { lean: -5 } }), 66: swap(BACK, { ...two([[1.62, .56, .1], [3.1, 1.2, .5]]), Torso: { lean: -5 } }), 92: SAIL, 122: on(SAIL, { Torso: { tilt: 5 }, Head: { tilt: 5 } }), 152: on(SAIL, { Torso: { tilt: -5 }, Head: { tilt: -5 } }), 182: on(SAIL, { Torso: { tilt: 5 }, Head: { tilt: 5 } }), 208: SAIL, 232: BACK, 262: HERO, 296: HERO, 322: S },
+		{ yaw: [[10, 0], [92, 540], [222, 540], [254, 720]], eyes: [[10, { brow: -10, open: .7 }], [96, { open: .12, lift: .8 }], [206, { open: .12, lift: .8 }], [222, {}], [262, { brow: -12, open: .6 }], [296, { brow: -12, open: .6 }], [312, {}]] }),
 	move('capa_simples', { 0: S, 26: BACK, 42: sway(1.1, on(BACK, { Head: PEEK })), 60: sway(-1.1, on(BACK, { Head: PEEK })), 78: sway(1.1, on(BACK, { Head: PEEK })), 96: on(BACK, { Head: { turn: -70, nod: 16 } }), 118: on(BACK, { Head: { turn: -74, nod: 24 }, Torso: { twist: -10 } }),
 		134: swap(on(BACK, { Head: { turn: -74, nod: 20 }, Torso: { twist: -12 } }), { RightArm: R([1.86, -.2, .5], [.98, -.72, 2.1]) }), 141: swap(on(BACK, { Head: { turn: -74, nod: 20 }, Torso: { twist: -12 } }), { RightArm: R([1.84, -.2, .3], [.86, -.72, 1.72]) }), 149: swap(on(BACK, { Head: { turn: -74, nod: 20 }, Torso: { twist: -12 } }), { RightArm: R([1.86, -.2, .5], [.98, -.72, 2.1]) }), 156: swap(on(BACK, { Head: { turn: -74, nod: 20 }, Torso: { twist: -12 } }), { RightArm: R([1.84, -.2, .3], [.86, -.72, 1.72]) }), 172: swap(on(BACK, { Head: { turn: -66, nod: 6 } }), { RightArm: R([1.86, -.2, .5], [1.4, -1.1, 1.7]) }),
 		200: S, 218: swap(S, { ...two([[1.46, -.2, -.24], [2.72, .36, -1.02]]), Head: { tilt: 14, nod: 3 }, Torso: { pos: { up: .02 } } }), 252: swap(S, { ...two([[1.46, -.16, -.24], [2.74, .42, -1.0]]), Head: { tilt: 15, nod: 3 }, Torso: { pos: { up: .04 } } }), 280: S },
@@ -189,6 +210,8 @@ export const MOVES = Object.fromEntries([
 	move('bravo', { 0: S, 20: swap(S, { ...CROSS, Head: { nod: 6 }, Torso: { lean: 3 } }), 40: swap(S, { ...CROSS, Head: { nod: 6, tilt: -4 }, Torso: { lean: 3 } }), 70: swap(S, { ...CROSS, Head: { nod: -8 }, Torso: { lean: -4 }, RightLeg: leg(10, 8) }), 84: swap(S, { ...CROSS, Head: { nod: -8 }, Torso: { lean: -4 }, RightLeg: { ...leg(20, 8), pos: { up: .16 } } }), 98: swap(S, { ...CROSS, Head: { nod: -8 }, Torso: { lean: -4 }, RightLeg: leg(10, 8) }), 112: swap(S, { ...CROSS, Head: { nod: -8 }, Torso: { lean: -4 }, RightLeg: { ...leg(20, 8), pos: { up: .16 } } }), 126: swap(S, { ...CROSS, Head: { nod: -8 }, Torso: { lean: -4 }, RightLeg: leg(10, 8) }), 160: swap(S, { ...CROSS, Head: { turn: -66, nod: 4 } }), 190: swap(S, { ...CROSS, Head: { turn: -66, nod: 4 } }), 222: S }, { yaw: [[40, 0], [68, 180], [196, 180], [220, 360]], hold: [70, 126], eyes: [[0, {}], [12, { brow: -20, open: .5 }], [150, { brow: -20, open: .5 }], [170, { x: -1, open: .8, brow: -6 }], [214, {}]] }),
 	// alone ----------------------------------------------------------------------
 	move('gola', { 0: S, 24: swap(on(S, { Head: { nod: -8 } }), two([[1.62, .1, -.7], [.62, 1.0, -1.02]])), 38: swap(on(S, { Head: { nod: -8, turn: 12 }, Torso: { lean: -3 } }), two([[1.7, .02, -.72], [.78, .8, -1.04]])), 52: swap(on(S, { Head: { nod: -8, turn: -12 }, Torso: { lean: -3 } }), two([[1.62, .1, -.7], [.62, 1.0, -1.02]])), 84: S }),
+	move('soco', { 0: S, 12: on(S, { Torso: { twist: -10 } }), 28: PUNCH, 46: on(PUNCH, { Head: { tilt: 8 } }), 54: on(PUNCH, { Torso: { pos: { forward: .16 } } }), 64: on(PUNCH, { Head: { tilt: 8 } }), 80: on(PUNCH, { Head: { nod: 8 } }), 106: S }, { eyes: [[0, {}], [22, { lift: .6 }], [84, { lift: .6 }], [100, {}]] }),
+	move('cansado', { 0: S, 28: KNEES, 48: on(KNEES, { Torso: { lean: 30, pos: { up: -.24 } } }), 68: KNEES, 88: on(KNEES, { Torso: { lean: 30, pos: { up: -.24 } } }), 108: KNEES, 134: swap(S, { RightArm: R([1.8, 1.0, -.5], [.5, 1.98, -.86]), Torso: { lean: 4 }, Head: { nod: 4 } }), 160: swap(S, { RightArm: R([1.9, .9, -.4], [1.3, 1.98, -.8]), Torso: { lean: 2 }, Head: { nod: 2, tilt: -4 } }), 190: on(S, { Head: { nod: 4 } }), 222: S }, { eyes: [[0, {}], [24, { brow: 14, open: .5 }], [170, { brow: 14, open: .5 }], [200, {}]] }),
 	move('espiar', { 0: S, 26: on(S, { Head: { turn: 46, nod: -4 }, Torso: { twist: 10 } }), 70: on(S, { Head: { turn: 46, nod: -4 }, Torso: { twist: 10 } }), 104: on(S, { Head: { turn: -46, nod: -2 }, Torso: { twist: -10 } }), 146: on(S, { Head: { turn: -46, nod: -2 }, Torso: { twist: -10 } }), 176: S }, { eyes: [[0, {}], [14, { x: 1 }], [66, { x: 1 }], [88, { x: -1 }], [144, { x: -1 }], [160, {}]] }),
 ].map(m => [m.id, m]));
 

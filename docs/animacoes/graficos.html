@@ -64,24 +64,43 @@ output{color:var(--amber);font-weight:700;font-size:22px;font-variant-numeric:ta
 .regua input::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:30px;margin-top:-11px;background:var(--cream);border-radius:2px;box-shadow:inset 0 -3px 0 #a9a494,0 0 0 3px var(--enamel)}
 .regua input::-moz-range-thumb{width:15px;height:30px;border:0;background:var(--cream);border-radius:2px}
 #poste>header{padding:0 0 4px 30px}
+#peso{display:flex;align-items:center;gap:12px;padding-left:30px;font-weight:700;font-size:16px;white-space:nowrap;flex:none}
+#peso i{flex:1;display:flex;gap:3px;height:12px}#peso b{flex:1;background:var(--well);border-radius:1px;transition:background .25s}#peso b.on{background:var(--cream)}
+#peso output{font-size:18px;min-width:58px;text-align:right}
 #fim{display:flex;gap:8px;padding-left:30px;margin-right:-4px}
 #fim button{flex:1 1 0;background:var(--enamel)}
 #fim button:hover{background:var(--hi)}
 #fim .main{background:var(--amber)}
 #poste.fora{pointer-events:none;background:none}
 #poste.fora::before{transform:translateY(-100%)}
-#poste>header,.placa,#fim,#nota{opacity:1;transition:opacity .35s,transform .45s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*70ms)}
-#poste.fora>header,#poste.fora .placa,#poste.fora #fim,#poste.fora #nota{opacity:0;transform:translateX(70px);transition-delay:0s}
+#poste>header,.placa,#fim,#nota,#peso{opacity:1;transition:opacity .35s,transform .45s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*70ms)}
+#poste.fora>header,#poste.fora .placa,#poste.fora #fim,#poste.fora #nota,#poste.fora #peso{opacity:0;transform:translateX(70px);transition-delay:0s}
 #poste.pronto .placa{transition-delay:0s}
 #preto{position:fixed;inset:0;background:var(--night);opacity:0;pointer-events:none;transition:opacity .45s;display:grid;place-items:center;color:var(--muted)}
 #preto.on{opacity:1;pointer-events:auto}
 
+@media(max-height:780px){.placa{padding-top:7px;padding-bottom:9px}.topo{margin-bottom:3px}.regua{height:38px}.regua input{height:38px}.regua i{top:5px}.regua input::-webkit-slider-runnable-track{margin-top:8px}#lista,#poste{gap:7px}#nota{min-height:2.5em;line-height:1.25}}
 @media(max-height:660px){#poste{gap:7px;padding-top:10px;padding-bottom:8px;justify-content:flex-start}h1{font-size:24px}.placa{padding-top:7px;padding-bottom:9px}.topo{margin-bottom:4px}#lista{gap:7px}.placa h2{font-size:17px}#nota{font-size:14px;line-height:1.25;min-height:2.5em}}
+/* phones: each sign in one row, so that all of them fit without scrolling */
+@media(max-height:480px),(max-width:760px) and (orientation:portrait){
+#poste{gap:6px;padding-top:8px;padding-bottom:8px}
+#lista{gap:4px}
+.placa{display:flex;align-items:center;gap:10px;padding:2px 34px 5px 38px;min-height:51px}
+.topo{flex:0 0 124px;display:block;margin:0}.placa h2{font-size:15px}.placa output{font-size:17px;line-height:1.1;display:block}.placa output small{font-size:13px}
+.opcoes,.regua{flex:1}.opcoes{gap:4px}.opcoes button{padding:0 2px 3px;font-size:15px}
+#peso{font-size:14px;gap:8px}#peso output{font-size:16px}#peso i{height:9px}
+#fim button{min-height:44px}
+}
+@media(max-height:480px) and (orientation:landscape){
+#poste{width:min(476px,55vw)}#poste>header{line-height:1}h1{font-size:21px}
+#nota{position:fixed;bottom:0;left:0;padding:26px 16px 9px;min-height:0;text-align:center;color:var(--cream);background:linear-gradient(transparent,rgb(5 6 6/.85) 45%)}
+.placa{min-height:49px}
+}
 @media(max-width:760px) and (orientation:portrait){
-#poste{top:auto;left:0;width:auto;height:54%;padding:0 34px 12px 14px;justify-content:flex-start}
+#poste{top:auto;left:0;width:auto;height:min(464px,60%);padding:0 34px 10px 14px;justify-content:flex-start}
 #poste::before{right:14px}
 #poste{background:linear-gradient(transparent,var(--night) 34px)}
-#nota{padding-left:0}.placa h2{font-size:17px}
+#nota,#peso{padding-left:0}.placa{padding-left:30px;gap:5px}.topo{flex-basis:110px}.placa h2{font-size:13.5px}.opcoes{gap:3px}.opcoes button{font-size:13.5px;min-width:0;padding:0 0 3px}
 #poste>header{padding-left:0}h1{font-size:24px}
 #fim{padding-left:0}
 }
@@ -101,6 +120,7 @@ output{color:var(--amber);font-weight:700;font-size:22px;font-variant-numeric:ta
 <section id="poste" class="fora" aria-labelledby="t2">
 <header><h1 id="t2">Gráficos avançados</h1></header>
 <div id="lista"></div>
+<div id="peso"></div>
 <p id="nota" aria-live="polite"></p>
 <div id="fim"><button id="padrao">Voltar ao padrão</button><button id="pronto" class="main">Pronto</button></div>
 </section>
