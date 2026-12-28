@@ -30,7 +30,7 @@ export const FEEL = {
 	wave: .9, // ripples that run down to the torn edge when air passes
 	flap: .85, // and how much the torn edge beats when the air holds the cloth against him
 	lee: .6, // air that comes from behind the head reaches the cloth this much
-	top: 48, // air faster than this (studs/s) pushes no harder
+	top: 36, // air faster than this (studs/s) pushes no harder
 	shape: [0, 0, .05, .018, .008, .004, .002], // how much each row keeps the shape it was sewn in, per tick
 };
 const STEP = 1 / 120, ROUNDS = 5;

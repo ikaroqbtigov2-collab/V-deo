@@ -32,7 +32,7 @@ local SKIN = 0.2 -- the cloth stays this far from the body: the folds need room
 local STEP = CapeSim.STEP
 
 export type Block = { cf: CFrame, half: Vector3 }
-export type Cape = { p: { Vector3 }, old: { Vector3 }, last: CFrame?, left: number, time: number }
+export type Cape = { p: { Vector3 }, old: { Vector3 }, last: CFrame?, was: { CFrame }, left: number, time: number }
 
 -- What holds two points together: from, to, its length at rest and the share of a round each end moves.
 local FROM: { number }, TO: { number }, LENGTH: { number }, KA: { number }, KB: { number } = {}, {}, {}, {}, {}
@@ -85,7 +85,7 @@ function CapeSim.wind(t: number, at: Vector3, toward: number, force: number): Ve
 end
 
 function CapeSim.new(): Cape
-	return { p = table.create(COUNT, Vector3.zero), old = table.create(COUNT, Vector3.zero), last = nil, left = 0, time = 0 }
+	return { p = table.create(COUNT, Vector3.zero), old = table.create(COUNT, Vector3.zero), last = nil, was = {}, left = 0, time = 0 }
 end
 
 -- Back to how it hangs at rest.
@@ -95,6 +95,7 @@ function CapeSim.reset(cape: Cape, torso: CFrame)
 		cape.p[n], cape.old[n] = at, at
 	end
 	cape.last, cape.left = torso, 0
+	table.clear(cape.was)
 end
 
 -- A block, ready for the question "how far along `back` until I am out?" (e = the face on that side, i = 1 / speed).
@@ -212,6 +213,7 @@ local function tick(cape: Cape, torso: CFrame, blocks: { Block }, blow: Vector3,
 	end
 end
 
+local moving: { Block } = {}
 -- Moves the cape on. `torso` where it is now, `blocks` what the cloth must not cross, `air` the wind at the body,
 -- `floor` the height of the ground, `ripples` instead of FEEL.wave.
 function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, air: Vector3, floor: number, ripples: number?)
@@ -228,12 +230,21 @@ function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, 
 	cape.left -= ticks * STEP
 	local carried = (torso.Position - last.Position) * (CapeSim.FEEL.follow / ticks)
 	local p, old = cape.p, cape.old
+	local was = cape.was -- where the blocks were at the last step
+	table.clear(moving)
 	for k = 1, ticks do
+		-- the blocks are on the way together with the torso: ahead of it, they would kick the cloth every frame
+		for b, block in blocks do
+			moving[b] = { cf = if was[b] then was[b]:Lerp(block.cf, k / ticks) else block.cf, half = block.half }
+		end
 		for n = SEWN + 1, COUNT do
 			p[n] += carried
 			old[n] += carried
 		end
-		tick(cape, last:Lerp(torso, k / ticks), blocks, air, floor, ripples)
+		tick(cape, last:Lerp(torso, k / ticks), moving, air, floor, ripples)
+	end
+	for b, block in blocks do
+		was[b] = block.cf
 	end
 	cape.last = torso
 end

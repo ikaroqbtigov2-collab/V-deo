@@ -124,7 +124,7 @@ menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (ent
 
 **Unbreakable** (28/12, seção 6): herói novo, o único que voa sozinho. No jogo, conferido no modo edição; **falta ele jogar**.
 
-**Máscara de pano do Mascarado** (28/12): só na página HTML, esperando ele ver. No jogo ela continua dura.
+- **Máscara de pano do Mascarado** (28/12): **no jogo**, conferida no modo edição; falta ele ver em jogo. É o modelo exato que ele escolheu (acessório "Shiesty Mark Variant", de Skat3rWolfLight; **ele disse ter a permissão do criador**), só com os triângulos cortados e 45 ossos: malha `80382683161847` (enviada com o sim dele), textura original `75314902422443`. `Shared/Combat/MaskSim` = a rede de 9 × 7 pontos (vento, rosto, peito, mãos; nunca cobre os olhos); `MaskController` = liga aos ossos no cliente, depois das poses e cenas. Etiqueta `ClothMask`. Segue o ajuste "Capas" (em Simples fica parada) e "Gráficos" (1, 2 ou 5 máscaras; 45, 80 ou 130 studs). Na loja fica parada.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
@@ -819,7 +819,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 29 arquivos; todos passaram com o Unbreakable (28/12/2026). `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+`ServerStorage/Tests`, rodam no **modo edição**: 30 arquivos; todos passaram com a máscara (28/12/2026). `DriveSpec` pode falhar em "no volante" quando roda junto com muitos outros: repetir sozinho. `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
 Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 16, War 8, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
@@ -907,6 +907,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
 **Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` (ou malhas próprias, como o Mystic Bê, seção 17) → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
+**Mexer na máscara do Mascarado:** sensação em `MaskSim.FEEL` (manter igual a `docs/animacoes/mascara.js`); `builders/mask.luau` põe a peça no rig (pode rodar de novo). `tools/mask_mesh.py` gera a malha com ossos e o `MaskNet` juntos: mudar um pede **outro envio**, com o sim dele. A soma dos pesos de cada canto tem de dar exatamente 255, senão o pano estilhaça. Depois, MaskSpec.
+
 **Mexer na capa:** sensação (peso, freio do ar, firmeza) em `CapeSim.FEEL`; vento da cidade em `CapeController` (`BREEZE`, `HIGH_WIND`); cor e lugar em `builders/cape.luau` (rodar de novo troca a peça nos dois rigs). A forma é `tools/cape_mesh.py`: mudar a forma pede **outro envio**, com o sim dele: sem opção o gerador só faz rascunho em `models/`; com `--game` troca também o `CapeNet`, e aí o ID novo vai no builder no mesmo passo (os ossos ficam onde o `CapeNet` diz). Capa em outro personagem: mesma peça e mesmas etiquetas (`Costume`, `Cape`) no rig. Depois, CapeSpec.
 **Animação nova:** depois do clipe, pôr em `Config/AnimationData` (menu de teste; o ScreenSpec cobra) e refazer `builders/adminmenu.luau` se o grupo é novo.
 **Emote novo:** dança em `docs/animacoes` → nome em `DANCES` de `tools/export_dance.mjs` e rodar → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec. Com câmera e cenário próprios: `show` no `EmoteData` e um controlador como o `EditController`.
@@ -1016,7 +1018,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
     No caminho: a pose de uma pegada cobria a do trecho seguinte (arrastar, carregar). `RigAnimator` agora solta a pose quando o golpe muda de `Channel` no meio; vale também para o Mascarado. Os bots não gastam mais golpe de chão em quem está alto demais (`reachUp`).
 67. **Máscara do Mascarado com física** (28/12: "extrai o modelo... usando exatamente aquele modelo... primeiro em html"). `tools/mask_model.py` tira o acessório "Shiesty Mark Variant" do rig para `models/mascara/` (glb, obj, textura; 384 cantos, 523 triângulos, sem redesenhar nada).
     `docs/animacoes/mascara.js` é só código, separado da animação, como a capa: rede de 9 x 7 pontos presa no nariz; faixa e olhos firmes. Bate no rosto (cilindro com queixo chanfrado), no peito e nas mãos; nunca cobre os olhos. Parada, é idêntica ao original.
-    Para o jogo: vira malha com ossos, como a capa, e isso pede **um envio com o sim dele**. ⚠ Aprendido: peito e braços têm de andar junto com a cabeça **dentro** de cada quadro (sem isso o pano treme correndo). A capa do jogo (`CapeSim.step`) ainda recebe os blocos já na posição final: arrumar junto, com o ok dele.
+    No jogo no mesmo dia ("pode enviar e coloca no jogo"). Antes do envio vi que o modelo é de outro criador e refiz uma parecida; ele perguntou "é o mesmo modelo?" e avisou que **tem permissão do criador**: a refeita foi descartada e entrou a original. Lição: quando ele pede "exatamente aquele modelo" e há dúvida de autoria, **perguntar antes** de refazer.
+    ⚠ Aprendido: peito e braços têm de andar junto com a cabeça **dentro** de cada quadro (sem isso o pano treme correndo). A capa do Ímã tinha o mesmo defeito: arrumado em `CapeSim.step` (`cape.was`).
 
 `git log` tem um commit por etapa.
 

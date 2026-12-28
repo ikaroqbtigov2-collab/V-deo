@@ -8,6 +8,7 @@ import { CLIPS } from './briga_clips.js';
 import { loadRig, body } from './elenco.js';
 import { wind } from './capa.js';
 import { TOP, makeMask, sew } from './mascara.js';
+import { gameMask } from './mascara_jogo.js';
 
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D = Math.PI / 180;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -118,7 +119,7 @@ function blend(a, b, w) {
 const sample = (id, f) => poseNew(clips[id], f).parts, ROOT = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 const fighting = (id, f) => Object.fromEntries(Object.entries(blocks(jointsAt(brawl[id], f), ROOT)).map(([k, m]) => [NAME[k], m]));
 const smooth = s => { const k = clamp(s, 0, 1); return k * k * (3 - 2 * k); };
-const st = { mode: 'parado', wind: 1, toward: 2.2, slow: false, before: false, view: 'canto', alone: false };
+const st = { mode: 'parado', wind: 1, toward: 2.2, slow: false, before: false, ours: false, view: 'canto', alone: false };
 const me = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, phase: 0, t: 0, fly: 0, airAt: -9, roll: 0, turn: 0, fight: 0, was: null, since: 9 };
 const SPEED = { andar: 10, correr: 26, curvas: 22, voar: 52, pular: 10 };
 function move(dt) {
@@ -210,6 +211,7 @@ function look(dt, head) {
 
 // One frame ----------------------------------------------------------------------------------------------------------
 const WIND = [0, 10, 26], world = new THREE.Matrix4(), blow = [0, 0, 0], tilt = new THREE.Matrix4();
+let ours;
 let airClock = 0, cost = 0;
 function step(dt) {
 	move(dt);
@@ -231,6 +233,9 @@ function step(dt) {
 		him.sewn(him.mask.points, b.Head.elements, place.array, facing.array);
 		him.cloth.matrix.identity();
 	}
+	ours.mesh.visible = st.ours && !st.before;
+	him.cloth.visible = !ours.mesh.visible;
+	if (st.ours) ours.pose(him.mask.points, b.Head.elements);
 	him.cloth.matrixWorldNeedsUpdate = true;
 	place.needsUpdate = facing.needsUpdate = true;
 	cost += (performance.now() - from - cost) * .05;
@@ -255,10 +260,11 @@ function refresh() {
 	mark('[data-wind]', e => +e.dataset.wind === st.wind);
 	mark('[data-view]', e => !free && e.dataset.view === st.view);
 	mark('#before', () => st.before);
+	mark('#ours', () => st.ours);
 	mark('#slow', () => st.slow);
 	mark('#alone', () => st.alone);
 	$('now').textContent = document.querySelector(`[data-mode=${st.mode}]`).textContent;
-	$('note').textContent = st.before ? 'Como está no jogo hoje: dura, colada na cabeça.' : NOTES[st.mode];
+	$('note').textContent = st.before ? 'Como está no jogo hoje: dura, colada na cabeça.' : st.ours ? 'A mesma máscara, movida por 45 ossos: é assim que ela fica no jogo.' : NOTES[st.mode];
 	him.who.group.visible = ground.visible = !st.alone;
 }
 document.addEventListener('click', e => {
@@ -269,7 +275,8 @@ document.addEventListener('click', e => {
 	if (d.wind) st.wind = +d.wind;
 	if (d.view) st.view = d.view, free = false;
 	if (b.id === 'turn') st.toward += Math.PI / 4;
-	if (b.id === 'before') st.before = !st.before;
+	if (b.id === 'before') st.before = !st.before, st.ours = false;
+	if (b.id === 'ours') st.ours = !st.ours, st.before = false;
 	if (b.id === 'slow') st.slow = !st.slow;
 	if (b.id === 'alone') st.alone = !st.alone;
 	refresh();
@@ -305,6 +312,8 @@ function size() {
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try {
 	him = actor(await loadRig('elenco/Mascarado.glb'));
+	ours = await gameMask('mascara_jogo.bin', him.paint);
+	scene.add(ours.mesh);
 	if (reduce) st.wind = 0;
 	refresh();
 	size();
