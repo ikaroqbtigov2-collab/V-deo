@@ -1,14 +1,18 @@
 """Models the mantle of the Magnet (vest, cowl and cape) from nothing but the sums below, with bones for the cape.
 Torso space: 1 unit = 1 stud, up = +y, back = +z, the torso is the block 2 x 2 x 1 at the origin.
-Usage: python3 tools/cape_mesh.py   ->  models/cape.bin (read by builders/cape.luau) and the net in Shared/Combat/CapeNet"""
+Usage: python3 tools/cape_mesh.py          ->  a draft: models/cape.bin and models/CapeNet.luau
+       python3 tools/cape_mesh.py --game   ->  the net goes to Shared/Combat/CapeNet too: only together with a new upload,
+                                               for the bones of the piece in the game stand where the net says"""
 import struct
+import sys
 from pathlib import Path
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 
 ROOT = Path(__file__).resolve().parent.parent
 COLS, ROWS, PINNED = 5, 7, 2
 # the net the game moves, row by row: height, half width, depth in the middle, depth at the edge. The first rows are sewn on.
-SHAPE = np.array([[.55, .95, .70, .66], [.1, 1.03, .74, .67], [-.45, 1.17, .82, .68], [-1.05, 1.34, .90, .69], [-1.65, 1.51, 1.0, .70], [-2.25, 1.74, 1.15, .72], [-2.8, 1.92, 1.36, .70]])
+SHAPE = np.array([[.55, 1.0, .70, .66], [.1, 1.06, .73, .67], [-.45, 1.14, .82, .68], [-1.05, 1.3, .93, .68], [-1.65, 1.5, 1.04, .66], [-2.25, 1.73, 1.17, .62], [-2.8, 2.06, 1.34, .56]])
 smooth = lambda x: (lambda k: k * k * (3 - 2 * k))(np.clip(x, 0, 1))
 
 pos, nor, col, face, bone, weight = [], [], [], [], [], []
@@ -55,132 +59,183 @@ def sheet(nu, nv, wrap=False):
             F += [[a, c, b], [b, c, d]]
     return np.array(F)
 
-# The cape: one sheet with an inside. Folds are born at the shoulders and open towards the hem; three swags hang between.
-def cape():
-    nu, nv = 37, 24
-    u = np.linspace(-1, 1, nu)
-    v = np.linspace(0, 1, nv) ** 1.12
-    U, V = np.meshgrid(u, v)
-    warp = U + .07 * np.sin(4.3 * U + 1.1) + .035 * np.sin(9 * U + .4)  # no two folds alike
-    fold = (.5 + .5 * np.cos(2 * np.pi * 2.75 * warp + .5 * np.sin(2.4 * V + U))) ** 1.15
-    fold = fold * (.78 + .22 * np.sin(5 * U + 2)) + .12 * V * (.5 + .5 * np.cos(2 * np.pi * 5.1 * warp + 1.7))
-    hang = 1 - smooth((np.abs(U) - .5) / .35)
-    fold = fold * (1 - hang * (1 - smooth((V - .2) / .32)))  # no folds where the swags hang
-    top, end = .86, -2.76 - .06 * fold[-1] + .12 * np.abs(u) ** 3
-    Y = top + (end[None, :] - top) * V
-    W, mid, edge = shape(Y)
-    X = U * W * (1 - .015 * (fold - .5) * V)
-    amp = .012 + .2 * smooth((V - .05) / .95) ** .9
-    Z = mid + (edge - mid) * U * U - .07 + amp * fold
-    for y0, dip, size in ((.40, .34, .06), (.14, .56, .065), (-.16, .74, .06)):
-        line = y0 - dip * np.sqrt(np.clip(1 - (np.abs(U) / .86) ** 1.5, 0, 1)) + .12
-        Z += size * hang * np.exp(-((Y - line) / .1) ** 2) - size * .25 * hang * np.exp(-((Y - line + .16) / .08) ** 2)
-    P = np.stack([X, Y, Z], -1).reshape(-1, 3)
+def grid(P, nu, nv, shade, cloth=False, out=None):
+    """A sheet of nv rows by nu points, smooth in itself, turned towards `out`."""
+    P = np.asarray(P, float).reshape(-1, 3)
     F = sheet(nu, nv)
     N = normals(P, F)
-    F, N = (F, N) if N[:, 2].mean() > 0 else (F[:, ::-1], -N)
-    f = fold.reshape(-1)
-    light = .62 + .38 * f * smooth(V.reshape(-1) * 3) + .1 * (1 - smooth(V.reshape(-1) * 3))
-    add(P, F, np.clip(light, 0, 1), N, True)
-    thick = .045
-    Q = P - N * thick
-    add(Q, F[:, ::-1], .5, -N, True)
-    ring = [i for i in range(nu)] + [j * nu + nu - 1 for j in range(1, nv)] + [(nv - 1) * nu + i for i in range(nu - 2, -1, -1)] + [j * nu for j in range(nv - 2, 0, -1)]
-    n = len(ring)
-    E = np.concatenate([P[ring], Q[ring]])
-    G = np.array([t for k in range(n) for t in ([k, (k + 1) % n, k + n], [(k + 1) % n, (k + 1) % n + n, k + n])])
-    out = E[:n] - np.array([0, -1, .85])
-    M = normals(E, G)
-    if (M[:n] * out).sum() < 0:
-        G, M = G[:, ::-1], -M
-    add(E, G, .8, M, True)
+    if (N * (P * 0 + out if np.ndim(out) == 1 else out)).sum() < 0:
+        F, N = F[:, ::-1], -N
+    add(P, F, shade, N, cloth)
+    return P, N
+BACK, FRONT = np.array([0., 0, 1]), np.array([0., 0, -1])
 
-# The cowl: cloth that goes round the neck in three layers, low on the chest, over the shoulders, and onto the cape.
+# The cape: seven wide panels that hang from the shoulders and open towards the hem, each a flat belly between two sharp creases.
+CREASE_Y = np.array([.86, .35, -.45, -1.8, -2.8])
+CREASES = [np.array(c) for c in ([.60, .52, .25, .27, .34], [.74, .70, .64, .76, .90], [.80, .78, .88, 1.19, 1.46], [1.0, 1.05, 1.14, 1.58, 2.07])]
+LAST = np.array([0, .34, .90, 1.45, 1.93]), np.array([-2.84, -2.80, -2.70, -2.58, -2.46])  # the hem climbs to the sides
+CURVES = [PchipInterpolator(-CREASE_Y, c) for c in CREASES]
+def crease(k, y):  # k = -4..-1, 1..4
+    return np.sign(k) * CURVES[abs(k) - 1](np.clip(-np.asarray(y, float), -.86, 2.95))
+def sail(x, y):  # the cloth without its folds
+    w, mid, edge = shape(y)
+    return mid + (edge - mid) * np.clip(x / w, -1.05, 1.05) ** 2
+def cape():
+    nv, nu, thick = 18, 7, .04
+    lines = [-4, -3, -2, -1, 1, 2, 3, 4]
+    v = np.linspace(0, 1, nv)
+    hem = []
+    for a, b in zip(lines, lines[1:]):
+        t = np.linspace(0, 1, nu)
+        bottom = np.interp(np.abs(crease(a, -2.8) + (crease(b, -2.8) - crease(a, -2.8)) * t), *LAST) - .035 * np.sin(np.pi * t)
+        above = np.interp(np.abs(crease(a, .86) + (crease(b, .86) - crease(a, .86)) * t), [0, .5, .72], [.68, .86, .99])  # all of it starts under the cowl
+        Y = above[None] + (bottom - above)[None] * v[:, None]
+        X = crease(a, Y) + (crease(b, Y) - crease(a, Y)) * t[None]
+        deep = (.03 if abs(a + b) <= 3 else .03 * smooth((.62 - Y) / .7)) + .09 * smooth((.7 - Y) / 2.6) + .03 * smooth((.2 - Y) / .4)
+        lean = {(-1, 1): .5}.get((a, b), .36 if a > 0 else .64)  # the belly sits nearer the middle: the folds fall from the shoulders
+        belly = (1 - np.abs(np.where(t < lean, 1 - t / lean, (t - lean) / (1 - lean))) ** 1.4)[None]
+        Z = sail(X, Y) - .06 - .16 * smooth((Y - .80) / .19) ** 1.5 + deep * (belly - .3)
+        P = np.stack([X, Y, Z], -1)
+        ao = .82 + .18 * np.broadcast_to(belly, X.shape) ** .6
+        P, N = grid(P, nu, nv, ao.reshape(-1), True, BACK)
+        Q = P - np.array([0, 0, thick])
+        grid(Q, nu, nv, .5, True, FRONT)
+        hem.append((P.reshape(nv, nu, 3), Q.reshape(nv, nu, 3)))
+        grid(np.stack([P.reshape(nv, nu, 3)[-1], Q.reshape(nv, nu, 3)[-1]]), nu, 2, .7, True, np.array([0., -1, 0]))
+    for (P, Q), i, s in ((hem[0], 0, -1), (hem[-1], -1, 1)):
+        grid(np.stack([P[:, i], Q[:, i]]), nv, 2, .8, True, np.array([s, 0., 0]))
+    # what hangs between the shoulders: three swags, the lower ones under the upper ones, each ending in a V
+    for top, tip, high, step in ((.45, -.52, .075, .0), (.58, -.09, .09, .03), (.70, .27, .06, .05)):
+        nu2, nr = 13, 7
+        t = np.linspace(-1, 1, nu2)
+        P, shade = [], []
+        for r in range(nr):
+            k = r / (nr - 1)
+            low = tip + (top - .12 - tip) * np.abs(t) ** (1.12 if tip < .2 else 1.5)  # the V
+            y = top + (low - top) * k
+            x = t * (crease(1, y) + .05)
+            side = 1 - np.abs(t) ** 4
+            z = sail(x, y) - .01 + step * side + high * side * np.sin(np.pi * (.12 + .80 * k)) ** .8 - .14 * (1 - side) - (.03 if r == nr - 1 else 0)
+            P.append(np.stack([x, y, z], -1)); shade.append(np.full(nu2, .80 + .2 * np.sin(np.pi * min(1, k * 1.05))))
+        P = np.stack(P)
+        grid(P, nu2, nr, np.concatenate(shade), True, BACK)
+        end = P[-1][1:-1]
+        under = np.stack([end, end * [1, 1, 0] + np.stack([0 * end[:, 0], .05 + 0 * end[:, 0], np.minimum(end[:, 2], sail(end[:, 0], end[:, 1])) - .05], -1)])
+        grid(under, nu2 - 2, 2, .45, True, np.array([0., -1, .2]))
+
+# The cowl: a standing collar, open at the throat, that spreads over the shoulders in three thin steps and drops to a point.
 def cowl():
-    nu, layers, steps = 48, 3, 5
-    t = np.linspace(0, 2 * np.pi, nu, endpoint=False)  # 0 = back
-    side, back = np.sin(t), np.cos(t)
-    front = smooth((-back - .1) / .9)
-    super_ = lambda a, b, p: (a * np.sign(side) * np.abs(side) ** p, b * np.sign(back) * np.abs(back) ** p)
-    ix, iz = super_(.62, .53, .85)
-    ox, oz = super_(1.09, .67, .55)
-    iy = 1.2 - .13 * front + .04 * np.abs(side)
-    oy = .8 + .16 * np.abs(side) ** 2 - .42 * front * (1 - np.abs(side)) ** 1.15 - .16 * smooth(back) * (1 - np.abs(side))
-    cx, cz = super_(1.03, .635, .6)
-    cy = 1.13 + .02 * np.abs(side) - .16 * front * (1 - np.abs(side))
-    P, shade = [], []
-    for l in range(layers):
-        for k in range(steps):
-            a = k / (steps - 1)
-            s = (l + min(a * 1.18, 1)) / layers
-            b = [(1 - s) ** 2, 2 * s * (1 - s), s * s]
-            x, y, z = b[0] * ix + b[1] * cx + b[2] * ox, b[0] * iy + b[1] * cy + b[2] * oy, b[0] * iz + b[1] * cz + b[2] * oz
-            lift = (.006, .016, .032, .046, .004)[k] + .012 * (layers - 1 - l)  # each layer leaves the one above, swells and tucks under
-            r = np.sqrt(x * x + (z * 1.5) ** 2) + 1e-9
-            over = b[0] * .9 + b[1] * .7 + b[2] * .15
-            P.append(np.stack([x + x / r * lift * (1 - over * .6), y + lift * over, z + z * 1.5 / r * lift * (1 - over * .6)], -1))
-            shade.append(np.full(nu, .5 if k in (0, steps - 1) else .9))
-    P, shade = np.concatenate(P), np.concatenate(shade)
-    F = sheet(nu, layers * steps, True)
-    N = normals(P, F)
-    if (N * (P - [0, .4, 0])).sum() < 0:
-        F, N = F[:, ::-1], -N
-    add(P, F, shade, N)
-    # the inside of the neck opening and the turned edge below, so no hole shows
-    for a, (dx, dy) in ((P[:nu], (.93, -.22)), (P[-nu:], (.95, .02))):
-        Q = np.concatenate([a, a * [dx, 1, dx] + [0, dy, 0]])
-        G = sheet(nu, 2, True)
-        M = normals(Q, G)
-        inward = dy < -.1
-        if ((M * (Q * [1, 0, 1])).sum() > 0) == inward:
-            G, M = G[:, ::-1], -M
-        add(Q, G, .4, M)
+    front = [0, 6, 10, 15.7, 20.4, 32, 45, 60, 75, 90]
+    back = [105, 120, 133, 146, 158, 170, 180]
+    half = np.radians(np.array(front + back))
+    a = np.concatenate([half, 2 * np.pi - half[-2:0:-1]])
+    n = len(a)
+    s, c = np.sin(a), -np.cos(a)  # c = -1 at the throat
+    x_in = np.abs(.63 * s)
+    top = np.where(c < 0, np.interp(x_in, [0, .172, .218, .62], [.95, .95, 1.07, 1.19]), np.interp(x_in, [0, .35, .62], [1.10, 1.12, 1.19]))
+    def ring(rx, zf, zb, y, p):
+        x = rx * np.sign(s) * np.abs(s) ** p
+        z = np.where(c < 0, zf, zb) * np.abs(c) ** p * np.sign(c) + .02
+        return np.stack([x, y(np.abs(x)) if callable(y) else y, z], -1)
+    lip = lambda up, flat: (lambda x: np.where(c < 0, np.interp(x, [0, .24, .43, .82, .98], [.47, .53, .67, .97, 1.03]), np.interp(x, [0, .37, .82, 1.0], [.63, .66, .95, 1.03])) + up * (1 - flat * smooth((x - .3) / .6)))
+    base = [ring(.632, .582, .582, top - .03, 1), ring(.62, .59, .585, top * .5 + .47 + .02 * np.abs(s), .97), ring(.72, .64, .645, lip(.31, .72), .82),
+            ring(.82, .675, .69, lip(.16, .66), .70), ring(.91, .69, .735, lip(.08, .55), .65), ring(1.0, .70, .78, lip(0, .3), .60)]
+    stops = [0, .16, .36, .60, .80, 1]
+    def cone(k, lift):  # the surface under the layers, raised by `lift`
+        i = min(int(np.searchsorted(stops, k, 'right')) - 1, len(stops) - 2)
+        a = (k - stops[i]) / (stops[i + 1] - stops[i])
+        P = base[i] * (1 - a) + base[i + 1] * a
+        up = np.stack([P[:, 0] * .3, np.full(n, .85), P[:, 2] * 1.1], -1)
+        P = P + up / np.linalg.norm(up, axis=1, keepdims=True) * lift
+        inside = (np.abs(P[:, 2]) < .5) & (np.abs(P[:, 0]) < 1.02)
+        P[:, 1] = np.where(inside, np.maximum(P[:, 1], 1.02 + lift * .8), P[:, 1])  # clear of the top of the torso
+        return P
+    rim = [ring(.60, .55, .55, top - .03, 1), ring(.61, .56, .56, top, 1), ring(.635, .585, .585, top, 1), ring(.638, .588, .588, top - .03, 1)]
+    layers = [([0, .16, .36, .60], .062), ([.5, .72, .80], .034), ([.7, .9, 1.], .006)]
+    strips = [rim] + [[cone(k, high * min(1, k / .3)) for k in ks] for ks, high in layers]
+    around = lambda P: np.concatenate([P, P[:, :1]], 1)
+    for k, st in enumerate(strips):
+        P = around(np.stack(st))
+        out = (P * [1, 0, 1] + [0, .5, 0]).reshape(-1, 3)
+        grid(P, n + 1, len(st), .97, False, out)
+        if k:  # the edge of the layer: a thin face down to the next one
+            low = around(cone(layers[k - 1][0][-1], layers[k - 1][1] - .034)[None])[0]
+            grid(np.stack([P[-1], low * [1.004, 1, 1.004]]), n + 1, 2, .62, False, (P[-1:] * [1, 0, 1] + [0, .1, 0]).repeat(2, 0).reshape(-1, 3))
+    inside = around(np.stack([strips[0][0], ring(.56, .51, .51, top - .16, 1), ring(.42, .40, .40, np.full(n, .72), 1)]))
+    grid(inside, n + 1, 3, np.repeat([.8, .6, .35], n + 1), False, (inside * [-1, 0, -1] + [0, .2, 0]).reshape(-1, 3))
 
-# The vest: a hard shell with plates of its own.
+# The breastplate: a shell with a full chest and the plates that lie on it, all following the same surface.
+WIDE, ROUND = 1.065, 7.2
+under_cowl = lambda x: np.interp(np.abs(x), [0, .24, .43, .85, .97, 1.07], [.53, .59, .73, .99, 1.01, .985])
+def girth(y):  # how far the shell stands out in front
+    return .585 + .045 * np.exp(-((y - .42) / .42) ** 2) - .05 * smooth((-.48 - y) / .14)
+def skin(x, y):
+    return -girth(y) * (1 - np.clip(np.abs(x) / WIDE, 0, .995) ** ROUND) ** (1 / ROUND)
 def vest():
-    nu = 40
-    t = np.linspace(0, 2 * np.pi, nu, endpoint=False)
-    def ring(a, b, y, p=.28):
-        s, c = np.sin(t), np.cos(t)
-        return np.stack([a * np.sign(s) * np.abs(s) ** p, np.full(nu, y), b * np.sign(c) * np.abs(c) ** p], -1)
-    rows = [ring(1.0, .5, 1.05), ring(1.05, .555, .98), ring(1.06, .57, .5), ring(1.045, .56, -.2), ring(1.05, .565, -.56), ring(1.03, .545, -.62), ring(.98, .49, -.62)]
-    P, F = np.concatenate(rows), sheet(nu, len(rows), True)
-    N = normals(P, F)
-    if (N * (P * [1, 0, 1])).sum() < 0:
-        F, N = F[:, ::-1], -N
-    add(P, F, .62, N)
-def plate(points, z=-.565, high=.05, bevel=.06, shade=.95, axis='z', sign=-1):
-    """A raised plate on the front (axis z) or a side (axis x) of the vest: outline, bevel, flat top."""
+    nu = 44
+    t = np.linspace(0, 2 * np.pi, nu + 1)
+    si, co = np.sin(t), np.cos(t)
+    heights = [1.06, 1.0, .8, .6, .4, .2, 0, -.2, -.4, -.5, -.57, -.61]
+    P = []
+    for y in heights:
+        cut = 1 - .07 * smooth((-.5 - y) / .11) - .05 * smooth((y - .98) / .08)
+        depth = np.where(co < 0, girth(y), .56)
+        x = WIDE * cut * np.sign(si) * np.abs(si) ** (2 / ROUND)
+        P.append(np.stack([x, np.minimum(y, under_cowl(x)), depth * cut * np.sign(co) * np.abs(co) ** (2 / ROUND)], -1))
+    P = np.stack(P)
+    shade = np.where((P[..., 2] < -.45) & (np.abs(P[..., 0]) < .99) & (P[..., 1] > -.58), .55, .95)
+    grid(P, nu + 1, len(heights), shade.reshape(-1), False, (P * [1, 0, 1]).reshape(-1, 3))
+    low = np.stack([P[-1], P[-1] * [.88, 1, .8]])
+    grid(low, nu + 1, 2, .5, False, np.array([0., -1, 0]))
+def fine(points, closed=True, step=.12):
+    A = [np.array(p, float) for p in points]
+    out = []
+    for p, q in zip(A, A[1:] + A[:1] if closed else A[1:]):
+        k = max(1, int(np.ceil(np.linalg.norm(q - p) / step)))
+        out += [p + (q - p) * i / k for i in range(k)]
+    return np.array(out if closed else out + [A[-1]])
+def plate(points, high=.03, middle=None, gap=.004, bevel=.014, shade=.97):
     A = np.array(points, float)
-    c = A.mean(0)
-    d = A - c
-    inner = c + d * (1 - bevel / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), .1))
-    n = len(A)
-    lay = lambda Q, h: np.array([[q[0], q[1], z + sign * h] if axis == 'z' else [z + sign * h, q[1], q[0]] for q in Q])
-    out = np.array([0, 0, sign]) if axis == 'z' else np.array([sign, 0, 0])
-    top = np.concatenate([lay(inner, high), lay([c], high)])
-    F = np.array([[k, (k + 1) % n, n] for k in range(n)])
-    if (np.cross(top[F[0, 1]] - top[F[0, 0]], top[F[0, 2]] - top[F[0, 0]]) * out).sum() < 0:
-        F = F[:, ::-1]
-    add(top, F, shade, np.tile(out, (n + 1, 1)))
-    for k in range(n):  # flat bevels: the edge reads as metal
-        m = (k + 1) % n
-        Q = np.concatenate([lay([A[k], A[m]], -.03), lay([inner[k], inner[m]], high)])
-        G = np.array([[0, 1, 2], [1, 3, 2]])
-        w = np.cross(Q[1] - Q[0], Q[2] - Q[0])
-        centre = lay([c], 0)[0]
-        if (w * (Q.mean(0) - centre)).sum() < 0:
-            G, w = G[:, ::-1], -w
-        add(Q, G, .55, np.tile((lambda q: q / np.linalg.norm(q))(w / np.linalg.norm(w) * .55 + out), (4, 1)))
+    c = A.mean(0) if middle is None else np.array(middle, float)
+    def inset(d):  # every side moved in by d
+        n = len(A); area = sum(A[k][0] * A[(k + 1) % n][1] - A[(k + 1) % n][0] * A[k][1] for k in range(n)); B = []
+        for k in range(n):
+            e, f = A[k] - A[k - 1], A[(k + 1) % n] - A[k]
+            m = [np.array([-g[1], g[0]]) / np.linalg.norm(g) * np.sign(area) for g in (e, f)]
+            w = m[0] + m[1]
+            B.append(A[k] + w * d / max(.35, (w @ w) / 2))
+        return fine(B)
+    lay = lambda Q, h: np.stack([Q[:, 0], np.minimum(Q[:, 1], under_cowl(Q[:, 0])), skin(Q[:, 0], Q[:, 1]) - h], -1)
+    n = min(len(inset(gap)), len(inset(gap + bevel)))
+    def at(d):  # same number of points on both outlines
+        Q = inset(d); k = np.linspace(0, len(Q), n, endpoint=False); R = np.concatenate([Q, Q[:1]])
+        return np.stack([np.interp(k, np.arange(len(R)), R[:, i]) for i in (0, 1)], -1)
+    edge, rim = at(gap), at(gap + bevel)
+    close = lambda P: np.concatenate([P, P[:, :1]], 1)
+    grid(close(np.stack([lay(edge, -.02), lay(rim, high)])), n + 1, 2, np.repeat([.6, .92], n + 1), False, close(np.stack([np.concatenate([(edge - c), -np.ones((n, 1)) * .3], 1)] * 2)).reshape(-1, 3))
+    rows = [lay(c + (rim - c) * k, high) for k in (1, .75, .5, .25, 0)]
+    grid(close(np.stack(rows)), n + 1, len(rows), shade, False, FRONT)
+def ridge(points, wide=.016, high=.013, base=.03):
+    """A thin raised line along the plates."""
+    Q = fine(points, False, .06)
+    d = np.gradient(Q, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True)
+    m = np.stack([-d[:, 1], d[:, 0]], -1)
+    taper = np.minimum(1, np.minimum(np.arange(len(Q)), np.arange(len(Q))[::-1]) / 2 + .25)[:, None]
+    lay = lambda R, h: np.stack([R[:, 0], R[:, 1], skin(R[:, 0], R[:, 1]) - h], -1)
+    P = np.stack([lay(Q - m * wide * taper, base - .005), lay(Q - m * wide * .35 * taper, base + high), lay(Q + m * wide * .35 * taper, base + high), lay(Q + m * wide * taper, base - .005)])
+    grid(P, len(Q), 4, np.repeat([.6, .85, .85, .6], len(Q)), False, FRONT)
 def plates():
     for s in (-1, 1):
-        plate([(s * .1, .4), (s * .5, .62), (s * .98, .74), (s * .98, .3), (s * .72, .1), (s * .22, .04)])
-        plate([(s * .5, .02), (s * .75, .06), (s * .98, .24), (s * .98, -.12), (s * .62, -.2)], high=.035, shade=.85)
-        plate([(s * .56, -.27), (s * .98, -.19), (s * .98, -.5), (s * .6, -.55)], high=.035, shade=.85)
-        plate([(-.42, .74), (.42, .74), (.42, .28), (.2, .1), (-.2, .1), (-.42, .28)], z=s * 1.055, high=.03, axis='x', sign=s, shade=.85)
-        plate([(-.42, .02), (-.2, .02), (.2, .02), (.42, .02), (.42, -.5), (-.42, -.5)], z=s * 1.045, high=.025, axis='x', sign=s, shade=.75)
-    plate([(-.17, -.04), (.17, -.04), (.42, -.1), (.52, -.27), (.44, -.55), (-.44, -.55), (-.52, -.27), (-.42, -.1)], high=.045)
-    plate([(0, .36), (.1, .2), (0, .04), (-.1, .2)], high=.07, bevel=.03, shade=1.)
+        m = lambda *q: [(s * x, y) for x, y in q]
+        plate(m((.27, .56), (.19, .25), (.48, .14), (.66, .55), (1.03, .70), (1.03, 1.0), (.55, 1.0)), .034, (s * .52, .66))
+        plate(m((.67, .54), (1.03, .69), (1.03, .47), (.92, .32), (.50, .13)), .026, (s * .83, .47))
+        plate(m((.50, .11), (.92, .30), (1.03, .45), (1.03, -.56), (.43, -.58)), .03, (s * .74, -.1))
+        ridge(m((.515, .15), (.67, .55), (1.03, .70)))
+        ridge(m((.53, .135), (.92, .31), (1.03, .45)))
+        ridge(m((1.03, .13), (.75, -.06), (.715, -.44)), .026, .014)
+    plate([(-.27, .56), (.27, .56), (.185, .25), (-.185, .25)], .008, shade=.85)
+    plate([(-.48, .12), (-.19, .23), (.19, .23), (.48, .12), (.415, -.585), (-.415, -.585)], .034)
+    ridge([(-.47, .125), (-.19, .235), (.19, .235), (.47, .125)], .018, .022)
 
 cape(); cowl(); vest(); plates()
 P, N, F = np.array(pos), np.array(nor), np.array(face)
@@ -192,7 +247,7 @@ data += np.round(np.clip(col, 0, 1) * np.ones(len(P)) * 255).astype('u1').tobyte
 data += np.array(bone).astype('u1').tobytes() + np.round(np.array(weight) * 255).astype('u1').tobytes() + F.astype('<u2').tobytes()
 (ROOT / 'models/cape.bin').write_bytes(data)
 vec = lambda q: 'Vector3.new({:.4g}, {:.4g}, {:.4g})'.format(*q)
-(ROOT / 'game/ReplicatedStorage/Shared/Combat/CapeNet.luau').write_text(f'''--!strict
+net_text = f'''--!strict
 -- GENERATED by tools/cape_mesh.py together with the mesh: do not edit by hand.
 -- The net of points that carries the cape, at rest, in the space of the torso (back = +z), row by row from the top.
 return {{
@@ -201,5 +256,7 @@ return {{
 	PINNED = {PINNED}, -- the first rows are sewn under the cowl and have no bone
 	CENTRE = {vec(centre)}, -- of the mesh, from the centre of the torso
 	REST = {{
-''' + ''.join('\t\t' + ', '.join(vec(net[j * COLS + i]) for i in range(COLS)) + ',\n' for j in range(ROWS)) + '\t} :: { Vector3 },\n}\n')
+''' + ''.join('\t\t' + ', '.join(vec(net[j * COLS + i]) for i in range(COLS)) + ',\n' for j in range(ROWS)) + '\t} :: { Vector3 },\n}\n'
+for path in ['models/CapeNet.luau'] + ['game/ReplicatedStorage/Shared/Combat/CapeNet.luau'] * ('--game' in sys.argv):
+    (ROOT / path).write_text(net_text)
 print(len(P), 'pontos', len(F), 'triângulos', 'caixa', P.min(0).round(2), P.max(0).round(2), 'centro', centre.round(3), len(data), 'bytes')
