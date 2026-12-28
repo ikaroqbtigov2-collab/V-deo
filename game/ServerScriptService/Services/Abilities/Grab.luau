@@ -68,6 +68,8 @@ function Grab.drop(v: any)
 	pcall(function()
 		v.root:SetNetworkOwner(v.player)
 	end)
+	v.character:SetAttribute("GrabPath", nil)
+	v.character:SetAttribute("GrabPose", nil)
 	v.character:SetAttribute("Grabbed", nil)
 end
 

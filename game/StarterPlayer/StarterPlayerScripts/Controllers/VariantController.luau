@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
 local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
+local GrabPaths = require(Combat:WaitForChild("GrabPaths"))
 local LegRules = require(Combat:WaitForChild("LegRules"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local SoundKit = require(Shared:WaitForChild("Audio"):WaitForChild("SoundKit"))
@@ -30,7 +31,9 @@ local VariantController = {}
 
 local LINES = Color3.fromRGB(206, 200, 190)
 local SHADOW = Color3.fromRGB(26, 23, 21)
-local LINE_CLIPS = { mascarado_zigue1 = true, mascarado_zigue2 = true, variante_mergulho = true, calvo_corrida = true, invasor_finta = true, invasor_desvio = true, variante_agarrar = true }
+local LINE_CLIPS = { mascarado_zigue1 = true, mascarado_zigue2 = true, variante_mergulho = true, calvo_corrida = true, invasor_finta = true, invasor_desvio = true, variante_agarrar = true, masc_rasteira = true, ar_baixo = true, ar_frente = true, ar_cima = true }
+local SCRAPE: { [string]: boolean } = { masc_rasteira = true } -- moves that drag along the street, and the channels that do
+local SCRAPE_CHANNEL: { [string]: boolean } = { Charge = true, Haul = true }
 local SHAKE: { [string]: number } = { Punch = 0.12, Launch = 0.5, Slam = 0.95, Wreck = 1.1, Burst = 0.8, Rip = 0.3, Parry = 0.45, Catch = 0.2 }
 local SOUND: { [string]: string } = { Launch = "HitWeight", Slam = "Slam", Wreck = "Blast", Burst = "Slam", Rip = "Rumble", TakeOff = "TakeOff", Dash = "Dash", Catch = "HitWeight", Parry = "Block" }
 
@@ -43,6 +46,9 @@ local letGoAt = -math.huge
 
 local blocks: { [Model]: { chunk: VariantVfx.Chunk, untilT: number } } = {}
 local marks: { { mark: MagnetVfx.Telegraph, from: number, seconds: number } } = {}
+local held: { [Model]: { path: string, at: number } } = {} -- lifted by somebody (GrabPaths)
+local sliding: { [Model]: number } = {} -- pushed away on their feet, until when
+local dusted: { [Model]: number } = {}
 local trail: { [Model]: { last: Vector3, at: number } } = {}
 
 local function part(model: Model, name: string): BasePart?
@@ -112,17 +118,24 @@ local function begin(p: any)
 	if character == nil or humanoid == nil or root == nil then
 		return
 	end
+	local eyes = if typeof(p.look) == "Instance" and p.look:IsA("Model") then part(p.look, "HumanoidRootPart") else nil
 	local target = if typeof(p.target) == "Instance" and p.target:IsA("Model") then part(p.target, "HumanoidRootPart") else nil
 	local leg: LegRules.Leg = {
 		target = p.target, to = if typeof(p.to) == "Vector3" then p.to else nil, dir = if typeof(p.dir) == "Vector3" then p.dir else nil,
 		steer = p.steer == true, speed = math.clamp(speed, 0, 260), seconds = math.clamp(seconds, 0, 8), standoff = tonumber(p.standoff),
-		fly = p.fly == true, land = p.land == true, keep = tonumber(p.keep),
+		fly = p.fly == true, land = p.land == true, keep = tonumber(p.keep), through = p.through == true,
 	}
 	moving = { leg = leg, target = target, untilT = os.clock() + leg.seconds }
 	if leg.fly and not FlightController.isFlying() then
 		FlightController.takeOff()
 	end
-	if target then
+	if leg.through then
+		thrown = nil
+		FlightController.settle()
+	end
+	if eyes then
+		facing = { target = eyes, dir = root.CFrame.LookVector, untilT = os.clock() + leg.seconds + 0.15 }
+	elseif target then
 		facing = { target = target, dir = root.CFrame.LookVector, untilT = os.clock() + leg.seconds + 0.5 }
 	elseif leg.dir or leg.to then
 		local way = flat(leg.dir or ((leg.to :: Vector3) - root.Position))
@@ -162,7 +175,7 @@ local function stepBody(dt: number)
 	if th and not FlightController.isFlying() and t - letGoAt < 0.12 and t - th.at < 0.4 then
 		root.AssemblyLinearVelocity = th.vel
 	end
-	if (character:GetAttribute("StunUntil") or 0) > Workspace:GetServerTimeNow() then
+	if not (moving and moving.leg.through) and (character:GetAttribute("StunUntil") or 0) > Workspace:GetServerTimeNow() then
 		moving, facing = nil, nil
 		return
 	end
@@ -200,7 +213,7 @@ local function stepBody(dt: number)
 	local aim = if leg.steer then ChannelController.aim() else nil
 	local v = LegRules.velocity(root.Position, leg, at, aim, if leg.steer then height(character, root) else nil)
 	if flying then
-		local face = if at then flat(at - root.Position) elseif f then f.dir else flat(v)
+		local face = if f and f.target and f.target.Parent then flat(f.target.Position - root.Position) elseif at then flat(at - root.Position) elseif f then f.dir else flat(v)
 		FlightController.override(v, 0.1, face or root.CFrame.LookVector, LegRules.pitch(v, leg))
 	else
 		if v.Y > 6 and humanoid.FloorMaterial ~= Enum.Material.Air then
@@ -247,6 +260,9 @@ function VariantController.onFx(kind: string, p: any)
 			table.insert(marks, { mark = MagnetVfx.newTelegraph(p.pos, radius, SHADOW), from = os.clock(), seconds = math.clamp(tonumber(p.seconds) or 0.7, 0.2, 3) })
 			return
 		end
+		if typeof(p.slide) == "Instance" and p.slide:IsA("Model") then
+			sliding[p.slide] = os.clock() + 0.34
+		end
 		VariantVfx.play(p.name, p.pos, if typeof(p.dir) == "Vector3" then p.dir else nil, scale, colors)
 		if SOUND[p.name] then
 			SoundKit.play(SOUND[p.name], p.pos)
@@ -282,12 +298,55 @@ local function lines(model: Model, root: BasePart, t: number)
 	end
 end
 
+-- Held up by somebody: the weld goes along the path the hands draw. From when this client saw it start, like the pose.
+local function carried(model: Model, t: number)
+	local path = model:GetAttribute("GrabPath")
+	local h = held[model]
+	if type(path) ~= "string" or GrabPaths.PATHS[path] == nil then
+		held[model] = nil
+		return
+	end
+	if h == nil or h.path ~= path then
+		h = { path = path, at = t }
+		held[model] = h
+	end
+	local root = part(model, "HumanoidRootPart")
+	local weld = if root then root:FindFirstChild("GrabWeld") else nil
+	if weld and weld:IsA("Weld") then
+		weld.C0 = GrabPaths.at(path, t - (h :: any).at)
+	end
+end
+
+-- Feet, knees or a back along the street.
+local function scrape(model: Model, root: BasePart, t: number)
+	local id = RigAnimator.doing(model, t)
+	local channel = model:GetAttribute("Channel")
+	local on = (sliding[model] or 0) > t or (id ~= nil and SCRAPE[id]) or (type(channel) == "string" and SCRAPE_CHANNEL[channel])
+	if not on or t - (dusted[model] or -math.huge) < 0.055 or root.AssemblyLinearVelocity.Magnitude < 14 then
+		return
+	end
+	dusted[model] = t
+	VariantVfx.play("Scrape", root.Position - Vector3.new(0, 2.9, 0), Vector3.yAxis)
+end
+
 function VariantController.step(dt: number, clock: number?)
 	local t = clock or os.clock()
 	for model in RigAnimator.tracked() do
+		carried(model, t)
+		local own = part(model, "HumanoidRootPart")
+		if own then
+			scrape(model, own, t)
+		end
 		local root = if model:GetAttribute("Team") == "Variant" then part(model, "HumanoidRootPart") else nil
 		if root then
 			lines(model, root, t)
+		end
+	end
+	for _, list in { held, sliding, dusted } :: { { [Model]: any } } do
+		for model in list do
+			if model.Parent == nil then
+				list[model] = nil
+			end
 		end
 	end
 	for model, b in blocks do

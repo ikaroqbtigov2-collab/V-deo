@@ -21,18 +21,19 @@ BotRules.PASSES = 14 -- times it goes through one building before it gives up on
 
 -- What each one is like. range: the distance it fights from (0 = hand to hand); wreck: the chance to go for a
 -- building when it could; cars: the same for throwing one; retreat: the share of health it backs off at; rise: the
--- chance to climb away after a combo and dive again; react: seconds to notice an attack.
-export type Temper = { range: number, wreck: number, cars: number, retreat: number, rise: number, react: number }
+-- chance to climb away after a combo and dive again; react: seconds to notice an attack;
+-- air: how well it fights up there (the chance to go on after a final, to stop when thrown).
+export type Temper = { range: number, wreck: number, cars: number, retreat: number, rise: number, react: number, air: number }
 BotRules.Temper = {
-	Tyrant = { range = 0, wreck = 0.4, cars = 0.45, retreat = 0.22, rise = 0.4, react = 0.3 },
-	Butcher = { range = 0, wreck = 0.7, cars = 0.65, retreat = 0.12, rise = 0.2, react = 0.42 },
-	Comet = { range = 0, wreck = 0.2, cars = 0.15, retreat = 0.34, rise = 0.65, react = 0.2 },
-	Ember = { range = 0, wreck = 0.45, cars = 0.3, retreat = 0.28, rise = 0.5, react = 0.28 },
-	Flare = { range = 46, wreck = 0, cars = 0, retreat = 0.3, rise = 0, react = 0.28 },
-	Magnet = { range = 40, wreck = 0, cars = 0, retreat = 0.25, rise = 0, react = 0.32 },
-	Colorado = { range = 22, wreck = 0, cars = 0, retreat = 0.2, rise = 0, react = 0.4 },
+	Tyrant = { range = 0, wreck = 0.4, cars = 0.45, retreat = 0.22, rise = 0.4, react = 0.3, air = 0.7 },
+	Butcher = { range = 0, wreck = 0.7, cars = 0.65, retreat = 0.12, rise = 0.2, react = 0.42, air = 0.45 },
+	Comet = { range = 0, wreck = 0.2, cars = 0.15, retreat = 0.34, rise = 0.65, react = 0.2, air = 0.8 },
+	Ember = { range = 0, wreck = 0.45, cars = 0.3, retreat = 0.28, rise = 0.5, react = 0.28, air = 0.7 },
+	Flare = { range = 46, wreck = 0, cars = 0, retreat = 0.3, rise = 0, react = 0.28, air = 0.4 },
+	Magnet = { range = 40, wreck = 0, cars = 0, retreat = 0.25, rise = 0, react = 0.32, air = 0.45 },
+	Colorado = { range = 22, wreck = 0, cars = 0, retreat = 0.2, rise = 0, react = 0.4, air = 0.35 },
 } :: { [string]: Temper }
-BotRules.DefaultTemper = { range = 0, wreck = 0.35, cars = 0.35, retreat = 0.25, rise = 0.35, react = 0.3 } :: Temper
+BotRules.DefaultTemper = { range = 0, wreck = 0.35, cars = 0.35, retreat = 0.25, rise = 0.35, react = 0.3, air = 0.5 } :: Temper
 
 function BotRules.temper(id: string): Temper
 	return BotRules.Temper[id] or BotRules.DefaultTemper
@@ -73,6 +74,11 @@ BotRules.Use = {
 	quake = { min = 0, max = 12, hold = 0 },
 	intercept = { min = 0, max = 100, hold = 0 },
 	dominion = { min = 0, max = 45, hold = 0 },
+	hoist = { min = 0, max = 22, hold = 0 },
+	charge = { min = 5, max = 38, hold = 0 },
+	sweep = { min = 5, max = 26, hold = 0 },
+	haul = { min = 0, max = 30, hold = 0 },
+	capture = { min = 0, max = 18, hold = 0 },
 } :: { [string]: Use }
 
 -- The slots a bot could use now at this distance. `ready(slot)` says if the cooldown / charge allows it.
@@ -94,6 +100,12 @@ function BotRules.usable(specs: { [string]: any }, dist: number, ready: (string)
 		end
 	end
 	return out
+end
+
+-- How to end a combo in the air: somebody with the street close under them goes down, else a bit of everything.
+function BotRules.final(over: number, roll: number): string
+	local down = if over < 45 then 0.55 else 0.3
+	return if roll < down then "down" elseif roll < down + 0.2 then "up" else "front"
 end
 
 -- Whom to go for. Close, weak, already chosen or beating up a friend: better; already busy with other bots: worse.

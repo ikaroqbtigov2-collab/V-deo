@@ -46,6 +46,7 @@ local CombatConfig = {
 		range = 34,
 		cone = 0.45, -- cos of the half angle around the camera's view
 		homingSpeed = 95, -- studs/s while closing in for a punch
+		homingTop = 145, -- studs/s, and the most it waits before the blow itself starts
 		homingMax = 0.26, -- seconds at most
 		stopAt = 3.2, -- distance in front of the target where the homing ends
 	},
@@ -76,6 +77,7 @@ local CombatConfig = {
 
 	Knock = {
 		ragdollSeconds = 0.7, -- the victim falls over after a finisher
+		riseSeconds = 0.3, -- back on the feet after lying there: nothing hits for this long, so nobody is kept on the ground
 		tumbleSeconds = 0.6, -- a flier thrown by a finisher tumbles this long, then flies again
 	},
 

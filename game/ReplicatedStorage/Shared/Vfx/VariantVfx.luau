@@ -26,6 +26,7 @@ local SOFT: { [string]: VfxKit.Effect } = {
 	Burst = { layers = { star(10), dust(18, 2, 7.5, 28, 1.2, 3), sparks(8, 0.5, 50, 160, 0.35) }, light = { color = LIGHT, range = 18, seconds = 0.16 } },
 	Rip = { layers = { dust(12, 1.2, 4.6, 12, 0.9, 4) } },
 	TakeOff = { layers = { dust(14, 1.4, 5.4, 26, 0.9, 1) } },
+	Scrape = { layers = { dust(4, 0.7, 2.6, 7, 0.5, 1) } },
 	Dash = { layers = { air(6, 3.6, 8, 34, 22, 0.55) } },
 	Catch = { layers = { dust(5, 0.5, 2.2, 7, 0.4), sparks(4, 0.3, 20, 160, 0.2) } },
 	Parry = { layers = { star(9), sparks(14, 0.44, 52, 170, 0.28), dust(4, 0.5, 2.4, 9, 0.45) }, light = { color = LIGHT, range = 14, seconds = 0.14 } },

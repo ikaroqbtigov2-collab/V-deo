@@ -15,6 +15,8 @@ export type Leg = {
 	standoff: number?,
 	fly: boolean?, -- takes off first
 	land: boolean?, -- back on the feet when it ends
+	look: Model?, -- keeps facing somebody, wherever the leg goes
+	through: boolean?, -- even while stunned: the server has just let the body go (AirBrawl)
 	keep: number?, -- share of the speed left when it ends (0.2)
 }
 
@@ -50,6 +52,13 @@ function LegRules.velocity(pos: Vector3, leg: Leg, target: Vector3?, aim: Vector
 		return leg.dir * leg.speed
 	end
 	return Vector3.zero
+end
+
+-- The velocity of a punch that goes after somebody: to the point `gap` studs from them, on the side it comes from.
+function LegRules.approach(pos: Vector3, target: Vector3, gap: number, speed: number): Vector3
+	local back = pos - target
+	local to = target + (if back.Magnitude > 0.3 then back.Unit else Vector3.zAxis) * gap
+	return capped((to - pos) * GAIN, speed)
 end
 
 -- How much a flying body tips along its way, radians: the clips are drawn upright and lean by themselves, so it

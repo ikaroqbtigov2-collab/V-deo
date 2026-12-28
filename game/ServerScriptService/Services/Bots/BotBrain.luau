@@ -10,6 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Services = script.Parent.Parent
+local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
+local AirRules = require(Shared:WaitForChild("Combat"):WaitForChild("AirRules"))
+local BrawlData = require(Shared:WaitForChild("Combat"):WaitForChild("BrawlData"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
 local CombatRules = require(Shared:WaitForChild("Combat"):WaitForChild("CombatRules"))
 local BotRules = require(Services.Parent:WaitForChild("Rules"):WaitForChild("BotRules"))
@@ -50,6 +53,10 @@ export type Mind = {
 	turnUntil: number, -- then it lets another one have a go
 	restUntil: number,
 	combo: { on: Combatant, at: number }?, -- its last punch
+	chase: number?, -- when to go on after the final it has just landed
+	brakeAt: number?, -- when to stop after being thrown (0: this time it does not)
+	pressAt: number, -- the next blow of an exchange
+	leapAt: number,
 	threat: number?, -- since when somebody is attacking it
 	dodgeAt: number,
 	fetch: { at: Vector3, untilT: number, lookAt: number }?, -- a car it is going for
@@ -72,7 +79,7 @@ export type Bot = {
 	rush: { target: BasePart, move: any, reach: number, startT: number, untilT: number }?, -- a move throws it at somebody
 	held: { point: Vector3, face: Vector3, untilT: number }?,
 	downUntil: number, -- thrown: physics has the body
-	drive: { vel: Vector3, untilT: number }?, -- lunge or dash
+	drive: { vel: Vector3, untilT: number, forced: boolean? }?, -- lunge or dash
 	move: Vector3, -- where the brain wants to go: a direction, length 0..1 (3D while flying)
 	speed: number?, -- flying: like a player, up to this speed. nil = the calm flight
 	face: Vector3?, -- a point to look at
@@ -138,6 +145,8 @@ function BotBrain.newMind(id: string, t: number): Mind
 		orbitAt = 0,
 		airy = false,
 		airyAt = 0,
+		pressAt = 0,
+		leapAt = 0,
 		turnUntil = 0,
 		restUntil = 0,
 		combo = nil,
@@ -304,7 +313,14 @@ local function cast(bot: Bot, c: Combatant, target: Combatant, dist: number, t: 
 	if not CombatRules.canAct(s, at) then
 		return
 	end
-	local slots = BotRules.usable(c.specs, dist, function(slot: string)
+	local specs = c.specs
+	if not flying(c) and c.humanoid.FloorMaterial ~= Enum.Material.Air then
+		specs = {}
+		for slot, spec in c.specs do
+			specs[slot] = AbilityKit.grounded(spec) -- what the key does from the street
+		end
+	end
+	local slots = BotRules.usable(specs, dist, function(slot: string)
 		return if slot == "G" then s.charge >= 1 else CombatRules.cooldownReady(s, slot, at)
 	end)
 	if #slots == 0 then
@@ -312,7 +328,7 @@ local function cast(bot: Bot, c: Combatant, target: Combatant, dist: number, t: 
 	end
 	-- the special as soon as it is there; else any
 	local slot = if slots[#slots] == "G" then "G" else slots[rng:NextInteger(1, #slots)]
-	local spec: any = c.specs[slot]
+	local spec: any = specs[slot]
 	local quick = if spec.kind == "projectile" or spec.kind == "bolts" then spec.speed or 200 else 900
 	local aim = BotRules.lead(c.root.Position, target.root.Position, target.root.AssemblyLinearVelocity, quick, 0.03, rng)
 	bot.castAt = t + rng:NextNumber(2, 4.2)
@@ -333,20 +349,35 @@ end
 
 local function punch(bot: Bot, c: Combatant, target: Combatant, t: number)
 	local mind = bot.mind :: Mind
-	local offset = target.root.Position - c.root.Position
 	bot.move = Vector3.zero
 	bot.speed = QUIET
 	bot.blocked = 0
 	if t < bot.punchAt then
 		return
 	end
-	CombatService.act(c.character, "M1", { target.character }, rng:NextNumber() < 0.25, false)
+	local st = Workspace:GetServerTimeNow()
+	local up = flying(c) or c.brawl.hangUntil > st
+	local ends = BotRules.final(target.root.Position.Y - (BotBrain.base or 0), rng:NextNumber())
+	local combo = c.state.combo
+	CombatService.act(c.character, "M1", { target.character }, if up then ends else rng:NextNumber() < 0.12, false)
 	mind.combo = { on = target, at = t }
-	bot.drive = { vel = unit(if flying(c) then offset else flat(offset)) * M1.lunge, untilT = t + 0.12 }
-	if c.state.combo ~= M1.steps then
-		bot.punchAt = t + M1.interval + rng:NextNumber(0.03, 0.12)
+	if c.channel then
+		return -- the fists met
+	elseif c.state.combo == combo and c.state.nextSwingAt <= st then
+		bot.punchAt = t + 0.1 -- it could not
 		return
 	end
+	-- goes after them while the blow is on its way, to where it lands
+	local style = BrawlData.style(c.id, up)
+	local b = BrawlData.blow(style, c.state.combo, ends)
+	if c.onLeg then
+		c.onLeg({ target = target.character, speed = if up then 105 else 58, seconds = b.contact + 0.04, standoff = b.gap, keep = 0.1 })
+	end
+	if c.state.combo ~= M1.steps then
+		bot.punchAt = t + b.wait + rng:NextNumber(0.02, 0.1)
+		return
+	end
+	mind.chase = if up and rng:NextNumber() < mind.temper.air then t + b.contact + rng:NextNumber(0.12, 0.3) else nil
 	-- a breather after each combo, so a person can answer
 	bot.punchAt = t + rng:NextNumber(0.9, 1.6)
 	mind.orbit = if rng:NextNumber() < 0.5 then 1 else -1
@@ -367,6 +398,35 @@ local function taken(bot: Bot, target: Combatant, band: { [Instance]: Bot }, t: 
 	return false
 end
 
+-- In the middle of a combo each blow pushes them a few studs away: the next one follows.
+local function reachNow(c: Combatant, mind: Mind, target: Combatant, t: number): number
+	local combo = mind.combo
+	local on = combo ~= nil and combo.on == target and t - combo.at < 0.8 and c.state.combo > 0 and c.state.combo < M1.steps
+	return if on then 10.5 else BotRules.MELEE
+end
+
+-- Who has no wings jumps at somebody up there (AirBrawl.leap). True: on its way.
+local function leap(bot: Bot, c: Combatant, target: Combatant, t: number, clear: boolean): boolean
+	local mind = bot.mind :: Mind
+	if canFly(c) or not clear or t < mind.leapAt or c.humanoid.FloorMaterial == Enum.Material.Air or (c.character:GetAttribute("LeapAt") or 0) > Workspace:GetServerTimeNow() then
+		return false
+	end
+	local from, to = c.root.Position, target.root.Position
+	if not AirRules.canLeap(from, unit(to - from), to) then
+		return false
+	end
+	mind.leapAt = t + rng:NextNumber(0.6, 1.6)
+	if rng:NextNumber() > 0.35 + mind.temper.air * 0.5 then
+		return false
+	end
+	local look = unit(flat(to - from))
+	if look.Magnitude > 0 then
+		c.root.CFrame = CFrame.lookAt(from, from + look)
+	end
+	CombatService.act(c.character, "Leap", target.character)
+	return c.channel ~= nil
+end
+
 local function attack(bot: Bot, c: Combatant, target: Combatant, t: number, clear: boolean, band: { [Instance]: Bot })
 	local mind = bot.mind :: Mind
 	local pos, at = c.root.Position, target.root.Position
@@ -381,7 +441,7 @@ local function attack(bot: Bot, c: Combatant, target: Combatant, t: number, clea
 	if t < mind.riseUntil then
 		flyTo(bot, c, pos + Vector3.new(0, 50, 0) - unit(flat(offset)) * 30, FAST, true)
 		return
-	elseif dist <= BotRules.MELEE and not wait then
+	elseif dist <= reachNow(c, mind, target, t) and not wait then
 		punch(bot, c, target, t)
 		return
 	elseif wait and dist < 24 then
@@ -395,6 +455,9 @@ local function attack(bot: Bot, c: Combatant, target: Combatant, t: number, clea
 			bot.speed = FLY.hoverSpeed
 			bot.move = unit(bot.move + Vector3.new(0, math.clamp((at.Y + 2 - pos.Y) / 8, -1, 1), 0))
 		end
+		return
+	end
+	if leap(bot, c, target, t, clear) then
 		return
 	end
 	local inAir = target.humanoid.FloorMaterial == Enum.Material.Air or flying(target)
@@ -440,8 +503,10 @@ local function shoot(bot: Bot, c: Combatant, target: Combatant, t: number, clear
 	local dist = offset.Magnitude
 	local range = if mind.temper.range > 0 then mind.temper.range else 40
 	bot.face = at
-	if dist <= BotRules.MELEE and t >= bot.punchAt then
+	if dist <= reachNow(c, mind, target, t) and t >= bot.punchAt then
 		punch(bot, c, target, t)
+		return
+	elseif leap(bot, c, target, t, clear) then
 		return
 	elseif not clear or dist > range + 45 then
 		if dist > 40 then
@@ -823,6 +888,36 @@ function BotBrain.fight(bot: Bot, c: Combatant, t: number, band: { [Instance]: B
 		end
 	end
 	local sees = target ~= nil and t - m.seenAt < BotRules.MEMORY
+
+	-- up in the air: the exchange of blows, stopping when thrown, going on after whoever was thrown
+	local st = Workspace:GetServerTimeNow()
+	if c.channel and c.channel.kind == "Clash" then
+		if t >= m.pressAt then
+			m.pressAt = t + rng:NextNumber(0.13, 0.3)
+			CombatService.act(c.character, "M1")
+		end
+		return
+	end
+	local thrownAt = c.brawl.thrownAt
+	if thrownAt == nil then
+		m.brakeAt = nil
+	elseif m.brakeAt == nil then
+		m.brakeAt = if rng:NextNumber() < m.temper.air * 0.75 then thrownAt + rng:NextNumber(0.4, 0.8) else 0
+	elseif m.brakeAt > 0 and st >= m.brakeAt then
+		m.brakeAt = 0
+		CombatService.act(c.character, "Dash", "F")
+		return
+	end
+	if m.chase and t >= m.chase then
+		m.chase = nil
+		if c.brawl.chase then
+			CombatService.act(c.character, "Dash", "F")
+			if c.channel then
+				bot.punchAt = t + rng:NextNumber(0.9, 1.4)
+				return
+			end
+		end
+	end
 
 	-- a key held down, a guard up, a car in the hands
 	if target and c.channel then

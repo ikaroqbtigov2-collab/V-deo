@@ -6,6 +6,8 @@
 -- Combat(action, ...) from a client, rate-limited:
 --   "M1", candidates: {Model}?, jumpHeld: boolean, airborne: boolean
 --   "Block", on: boolean
+--      jumpHeld may also be "up" | "down": how a combo in the air ends
+--   "Leap", model: who does not fly jumps at somebody in the air (AirBrawl)
 --   "Dash", dir: "F" | "B" | "L" | "R"
 --   "Ability", slot: "Q" | "E" | "R" | "G", aim: Vector3
 --   "Release", slot, aim: Vector3   (the key of an ability that runs while held came up)
@@ -48,7 +50,9 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
+local AirRules = require(Combat:WaitForChild("AirRules"))
 local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
+local BrawlData = require(Combat:WaitForChild("BrawlData"))
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
@@ -63,6 +67,8 @@ local Passives = require(Combat:WaitForChild("Passives"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 
 local Abilities = script.Parent:WaitForChild("Abilities")
+local AirBrawl = require(Abilities:WaitForChild("AirBrawl"))
+local KitTools = require(Abilities:WaitForChild("KitTools"))
 local LaserKit = require(Abilities:WaitForChild("LaserKit"))
 local MagnetKit = require(Abilities:WaitForChild("MagnetKit"))
 local ColoradoKit = require(Abilities:WaitForChild("ColoradoKit"))
@@ -88,6 +94,7 @@ export type Channel = {
 	car: Model?, -- the real car under the feet (metalRide)
 	fragile: boolean?, -- any hit that lands ends it ("hurt")
 	step: ((dt: number, t: number) -> ())?,
+	press: (() -> ())?, -- the punch pressed meanwhile (AirBrawl: the exchange of blows)
 	recast: (() -> ())?, -- the key pressed again
 	guard: ((a: any, o: any) -> boolean)?, -- true: that blow does nothing (a counter)
 	stop: ((reason: string) -> ())?,
@@ -133,6 +140,7 @@ export type Combatant = {
 	slammed: boolean, -- the wall damage of this throw was already dealt
 	aim: Vector3, -- last aim the player sent
 	channel: Channel?,
+	brawl: AirBrawl.Notes, -- the fight in the air
 	heat: HeatRules.Heat?, -- laser eyes only
 	connections: { RBXScriptConnection },
 }
@@ -159,11 +167,32 @@ local onGrab: (c: any, aim: any) -> () -- same
 local onDrive: (c: any) -> () -- same
 local closeChannel: (c: any, reason: string) -> () -- defined with the channels below
 local thaw: (c: any, reason: string) -> () -- defined with the damage below
+local kit: any -- what the ability kits may use of this service: defined with the abilities below
 local effectsFolder: Folder
 
 local clock: (() -> number)? = nil -- tests bring their own
 local function now(): number
 	return if clock then clock() else Workspace:GetServerTimeNow()
+end
+
+-- Things that happen in a moment, on this service's clock (stepAbilities).
+local pending: { { at: number, run: () -> () } } = {}
+local function later(seconds: number, run: () -> ())
+	table.insert(pending, { at = now() + seconds, run = run })
+end
+
+local function stepPending()
+	local t = now()
+	local i = 1
+	while i <= #pending do
+		local job = pending[i]
+		if t >= job.at then
+			table.remove(pending, i)
+			job.run()
+		else
+			i += 1
+		end
+	end
 end
 
 -- Registration ---------------------------------------------------------------------------------
@@ -245,6 +274,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		slammed = false,
 		aim = root.CFrame.LookVector,
 		channel = nil,
+		brawl = AirBrawl.new(),
 		heat = if laser then HeatRules.new() else nil,
 		connections = {},
 	}
@@ -253,9 +283,10 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	character:SetAttribute("Carrying", nil)
 	character:SetAttribute("Driving", nil)
 	character:SetAttribute("Channel", nil)
-	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "FrozenBy", "HasteUntil", "Grabbed", "DodgeUntil", "Clinging" } do
+	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "FrozenBy", "HasteUntil", "Grabbed", "GrabPath", "GrabPose", "DodgeUntil", "Clinging" } do
 		character:SetAttribute(name, nil)
 	end
+	AirBrawl.forget(c)
 	character:SetAttribute("Heat", if laser then 0 else nil)
 	if info.player then
 		byPlayer[info.player] = c
@@ -460,6 +491,39 @@ local function shove(v: Combatant, payload: any)
 	end
 end
 
+-- Lies on the ground where it is for `seconds`, then gets up by itself. `way`: "front" | "back" is what touches the
+-- street; `laid`: the hands that held it have already put it down.
+local function lay(v: Combatant, seconds: number, way: string, laid: boolean?)
+	if v.humanoid.Health <= 0 or v.frozen or v.driving or v.lifted then
+		return
+	end
+	local t = now()
+	if v.character:GetAttribute("Flying") then
+		setFlying(v, false)
+	end
+	v.state.downUntil = t + seconds
+	v.state.stunUntil = math.max(v.state.stunUntil, t + seconds)
+	v.character:SetAttribute("KnockUntil", 0)
+	v.character:SetAttribute("StunUntil", v.state.stunUntil)
+	v.character:SetAttribute("DownAt", t)
+	v.character:SetAttribute("DownWay", way)
+	v.character:SetAttribute("DownLaid", laid)
+	v.character:SetAttribute("DownUntil", t + seconds)
+	refreshSpeed(v)
+	later(seconds + 0.02, function()
+		refreshSpeed(v)
+	end)
+	shove(v, { vel = Vector3.new(0, -30, 0), ragdoll = false, hold = nil, face = nil, seconds = seconds, air = false, down = true })
+end
+
+-- Lifted off the street by a new blow.
+local function rouse(v: Combatant)
+	if v.state.downUntil > now() then
+		v.state.downUntil = -math.huge
+		v.character:SetAttribute("DownUntil", nil)
+	end
+end
+
 -- Paralyses `v`. False: it cannot be right now.
 local function freeze(a: Combatant, v: Combatant, seconds: number): boolean
 	local t = now()
@@ -562,6 +626,13 @@ export type HitOpts = {
 	tick: boolean?, -- one of many small hits: clients show no impact, shake or pause
 	melee: boolean?, -- by hand: a counter can answer it
 	source: string, -- "m1" | ability id
+	react: string?, -- how the victim's body takes it (BrawlData)
+	side: number?,
+	size: number?, -- of the drawing where it lands
+	sky: boolean?, -- in the air: no dust from the street
+	stands: boolean?, -- pushed away on its feet: not a throw
+	down: string?, -- lies there for the stun when the street is under it ("front" | "back"), else goes straight down
+	laid: boolean?,
 }
 
 -- What a clean blow does to the passives of the two.
@@ -657,11 +728,23 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 			knock, hold = nil, nil
 		end
 	end
+	local floored = o.down ~= nil and landedClean and not kept and not v.driving and not v.lifted
+	if floored and (o.laid or KitTools.height(kit, v) < 4.5) then
+		AirBrawl.struck(v)
+		lay(v, r.stun, o.down :: string, o.laid)
+		knock, hold = nil, nil
+	elseif floored then
+		knock = Vector3.new(0, -M1.slamDown, 0)
+	end
+	if hold or (knock and knock.Magnitude > 10) then
+		rouse(v)
+		AirBrawl.struck(v)
+	end
 	if (knock and knock.Magnitude > 0) or hold then
 		local flying = v.character:GetAttribute("Flying") == true
 		-- a flier is never laid down: it tumbles in the air and flies on
 		local ragdoll = o.ragdoll == true and not flying
-		if knock and knock.Magnitude > 40 then
+		if knock and knock.Magnitude > 40 and not o.stands then
 			v.character:SetAttribute("KnockUntil", t + (if flying then CombatConfig.Knock.tumbleSeconds else CombatConfig.Knock.ragdollSeconds))
 			v.lastHitBy = a
 			v.slammed = false
@@ -677,6 +760,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 			face = a.root.Position,
 			seconds = math.max(r.stun, 0.2),
 			air = o.air == true,
+			stands = o.stands,
 		}
 		shove(v, payload)
 	end
@@ -690,6 +774,10 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		kept = kept or nil,
 		heavy = o.heavy == true or r.guardBroken,
 		color = a.color,
+		react = if landedClean and not kept then o.react else nil,
+		side = o.side,
+		size = o.size,
+		sky = o.sky,
 	})
 	if inMatch() and hooks.news and a.team ~= "Dummy" then
 		hooks.news(pos)
@@ -699,26 +787,71 @@ end
 
 -- M1 -------------------------------------------------------------------------------------------
 
-local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
+-- What the last blow of a combo draws besides the hit itself, by how it ends (BrawlData.KNOCK).
+local FINAL_FX: { [string]: { name: string, scale: number } } = {
+	far = { name = "Launch", scale = 1 },
+	push = { name = "Launch", scale = 0.8 },
+	bury = { name = "Slam", scale = 1.15 },
+	drop = { name = "Slam", scale = 0.8 },
+	front = { name = "Launch", scale = 1.1 },
+	up = { name = "Launch", scale = 1 },
+	down = { name = "Launch", scale = 1.1 },
+}
+
+local function drawFinal(c: Combatant, v: Combatant, pos: Vector3, mode: string, knock: Vector3)
+	local f = FINAL_FX[mode]
+	if f == nil then
+		return
+	end
+	local slam = f.name == "Slam"
+	local at = if slam then pos - Vector3.new(0, 2.9, 0) else pos
+	fx:FireAllClients("VariantFx", { who = c.character, name = f.name, pos = at, dir = if slam then Vector3.yAxis else knock.Unit, scale = f.scale, slide = if mode == "push" then v.character else nil })
+	if mode == "bury" and inMatch() and hooks.impact then
+		hooks.impact(at + Vector3.new(0, 1, 0), 5, 40, c.seat)
+	end
+end
+
+-- `asked`: how a combo that ends now should end: true (jump held) | "up" | "down" | nothing.
+local function onM1(c: Combatant, candidates: any, asked: any, airborne: any)
 	if c.carrying then
 		releaseCar(c, CombatRules.carThrow(c.root.CFrame.LookVector))
 		return
 	end
 	if c.channel then
-		return
+		if c.channel.press then
+			c.channel.press()
+			return
+		elseif not c.channel.free then
+			return
+		end
 	end
 	local t = now()
-	local step = CombatRules.m1(c.state, t, M1.timingSlack)
+	if AirBrawl.late(kit, c) then
+		return
+	end
+	local sky = AirBrawl.up(kit, c)
+	local style = BrawlData.style(c.id, sky)
+	local step = CombatRules.m1(c.state, t, M1.timingSlack, style)
 	if step == nil then
 		return
 	end
-	local attackerFlying = c.character:GetAttribute("Flying") == true
-	local mode = CombatRules.finisherMode(airborne == true, jumpHeld == true, attackerFlying)
+	local finisher = step == M1.steps
+	local mode = if sky then AirRules.wanted(asked) else CombatRules.finisherMode(airborne == true, asked == true or asked == "up", false)
+	if mode == "knock" then
+		mode = style.final
+	end
+	local b = BrawlData.blow(style, step, mode)
 	refreshSpeed(c)
-	task.delay(M1.interval, refreshSpeed, c)
-	fx:FireAllClients("Swing", { who = c.character, step = step, mode = mode })
-	task.delay(0.07, function()
-		if not alive(c) or CombatRules.stunned(c.state, now()) then
+	later(c.state.swingUntil - t, function()
+		refreshSpeed(c)
+	end)
+	fx:FireAllClients("Swing", { who = c.character, step = step, mode = mode, style = style.id })
+	local lands = math.max(b.contact - 0.06, 0.05) -- a moment early: the request took some time to get here
+	if sky then
+		AirBrawl.swings(kit, c, lands)
+	end
+	later(lands, function()
+		if not alive(c) or CombatRules.stunned(c.state, now()) or (c.channel and not c.channel.free) then
 			return
 		end
 		local cf = c.root.CFrame
@@ -742,30 +875,60 @@ local function onM1(c: Combatant, candidates: any, jumpHeld: any, airborne: any)
 			end
 		end
 		local count = 0
+		local met: Combatant? = nil
 		for v in targets do
+			if not CombatService.canDamage(c, v) then
+				continue
+			end
 			count += 1
 			if count > 3 then
 				break
 			end
+			if sky and AirBrawl.meets(kit, c, v) then
+				return -- fist against fist
+			elseif AirBrawl.parry(kit, c, v) then
+				return
+			end
 			-- in the air (either side flying, a jump, or the victim above / below) the hold and the
 			-- throw follow the real 3D line between the two
-			local offset = v.root.Position - cf.Position
-			local victimFlying = v.character:GetAttribute("Flying") == true
-			local air = attackerFlying or victimFlying or airborne == true or math.abs(offset.Y) > 2.5
+			local at = v.root.Position
+			local offset = at - cf.Position
+			local victimUp = v.character:GetAttribute("Flying") == true
+			local air = sky or victimUp or airborne == true or math.abs(offset.Y) > 2.5
 			local dir = if air and offset.Magnitude > 0.5 then offset.Unit else look
-			local finisher = step == M1.steps
-			CombatService.hit(c, v, {
-				amount = M1.damage[step],
-				stun = M1.stun[step],
-				knock = if finisher then CombatRules.m1Knock(step, mode, if mode == "air" then dir else look) else nil,
-				hold = if finisher then nil else CombatRules.holdPoint(cf.Position, dir),
+			local way = if sky and mode == "front" then dir else look
+			local knock = if finisher then CombatRules.finalKnock(mode, way) else nil
+			local final = if finisher then BrawlData.KNOCK[mode] else nil
+			local hold = if finisher then nil else cf.Position + dir * (b.gap + b.push) + Vector3.new(0, if sky then b.rise or 0 else 0, 0)
+			local floored = final ~= nil and final.down == true
+			if CombatService.hit(c, v, {
+				amount = b.damage,
+				stun = b.stun,
+				knock = knock,
+				hold = hold,
 				air = air and not finisher,
 				guardCost = 1,
-				heavy = step == M1.steps,
-				ragdoll = step == M1.steps and mode == "knock",
+				heavy = finisher,
+				ragdoll = finisher and (mode == "knock" or mode == "far"),
 				melee = true,
 				source = "m1",
-			})
+				react = b.react,
+				side = b.side,
+				size = b.size,
+				sky = sky or nil,
+				stands = if final then final.stands else nil,
+				down = if floored then "front" else nil,
+			}) then
+				met = met or v
+				if finisher and not v.state.blocking and knock then
+					drawFinal(c, v, at, mode, if knock.Magnitude > 1 then knock else look)
+				end
+			end
+		end
+		if sky then
+			AirBrawl.landed(kit, c, met, step, mode)
+		elseif met and airborne == true and not finisher and AirBrawl.up(kit, met) then
+			AirBrawl.landed(kit, c, met, step, mode) -- a jump that reached somebody up there: it stays up with them
 		end
 	end)
 end
@@ -1180,7 +1343,7 @@ local function slow(v: Combatant, mult: number, seconds: number)
 end
 
 -- What the hero kits (Services/Abilities) may use of this service. The car functions join it below.
-local kit = {
+kit = {
 	now = now,
 	inMatch = inMatch,
 	hooks = hooks,
@@ -1190,6 +1353,11 @@ local kit = {
 	slow = slow,
 	freeze = freeze,
 	shove = shove,
+	later = later,
+	lay = lay,
+	free = function(c: Combatant) -- it can move again now
+		refreshSpeed(c)
+	end,
 	-- Can do nothing for `seconds`: what it was doing ends, a car in its hands falls.
 	stun = function(v: Combatant, seconds: number)
 		v.state.stunUntil = math.max(v.state.stunUntil, now() + seconds)
@@ -1281,6 +1449,8 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	if not CombatRules.canAct(s, t) or s.blocking or c.carrying or (c.heat and HeatRules.overheated(c.heat, t)) then
 		return
 	end
+	c.aim = validUnit(aimArg) or c.aim
+	spec = VariantKit.form(kit, c, spec) -- some of the variants' change with the feet on the ground
 	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind]
 	if c.driving and not AbilityKit.atWheel(spec.kind) then
 		return
@@ -1354,6 +1524,9 @@ local function onBlock(c: Combatant, on: any)
 	if not on then
 		c.state.blocking = false
 	end
+	if on then
+		AirBrawl.guard(kit, c)
+	end
 	c.character:SetAttribute("Blocking", c.state.blocking)
 	refreshSpeed(c)
 end
@@ -1363,7 +1536,7 @@ local function onDash(c: Combatant, dir: any)
 	if type(dir) ~= "string" or not DASH_DIRS[dir] then
 		return
 	end
-	if c.channel and not c.channel.free then
+	if (c.channel and not c.channel.free) or AirBrawl.dash(kit, c, dir) then
 		return
 	end
 	local t = now()
@@ -1426,7 +1599,7 @@ local function onCombat(player: Player, action: any, a: any, b: any, d: any)
 	CombatService.act(c.character, action, a, b, d)
 end
 
-local WALKING = { M1 = true, Block = true, Dash = true, Fly = true } -- not at the wheel, nor on someone's car
+local WALKING = { M1 = true, Leap = true, Block = true, Dash = true, Fly = true } -- not at the wheel, nor on someone's car
 
 -- Runs one action for a registered character, after the remote's checks (also used by tests and by
 -- BotService). Arguments are still validated by each handler.
@@ -1444,6 +1617,8 @@ function CombatService.act(character: Model, action: string, a: any, b: any, d: 
 		onBlock(c, a)
 	elseif action == "Dash" then
 		onDash(c, a)
+	elseif action == "Leap" then
+		AirBrawl.leap(kit, c, a)
 	elseif action == "Ability" then
 		onAbility(c, a, b)
 	elseif action == "Release" then
@@ -1903,6 +2078,7 @@ end
 -- Ends a match cleanly: everyone stops flying, blocking and loses the charge.
 function CombatService.resetAll()
 	table.clear(cheats)
+	table.clear(pending)
 	ColoradoKit.reset()
 	VariantKit.reset()
 	for _, c in combatants do
@@ -1928,6 +2104,7 @@ function CombatService.resetAll()
 			c.character:SetAttribute("Channel", nil)
 		end
 		c.state = CombatRules.newState()
+		AirBrawl.forget(c)
 		c.memo = Passives.new()
 		publishCharge(c)
 		if c.character.Parent then
@@ -1945,7 +2122,9 @@ function CombatService.stepAbilities(dt: number)
 			thaw(c, "done")
 		end
 	end
+	stepPending()
 	stepChannels(dt)
+	AirBrawl.step(kit)
 	Projectiles.step(kit, dt)
 	LaserKit.step(kit, dt)
 	MagnetKit.step(kit, dt)

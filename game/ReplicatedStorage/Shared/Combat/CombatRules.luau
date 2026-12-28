@@ -3,6 +3,7 @@
 -- flight speed curve and double taps. No instances, no clock: callers pass `now`. The server uses
 -- these to decide; the client uses the same functions to predict, so both agree.
 
+local BrawlData = require(script.Parent.BrawlData)
 local CombatConfig = require(script.Parent.CombatConfig)
 
 local M1 = CombatConfig.M1
@@ -18,6 +19,7 @@ export type State = {
 	swingUntil: number, -- slower walk while swinging
 	stunUntil: number,
 	frozenUntil: number, -- paralysed (FreezeRules): cannot do anything at all
+	downUntil: number, -- lying on the ground (a stun too); just after getting up nothing hits
 	busyUntil: number, -- an ability or a dash is playing
 	blocking: boolean,
 	guard: number,
@@ -47,6 +49,7 @@ function CombatRules.newState(): State
 		swingUntil = 0,
 		stunUntil = 0,
 		frozenUntil = 0,
+		downUntil = -math.huge,
 		busyUntil = 0,
 		blocking = false,
 		guard = BLOCK.guard,
@@ -79,16 +82,23 @@ function CombatRules.canAct(s: State, now: number): boolean
 end
 
 -- Asks for the next M1. Returns the combo step (1..steps) and updates the state, or nil.
--- `slack` lets the server accept a request that arrives a little early (network jitter).
-function CombatRules.m1(s: State, now: number, slack: number?): number?
+-- `slack` lets the server accept a request that arrives a little early (network jitter). `style` = whose combo it is
+-- (BrawlData; none: the usual fists): going from the ground to the air in the middle of one keeps the count.
+function CombatRules.m1(s: State, now: number, slack: number?, style: BrawlData.Style?): number?
 	if not CombatRules.canAct(s, now) or s.blocking or now < s.nextSwingAt - (slack or 0) then
 		return nil
 	end
 	local step = if now - s.lastSwing > M1.chainWindow or s.combo >= M1.steps then 1 else s.combo + 1
 	s.combo = step
 	s.lastSwing = now
-	s.swingUntil = now + M1.interval
-	s.nextSwingAt = now + M1.interval + (if step == M1.steps then M1.endLag else 0)
+	if style then
+		local b = style.steps[step]
+		s.swingUntil = now + math.max(math.min(b.wait, 0.4), b.contact)
+		s.nextSwingAt = now + b.wait
+	else
+		s.swingUntil = now + M1.interval
+		s.nextSwingAt = now + M1.interval + (if step == M1.steps then M1.endLag else 0)
+	end
 	return step
 end
 
@@ -118,6 +128,18 @@ function CombatRules.m1Knock(step: number, mode: string, look: Vector3): Vector3
 		return look * 18 - Vector3.new(0, M1.slamDown, 0)
 	end
 	return look * M1.finisherKnock + Vector3.new(0, M1.finisherLift, 0)
+end
+
+-- The last blow of a style (BrawlData.KNOCK): `mode` = its own final on the ground, "front" | "up" | "down" in the air.
+-- `look` = flat on the ground, the line between the two in the air.
+function CombatRules.finalKnock(mode: string, look: Vector3): Vector3
+	local k = BrawlData.KNOCK[mode]
+	if k == nil then
+		return CombatRules.m1Knock(M1.steps, mode, look)
+	end
+	local flat = Vector3.new(look.X, 0, look.Z)
+	local way = if mode == "front" then look elseif flat.Magnitude > 1e-3 then flat.Unit else Vector3.zero
+	return way * k.along + Vector3.new(0, k.up, 0)
 end
 
 function CombatRules.setBlocking(s: State, on: boolean, now: number): boolean
@@ -155,7 +177,7 @@ export type HitResult = {
 -- Decides what a hit does to `s` (the victim) and applies the state changes.
 function CombatRules.resolveHit(s: State, now: number, hit: HitInput): HitResult
 	local result = { damage = 0, stun = 0, blocked = false, guardBroken = false, dodged = false, countered = false }
-	if now < s.iframeUntil then
+	if now < s.iframeUntil or (now >= s.downUntil and now < s.downUntil + CombatConfig.Knock.riseSeconds) then
 		result.dodged = true
 		return result
 	end
@@ -205,7 +227,7 @@ end
 
 -- Walk speed for this moment.
 function CombatRules.speed(base: number, s: State, now: number): number
-	if now < s.frozenUntil then
+	if now < s.frozenUntil or now < s.downUntil then
 		return 0
 	end
 	local mult = 1

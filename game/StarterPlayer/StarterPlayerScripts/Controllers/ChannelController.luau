@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
+local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local Poses = require(Combat:WaitForChild("Poses"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
@@ -36,6 +37,7 @@ local CLEAR_SECONDS = 1.3 -- the sight coming back
 local KINDS = { bolts = true, beam = true, thrust = true, metalThrow = true, metalBall = true, metalRide = true, skyfall = true, hammer = true, horn = true, antennae = true, surprise = true,
 	flurry = true, riposte = true, skybreak = true, supremacy = true, wreck = true, debris = true, meteorfall = true, ruin = true,
 	swoop = true, zigzag = true, snatch = true, hunt = true, feint = true, quake = true, intercept = true, dominion = true,
+	hoist = true, charge = true, sweep = true, haul = true, capture = true, -- the forms for the street (AbilityKit.grounded)
 }
 local FACES_AIM = { Volley = true, Beam = true, Solar = true, Hold = true, Ball = true, Skyfall = true, Horn = true, Debris = true, Wreck = true, Riposte = true }
 
@@ -148,13 +150,16 @@ function ChannelController.press(slot: string, spec: any)
 	if channel ~= nil then
 		if channel == "Ride" and spec.kind == "metalRide" then
 			remote:FireServer("Ability", slot, aim) -- throw the car we stand on
-		elseif channel == "Carry" and spec.kind == "snatch" then
+		elseif (channel == "Carry" or channel == "Haul") and spec.kind == "snatch" then
 			remote:FireServer("Ability", slot, aim) -- let go of whoever we carry
 		end
 		return
 	end
 	if (character:GetAttribute("OverheatUntil") or 0) > Workspace:GetServerTimeNow() then
 		return
+	end
+	if not FlightController.isFlying() and humanoid.FloorMaterial ~= Enum.Material.Air then
+		spec = AbilityKit.grounded(spec)
 	end
 	held = { slot = slot, spec = spec }
 	sentAim = aim
@@ -164,7 +169,7 @@ function ChannelController.press(slot: string, spec: any)
 		if ChannelController.guess then
 			pose, contact = ChannelController.guess(spec, aim)
 		end
-		RigAnimator.play(character, Poses.ability(pose or spec.pose), math.max(contact or spec.contact or spec.windup or 0.1, 0.08), 0.12)
+		RigAnimator.play(character, Poses.ability(pose or spec.pose), math.max(contact or spec.contact or spec.windup or 0.1, 0.08), math.clamp(spec.duration or 0.12, 0.12, 0.9))
 	end
 	if spec.kind == "thrust" and driving() then
 		thrust = { since = os.clock(), confirmed = false, slot = slot } -- the server throws us out first

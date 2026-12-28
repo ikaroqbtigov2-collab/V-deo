@@ -58,6 +58,14 @@ end
 
 -- Seats and bodies -------------------------------------------------------------------------------
 
+local function turnTo(root: BasePart, point: Vector3)
+	local p = root.Position
+	local look = Vector3.new(point.X, p.Y, point.Z)
+	if (look - p).Magnitude > 0.3 then
+		root.CFrame = CFrame.lookAt(p, look)
+	end
+end
+
 function BotService.create(): Folder
 	local holder = ServerStorage:FindFirstChild("MatchBots")
 	if holder == nil then
@@ -225,6 +233,9 @@ function BotService.ready(seat: Instance)
 			return
 		end
 		bot.leg = { leg = leg, untilT = os.clock() + leg.seconds }
+		if leg.through then -- let go by the server (AirBrawl): nothing else moves it
+			bot.held, bot.drive, bot.spin, bot.downUntil, bot.vel = nil, nil, nil, 0, Vector3.zero
+		end
 		if leg.fly then
 			fly(c, true)
 		end
@@ -240,7 +251,12 @@ function BotService.ready(seat: Instance)
 		c.root.AssemblyLinearVelocity = p.vel
 		bot.vel = p.vel
 		local flying = body:GetAttribute("Flying") == true
-		if p.ragdoll then
+		if p.down then
+			c.root.AssemblyLinearVelocity = Vector3.zero
+		elseif p.stands then
+			bot.drive = { vel = p.vel, untilT = at + 0.26, forced = true }
+			turnTo(c.root, p.face)
+		elseif p.ragdoll then
 			bot.downUntil = at + CombatConfig.Knock.ragdollSeconds
 			c.humanoid.PlatformStand = true
 		elseif p.vel.Magnitude > 20 then
@@ -452,14 +468,6 @@ end
 
 -- Body: what the player's own client does for a player -------------------------------------------------
 
-local function turnTo(root: BasePart, point: Vector3)
-	local p = root.Position
-	local look = Vector3.new(point.X, p.Y, point.Z)
-	if (look - p).Magnitude > 0.3 then
-		root.CFrame = CFrame.lookAt(p, look)
-	end
-end
-
 local RIDE_CLEAR = 9 -- as in FlightController
 -- Studs from the root to the city below, nil: further than `reach`.
 local function rideDistance(c: CombatService.Combatant, reach: number): number?
@@ -532,7 +540,8 @@ local function stepLeg(bot: Bot, c: CombatService.Combatant, leg: LegRules.Leg, 
 	local v = LegRules.velocity(root.Position, leg, if target then target.Position else nil, c.aim, if leg.steer then rideDistance(c, 60) or 60 else nil)
 	bot.vel = v
 	root.AssemblyLinearVelocity = v + Vector3.new(0, Workspace.Gravity * dt, 0)
-	local way = flat(if target then target.Position - root.Position else v)
+	local eyes = if leg.look then leg.look:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	local way = flat(if eyes then eyes.Position - root.Position elseif target then target.Position - root.Position else v)
 	local yaw = if way.Magnitude > 0.3 then math.atan2(-way.X, -way.Z) else select(2, root.CFrame:ToOrientation())
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(if flying then LegRules.pitch(v, leg) else 0, 0, 0)
 	if flying then
@@ -601,7 +610,7 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 	end
 	local l = bot.leg
 	if l then
-		if t < l.untilT and not stunned and stepLeg(bot, c, l.leg, flying, dt) then
+		if t < l.untilT and (not stunned or l.leg.through) and stepLeg(bot, c, l.leg, flying, dt) then
 			humanoid:Move(Vector3.zero)
 			return
 		end
@@ -611,10 +620,22 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 		end
 	end
 	local drive = bot.drive
-	if drive and (t >= drive.untilT or stunned) then
+	if drive and (t >= drive.untilT or (stunned and not drive.forced)) then
 		bot.drive, drive = nil, nil
 	end
 	local move = if stunned then Vector3.zero else bot.move
+	if not flying and drive == nil and humanoid.FloorMaterial == Enum.Material.Air then
+		local at = Workspace:GetServerTimeNow()
+		if (c.character:GetAttribute("HangUntil") or 0) > at and (c.character:GetAttribute("KnockUntil") or 0) < at then
+			-- up there without wings while the blows land (AirBrawl)
+			root.AssemblyLinearVelocity = root.AssemblyLinearVelocity * math.exp(-dt * 12) + Vector3.new(0, Workspace.Gravity * dt, 0)
+			humanoid:Move(Vector3.zero)
+			if bot.face then
+				turnTo(root, bot.face)
+			end
+			return
+		end
+	end
 	if flying then
 		local riding = c.channel ~= nil and c.channel.kind == "Ride"
 		local cap = bot.speed

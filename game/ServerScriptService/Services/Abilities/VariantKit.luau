@@ -6,12 +6,17 @@
 --   Prisioneiro  wreck debris meteorfall ruin          slow, heavy, breaks the city
 --   Mascarado    swoop zigzag snatch hunt              never stands still
 --   Invasor      feint quake intercept dominion        reads the fight, brings fliers down
+-- With the feet on the ground the ones made for the sky change (VariantKit.form, AbilityKit `ground`):
+--   skybreak -> hoist   meteorfall -> charge   swoop -> sweep   intercept -> capture   snatch -> haul
+--   hunt and dominion run from one to the next instead of flying (spec.low)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Combat = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat")
+local AbilityKit = require(Combat:WaitForChild("AbilityKit"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
+local GrabPaths = require(Combat:WaitForChild("GrabPaths"))
 local LegRules = require(Combat:WaitForChild("LegRules"))
 local Grab = require(script.Parent:WaitForChild("Grab"))
 local KitTools = require(script.Parent:WaitForChild("KitTools"))
@@ -77,13 +82,14 @@ local function topple(ctx: any, c: any, range: number)
 	end
 end
 
-type Blow = { damage: number, stun: number, knock: Vector3?, hold: Vector3?, air: boolean?, heavy: boolean?, ragdoll: boolean?, guard: number?, sure: boolean? }
+type Blow = { damage: number, stun: number, knock: Vector3?, hold: Vector3?, air: boolean?, heavy: boolean?, ragdoll: boolean?, guard: number?, sure: boolean?, down: string?, laid: boolean?, react: string? }
 
 -- One blow by hand. `sure`: it goes through a block (it came out of a hold or closes a special).
 local function strike(ctx: any, c: any, spec: any, v: any, b: Blow): boolean
 	return ctx.hit(c, v, {
 		amount = b.damage, stun = b.stun, knock = b.knock, hold = b.hold, air = b.air, heavy = b.heavy, ragdoll = b.ragdoll,
 		guardCost = if b.sure then 100 else b.guard or 1, melee = true, source = spec.id,
+		down = b.down, laid = b.laid, react = b.react,
 	})
 end
 
@@ -157,6 +163,39 @@ local function reach(ctx: any, c: any, s: Script, v: any, speed: number, limit: 
 	return s.till(limit, function()
 		return not standing(v) or apart(c, v) <= near
 	end) and standing(v)
+end
+
+-- Takes hold of somebody and moves them along a path (GrabPaths) while the hands do the rest.
+local function hold(ctx: any, c: any, v: any, path: string, seconds: number): boolean
+	if not Grab.take(ctx, c, v, seconds, GrabPaths.at(path, 0)) then
+		return false
+	end
+	v.character:SetAttribute("GrabPose", GrabPaths.PATHS[path].pose)
+	v.character:SetAttribute("GrabPath", path)
+	return true
+end
+
+-- Puts them down where the path ends: lying there, the root upright again under the body.
+local function putDown(ctx: any, c: any, v: any, path: string): Vector3
+	local at = (c.root.CFrame * GrabPaths.at(path, GrabPaths.seconds(path))).Position
+	local ground = groundBelow(ctx, Vector3.new(at.X, c.root.Position.Y, at.Z))
+	Grab.drop(v)
+	local pos = Vector3.new(at.X, ground.Y + 3, at.Z)
+	if standing(v) then
+		v.root.AssemblyLinearVelocity = Vector3.zero
+		v.root.CFrame = CFrame.lookAt(pos, pos - look(c))
+	end
+	return ground
+end
+
+-- What the street does to those standing next to somebody slammed into it.
+local function shakeOff(ctx: any, c: any, spec: any, v: any, at: Vector3)
+	for _, o in around(ctx, c, at, spec.radius) do
+		if o ~= v and height(ctx, o) < 5 then
+			strike(ctx, c, spec, o, { damage = spec.damage * 0.35, stun = 0.5, knock = flat(o.root.Position - at, look(c)) * 34 + UP * 14, guard = 1 })
+		end
+	end
+	smash(ctx, c, at + UP * 1.5, spec.breakRadius, spec.destroy)
 end
 
 -- Calvo ------------------------------------------------------------------------------------------------------------
@@ -282,6 +321,33 @@ local function skybreak(ctx: any, c: any, spec: any)
 				show(ctx, c, "Launch", at, dir * 0.4 - UP, 1.2)
 			end
 		end
+		s.wait(spec.outro)
+	end)
+end
+
+-- The same key on the street: over the head and into the ground.
+local function hoist(ctx: any, c: any, spec: any)
+	play(ctx, c, spec, "Hoist", function(s, run)
+		local v = choose(ctx, c, spec.range, 0.4, 10)
+		if v == nil then
+			ctx.leg(c, { dir = look(c), speed = 60, seconds = 0.18 })
+			s.wait(0.45)
+			return
+		end
+		if not reach(ctx, c, s, v, spec.speed, spec.runMax, 2.8) or not hold(ctx, c, v, "hoist", 1.4) then
+			s.wait(0.3)
+			return
+		end
+		run.got = true
+		ctx.leg(c, nil)
+		local seconds = GrabPaths.seconds("hoist")
+		show(ctx, c, "Catch", v.root.Position)
+		pose(ctx, c, "Hoist", seconds)
+		s.wait(seconds)
+		local at = putDown(ctx, c, v, "hoist")
+		strike(ctx, c, spec, v, { damage = spec.damage, stun = spec.stun, heavy = true, sure = true, down = "back", laid = true })
+		show(ctx, c, "Slam", at, UP, 1.3)
+		shakeOff(ctx, c, spec, v, at)
 		s.wait(spec.outro)
 	end)
 end
@@ -485,6 +551,57 @@ local function meteorfall(ctx: any, c: any, spec: any)
 	end)
 end
 
+-- The same key on the street: the shoulder first, and whoever is on it goes along until a wall stops them.
+local function charge(ctx: any, c: any, spec: any)
+	play(ctx, c, spec, "Charge", function(s, run)
+		local v = choose(ctx, c, spec.range, 0.55, 10)
+		local dir = if v then towards(c, v) else flat(c.aim, look(c))
+		s.wait(0.12)
+		ctx.leg(c, if v then { target = v.character, speed = spec.speed, seconds = spec.runMax + 0.3, standoff = 2.8 } else { dir = dir, speed = spec.speed, seconds = 0.45 })
+		local caught = s.till(if v then spec.runMax else 0.45, function()
+			if v == nil or not standing(v) then
+				for _, o in around(ctx, c, c.root.Position, spec.reach) do
+					v = o -- somebody else in the way will do
+				end
+			end
+			return v ~= nil and standing(v) and apart(c, v) <= spec.reach
+		end)
+		if not caught or v == nil or not hold(ctx, c, v, "shoulder", spec.carry / spec.carrySpeed + 0.8) then
+			ctx.leg(c, nil)
+			s.wait(0.35)
+			return
+		end
+		run.got = true
+		dir = towards(c, v)
+		show(ctx, c, "Launch", v.root.Position, dir, 0.9)
+		strike(ctx, c, spec, v, { damage = spec.tick, stun = 1.2, heavy = true, sure = true })
+		ctx.leg(c, { dir = dir, speed = spec.carrySpeed, seconds = spec.carry / spec.carrySpeed + 0.2, keep = 0.1 })
+		local from, wall = c.root.Position, nil :: RaycastResult?
+		local params = KitTools.cityOnly(ctx)
+		s.till(spec.carry / spec.carrySpeed, function()
+			wall = Workspace:Raycast(c.root.Position + UP * 0.5, dir * 5.2, params)
+			return wall ~= nil or not standing(v) or (c.root.Position - from).Magnitude >= spec.carry
+		end)
+		ctx.leg(c, nil)
+		Grab.drop(v)
+		if not standing(v) then
+			return
+		end
+		local at = v.root.Position
+		if wall then
+			pose(ctx, c, "IntoWall", 0.06, 0.3)
+			show(ctx, c, "Wreck", (wall :: RaycastResult).Position, -dir, 0.9)
+			strike(ctx, c, spec, v, { damage = spec.damage, stun = spec.stun, heavy = true, sure = true, down = "front" })
+			smash(ctx, c, (wall :: RaycastResult).Position + dir * 1.5, spec.breakRadius, spec.destroy)
+		else
+			pose(ctx, c, "IntoWall", 0.06, 0.2)
+			show(ctx, c, "Launch", at, dir)
+			strike(ctx, c, spec, v, { damage = spec.open, stun = 0.9, knock = dir * spec.knock + UP * spec.lift, heavy = true, ragdoll = true, sure = true })
+		end
+		s.wait(spec.outro)
+	end)
+end
+
 -- The special: four blows on the ground, each wider than the last, and the buildings around come down.
 local function ruin(ctx: any, c: any, spec: any)
 	play(ctx, c, spec, "Ruin", function(s, run)
@@ -536,6 +653,43 @@ local function swoop(ctx: any, c: any, spec: any)
 		ctx.leg(c, { dir = flat(c.aim, look(c)), speed = 75, seconds = 0.16 }) -- skims on
 		s.wait(spec.outro)
 	end)
+end
+
+-- The same key on the street: slides under the fists and takes the legs away. While he is down there nothing thrown by
+-- hand reaches him.
+local function sweep(ctx: any, c: any, spec: any)
+	local low = true
+	play(ctx, c, spec, "Sweep", function(s, run)
+		local v = choose(ctx, c, spec.range, 0.45, 10)
+		local dir = if v then towards(c, v) else flat(c.aim, look(c))
+		local far = if v then apart(c, v) else 14
+		local speed = math.clamp(far / spec.contact, spec.least, spec.speed)
+		if v then
+			ctx.leg(c, { target = v.character, speed = speed, seconds = spec.contact + 0.2, standoff = 1.6 })
+		else
+			ctx.leg(c, { dir = dir, speed = speed, seconds = spec.contact })
+		end
+		s.wait(spec.contact)
+		dir = if v and standing(v) then towards(c, v) else dir
+		for _, o in ahead(ctx, c, spec.reach, 0.2, v) do
+			if height(ctx, o) < 4 then
+				local at = o.root.Position
+				if strike(ctx, c, spec, o, { damage = spec.damage, stun = spec.stun, heavy = true, sure = true, down = "back" }) then
+					run.got = true
+					show(ctx, c, "Punch", at - UP * 2, dir, 1.4)
+				end
+			end
+		end
+		-- past them, and up again
+		ctx.leg(c, { dir = dir, speed = spec.past / 0.16, seconds = 0.16, keep = 0.1 })
+		s.wait(0.16)
+		low = false
+		s.wait(spec.outro)
+	end, {
+		guard = function(_a: any, o: any): boolean
+			return low and o.melee == true
+		end,
+	})
 end
 
 -- Three dashes, each where the aim is when it starts.
@@ -618,6 +772,56 @@ local function snatch(ctx: any, c: any, spec: any)
 	})
 end
 
+-- The same key on the street: runs with somebody in the hands, over whatever is in the way.
+local function haul(ctx: any, c: any, spec: any)
+	local letGo = false
+	play(ctx, c, spec, "Snatch", function(s, run)
+		local v = choose(ctx, c, spec.range, 0.5, 10)
+		if v == nil then
+			ctx.leg(c, { dir = look(c), speed = 80, seconds = 0.2 })
+			s.wait(0.45)
+			return
+		end
+		if not reach(ctx, c, s, v, spec.speed, spec.runMax, 2.6) or not hold(ctx, c, v, "drag", spec.carry + 0.6) then
+			s.wait(0.25)
+			return
+		end
+		run.got = true
+		letGo = false
+		show(ctx, c, "Catch", v.root.Position)
+		c.character:SetAttribute("Channel", "Haul")
+		local params = KitTools.cityOnly(ctx)
+		local way, said = Vector3.zero, -1
+		s.till(spec.carry, function()
+			local ahead_ = flat(c.aim, look(c))
+			local wall = Workspace:Raycast(c.root.Position - UP * 1.5, ahead_ * 5, params) or Workspace:Raycast(c.root.Position + UP * 1.5, ahead_ * 5, params)
+			local over = height(ctx, c)
+			-- up the wall in front; past its top, on and down again
+			local want = if wall then ahead_ * 0.12 + UP else (ahead_ - UP * (if over > 1 then math.min(over * 0.14, 0.9) else 0)).Unit
+			if want:Dot(way) < 0.985 or s.clock() - said > 0.3 then
+				way, said = want, s.clock()
+				ctx.leg(c, { dir = want, speed = if wall then spec.climb else spec.carrySpeed, seconds = 0.5 })
+			end
+			return not standing(v) or (letGo and s.clock() > 0.5)
+		end)
+		pose(ctx, c, "SnatchThrow", 0.2)
+		s.wait(0.2)
+		ctx.leg(c, nil)
+		Grab.drop(v)
+		if standing(v) then
+			local at = v.root.Position
+			local dir = Vector3.new(c.aim.X, math.max(c.aim.Y, 0.06), c.aim.Z).Unit
+			strike(ctx, c, spec, v, { damage = spec.damage, stun = spec.stun, knock = dir * spec.throw + UP * 8, heavy = true, ragdoll = true, sure = true })
+			show(ctx, c, "Launch", at, dir, 1.2)
+		end
+		s.wait(spec.outro)
+	end, {
+		recast = function()
+			letGo = true
+		end,
+	})
+end
+
 -- Of all buildings near, the one to throw somebody into.
 local function wallFor(ctx: any, from: Vector3, fallback: Vector3): Vector3
 	local b = if ctx.inMatch() and ctx.hooks.pickBuildings then ctx.hooks.pickBuildings(from, 130, 1)[1] else nil
@@ -640,24 +844,25 @@ local function hunt(ctx: any, c: any, spec: any)
 			s.wait(0.3)
 			return
 		end
-		local place = v.root.Position + UP * (if height(ctx, v) < 8 then 8 else 0)
+		local low = spec.low and height(ctx, v) < 5 -- on foot: it runs through them instead
+		local place = v.root.Position + UP * (if low then 0 elseif height(ctx, v) < 8 then 8 else 0)
 		local turn = 1
 		for i = 1, spec.passes do
 			if not standing(v) then
 				return
 			end
 			turn = -turn
-			local to = LegRules.beyond(c.root.Position, v.root.Position, spec.past, turn * math.rad(34), rng:NextNumber(-3, 5))
+			local to = LegRules.beyond(c.root.Position, v.root.Position, spec.past, turn * math.rad(if low then 58 else 34), if low then 0 else rng:NextNumber(-3, 5))
 			pose(ctx, c, `Zigzag{(i - 1) % 2 + 1}`, 0.08, spec.each)
 			show(ctx, c, "Dash", c.root.Position, to - c.root.Position)
-			ctx.leg(c, { to = to, speed = if i == 1 then spec.speed * 1.15 else spec.speed, seconds = 0.8, fly = true })
+			ctx.leg(c, { to = to, speed = if i == 1 then spec.speed * 1.15 else spec.speed, seconds = 0.8, fly = not low })
 			local dir = (to - c.root.Position).Unit
 			local met = s.till(if i == 1 then spec.runMax else spec.each, function()
 				return not standing(v) or apart(c, v) <= spec.width
 			end)
 			if met and standing(v) then
 				local at = v.root.Position
-				strike(ctx, c, spec, v, { damage = spec.damage, stun = 1, hold = place, air = true, guard = 1 })
+				strike(ctx, c, spec, v, { damage = spec.damage, stun = 1, hold = place, air = not low, guard = 1 })
 				show(ctx, c, "Punch", at, dir, 1.2)
 				run.got = true
 			elseif i == 1 then
@@ -666,7 +871,7 @@ local function hunt(ctx: any, c: any, spec: any)
 			s.wait(spec.each * 0.55)
 		end
 		pose(ctx, c, "HuntLast", 0.34)
-		ctx.leg(c, { target = v.character, speed = spec.speed, seconds = 0.6, fly = true })
+		ctx.leg(c, { target = v.character, speed = spec.speed, seconds = 0.6, fly = not low })
 		s.wait(0.34)
 		s.till(0.3, function()
 			return apart(c, v) <= CLOSE
@@ -800,6 +1005,46 @@ local function intercept(ctx: any, c: any, spec: any)
 	end)
 end
 
+-- The same key on the street: takes the arm, even in the middle of a punch, and throws them over the shoulder.
+local function capture(ctx: any, c: any, spec: any)
+	local open = true
+	local from: any = nil
+	play(ctx, c, spec, "Capture", function(s, run)
+		local v = choose(ctx, c, spec.range, 0.4, 10)
+		if v then
+			ctx.leg(c, { target = v.character, speed = spec.speed, seconds = spec.runMax + 0.5, standoff = 2.9 })
+		end
+		s.till(if v then spec.runMax else 0.45, function()
+			return from ~= nil or (v ~= nil and (not standing(v) or apart(c, v) <= 5.4))
+		end)
+		v = from or v
+		open = false
+		if v == nil or not standing(v) or apart(c, v) > spec.guardReach or not hold(ctx, c, v, "capture", 1.2) then
+			ctx.leg(c, nil)
+			s.wait(0.3)
+			return
+		end
+		run.got = true
+		ctx.leg(c, nil)
+		local seconds = GrabPaths.seconds("capture")
+		show(ctx, c, if from then "Parry" else "Catch", v.root.Position)
+		pose(ctx, c, "Capture", seconds)
+		s.wait(seconds)
+		local at = putDown(ctx, c, v, "capture")
+		strike(ctx, c, spec, v, { damage = spec.damage, stun = spec.stun, heavy = true, sure = true, down = "back", laid = true })
+		show(ctx, c, "Slam", at, UP, 1.1)
+		shakeOff(ctx, c, spec, v, at)
+		s.wait(spec.outro)
+	end, {
+		guard = function(a: any, o: any): boolean
+			if open and o.melee and from == nil and apart(c, a) <= spec.guardReach and height(ctx, a) < 5 then
+				from = a -- that arm
+			end
+			return o.melee == true and from == a
+		end,
+	})
+end
+
 -- The special: from one hero to the next faster than they can turn, then all of them thrown at once.
 local function dominion(ctx: any, c: any, spec: any)
 	play(ctx, c, spec, "Dominion", function(s, run)
@@ -815,7 +1060,7 @@ local function dominion(ctx: any, c: any, spec: any)
 		end)
 		local places: { [any]: Vector3 }, times: { [any]: number } = {}, {}
 		for _, v in list do
-			places[v] = v.root.Position + UP * (if height(ctx, v) < 5 then 4 else 0)
+			places[v] = v.root.Position + UP * (if height(ctx, v) < 5 and not spec.low then 4 else 0)
 		end
 		for i = 1, LegRules.strikes(#list) do
 			local v = list[(i - 1) % #list + 1]
@@ -825,8 +1070,8 @@ local function dominion(ctx: any, c: any, spec: any)
 			if i % 2 == 1 or #list > 1 then
 				show(ctx, c, "Dash", c.root.Position, v.root.Position - c.root.Position)
 			end
-			ctx.leg(c, { target = v.character, speed = spec.speed, seconds = 0.6, standoff = 3, fly = true })
-			pose(ctx, c, `AirBlow{(i - 1) % 2 + 1}`, 0.14)
+			ctx.leg(c, { target = v.character, speed = spec.speed, seconds = 0.6, standoff = 3, fly = not spec.low or height(ctx, v) > 5 })
+			pose(ctx, c, if flying(c) then `AirBlow{(i - 1) % 2 + 1}` else `Flurry{(i - 1) % 2 + 1}`, 0.14)
 			s.wait(0.14)
 			s.till(0.2, function()
 				return apart(c, v) <= CLOSE
@@ -834,7 +1079,7 @@ local function dominion(ctx: any, c: any, spec: any)
 			if apart(c, v) <= spec.keep then
 				times[v] = (times[v] or 0) + 1
 				local at = v.root.Position
-				strike(ctx, c, spec, v, { damage = spec.damage * LegRules.worth(times[v]), stun = 1, hold = places[v], air = true, guard = 1 })
+				strike(ctx, c, spec, v, { damage = spec.damage * LegRules.worth(times[v]), stun = 1, hold = places[v], air = height(ctx, v) > 2, guard = 1 })
 				show(ctx, c, "Punch", at, towards(c, v), 1.1)
 				run.got = true
 			end
@@ -843,7 +1088,7 @@ local function dominion(ctx: any, c: any, spec: any)
 		if not run.got then
 			return
 		end
-		ctx.leg(c, { dir = UP, speed = 40, seconds = 0.2, fly = true })
+		ctx.leg(c, { dir = UP, speed = 40, seconds = 0.2, fly = flying(c) or not spec.low })
 		pose(ctx, c, "DominionLast", 0.34)
 		s.wait(0.34)
 		local from = c.root.Position
@@ -863,7 +1108,20 @@ VariantKit.run = {
 	wreck = wreck, debris = debris, meteorfall = meteorfall, ruin = ruin,
 	swoop = swoop, zigzag = zigzag, snatch = snatch, hunt = hunt,
 	feint = feint, quake = quake, intercept = intercept, dominion = dominion,
+	hoist = hoist, charge = charge, sweep = sweep, haul = haul, capture = capture,
 } :: { [string]: (any, any, any, Vector3) -> () }
+
+-- What a key is right now: with the feet on the ground, the form made for the street.
+function VariantKit.form(ctx: any, c: any, spec: any): any
+	if spec.ground == nil or flying(c) or height(ctx, c) > 4 then
+		return spec
+	elseif spec.kind == "intercept" and choose(ctx, c, spec.range, 0.45, 20, function(v)
+		return flying(v) or height(ctx, v) > 7
+	end) then
+		return spec -- somebody up there: it goes after them, as always
+	end
+	return AbilityKit.grounded(spec)
+end
 
 function VariantKit.reset()
 	Grab.reset()

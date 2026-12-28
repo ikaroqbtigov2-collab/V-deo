@@ -1,6 +1,8 @@
 --!strict
 -- Which clip (Clips / ClipPlayer) each move uses.
 
+local BrawlData = require(script.Parent.BrawlData)
+
 local Poses = {}
 
 -- M1 step (1..4) and finisher mode -> clip
@@ -17,6 +19,14 @@ function Poses.m1(step: number, mode: string?): string
 		return "martelo"
 	end
 	return "chute"
+end
+
+-- The same of a style (BrawlData): the fists of the usual one still have a hook up and a hammer down.
+function Poses.blow(style: BrawlData.Style, step: number, mode: string?): string
+	if step >= BrawlData.STEPS and (mode == "uppercut" or mode == "slam") then
+		return Poses.m1(step, mode)
+	end
+	return BrawlData.blow(style, step, mode).clip
 end
 
 Poses.DASH = { F = "dash_frente", B = "dash_tras", L = "dash_esq", R = "dash_dir" }
@@ -94,6 +104,15 @@ Poses.ABILITY = {
 	Quake = "invasor_sismico",
 	InterceptThrow = "invasor_derrubar",
 	DominionLast = "invasor_dominio",
+	Hoist = "calvo_cravar",
+	IntoWall = "pris_parede",
+	Sweep = "masc_rasteira",
+	Capture = "inv_captura",
+	AirDown = "ar_baixo",
+	AirUp = "ar_cima",
+	AirFront = "ar_frente",
+	AirShoulder = "ar_ombro",
+	Brake = "ar_frear",
 }
 function Poses.ability(name: string): string
 	return Poses.ABILITY[name] or "apontar"
@@ -110,12 +129,16 @@ Poses.CHANNEL = {
 	Blind = "laser_cego",
 	Riposte = "calvo_espera",
 	Carry = "mascarado_carregar",
+	Haul = "mascarado_carregar",
+	Charge = "pris_carga",
+	Clash = "ar_troca",
 }
 -- In these the head follows the character attribute "AimDir".
 Poses.HEAD_AIMS = { Volley = true, Beam = true, Solar = true, Hold = true }
 
 -- These clips own the legs too, even when the body is moving (the move itself carries the body).
 Poses.FULL_BODY = {
+	ar_troca = true, ar_frear = true, calvo_cravar = true, pris_carga = true, pris_parede = true, masc_rasteira = true, inv_captura = true,
 	chute = true,
 	investida = true,
 	deslizar = true,
@@ -181,6 +204,15 @@ Poses.FULL_BODY = {
 	calvo_espera = true,
 	mascarado_carregar = true,
 }
+
+for _, style in { BrawlData.Ground.Tyrant, BrawlData.Ground.Butcher, BrawlData.Ground.Comet, BrawlData.Ground.Ember, BrawlData.Air, BrawlData.AirClumsy } do
+	for _, b in style.steps do
+		Poses.FULL_BODY[b.clip] = true
+	end
+	for _, b in style.ends or {} do
+		Poses.FULL_BODY[b.clip] = true
+	end
+end
 
 -- Characters who stand, walk, run and take a hit their own way (by the character attribute CharacterId). The clips have
 -- the length and the stride of the usual ones.

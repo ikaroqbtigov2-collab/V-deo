@@ -88,6 +88,7 @@ type Rig = {
 	kept: number, -- blows taken while paralysed (attribute FrozenHits), and when the last one came
 	keptAt: number,
 	lurch: { slow: Vector3, x: number, z: number }, -- see lurched
+	react: { id: string, at: number, mirror: boolean }?, -- how it takes the last blow (react)
 	deadAt: number?, -- beaten: the last move, then nothing more
 }
 
@@ -97,7 +98,7 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, frozen = 0.05, exit = 0.2, walkOff = 0.34, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
+local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, frozen = 0.05, down = 0.07, exit = 0.2, walkOff = 0.34, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
 local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
@@ -193,6 +194,7 @@ function RigAnimator.track(model: Model): boolean
 		kept = 0,
 		keptAt = -math.huge,
 		lurch = { slow = Vector3.zero, x = 0, z = 0 },
+		react = nil,
 		deadAt = nil,
 	}
 	return true
@@ -255,6 +257,14 @@ function RigAnimator.play(model: Model, id: string, contact: number, hold: numbe
 	local t = clock or os.clock()
 	rig.action = RigAnimator.plan(id, contact, hold, t)
 	rig.stanceUntil = t + 3.5
+end
+
+-- How `model` takes the blow that has just landed on it (a clip of BrawlClips); it lasts as long as the stun.
+function RigAnimator.react(model: Model, id: string, mirror: boolean?, clock: number?)
+	local rig = rigs[model]
+	if rig then
+		rig.react = { id = id, at = clock or os.clock(), mirror = mirror == true }
+	end
 end
 
 -- Drops the move it is in; the usual pose fades back.
@@ -667,12 +677,29 @@ local function frozenPose(rig: Rig, t: number): Pose
 	return { T = shake * p.T, H = p.H * CFrame.Angles(blow * 0.16, -blow * 0.2 * side, 0), RA = p.RA, LA = p.LA, RL = shake * p.RL, LL = shake * p.LL }
 end
 
+-- Lying on the ground (attributes DownAt, DownUntil, DownWay: "front" | "back"): the root stays upright, the body turns
+-- over its middle and lies there; the last moment is getting up.
+local LIE = { fall = 0.1, rise = 0.5, held = 50 }
+local function lyingPose(model: Model, st: number, stand: Pose): Pose
+	local at, untilT = model:GetAttribute("DownAt") or st, model:GetAttribute("DownUntil") or st
+	local since, left = st - at, untilT - st
+	local up = 1 - math.clamp(left / LIE.rise, 0, 1)
+	local fallen = if model:GetAttribute("DownLaid") then 1 else math.clamp(since / LIE.fall, 0, 1) ^ 2
+	local lie = math.min(fallen, 1 - smooth(up * 1.25))
+	local turn = lie * math.pi / 2
+	local sink = 3 * math.cos(turn) + 0.5 * math.sin(turn) - 3 -- its lowest corner on the floor
+	local tilt = CFrame.new(0, sink, 0) * CFrame.Angles(if model:GetAttribute("DownWay") == "front" then -turn else turn, 0, 0)
+	local frame = if up > 0 then LIE.held + (ClipPlayer.info("tombo").len - LIE.held) * up else math.min(since * FPS * 0.8, LIE.held)
+	local p = ClipPlayer.lerp(ClipPlayer.sample("tombo", frame), stand, smooth((up - 0.7) / 0.3))
+	return { T = tilt * p.T, H = p.H, RA = p.RA, LA = p.LA, RL = tilt * p.RL, LL = tilt * p.LL }
+end
+
 local function difference(shown: CFrame, goal: CFrame): CFrame
 	return CFrame.new(shown.Position - goal.Position) * shown.Rotation * goal.Rotation:Inverse()
 end
 
 -- Layers whose pose is made around a car, a roof or a partner, not around the floor under the root.
-local PLACED = { drive = true, exit = true, lift = true, leap = true, land = true }
+local PLACED = { down = true, drive = true, exit = true, lift = true, leap = true, land = true }
 local GRIP = { drive = 0.5, exit = 0.5, lift = 0.5, carry = 1.1 }
 
 -- A small body (BodyScale): where it shrinks to, and how far its arms may slide to hold what the others hold.
@@ -793,7 +820,12 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		upper = frozenPose(rig, t)
 	elseif model:GetAttribute("Grabbed") then -- in the hands of a variant (Grab)
 		top, fade, full = "grabbed", FADE.stun, true
-		upper = ClipPlayer.sample("agarrado", (t + rig.seed) * FPS)
+		local held = model:GetAttribute("GrabPose")
+		upper = ClipPlayer.sample(if type(held) == "string" and ClipPlayer.exists(held) then held else "agarrado", (t + rig.seed) * FPS)
+	elseif (model:GetAttribute("DownUntil") or 0) > st then
+		-- put there by hands that had already laid it down: no fade, the root has just turned upright under it
+		top, fade, full = "down", if model:GetAttribute("DownLaid") then 0 else FADE.down, true
+		upper = lyingPose(model, st, pose)
 	elseif driving then
 		top, fade, full = "drive", FADE.drive, true
 		upper = driverPose(rig, vel, dt, st)
@@ -803,18 +835,25 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	elseif action and (not stunned or (Poses.THROUGH_STUN :: any)[action.id]) then
 		top, fade, full = `action{action.serial}`, if action.contact < 0.05 then 0.17 else math.clamp(action.contact, 0.1, 0.18), action.full
 		upper = ClipPlayer.sample(action.id, RigAnimator.frameAt(action, t - action.t0))
-	elseif knocked then
+	elseif knocked and not (rig.react and t - rig.react.at < 0.1) then
 		top, fade, full = "thrown", FADE.thrown, true
 		upper = ClipPlayer.sample(rig.style.thrown, (t + rig.seed) * FPS)
 	elseif stunned then
-		top, fade = `stun{rig.stunCount}`, FADE.stun
-		local id = if rig.stunSeconds >= 0.8 then rig.style.hardHit else rig.style.hit
-		local rate = math.clamp(ClipPlayer.info(id).len / FPS / math.max(rig.stunSeconds, 0.1), 0.45, 1)
-		local p = ClipPlayer.sample(id, (t - rig.stunAt) * FPS * rate)
-		upper = if rig.stunCount % 2 == 0 then ClipPlayer.mirror(p) else p
+		local react = rig.react
+		if react and react.at >= rig.stunAt - 0.15 then -- a blow with a reaction of its own
+			top, fade, full = `react{react.at}`, FADE.stun, true
+			local p = ClipPlayer.sample(react.id, (t - react.at) * FPS)
+			upper = if react.mirror then ClipPlayer.mirror(p) else p
+		else
+			top, fade = `stun{rig.stunCount}`, FADE.stun
+			local id = if rig.stunSeconds >= 0.8 then rig.style.hardHit else rig.style.hit
+			local rate = math.clamp(ClipPlayer.info(id).len / FPS / math.max(rig.stunSeconds, 0.1), 0.45, 1)
+			local p = ClipPlayer.sample(id, (t - rig.stunAt) * FPS * rate)
+			upper = if rig.stunCount % 2 == 0 then ClipPlayer.mirror(p) else p
+		end
 	elseif channel and Poses.CHANNEL[channel] then
 		local id = Poses.CHANNEL[channel]
-		top, fade, full = `channel{channel}`, FADE.channel, Poses.FULL_BODY[id] == true
+		top, fade, full = `channel{channel}`, FADE.channel, Poses.FULL_BODY[id] == true and channel ~= "Haul" -- there the legs run
 		upper = ClipPlayer.sample(id, (t + rig.seed) * FPS)
 		if channel == "Ride" then
 			local p, name = pilotPose(rig, dt, st, t)
@@ -869,7 +908,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		rig.fadeTime = if changedTop then fade else (BASE_FADE :: any)[base]
 		rig.top, rig.base = top, base
 	end
-	if t < rig.fadeAt + rig.fadeTime then
+	if rig.fadeTime > 0 and t < rig.fadeAt + rig.fadeTime then
 		local left = 1 - smooth((t - rig.fadeAt + dt) / rig.fadeTime)
 		local faded: any = {}
 		for _, part in ClipPlayer.PARTS do

@@ -35,6 +35,7 @@ local Combat = Shared:WaitForChild("Combat")
 local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
+local LegRules = require(Combat:WaitForChild("LegRules"))
 local LiftPose = require(Combat:WaitForChild("LiftPose"))
 local Passives = require(Combat:WaitForChild("Passives"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
@@ -65,6 +66,7 @@ local cruising = false -- lying down and flying forward (else upright, levitatin
 local attitude = CFrame.identity -- the body's current rotation (smoothed)
 local spin = { untilT = 0, length = 1, sign = 1 } -- barrel roll
 local override: { vel: Vector3, untilT: number, face: Vector3?, pitch: number? }? = nil -- lunges and homing from the fight
+local follow: { part: BasePart, gap: number, speed: number, untilT: number }? = nil -- a punch on its way to somebody
 local looksAt: { dir: Vector3, untilT: number }? = nil -- a move keeps the body turned to somebody
 local tumble: { untilT: number }? = nil -- thrown by a finisher
 local held: { point: Vector3, face: Vector3, untilT: number }? = nil -- held by a combo
@@ -97,7 +99,7 @@ function FlightController.stop(tellServer: boolean?)
 	end
 	flying = false
 	riding = false
-	override, tumble, held = nil, nil, nil
+	override, tumble, held, follow = nil, nil, nil, nil
 	local character, humanoid, root = parts()
 	if humanoid then
 		humanoid.AutoRotate = not MovementController.isLocked()
@@ -208,6 +210,27 @@ function FlightController.override(vel: Vector3, seconds: number, face: Vector3?
 	override = { vel = vel, untilT = os.clock() + seconds, face = face, pitch = pitch }
 end
 
+-- A punch goes after `part`: up to `gap` studs in front of it, wherever it moves meanwhile, tipped towards it.
+function FlightController.follow(part: BasePart, gap: number, speed: number, seconds: number)
+	follow = { part = part, gap = gap, speed = speed, untilT = os.clock() + seconds }
+	override = nil
+end
+
+-- It rolled away: the punch goes on where it was going.
+function FlightController.lose(part: BasePart?)
+	if follow and (part == nil or follow.part == part) then
+		follow = nil
+		velocity *= 0.5
+	end
+end
+
+-- Nothing pulls the body any more (the server let it go: AirBrawl).
+function FlightController.settle()
+	held, tumble, override, follow = nil, nil, nil, nil
+	spin.untilT = 0
+	velocity = Vector3.zero
+end
+
 -- Keeps looking that way while levitating.
 function FlightController.face(dir: Vector3, seconds: number)
 	looksAt = { dir = dir, untilT = os.clock() + seconds }
@@ -217,14 +240,14 @@ end
 function FlightController.knock(vel: Vector3, seconds: number)
 	velocity = vel
 	tumble = { untilT = os.clock() + seconds }
-	held, override = nil, nil
+	held, override, follow = nil, nil, nil
 	spin = { untilT = os.clock() + seconds, length = seconds, sign = 1 }
 end
 
 -- Held by a combo hit: hang at `point`, facing the attacker.
 function FlightController.hold(point: Vector3, face: Vector3, seconds: number)
 	held = { point = point, face = face, untilT = os.clock() + seconds }
-	tumble, override = nil, nil
+	tumble, override, follow = nil, nil, nil
 end
 
 -- Every jump press goes through here: two quick ones toggle flight.
@@ -341,7 +364,7 @@ local function step(dt: number)
 	local character, humanoid, root = parts()
 	if frozen(character) then
 		velocity = Vector3.zero
-		held, tumble, override, spin.untilT, cruising = nil, nil, nil, 0, false
+		held, tumble, override, follow, spin.untilT, cruising = nil, nil, nil, nil, 0, false
 		forwardSince = os.clock()
 		CombatVfx.speedLines(dt, velocity, 0)
 		return
@@ -374,6 +397,13 @@ local function step(dt: number)
 	elseif tumble and t < tumble.untilT then
 		velocity *= math.exp(-dt * FLY.tumbleDrag)
 		forwardSince = t
+	elseif follow and t < follow.untilT and follow.part.Parent and not stunned(character) then
+		local to = follow.part.Position - root.Position
+		local dir = if to.Magnitude > 0.1 then to.Unit else flatLook
+		velocity = LegRules.approach(root.Position, follow.part.Position, follow.gap, follow.speed)
+		face = flatUnit(to, flatLook)
+		tip = math.asin(math.clamp(dir.Y, -1, 1)) * 0.6
+		forwardSince = t
 	elseif override and t < override.untilT then
 		velocity = override.vel
 		face = override.face
@@ -384,6 +414,10 @@ local function step(dt: number)
 		velocity *= math.exp(-dt * 6)
 		forwardSince = t
 	else
+		if follow then
+			follow = nil
+			velocity *= 0.25 -- arrived: no gliding on through them
+		end
 		held, tumble, override = nil, nil, nil
 		local move = if TouchController.isActive() then TouchController.moveVector() else humanoid.MoveDirection
 		local f = move:Dot(flatLook)
@@ -499,7 +533,7 @@ function FlightController.start()
 	player.CharacterAdded:Connect(function()
 		flying = false
 		riding = false
-		override, tumble, held = nil, nil, nil
+		override, tumble, held, follow = nil, nil, nil, nil
 		TouchController.setFlightMode(false)
 	end)
 	RunService.Heartbeat:Connect(step)
