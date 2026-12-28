@@ -953,6 +953,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
     E: se prende, a marreta recarrega na hora e o Q vira **salto até a vítima** (no ar também); cada golpe dele nela tira 1 s da buzina, até 4 s. R: 1 s parado, recarga 18 s, e por 5 s ele **desvia sozinho do próximo golpe** (não de agarrão), quem bateu fica 0,9 s aberto. G, vida, socos: iguais. Sem passiva.
     Tudo está no jogo: 12 clipes, servidor, bots, textos da loja e 20 testes. Falta ele jogar e dizer se o Mascarado ficou fácil demais.
 62. Plano do combate aéreo pedido por ele (`docs/PLANO_COMBATE_AEREO.md`): problemas achados no código e três etapas. Ele corrigiu: "Eu tô falando de lutar no ar", então o centro virou a troca de golpes no céu (combo próprio, perseguir, aparar). **Só plano**, esperando o sim para a página HTML.
+63. Ele pediu bom combate **no chão** para quem voa ("maioria dos ataques estão focados em combate no céu mais maioria dos heróis são terrestres"). Página "Luta no chão e no céu" com 8 cenas: combo próprio
+    de cada variante e a habilidade do céu que muda com o pé no chão (Cravada, Carga, Rasteira, Captura), mais os três finais do ar e a troca de golpes. **Só página e plano, nada no jogo**: esperando ele ver.
 
 `git log` tem um commit por etapa.
 
@@ -1008,6 +1010,7 @@ Emote da edit https://claude.ai/artifact/E1jLwPZWYf12nMhQRSA9C3 (`docs/animacoes
 capa ao vento https://claude.ai/artifact/JUmuKceEDSa82Vn9HhF6oU (`docs/animacoes/capa.html`),
 gráficos avançados https://claude.ai/artifact/BZJc6dHL6MEdZmWiU7mG7K (`docs/animacoes/graficos.html`; `tools/pagina_graficos.sh <pasta>` junta os arquivos),
 El Colorado, três golpes https://claude.ai/artifact/UVpQaZEHQvy2o6F6Sg1mbs (`docs/animacoes/colorado.html`; `tools/pagina_colorado.sh <pasta>` junta os arquivos),
+luta no chão e no céu https://claude.ai/artifact/UY3T1ZYnStDr3xsJFDfLsr (`docs/animacoes/briga.html`; golpes em `briga_clips.js`, no formato de `Clips`; `tools/pagina_briga.sh <pasta>` junta os arquivos),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
 entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`),

@@ -96,7 +96,7 @@ const MOST = 420, BITS = 260;
 const HAZE = [.86, .82, .74], PALE = [.5, .46, .41], GOLD = [1, .75, .3], ORANGE = [.95, .45, .16], CREAM = [1, .94, .8];
 const RUBBLE = [0x5c544c, 0x80766a, 0x46403a, 0xa89e8e];
 const rand = seed => { let s = (seed * 9301 + 49297) % 233280 || 7; return (a = 0, b = 1) => { s = (s * 16807 + 11) % 2147483647; return a + (b - a) * (s / 2147483647); }; };
-export async function effects(scene) {
+export async function effects(scene, more) {
 	const load = f => new THREE.TextureLoader().loadAsync(f).then(t => { t.colorSpace = THREE.SRGBColorSpace; return t; });
 	const [smoke, star, glow] = await Promise.all(['fx/smoke.png', 'fx/star.png', 'fx/glow.png'].map(load));
 	const quad = new THREE.PlaneGeometry(1, 1), layers = [];
@@ -127,7 +127,7 @@ export async function effects(scene) {
 	bits.castShadow = true; bits.frustumCulled = false; scene.add(bits);
 	bits.setColorAt(0, C); // makes the buffer
 	let nb = 0;
-	const bit = (p, x, y, z, a, b, c, hex) => { if (nb >= BITS) return; bits.setMatrixAt(nb, M.compose(p, Q.setFromEuler(E.set(a, b, c)), V(x, y, z))); bits.setColorAt(nb++, C.set(hex)); };
+	const bit = (p, x, y, z, a, b, c, hex) => { if (nb >= BITS || p.distanceToSquared(cam.position) < 30) return; bits.setMatrixAt(nb, M.compose(p, Q.setFromEuler(E.set(a, b, c)), V(x, y, z))); bits.setColorAt(nb++, C.set(hex)); };
 	const lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 	const dust = (r, at, t, n, from, to, speed, life, o = {}) => { // low and wide, slows down, thins out
@@ -184,6 +184,8 @@ export async function effects(scene) {
 			sparks(r, p, t, 10, 1.4, 90, .3, d);
 		},
 	};
+	// a page can bring kinds of its own, drawn with the same dust, sparks and rubble
+	if (more) Object.assign(KINDS, more({ dust, sparks, flash, shine, chips, bit, lerp, S, W, G, HAZE, PALE, CREAM, ORANGE, RUBBLE, cam: () => cam }));
 	return {
 		begin(camera) { cam = camera; for (const l of layers) l.n = 0; nb = 0; },
 		// kind, where, seconds since it began, size, the way it points

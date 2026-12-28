@@ -4,5 +4,5 @@
 set -e
 R=$(cd "$(dirname "$0")/.." && pwd); O=$1; mkdir -p "$O/elenco" "$O/fx"
 cd "$R/docs/animacoes"; cp colorado.html "$O/index.html"
-cp colorado.js colorado_props.js colorado_cena.js colorado_clips.json elenco.js pagina.css three.module.min.js "$O/"
+cp colorado.js colorado_props.js colorado_cena.js rua.js colorado_clips.json elenco.js pagina.css three.module.min.js "$O/"
 cp elenco/El_Colorado.glb elenco/Calvo.glb "$O/elenco/"; cp fx/smoke.png fx/star.png fx/glow.png "$O/fx/"

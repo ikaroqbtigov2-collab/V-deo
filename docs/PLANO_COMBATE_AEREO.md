@@ -1,4 +1,4 @@
-# Combate aéreo: estudo e plano (28/12/2026)
+# Luta no céu e no chão: estudo e plano (28/12/2026)
 
 Só plano: **nada disto está no jogo**. Números são propostas, sem simulação ainda. Problemas lidos no código, nunca vistos em jogo por mim.
 
@@ -27,6 +27,29 @@ Só as variantes voam, e elas são do mesmo time. A luta no ar é: variante cont
 **Correção dele (28/12): "Eu tô falando de lutar no ar".** O centro é a troca de golpes lá em cima, não câmera nem derrubar quem voa. A primeira versão do plano errou nisso.
 
 Mais três coisas do código: os socos no ar são **as mesmas animações do chão** (`Poses.m1`: soco1, soco2, soco3, chute); quem apanha no ar usa a mesma reação do chão; e golpe forte solta **poeira de chão no meio do céu** (`CombatVfx.ground` no "Hit").
+
+### No chão: quem voa também briga com os pés no chão
+**Pedido dele (28/12):** a maioria dos golpes das variantes é para o céu, e a maioria dos heróis é terrestre. Hoje as quatro usam os mesmos socos do chão, e 7 das 16 habilidades são centradas no céu. Fazer **antes** das etapas do ar: é o que mais aparece na partida.
+
+**Combo próprio de cada uma**, no lugar dos socos iguais, com o mesmo dano por segundo de hoje:
+
+| Variante | Jeito | Dano | Ritmo | Final |
+| --- | --- | --- | --- | --- |
+| Calvo | boxe | 7/7/7/12 | .32 s | chute que joga longe |
+| Prisioneiro | lento e pesado | 8/8/9/14 | ~.45 s | dois punhos, enterra o herói ali mesmo |
+| Mascarado | chutes rápidos | 6/6/6/12 | ~.27 s | calcanhar de cima para baixo |
+| Invasor | cotovelo, joelho, palmas | 7/7/7/12 | .32 s | empurra o herói para trás, de pé |
+
+**Habilidade do céu muda quando a variante está com o pé no chão** (mesmo botão, recarga e dano; voando continua a de hoje):
+
+| Botão | Voando | No chão |
+| --- | --- | --- |
+| Calvo R | Rompe-céus | **Cravada**: levanta e enterra, 21 |
+| Prisioneiro R | Queda meteórica | **Carga**: leva no ombro até uma parede, 23; na rua aberta larga em 30 studs |
+| Mascarado Q | Rasante | **Rasteira**: por baixo do soco e do bloqueio, derruba, 14 |
+| Invasor R | Interceptação | **Captura**: pega o braço no meio do soco e joga por cima, 22 (alvo voando: a de hoje) |
+
+Só em texto, ainda sem animação: Agarrão aéreo corre com o herói pelo chão e pela parede; Caçada aérea e Domínio aéreo correm de herói em herói.
 
 ### Etapa 1: os golpes no ar
 - **Combo próprio do ar**, corpo inteiro, 4 golpes: soco entrando com o ombro, joelhada, chute girando, e o final. Mesmo dano (7/7/7/12) e ritmo (.32 s) de hoje.
