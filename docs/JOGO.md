@@ -505,7 +505,7 @@ Ele fica em cima da laje, acenando com os dois braços. **Variante pode matá-lo
 |---|---|---|
 | Capas (`capeQuality`) | Simple, Normal, Detailed | Simples: capa parada, como a antiga. Detalhada: dobras finas (só código, mesma malha) e mais capas balançando de uma vez |
 | Distância do detalhe (`carDistance`) | 20 a 160, padrão 60 | até onde carros e peças da rua usam o modelo completo |
-| Distância de desenho (`drawDistance`) | 300 a 1500, padrão 900; 1500 = sem limite | `DrawDistanceController` esconde quarteirões longe da câmera (só na tela da pessoa; chão e ruas ficam) e engrossa o ar quando é curta |
+| Distância de desenho (`drawDistance`) | 300 a 1500, padrão 1200; 1500 = sem limite | `DrawDistanceController` esconde quarteirões longe da câmera (só na tela da pessoa; chão e ruas ficam) e engrossa o ar quando é curta |
 | Sombras (`shadows`) | ligadas, desligadas | sombras do sol; em Gráficos Leve ficam desligadas de qualquer jeito, e a tela avisa |
 | Partículas (`particles`) | Low, Medium, High | parte da poeira, faíscas e destroços: 35%, 60%, 100% (`Quality.dust`) |
 
@@ -765,8 +765,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 27 arquivos; todos rodados depois da capa (28/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Cape 9, City 25, CityWorld 11, Colorado 14, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 27 arquivos; todos passaram depois dos gráficos avançados (28/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+Cape 9, City 25, CityWorld 11, Colorado 14, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -943,7 +943,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 59. Manto refeito, bem mais parecido com o antigo, com a capa separada do peitoral (segundo envio, com o sim dele).
 60. "Configurações gráficas avançadas" (seção 14). Primeiro só a página HTML; ele: "Da pra fazer melhor kk mais tá legal DMS"; segunda versão com boca,
     ventilador, portas no chão, carro que troca de modelo na linha e "Peso estimado"; ele: "Pode colocar no jogo". Tudo feito no motor, sem envio nenhum:
-    boneco de peças com o manto já enviado. "Distância do detalhe" saiu de Ajustes; Sombras, Partículas e Distância de desenho são novas.
+    boneco de peças com o manto já enviado. "Distância do detalhe" saiu de Ajustes; Sombras, Partículas e Distância de desenho são novas. O padrão da Distância de desenho virou 1200 (na página era 900): com 900, quem voa alto via a cidade acabar numa borda.
 
 `git log` tem um commit por etapa.
 

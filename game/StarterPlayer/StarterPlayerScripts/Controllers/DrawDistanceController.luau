@@ -25,7 +25,7 @@ local EVERY = 0.25
 local PER_FRAME = 900 -- pieces switched in one frame
 local ALWAYS = { Ground = true, Streets = true } :: { [string]: boolean }
 local LONG = 260 -- a piece longer than this is a road or the ground, never a thing on it
-local THICK = 0.62 -- the air at the shortest distance
+local THICK = 0.42 -- the air at the shortest distance
 
 type Cell = { x: number, z: number, items: { [Instance]: boolean }, hidden: boolean, turn: number }
 type Job = { cell: Cell, turn: number, list: { Instance }, at: number }

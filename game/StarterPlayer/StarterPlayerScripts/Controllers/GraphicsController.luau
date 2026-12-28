@@ -16,7 +16,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GraphicsConfig = require(Shared:WaitForChild("Config"):WaitForChild("GraphicsConfig"))
 local EditLight = require(Shared:WaitForChild("Lobby"):WaitForChild("EditLight"))
-local GraphicsShow = require(Shared:WaitForChild("Lobby"):WaitForChild("GraphicsShow"))
 local Cover = require(Shared:WaitForChild("Ui"):WaitForChild("Cover"))
 local GraphicsPost = require(Shared:WaitForChild("Ui"):WaitForChild("GraphicsPost"))
 local Kit = require(Shared:WaitForChild("Ui"):WaitForChild("Kit"))
@@ -70,6 +69,7 @@ local function begin()
 	if camera == nil then
 		return
 	end
+	local GraphicsShow = require(Shared:WaitForChild("Lobby"):WaitForChild("GraphicsShow")) -- only now: his moves are not for everybody to load
 	local maid = Maid.new()
 	local calm = Motion.reduced()
 	local touch = UserInputService.TouchEnabled

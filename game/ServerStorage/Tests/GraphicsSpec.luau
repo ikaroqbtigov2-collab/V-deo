@@ -44,6 +44,19 @@ return function(t: any)
 		t.ok(low == "Leve" and high == "Pesado", "nomes")
 	end)
 
+	t.test("a linha de explicação fala da última escolha, e avisa que o Leve não tem sombra", function()
+		local G = t.fresh(Controllers.GraphicsController)
+		t.eq(G.note(nil, nil, false), Config.START, "antes de mexer")
+		for _, s in Config.SIGNS do
+			for _, o in s.options or ({ { value = s.min } } :: any) do
+				local text = G.note(s.key, o.value, false)
+				t.ok(type(text) == "string" and #text > 10 and text ~= Config.START, `{s.key} {o.value} sem explicação`)
+			end
+		end
+		t.eq(G.note("shadows", true, true), Config.LOW_SHADOWS, "aviso")
+		t.ok(not G.isOpen(), "nada abre sozinho")
+	end)
+
 	t.test("placas: seis tamanhos de tela, botões de 44 e tudo dentro, sem cobrir umas às outras", function()
 		local Post = t.fresh(Shared.Ui.GraphicsPost)
 		local gui = Instance.new("ScreenGui")
@@ -242,8 +255,8 @@ return function(t: any)
 		t.ok(D.away(0, 0, 4, 0) > 800 and D.away(0, 0, 4, 0) < 1000, "quatro quarteirões")
 		t.ok(not D.hides(5000, Config.NO_LIMIT, false), "no máximo não esconde nada")
 		t.ok(D.hides(960, 900, false) and not D.hides(920, 900, false) and D.hides(920, 900, true), "folga na divisa")
-		t.eq(D.air(0.3, 900), 0.3, "ar do padrão")
-		t.ok(D.air(0.3, 300) > 0.6 and D.air(0.7, 300) == 0.7, "ar mais grosso com pouca distância")
+		t.eq(D.air(0.3, Config.DEFAULT.drawDistance), 0.3, "ar do padrão")
+		t.ok(D.air(0.3, 300) > 0.4 and D.air(0.7, 300) == 0.7, "ar mais grosso com pouca distância")
 		local folder = Instance.new("Folder")
 		local function part(x: number, size: number): Part
 			local p = Instance.new("Part")

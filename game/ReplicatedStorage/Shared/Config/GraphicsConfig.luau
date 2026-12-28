@@ -47,7 +47,7 @@ GraphicsConfig.START = "Mude um ajuste e ele mostra a diferença."
 -- with "Gráficos" on "Leve" the sun makes no shadow, whatever this sign says
 GraphicsConfig.LOW_SHADOWS = "Com Gráficos no Leve, a cidade continua sem sombras."
 
-GraphicsConfig.DEFAULT = { capeQuality = "Normal", carDistance = 60, drawDistance = 900, shadows = true, particles = "High" } :: { [string]: any }
+GraphicsConfig.DEFAULT = { capeQuality = "Normal", carDistance = 60, drawDistance = 1200, shadows = true, particles = "High" } :: { [string]: any }
 GraphicsConfig.NO_LIMIT = 1500 -- a drawDistance from here on hides nothing
 
 local CAPE: { [string]: number } = { Simple = 0, Normal = 0.09, Detailed = 0.2 }

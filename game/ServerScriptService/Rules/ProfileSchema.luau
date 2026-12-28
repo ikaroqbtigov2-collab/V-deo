@@ -37,7 +37,7 @@ local function defaultSettings()
 		carDetail = "Auto",
 		carDistance = 60,
 		capeQuality = "Normal",
-		drawDistance = 900,
+		drawDistance = 1200,
 		shadows = true,
 		particles = "High",
 	}
