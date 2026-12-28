@@ -132,7 +132,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 - Outras skins além da Yourself, da Charlie, da Pim, da Prison Bean Hair e do Mystic Bê: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), o caminho das malhas (`CreateAssetAsync`) é para malha e imagem (não tentei com áudio) e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
-- **Capa ao vento** (Ímã e Charlie, os únicos com capa): pronta **só na página**, esperando o sim dele. É só código, separada das animações (pedido dele): `docs/animacoes/capa.js` é uma rede de 7 × 8 pontos presa sob a gola que lê onde o tronco está, a velocidade e o vento, bate nas costas, nos braços e nas pernas e não estica. Contas puras, para passar a Luau. A malha do jogo (manto e capa são uma peça só, `87869721048068`) é de outro criador da loja: no jogo publicado `EditableMesh` não a carrega. Para o jogo há dois caminhos: montar a parte pendurada com placas finas nossas (sem envio), ou enviar uma malha nossa com ossos (precisa do sim dele).
+- **Capa ao vento** (Ímã e Charlie, os únicos com capa): **no jogo**, conferida no modo edição; falta ele ver em jogo. É só código, separada das animações (pedido dele). Manto e capa são **uma malha nossa** com 25 ossos (`tools/cape_mesh.py` a desenha; enviada uma vez com o sim dele, `97468734771341`), no lugar do acessório da loja `87869721048068`, que é de outro criador e não dobra. `Shared/Combat/CapeSim` = a rede de 7 × 5 pontos (vento, corpo, chão, não estica, contas puras); `CapeController` = liga a rede aos ossos no cliente, depois das poses e das cenas; nada vai pela rede. Longe da câmera ou acima do limite de Gráficos (2, 4 ou 8 capas) ela fica pendurada. Na loja também fica parada.
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
@@ -703,14 +703,14 @@ Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalSc
 - **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Robux, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Emote, Edit, CityHud, Night, Traffic, StreetProp, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Cape, Emote, Edit, CityHud, Night, Traffic, StreetProp, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
 
 "Seat" no MatchService = participante: um Player ou a pasta de um bot.
 
-Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roupa do El Colorado), `tools/` (geradores e envio), `ui/mockups/` (HTML: UI, trem, carro), `docs/` (animações, plano de dirigir, crítica do "adolescente de 16 anos" com ideias de nomes, fotos).
+Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roupa do El Colorado, capa), `tools/` (geradores e envio), `ui/mockups/` (HTML: UI, trem, carro), `docs/` (animações, plano de dirigir, crítica do "adolescente de 16 anos" com ideias de nomes, fotos).
 
 ---
 
@@ -752,8 +752,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 26 arquivos; todos rodados depois do emote Edit (26/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-City 25, CityWorld 11, Colorado 14, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 27 arquivos; todos rodados depois da capa (28/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+Cape 9, City 25, CityWorld 11, Colorado 14, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -836,6 +836,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
 **Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` (ou malhas próprias, como o Mystic Bê, seção 17) → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
+**Mexer na capa:** sensação (peso, freio do ar, firmeza) em `CapeSim.FEEL`; vento da cidade em `CapeController` (`BREEZE`, `HIGH_WIND`); cor e lugar em `builders/cape.luau` (rodar de novo troca a peça nos dois rigs). A forma é `tools/cape_mesh.py`: mudar a forma pede **outro envio**, com o sim dele, e o ID novo no builder. Capa em outro personagem: mesma peça e mesmas etiquetas (`Costume`, `Cape`) no rig. Depois, CapeSpec.
 **Animação nova:** depois do clipe, pôr em `Config/AnimationData` (menu de teste; o ScreenSpec cobra) e refazer `builders/adminmenu.luau` se o grupo é novo.
 **Emote novo:** dança em `docs/animacoes` → nome em `DANCES` de `tools/export_dance.mjs` e rodar → entrada em `EmoteData` (`clip`, `seconds`, `still` = pose do cartão) → som em `AssetIds.Sounds` → EmoteSpec. Com câmera e cenário próprios: `show` no `EmoteData` e um controlador como o `EditController`.
 **Ajuste novo:** `ProfileSchema` (SETTINGS e padrão), `Types`, `SettingsController` (STEPS ou CYCLES), `builders/menus.luau`.
@@ -924,6 +925,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 55. Emote da edit refeito ("dá pra fazer melhor"): personagens do jogo no lugar do boneco, transições da edit, grupo, banda, fila, cenários 3D com luz e sombra.
 56. Emote Edit no jogo ("Coloca no jogo"): câmera de quem dança, 13 cenários, elenco, corações, pano e música a 1,08×. `tools/push.py` passou a aceitar scripts grandes (acima de 100 mil letras vai por arquivo).
 57. Página da capa ao vento, com o modelo do jogo: vento, andar, correr, curvas, voo, pulo e luta, tudo por código. Esperando ele ver antes de ir para o jogo.
+58. Capa no jogo ("Pode enviar a malha e coloca a capa no jogo"): malha nossa com ossos, um envio, Ímã e Charlie, 9 testes.
 
 `git log` tem um commit por etapa.
 
@@ -935,6 +937,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes_antes_capa.rbxl`: com o manto da loja, antes da capa que balança.
 - `Herois_vs_Variantes_antes_movesets_variantes.rbxl`: com os golpes antigos das variantes.
 - `Herois_vs_Variantes_antes_sem_aneis.rbxl`: com os anéis neon nos efeitos.
 - `HeroisVsVariantes_antes_emote_edit.rbxl`: antes do emote Edit.
