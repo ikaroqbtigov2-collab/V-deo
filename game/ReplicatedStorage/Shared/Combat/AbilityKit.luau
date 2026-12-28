@@ -109,7 +109,7 @@ local BASE: { [string]: Spec } = {
 	skybreak = {
 		windup = 0.2, contact = 0.2, range = 28, speed = 120, runMax = 0.45, tossDamage = 6, toss = 88, damage = 15, stun = 1, knock = 36, drop = 105, reach = 9,
 		outro = 0.3, missCooldown = 6, maxTime = 3.4, speedMult = 0.3, pose = "GrabReach",
-		ground = { kind = "hoist", range = 28, speed = 105, runMax = 0.5, damage = 21, stun = 1.15, radius = 9, breakRadius = 7, destroy = 45, outro = 0.35, speedMult = 0.1 },
+		street = { kind = "hoist", range = 28, speed = 105, runMax = 0.5, damage = 21, stun = 1.15, radius = 9, breakRadius = 7, destroy = 45, outro = 0.35, speedMult = 0.1 },
 	},
 	supremacy = {
 		windup = 0.36, contact = 0.36, range = 60, speed = 135, runMax = 0.8, ground = 5, air = 4, damage = 5.5, toss = 82, keep = 11, dive = 200, finalDamage = 24,
@@ -127,7 +127,7 @@ local BASE: { [string]: Spec } = {
 		windup = 0.12, contact = 0.12, rise = 58, riseSpeed = 135, range = 95, hang = 0.2, speed = 215, radius = 16, damage = 23, stun = 1.1, knock = 66, lift = 34,
 		breakRadius = 12, destroy = 60, outro = 0.5, maxTime = 3.4, speedMult = 0.1, pose = "Leap",
 		-- the shoulder, and whoever is on it, until a wall: 8 at the catch, 15 on the wall or 9 in the open street
-		ground = {
+		street = {
 			kind = "charge", contact = 0.2, range = 46, speed = 78, reach = 6, runMax = 0.75, carry = 30, carrySpeed = 64, tick = 8, damage = 15, open = 9, stun = 1.2, knock = 78, lift = 18,
 			radius = 8, breakRadius = 9, destroy = 60, outro = 0.45, missCooldown = 7, maxTime = 2.6, speedMult = 0.2, pose = false, -- the run itself (Poses.CHANNEL)
 		},
@@ -140,7 +140,7 @@ local BASE: { [string]: Spec } = {
 		windup = 0.1, contact = 0.1, range = 70, speed = 195, radius = 12, damage = 14, stun = 0.8, knock = 56, lift = 22, breakRadius = 7, destroy = 35, outro = 0.18,
 		maxTime = 2, speedMult = 0.4, pose = "Leap",
 		-- under the punch and under the guard
-		ground = {
+		street = {
 			kind = "sweep", contact = 0.33, range = 30, speed = 82, least = 34, reach = 6.5, past = 7, damage = 14, stun = 0.95, outro = 0.3, missCooldown = 5, maxTime = 1.3, speedMult = 0.3,
 			pose = "Sweep", duration = 0.3,
 		},
@@ -152,12 +152,12 @@ local BASE: { [string]: Spec } = {
 	snatch = {
 		windup = 0.16, contact = 0.16, range = 38, speed = 150, runMax = 0.5, carry = 1.6, carrySpeed = 105, damage = 16, stun = 1, throw = 128, destroy = 40, outro = 0.2,
 		missCooldown = 6, maxTime = 3.4, speedMult = 0.4, pose = "GrabReach",
-		ground = { kind = "haul", carrySpeed = 74, climb = 58 },
+		street = { kind = "haul", carrySpeed = 74, climb = 58 },
 	},
 	hunt = {
 		windup = 0.3, contact = 0.3, range = 85, speed = 215, runMax = 0.75, passes = 5, past = 15, width = 7.5, each = 0.22, damage = 7.5, keep = 12, finalDamage = 27,
 		stun = 1.4, knock = 165, outro = 0.35, refund = 0.4, maxTime = 6, speedMult = 0.2, pose = "Gather",
-		ground = { low = true, speed = 190 },
+		street = { low = true, speed = 190 },
 	},
 	feint = {
 		windup = 0.16, contact = 0.16, range = 32, speed = 105, lure = 0.4, slip = 140, reach = 8, damage = 18, stun = 1.1, knock = 44, lift = 10, outro = 0.25,
@@ -171,12 +171,12 @@ local BASE: { [string]: Spec } = {
 		windup = 0.14, contact = 0.14, range = 125, near = 26, speed = 225, runMax = 0.8, damage = 22, stun = 1.3, knock = 46, drop = 135, outro = 0.25, missCooldown = 6,
 		maxTime = 2.6, speedMult = 0.4, pose = "GrabReach",
 		-- the arm that punches, even in the middle of the punch
-		ground = { kind = "capture", range = 24, speed = 110, runMax = 0.4, guardReach = 15, damage = 22, stun = 1.15, radius = 7, breakRadius = 5, destroy = 35, outro = 0.4, speedMult = 0.15 },
+		street = { kind = "capture", range = 24, speed = 110, runMax = 0.4, guardReach = 15, damage = 22, stun = 1.15, radius = 7, breakRadius = 5, destroy = 35, outro = 0.4, speedMult = 0.15 },
 	},
 	dominion = {
 		windup = 0.3, contact = 0.3, range = 60, speed = 240, keep = 10, damage = 9, finalDamage = 22, stun = 1.3, knock = 95, lift = 30, breakRadius = 11, destroy = 55,
 		outro = 0.4, refund = 0.4, maxTime = 6, speedMult = 0.2, pose = "Gather",
-		ground = { low = true, speed = 200 },
+		street = { low = true, speed = 200 },
 	},
 }
 
@@ -293,18 +293,18 @@ function AbilityKit.atWheel(kind: string): boolean
 	return AT_WHEEL[kind] == true
 end
 
--- What the same key does with the feet on the ground (`ground` above; the variants' made for the sky). Same key, same
+-- What the same key does with the feet on the ground (`street` above; the variants' made for the sky). Same key, same
 -- recharge. Nothing written there: the ability itself.
 local onGround: { [Spec]: Spec } = setmetatable({}, { __mode = "k" }) :: any
 function AbilityKit.grounded(spec: Spec): Spec
-	if spec.ground == nil then
+	if spec.street == nil then
 		return spec
 	end
 	local own = onGround[spec]
 	if own == nil then
 		local made: Spec = copy(spec)
-		made.ground = nil
-		for k, v in spec.ground do
+		made.street = nil
+		for k, v in spec.street do
 			made[k] = if v == false then nil else v
 		end
 		onGround[spec] = made

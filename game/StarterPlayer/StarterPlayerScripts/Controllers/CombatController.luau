@@ -160,6 +160,10 @@ local function finalAsked(jumpHeld: boolean): string
 end
 
 -- Enemies worth aiming at: every tracked character except us and our own team in a match.
+local function ally(myTeam: any, model: Model): boolean
+	return myTeam ~= nil and myTeam ~= "Lobby" and myTeam ~= Teams.Neutral and model:GetAttribute("Team") == myTeam
+end
+
 local function airCandidates(character: Model): ({ Model }, { Vector3 })
 	local models, positions = {}, {}
 	local myTeam = character:GetAttribute("Team")
@@ -167,9 +171,7 @@ local function airCandidates(character: Model): ({ Model }, { Vector3 })
 		if model ~= character and model.Parent then
 			local h = model:FindFirstChildOfClass("Humanoid")
 			local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local team = model:GetAttribute("Team")
-			local ally = myTeam ~= nil and myTeam ~= "Lobby" and myTeam ~= Teams.Neutral and team == myTeam
-			if h and r and h.Health > 0 and not ally then
+			if h and r and h.Health > 0 and not ally(myTeam, model) then
 				table.insert(models, model)
 				table.insert(positions, r.Position)
 			end
@@ -224,7 +226,7 @@ local function aimAssist(character: Model, root: BasePart): BasePart?
 		if model ~= character and model:IsA("Model") then
 			local other = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local h = model:FindFirstChildOfClass("Humanoid")
-			if other and h and h.Health > 0 then
+			if other and h and h.Health > 0 and not ally(character:GetAttribute("Team"), model) then
 				local d = other.Position - root.Position
 				local dist = d.Magnitude
 				if dist < bestDist and flat(d):Dot(look) >= M1.aimAssistCone then

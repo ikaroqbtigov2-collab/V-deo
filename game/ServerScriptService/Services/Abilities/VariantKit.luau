@@ -6,7 +6,7 @@
 --   Prisioneiro  wreck debris meteorfall ruin          slow, heavy, breaks the city
 --   Mascarado    swoop zigzag snatch hunt              never stands still
 --   Invasor      feint quake intercept dominion        reads the fight, brings fliers down
--- With the feet on the ground the ones made for the sky change (VariantKit.form, AbilityKit `ground`):
+-- With the feet on the ground the ones made for the sky change (VariantKit.form, AbilityKit `street`):
 --   skybreak -> hoist   meteorfall -> charge   swoop -> sweep   intercept -> capture   snatch -> haul
 --   hunt and dominion run from one to the next instead of flying (spec.low)
 
@@ -674,6 +674,8 @@ local function sweep(ctx: any, c: any, spec: any)
 		for _, o in ahead(ctx, c, spec.reach, 0.2, v) do
 			if height(ctx, o) < 4 then
 				local at = o.root.Position
+				o.state.blocking = false -- under the guard, not through it
+				o.character:SetAttribute("Blocking", false)
 				if strike(ctx, c, spec, o, { damage = spec.damage, stun = spec.stun, heavy = true, sure = true, down = "back" }) then
 					run.got = true
 					show(ctx, c, "Punch", at - UP * 2, dir, 1.4)
@@ -852,7 +854,7 @@ local function hunt(ctx: any, c: any, spec: any)
 				return
 			end
 			turn = -turn
-			local to = LegRules.beyond(c.root.Position, v.root.Position, spec.past, turn * math.rad(if low then 58 else 34), if low then 0 else rng:NextNumber(-3, 5))
+			local to = LegRules.beyond(c.root.Position, v.root.Position, spec.past, turn * math.rad(if low then 42 else 34), if low then 0 else rng:NextNumber(-3, 5))
 			pose(ctx, c, `Zigzag{(i - 1) % 2 + 1}`, 0.08, spec.each)
 			show(ctx, c, "Dash", c.root.Position, to - c.root.Position)
 			ctx.leg(c, { to = to, speed = if i == 1 then spec.speed * 1.15 else spec.speed, seconds = 0.8, fly = not low })
@@ -1088,7 +1090,9 @@ local function dominion(ctx: any, c: any, spec: any)
 		if not run.got then
 			return
 		end
-		ctx.leg(c, { dir = UP, speed = 40, seconds = 0.2, fly = flying(c) or not spec.low })
+		if flying(c) or not spec.low then
+			ctx.leg(c, { dir = UP, speed = 40, seconds = 0.2, fly = true })
+		end
 		pose(ctx, c, "DominionLast", 0.34)
 		s.wait(0.34)
 		local from = c.root.Position
@@ -1113,7 +1117,7 @@ VariantKit.run = {
 
 -- What a key is right now: with the feet on the ground, the form made for the street.
 function VariantKit.form(ctx: any, c: any, spec: any): any
-	if spec.ground == nil or flying(c) or height(ctx, c) > 4 then
+	if spec.street == nil or flying(c) or height(ctx, c) > 4 then
 		return spec
 	elseif spec.kind == "intercept" and choose(ctx, c, spec.range, 0.45, 20, function(v)
 		return flying(v) or height(ctx, v) > 7

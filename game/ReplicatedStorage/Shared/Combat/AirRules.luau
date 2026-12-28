@@ -12,7 +12,7 @@ local CombatConfig = require(script.Parent.CombatConfig)
 
 local AirRules = {}
 
-AirRules.CHASE = { window = 0.5, share = 0.6, speed = 215, runMax = 0.8, contact = 0.2, standoff = 3, keep = 9, stun = 0.8, radius = 7, power = 45 }
+AirRules.CHASE = { window = 0.5, share = 0.6, speed = 215, runMax = 0.8, contact = 0.2, standoff = 3, keep = 11.5, stun = 0.8, radius = 7, power = 45 }
 AirRules.RECOVER = { from = 0.2, to = 1.15, cooldown = 4, iframes = 0.2, seconds = 0.3 }
 AirRules.CLASH = {
 	window = 0.2, reach = 14, face = 0.35, seconds = 1.6, setUp = 0.2, beat = 0.15, apart = 7, rise = 3.4, turn = math.rad(36),

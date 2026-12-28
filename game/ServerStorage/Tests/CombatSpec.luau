@@ -379,7 +379,8 @@ return function(t: any)
 		local k = CombatRules.m1Knock(4, "air", dir)
 		t.ok(k.Magnitude > M1.airFinisher * 0.95 and k:Dot(dir) > 0, "arremessa na direção do soco")
 		local src = (ServerScriptService.Services.CombatService :: any).Source :: string
-		t.ok(not string.find(src, "setFlying(v, false)", 1, true), "apanhar não derruba do voo")
+		local _, falls = string.gsub(src, "setFlying%(v, false%)", "")
+		t.eq(falls, 1, "apanhar não derruba do voo: só quem é cravado no chão (lay)")
 		t.ok(string.find(src, "hold = if finisher then nil", 1, true) ~= nil, "golpes 1 a 3 seguram")
 	end)
 

@@ -509,7 +509,9 @@ return function(t: any)
 			local function run(seconds: number, done: () -> boolean)
 				local untilT = os.clock() + seconds
 				while os.clock() < untilT and not done() do
-					l.Bots.step(task.wait())
+					local dt = task.wait()
+					l.Bots.step(dt)
+					l.Combat.stepAbilities(dt) -- a punch lands a moment after it starts
 				end
 			end
 			local full = hero.Humanoid.Health
@@ -865,6 +867,7 @@ return function(t: any)
 				while os.clock() < untilT and not done() do
 					local dt = math.min(task.wait(), 0.1)
 					l.Bots.step(dt)
+					l.Combat.stepAbilities(dt)
 					for _, body in bodies do
 						local root = (body :: any).HumanoidRootPart
 						if body:GetAttribute("Flying") then

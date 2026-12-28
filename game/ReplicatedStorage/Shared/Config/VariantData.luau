@@ -23,7 +23,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		abilities = {
 			Q = { id = "TyrantFlurry", name = "Combo brutal", kind = "flurry", text = "Quatro socos seguidos e um chute que joga longe. Se errar dois socos, para." },
 			E = { id = "TyrantRiposte", name = "Contra-ataque", kind = "riposte", text = "Levanta a guarda. O próximo golpe corpo a corpo não machuca e é respondido na hora." },
-			R = { id = "TyrantSkybreak", name = "Rompe-céus", kind = "skybreak", text = "Agarra, lança para cima e chega antes para bater no ar. Bloquear não segura o agarrão." },
+			R = { id = "TyrantSkybreak", name = "Rompe-céus", kind = "skybreak", text = "Agarra, lança para cima e bate no ar. No chão, levanta e crava na rua. Vence o bloqueio." },
 			G = { id = "TyrantSupremacy", name = "Supremacia", kind = "supremacy", text = "Combo longo no chão e no ar, que termina com os dois caindo em cima da rua." },
 		},
 		palette = { primary = rgb(22, 26, 34), secondary = rgb(14, 16, 22), accent = rgb(24, 128, 190), effect = rgb(70, 170, 230) },
@@ -40,7 +40,7 @@ local VariantData: { [string]: Types.VariantDef } = {
 		abilities = {
 			Q = { id = "ButcherWreck", name = "Soco demolidor", kind = "wreck", text = "Junta força em um soco só. A explosão acerta todos na frente e fura paredes." },
 			E = { id = "ButcherDebris", name = "Arremesso de destroços", kind = "debris", text = "Arranca um pedaço da rua ou da parede e joga onde a mira aponta." },
-			R = { id = "ButcherMeteor", name = "Queda meteórica", kind = "meteorfall", text = "Sobe bastante e cai no lugar mirado. A sombra no chão avisa onde." },
+			R = { id = "ButcherMeteor", name = "Queda meteórica", kind = "meteorfall", text = "Cai do alto no lugar mirado. No chão, corre com o herói no ombro até bater numa parede." },
 			G = { id = "ButcherRuin", name = "Cidade em ruínas", kind = "ruin", text = "Quatro golpes no chão, cada um maior. Derruba prédios em volta e joga os heróis longe." },
 		},
 		palette = { primary = rgb(92, 88, 100), secondary = rgb(176, 170, 178), accent = rgb(150, 74, 66), effect = rgb(214, 120, 84) },
@@ -55,10 +55,10 @@ local VariantData: { [string]: Types.VariantDef } = {
 		rig = "Comet", -- the body: ReplicatedStorage.VariantRigs
 		passive = { id = "predator", name = "Instinto predatório", text = "Depois de acertar alguém, corre 25% mais e voa 15% mais rápido por 3 segundos." },
 		abilities = {
-			Q = { id = "CometSwoop", name = "Rasante", kind = "swoop", text = "Mergulha no ponto mirado e solta uma onda de choque." },
+			Q = { id = "CometSwoop", name = "Rasante", kind = "swoop", text = "Mergulha no ponto mirado. No chão, desliza por baixo do soco e do bloqueio e derruba." },
 			E = { id = "CometZigzag", name = "Zigue-zague", kind = "zigzag", text = "Três avanços seguidos. Cada um vai para onde a mira estiver." },
-			R = { id = "CometSnatch", name = "Agarrão aéreo", kind = "snatch", text = "Agarra um herói e voa com ele. Mire para guiar e aperte de novo para arremessar antes." },
-			G = { id = "CometHunt", name = "Caçada aérea", kind = "hunt", text = "Acerta o alvo de todos os lados e joga contra o prédio mais próximo." },
+			R = { id = "CometSnatch", name = "Agarrão aéreo", kind = "snatch", text = "Agarra e voa com o herói. No chão, corre e sobe paredes com ele. Aperte de novo: arremessa." },
+			G = { id = "CometHunt", name = "Caçada aérea", kind = "hunt", text = "Acerta o alvo de todos os lados e joga contra o prédio mais próximo. No chão, faz correndo." },
 		},
 		palette = { primary = rgb(38, 110, 160), secondary = rgb(200, 172, 40), accent = rgb(24, 30, 38), effect = rgb(232, 200, 90) },
 	},
@@ -74,8 +74,8 @@ local VariantData: { [string]: Types.VariantDef } = {
 		abilities = {
 			Q = { id = "EmberFeint", name = "Finta", kind = "feint", text = "Finge que vai de frente, desvia e bate pelas costas, onde o bloqueio não ajuda." },
 			E = { id = "EmberQuake", name = "Impacto sísmico", kind = "quake", text = "Golpeia o chão e derruba quem estiver perto, até quem voa baixo." },
-			R = { id = "EmberIntercept", name = "Interceptação", kind = "intercept", text = "Dispara atrás de quem está no ar e joga no chão. Contra quem está no chão, só de perto." },
-			G = { id = "EmberDominion", name = "Domínio aéreo", kind = "dominion", text = "Vai de herói em herói batendo e no fim joga todos longe de uma vez." },
+			R = { id = "EmberIntercept", name = "Interceptação", kind = "intercept", text = "Pega quem está no ar e joga no chão. No chão, agarra o braço até no meio do soco e joga." },
+			G = { id = "EmberDominion", name = "Domínio aéreo", kind = "dominion", text = "Vai de herói em herói, no ar ou no chão, e no fim joga todos longe de uma vez." },
 		},
 		palette = { primary = rgb(20, 122, 130), secondary = rgb(206, 206, 212), accent = rgb(58, 66, 74), effect = rgb(255, 130, 30) },
 	},
