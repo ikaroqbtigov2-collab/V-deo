@@ -34,7 +34,7 @@ local ease, near = DummyPlayer.ease, DummyPlayer.near
 local CAM = { -- from, to
 	base = { Vector3.new(-1.3, 4.3, -13), Vector3.new(0, 2.75, 0) },
 	carDistance = { Vector3.new(-2.6, 11, -18), Vector3.new(-4.6, 2, 30) },
-	drawDistance = { Vector3.new(-2.6, 8.4, -19), Vector3.new(-6, 9.5, 90) },
+	drawDistance = { Vector3.new(-1, 15, -30), Vector3.new(-3, 0, 62) },
 } :: { [string]: { Vector3 } }
 local CHIPS = { Low = 6, Medium = 18, High = 46 } :: { [string]: number }
 local PUFFS = { Low = 3, Medium = 8, High = 18 } :: { [string]: number }
@@ -292,6 +292,7 @@ function GraphicsShow.new(parent: Instance, site: CFrame, set: { [string]: any }
 	end)
 	road.mark(false)
 	road.set(set.carDistance, 0)
+	local reach = set.drawDistance
 
 	local self: any = { mode = "in", moved = 0, set = set, folder = folder, road = road, body = body }
 	local clock, high, side, spin, spun = 0, LOW, 0, 0, 0
@@ -546,8 +547,11 @@ function GraphicsShow.new(parent: Instance, site: CFrame, set: { [string]: any }
 		end
 
 		-- the avenue lights up from here to the end, and goes dark again
-		seen = toward(seen, if show then set.drawDistance + 30 else 0, if show then 3.4 else 5)
-		road.set(set.carDistance, if seen > 14 then seen else 0)
+		seen = toward(seen, if show then 1530 else 0, if show then 3.4 else 5) -- the map is always whole
+		-- the sign over the road goes to the chosen distance, and with it the last car and the last person
+		reach = if show == "drawDistance" then toward(reach, set.drawDistance, 5) else set.drawDistance
+		road.set(if show == "drawDistance" then 1000 else set.carDistance, if seen > 14 then seen else 0)
+		road.crowd(if o.calm then 0 else dt, if show == "drawDistance" and seen > 14 then reach else nil, set.drawDistance)
 		road.mark(show == "carDistance")
 		road.traffic(dt, show == "carDistance" and not o.calm, set.carDistance, seen)
 		for _, l in lamps do
@@ -560,7 +564,7 @@ function GraphicsShow.new(parent: Instance, site: CFrame, set: { [string]: any }
 		local wide = if show then math.min(1, area.aw / area.h * 720 / 680) else 1
 		local zoom = far * (if cape then 1.1 else 1)
 		at = at:Lerp(Vector3.new(c[1].X * zoom * wide, (c[1].Y - 2.75) * zoom + 2.75, c[1].Z * zoom), 1 - math.exp(-dt * 2.9))
-		to = to:Lerp(Vector3.new(c[2].X * wide, c[2].Y + (if show then (wide - 1) * (if show == "drawDistance" then 24 else 13) else act.state.up * 0.45), c[2].Z), 1 - math.exp(-dt * 2.9))
+		to = to:Lerp(Vector3.new(c[2].X * wide, c[2].Y + (if show then (wide - 1) * 13 else act.state.up * 0.45), c[2].Z), 1 - math.exp(-dt * 2.9))
 		shake = math.max(0, shake - dt * 3)
 		local jolt = if o.calm then 0 else math.sin(clock * 55) * 0.07 * shake * shake
 		return { cf = site * GraphicsShow.camera(at + Vector3.new(0, jolt, 0), to, area), light = dim * (if show then 0.6 else 1) }

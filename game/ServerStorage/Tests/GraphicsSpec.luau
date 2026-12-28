@@ -35,8 +35,8 @@ return function(t: any)
 	end)
 
 	t.test("peso: menos escolhas pesadas, menos peso", function()
-		local light = { capeQuality = "Simple", carDistance = 20, drawDistance = 300, shadows = false, particles = "Low" }
-		local heavy = { capeQuality = "Detailed", carDistance = 160, drawDistance = 1500, shadows = true, particles = "High" }
+		local light = { capeQuality = "Simple", carDistance = 20, drawDistance = 100, shadows = false, particles = "Low" }
+		local heavy = { capeQuality = "Detailed", carDistance = 160, drawDistance = 700, shadows = true, particles = "High" }
 		local a, low = Config.weight(light)
 		local b = Config.weight(Config.DEFAULT)
 		local c, high = Config.weight(heavy)
@@ -249,42 +249,47 @@ return function(t: any)
 		t.ok(near.R > far.R, "o fim da avenida é mais escuro")
 	end)
 
-	t.test("distância de desenho: some o que está longe, volta inteiro, e o chão fica", function()
-		local D = t.fresh(Controllers.DrawDistanceController)
-		t.eq(D.away(0, 0, 0, 0), 0, "dentro do quarteirão")
-		t.ok(D.away(0, 0, 4, 0) > 800 and D.away(0, 0, 4, 0) < 1000, "quatro quarteirões")
-		t.ok(not D.hides(5000, Config.NO_LIMIT, false), "no máximo não esconde nada")
-		t.ok(D.hides(960, 900, false) and not D.hides(920, 900, false) and D.hides(920, 900, true), "folga na divisa")
-		t.eq(D.air(0.3, Config.DEFAULT.drawDistance), 0.3, "ar do padrão")
-		t.ok(D.air(0.3, 300) > 0.4 and D.air(0.7, 300) == 0.7, "ar mais grosso com pouca distância")
+	t.test("distância de desenho: só carros e pessoas, nunca o mapa; valor antigo volta para o limite", function()
+		t.ok(Controllers:FindFirstChild("DrawDistanceController") == nil, "o que escondia o mapa saiu")
+		local Schema = t.fresh(ServerScriptService.Rules.ProfileSchema)
+		local CityConfig = require(Shared.Config.CityConfig) :: any
+		local PedRules = require(Shared.City.PedRules) :: any
+		t.eq(Config.DEFAULT.drawDistance, CityConfig.Traffic.RenderDistance, "no padrão, os carros vão até onde iam")
+		t.ok(Config.DEFAULT.drawDistance >= CityConfig.Pedestrians.Range, "e as pessoas também")
+		local old = Schema.migrate({ version = Schema.CURRENT_VERSION, settings = { drawDistance = 1200, shadows = false, quality = 3 } }, {}, 0)
+		t.eq(old.settings.drawDistance, 700, "1200 vira 700")
+		t.eq(old.settings.shadows, false, "o resto fica")
+		t.eq(old.settings.quality, Schema.default({}, 0).settings.quality, "estragado vira o padrão")
+
 		local folder = Instance.new("Folder")
-		local function part(x: number, size: number): Part
-			local p = Instance.new("Part")
-			p.Anchored = true
-			p.Size = Vector3.new(size, 4, 4)
-			p.Position = Vector3.new(x, 0, 0)
-			p.Parent = folder
-			D.learn(p)
-			return p
-		end
-		local near, far, road = part(10, 4), part(1500, 4), part(1500, 900)
-		local sign = Instance.new("SurfaceGui")
-		sign.Parent = far
-		D.learn(sign)
-		t.eq(D.look(Vector3.zero, 600), 1, "um quarteirão some")
-		t.eq(D.work(100), 0, "nada na fila")
-		t.ok(far.LocalTransparencyModifier == 1 and not sign.Enabled, "o longe sumiu")
-		t.ok(near.LocalTransparencyModifier == 0 and road.LocalTransparencyModifier == 0, "o perto e a rua ficam")
-		local late = part(1510, 4)
-		t.eq(late.LocalTransparencyModifier, 1, "o que chega depois já chega escondido")
-		D.look(Vector3.zero, Config.NO_LIMIT)
-		D.work(100)
-		t.ok(far.LocalTransparencyModifier == 0 and late.LocalTransparencyModifier == 0 and sign.Enabled, "voltou")
-		D.look(Vector3.zero, 600)
-		D.work(100)
-		D.clear()
-		t.eq(far.LocalTransparencyModifier, 0, "limpar mostra tudo")
+		folder.Parent = Workspace
+		local Peds = t.fresh(Controllers.PedestrianController)
+		local camera = Workspace.CurrentCamera :: Camera
+		local was, how = camera.CFrame, camera.CameraType
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.new(0, 12, 0)
+		local at = camera.CFrame.Position
+		local ok, err = pcall(function()
+			local function around(far: number): (number, number)
+				Peds.test.begin(folder, 400, 0, function()
+					return 5000
+				end, far)
+				Peds.test.fill()
+				local n, most = 0, 0
+				for id in Peds.test.drawn do
+					n += 1
+					most = math.max(most, ((PedRules.where(id, nil, 5000)) - at).Magnitude)
+				end
+				return n, most
+			end
+			local many, wide = around(250)
+			local few, short = around(100)
+			t.ok(few > 0 and few < many and short <= 109 and wide <= 259, `{few} até {short}, {many} até {wide}`)
+		end)
 		folder:Destroy()
+		camera.CFrame = was
+		camera.CameraType = how
+		t.ok(ok, tostring(err))
 	end)
 
 	t.test("detalhe, partículas e sombras fazem o que a placa diz", function()

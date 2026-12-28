@@ -20,7 +20,7 @@ ProfileSchema.SETTINGS = {
 	carDistance = { kind = "number", min = 20, max = 160 }, -- how far cars and street furniture keep the full model
 	-- "Gráficos avançados" (GraphicsConfig)
 	capeQuality = { kind = "enum", values = { "Simple", "Normal", "Detailed" } },
-	drawDistance = { kind = "number", min = 300, max = 1500 },
+	drawDistance = { kind = "number", min = 100, max = 700 },
 	shadows = { kind = "boolean" },
 	particles = { kind = "enum", values = { "Low", "Medium", "High" } },
 } :: { [string]: SettingSpec }
@@ -37,7 +37,7 @@ local function defaultSettings()
 		carDetail = "Auto",
 		carDistance = 60,
 		capeQuality = "Normal",
-		drawDistance = 1200,
+		drawDistance = 700,
 		shadows = true,
 		particles = "High",
 	}
@@ -130,6 +130,10 @@ function ProfileSchema.migrate(raw: any, freeHeroIds: { string }, startingCredit
 	end
 	local profile = mergeDefaults(data, base)
 	profile.version = ProfileSchema.CURRENT_VERSION
+	for key in ProfileSchema.SETTINGS do -- a value from before a limit changed comes back inside it
+		local ok, clean = ProfileSchema.validateSetting(key, profile.settings[key])
+		profile.settings[key] = if ok then clean else base.settings[key]
+	end
 	if type(profile.credits) ~= "number" or profile.credits ~= profile.credits or profile.credits < 0 then
 		profile.credits = 0
 	end

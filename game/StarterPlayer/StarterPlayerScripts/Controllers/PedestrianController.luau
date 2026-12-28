@@ -53,6 +53,7 @@ local extras: { [number]: PedRules.Extra } = {}
 local drawn: { [number]: Drawn } = {}
 local folder: Folder
 local maxPeds, maxNear = CFG.MaxPC, CFG.NearPC
+local range = CFG.Range -- or less: "Distância de desenho"
 local serverNow: () -> number = function()
 	return Workspace:GetServerTimeNow()
 end
@@ -225,7 +226,7 @@ local function choose(camPos: Vector3)
 		end
 	end
 	for id, extra in extras do
-		local out = (extra.points[1] - camPos).Magnitude > CFG.Range
+		local out = (extra.points[1] - camPos).Magnitude > range
 		if out then
 			drop(id)
 		elseif drawn[id] == nil then
@@ -239,14 +240,14 @@ local function look(camPos: Vector3, now: number, most: number)
 		local id = queue[cursor]
 		if id == nil then
 			choose(camPos)
-			queue, cursor = PedRules.ids(camPos, CFG.Range), 1
+			queue, cursor = PedRules.ids(camPos, range), 1
 			table.clear(found)
 			return
 		end
 		cursor += 1
 		local pos, _, mode = PedRules.where(id, states[id], now)
 		local d = (pos - camPos).Magnitude - (if drawn[id] then 8 else 0) -- no flicker at the edge
-		if d < CFG.Range and mode ~= "gone" then
+		if d < range and mode ~= "gone" then
 			table.insert(found, { id = id, d = d })
 		end
 	end
@@ -470,7 +471,7 @@ local function onEvent(kind: string, a: any, b: any)
 		local known = extras[a] ~= nil
 		extras[a] = b
 		local camera = Workspace.CurrentCamera
-		if not known and camera and (b.points[1] - camera.CFrame.Position).Magnitude < CFG.Range then
+		if not known and camera and (b.points[1] - camera.CFrame.Position).Magnitude < range then
 			add(a, true)
 			if b.down == nil then -- a driver
 				show(drawn[a], serverNow(), os.clock())
@@ -492,10 +493,11 @@ function PedestrianController.start()
 	local function count()
 		maxPeds = Quality.pick(CFG.MaxMobile * 2 // 3, CFG.MaxMobile, CFG.MaxPC)
 		maxNear = Quality.pick(CFG.NearMobile // 2, CFG.NearMobile, CFG.NearPC)
+		range = math.min(CFG.Range, SettingsController.get("drawDistance"))
 	end
 	count()
 	SettingsController.changed:Connect(function(key: string)
-		if key == "quality" then
+		if key == "quality" or key == "drawDistance" then
 			task.defer(count) -- after QualityController heard it
 		end
 	end)
@@ -508,9 +510,10 @@ end
 
 -- For edit-mode checks: a clock of their own, and everybody around the camera at once.
 PedestrianController.test = {
-	begin = function(parent: Folder, most: number, near: number?, time: (() -> number)?)
+	begin = function(parent: Folder, most: number, near: number?, time: (() -> number)?, far: number?)
 		folder, maxPeds, maxNear = parent, most, near or CFG.NearPC
 		serverNow = time or serverNow
+		range = far or CFG.Range
 	end,
 	fill = function()
 		local camera = Workspace.CurrentCamera :: Camera

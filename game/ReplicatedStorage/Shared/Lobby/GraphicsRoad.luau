@@ -10,6 +10,7 @@ local City = Shared:WaitForChild("City")
 local AssetIds = require(Shared:WaitForChild("Config"):WaitForChild("AssetIds"))
 local BlockVisual = require(City:WaitForChild("BlockVisual"))
 local CarVisual = require(City:WaitForChild("CarVisual"))
+local PedKit = require(City:WaitForChild("PedKit"))
 local HeavyModel = require(City:WaitForChild("HeavyModel")) :: any
 local PropModel = require(City:WaitForChild("PropModel")) :: any
 local VehicleKit = require(City:WaitForChild("VehicleKit"))
@@ -48,10 +49,12 @@ function GraphicsRoad.lit(c: Color3, x: number, y: number, z: number): Color3
 end
 
 type Item = { z: number, show: (on: boolean) -> (), on: boolean }
-type Thing = { z: number, near: Instance?, far: Instance?, state: string }
+type Thing = { z: number, near: Instance?, far: Instance?, state: string, drives: boolean }
+type Goer = { model: Model, z: number, way: number, first: number, long: number, put: (z: number, dt: number) -> () }
 
 export type Road = {
 	set: (detail: number, seen: number) -> (),
+	crowd: (dt: number, reach: number?, chosen: number) -> (),
 	mark: (on: boolean) -> (),
 	traffic: (dt: number, on: boolean, detail: number, seen: number) -> (),
 	ready: () -> boolean,
@@ -239,6 +242,7 @@ function GraphicsRoad.new(parent: Instance, site: CFrame, phone: boolean, pace: 
 	local shown = 0
 	local made, over, done = 0, false, false
 	local lastDetail, lastSeen = 0, 0
+	local lastReach = math.huge -- where cars and people stop being drawn
 
 	-- the light of the lamps on blocks that already stand; what glows by itself is left alone
 	local function shine(model: Model, dull: boolean)
@@ -314,7 +318,7 @@ function GraphicsRoad.new(parent: Instance, site: CFrame, phone: boolean, pace: 
 			shown -= 1
 		end
 		for _, t in things do
-			local state = if t.z > lastSeen then "" elseif t.z <= lastDetail and t.near then "near" else "far"
+			local state = if t.z > lastSeen or (t.drives and t.z > lastReach) then "" elseif t.z <= lastDetail and t.near then "near" else "far"
 			if state ~= t.state then
 				t.state = state
 				if t.near then
@@ -341,14 +345,34 @@ function GraphicsRoad.new(parent: Instance, site: CFrame, phone: boolean, pace: 
 	face.PixelsPerStud = 10 -- text stops growing at 100 pixels
 	face.LightInfluence = 0
 	face.Parent = sheet
-	local number = Instance.new("TextLabel")
-	number.Name = "Number"
-	number.Size = UDim2.fromScale(1, 1)
-	number.BackgroundTransparency = 1
-	number.FontFace = Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Bold)
-	number.TextScaled = true
-	number.TextColor3 = cream
-	number.Parent = face
+	local function text(color: Color3, on: SurfaceGui): TextLabel
+		local t = Instance.new("TextLabel")
+		t.Name = "Number"
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.FontFace = Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Bold)
+		t.TextScaled = true
+		t.TextColor3 = color
+		t.Parent = on
+		return t
+	end
+	local number = text(cream, face)
+
+	-- where cars and people end: a sign over the road that looks as big from anywhere, and those who come and go
+	local gate = Instance.new("Folder")
+	gate.Name = "Gate"
+	local board = part(Vector3.one, Color3.fromRGB(112, 109, 100), site, gate)
+	board.Material = Enum.Material.Neon
+	local legs = { part(Vector3.one, Color3.fromHex("7d8280"), site, gate), part(Vector3.one, Color3.fromHex("7d8280"), site, gate) }
+	local plate = Instance.new("SurfaceGui")
+	plate.Face = Enum.NormalId.Front
+	plate.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	plate.CanvasSize = Vector2.new(200, 100)
+	plate.LightInfluence = 0
+	plate.Parent = board
+	local reachText = text(Color3.fromHex("22282a"), plate)
+	local goers: { Goer } = {}
+	local PEOPLE = 250 -- as in the game (CityConfig.Pedestrians.Range)
 
 	-- a car that drives away: it changes from the full model to the light one as it goes over the line
 	local drive: { near: Model, far: Model, put: (CFrame) -> () }? = nil
@@ -424,8 +448,67 @@ function GraphicsRoad.new(parent: Instance, site: CFrame, phone: boolean, pace: 
 				if near then
 					near.Parent = store
 				end
-				table.insert(things, { z = t.z, near = near, far = far, state = "" })
+				table.insert(things, { z = t.z, near = near, far = far, state = "", drives = t.k == "car" or t.k == "van" or t.k == "truck" })
 				reveal()
+			end
+			local function brighter(model: Model, times: number) -- they never stop under a lamp
+				for _, p in model:GetDescendants() do
+					if p:IsA("BasePart") then
+						p.CastShadow = false
+						if p.Material ~= Enum.Material.Neon then
+							local c = p.Color
+							p.Color = Color3.new(math.min(c.R * times + 0.05, 1), math.min(c.G * times + 0.05, 1), math.min(c.B * times + 0.05, 1))
+						end
+					end
+				end
+			end
+			for i = 1, if phone then 10 else 18 do
+				local away = i % 2 == 0
+				local model, putCar = car("far", PAINT[i % #PAINT + 1])
+				brighter(model, 1.5)
+				local lamps = {}
+				for _, s in { -1, 1 } do
+					local p = part(Vector3.new(0.9, 0.5, 0.3), if away then Color3.fromRGB(190, 44, 34) else Color3.fromRGB(226, 214, 180), site, model)
+					p.Material = Enum.Material.Neon
+					lamps[s] = p
+				end
+				local size = VehicleKit.Specs.car.size
+				table.insert(goers, { model = model, z = 24 + (i - 1) * 688 / (if phone then 10 else 18), way = if away then 34 else -34, first = 20, long = 688, put = function(z)
+					local at = site * CFrame.new(if away then -3.9 else 3.9, CAR_UP, z) * CFrame.Angles(0, if away then math.pi else 0, 0)
+					putCar(at)
+					for s, p in lamps do
+						p.CFrame = at * CFrame.new(s * (size.X / 2 - 0.9), 0.1, (if away then 1 else -1) * (size.Z / 2 + 0.05))
+					end
+				end })
+			end
+			for i, at in { CFrame.new(-18.3, 0, 15.6) * CFrame.Angles(0, -1, 0), CFrame.new(-15, 0, 16.2) * CFrame.Angles(0, 0.9, 0) } do -- two who talk, in front
+				local fig = PedKit.build(PedKit.randomLook(Random.new(i * 5)), if phone then "far" else "near", false, step)
+				brighter(fig.model, 1.5)
+				local clock = i * 3
+				table.insert(goers, { model = fig.model, z = 19, way = 0, first = 19, long = 1, put = function(_, dt)
+					clock += dt
+					local parts: { BasePart }, places: { CFrame } = {}, {}
+					PedKit.move(fig, site * CFrame.new(0, CURB + PedKit.FEET, 0) * at, PedKit.stand(clock, i * 0.4, false), parts, places)
+					for k, p in parts do
+						p.CFrame = places[k]
+					end
+				end })
+			end
+			for i = 1, if phone then 8 else 16 do
+				local fig = PedKit.build(PedKit.randomLook(Random.new(i * 7)), "far", false, step)
+				brighter(fig.model, 1.9)
+				local left = i % 2 == 0
+				local first = if left then 58 elseif i % 4 == 1 then 20 else 130 -- between the newsstands
+				local long = if left then 194 elseif i % 4 == 1 then 90 else 122
+				local way = if i % 3 == 0 then -5.5 else 5.5
+				table.insert(goers, { model = fig.model, z = first + i * 37 % long, way = way, first = first, long = long, put = function(z)
+					local parts: { BasePart }, places: { CFrame } = {}, {}
+					local at = CFrame.new(if left then -18.6 else 18.6, CURB + PedKit.FEET, z) * CFrame.Angles(0, if way > 0 then math.pi else 0, 0)
+					PedKit.move(fig, site * at, PedKit.step("walk", z * math.sign(way) + 1000), parts, places)
+					for k, p in parts do
+						p.CFrame = places[k]
+					end
+				end })
 			end
 			done = true
 		end)
@@ -451,6 +534,34 @@ function GraphicsRoad.new(parent: Instance, site: CFrame, phone: boolean, pace: 
 		end,
 		mark = function(on: boolean)
 			line.Parent = if on then folder else store
+		end,
+		-- cars and people up to `reach` studs (nil: this is not what is being shown); `chosen` is what the sign says
+		crowd = function(dt: number, reach: number?, chosen: number)
+			local far = reach or math.huge
+			if far ~= lastReach then
+				lastReach = far
+				reveal()
+			end
+			gate.Parent = if reach then folder else store
+			if reach then
+				local high = 3.4 * math.max(1, (reach + 25) / 125)
+				local wide = math.max(high, 14)
+				board.Size = Vector3.new(high * 2, high, 0.5)
+				board.CFrame = site * CFrame.new(0, 9 + high / 2, reach)
+				for i, s in { -1, 1 } do
+					legs[i].Size = Vector3.new(0.12 * high, 9 + high, 0.4)
+					legs[i].CFrame = site * CFrame.new(s * wide, (9 + high) / 2, reach + 0.5)
+				end
+				reachText.Text = tostring(chosen)
+			end
+			for _, g in goers do
+				g.z = g.first + (g.z - g.first + g.way * dt) % g.long
+				local on = reach ~= nil and g.z < math.min(far, lastSeen, if math.abs(g.way) < 10 then PEOPLE else math.huge)
+				g.model.Parent = if on then folder else store
+				if on then
+					g.put(g.z, dt)
+				end
+			end
 		end,
 		-- a car every few seconds: from beside him, into its lane and away
 		traffic = function(dt: number, on: boolean, detail: number, seen: number)
@@ -485,6 +596,7 @@ function GraphicsRoad.new(parent: Instance, site: CFrame, phone: boolean, pace: 
 			folder:Destroy()
 			store:Destroy()
 			line:Destroy()
+			gate:Destroy()
 		end,
 	}
 end

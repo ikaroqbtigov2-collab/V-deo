@@ -505,7 +505,7 @@ Ele fica em cima da laje, acenando com os dois braços. **Variante pode matá-lo
 |---|---|---|
 | Capas (`capeQuality`) | Simple, Normal, Detailed | Simples: capa parada, como a antiga. Detalhada: dobras finas (só código, mesma malha) e mais capas balançando de uma vez |
 | Distância do detalhe (`carDistance`) | 20 a 160, padrão 60 | até onde carros e peças da rua usam o modelo completo |
-| Distância de desenho (`drawDistance`) | 300 a 1500, padrão 1200; 1500 = sem limite | `DrawDistanceController` esconde quarteirões longe da câmera (só na tela da pessoa; chão e ruas ficam) e engrossa o ar quando é curta |
+| Distância de desenho (`drawDistance`) | 100 a 700, padrão 700 (igual a antes) | **só carros e pessoas**, nunca o mapa: `TrafficController` (trânsito até 700, estacionados até 320, 200 no celular) e `PedestrianController` (até 250) param antes se o valor for menor. No menu, uma placa sobre a avenida marca onde eles acabam |
 | Sombras (`shadows`) | ligadas, desligadas | sombras do sol; em Gráficos Leve ficam desligadas de qualquer jeito, e a tela avisa |
 | Partículas (`particles`) | Low, Medium, High | parte da poeira, faíscas e destroços: 35%, 60%, 100% (`Quality.dust`) |
 
@@ -716,7 +716,7 @@ Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalSc
 - **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Robux, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Graphics, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Cape, Emote, Edit, CityHud, Night, Traffic, StreetProp, DrawDistance, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Graphics, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Cape, Emote, Edit, CityHud, Night, Traffic, StreetProp, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -943,7 +943,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 59. Manto refeito, bem mais parecido com o antigo, com a capa separada do peitoral (segundo envio, com o sim dele).
 60. "Configurações gráficas avançadas" (seção 14). Primeiro só a página HTML; ele: "Da pra fazer melhor kk mais tá legal DMS"; segunda versão com boca,
     ventilador, portas no chão, carro que troca de modelo na linha e "Peso estimado"; ele: "Pode colocar no jogo". Tudo feito no motor, sem envio nenhum:
-    boneco de peças com o manto já enviado. "Distância do detalhe" saiu de Ajustes; Sombras, Partículas e Distância de desenho são novas. O padrão da Distância de desenho virou 1200 (na página era 900): com 900, quem voa alto via a cidade acabar numa borda.
+    boneco de peças com o manto já enviado. "Distância do detalhe" saiu de Ajustes; Sombras, Partículas e Distância de desenho são novas. Na primeira versão a Distância de desenho escondia prédios; ele: "quero que a draw distance afete só as entidades como carros e pedestres e não o mapa". `DrawDistanceController` foi apagado. Não esconder o mapa de novo.
 
 `git log` tem um commit por etapa.
 

@@ -159,12 +159,12 @@ end
 
 -- The parked ones this frame has to look at.
 local turn = 0
-local function stepParked(camPos: Vector3)
+local function stepParked(camPos: Vector3, reach: number)
 	turn = turn % PARKED_SHARE + 1
 	for i = turn, #parked, PARKED_SHARE do
 		local v = parked[i]
 		local spot = v.spot :: { pos: Vector3, dir: Vector3 }
-		if (spot.pos - camPos).Magnitude < PARKED_RANGE and not taken[v.id] then
+		if (spot.pos - camPos).Magnitude < reach and not taken[v.id] then
 			moveCar(v, spot.pos, spot.dir, CarController.distanceTo(spot.pos))
 		elseif cars[v.id] then
 			release(v.id)
@@ -179,7 +179,8 @@ local function step()
 	end
 	local camPos = camera.CFrame.Position
 	local now = Workspace:GetServerTimeNow()
-	local range = math.min(CityConfig.Traffic.RenderDistance, SettingsController.get("drawDistance"))
+	local chosen = SettingsController.get("drawDistance") :: number
+	local range = math.min(CityConfig.Traffic.RenderDistance, chosen)
 	local free = Workspace:GetAttribute("ResultScene") == true -- the winners stand on an avenue
 	table.clear(moveParts)
 	table.clear(moveCFrames)
@@ -198,7 +199,7 @@ local function step()
 			release(v.id)
 		end
 	end
-	stepParked(camPos)
+	stepParked(camPos, math.min(PARKED_RANGE, chosen))
 	CarVisual.move(moveParts, moveCFrames)
 end
 
