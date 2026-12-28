@@ -796,7 +796,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 28 arquivos; todos passaram depois dos gráficos avançados (28/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+`ServerStorage/Tests`, rodam no **modo edição**: 28 arquivos; todos passaram com a luta nova (28/12/2026). `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
 Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
@@ -987,6 +987,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 64. "Coloca tudo no jogo" (28/12): a página inteira e o plano do céu foram para o jogo (seções 7 e 8). Bots, textos da loja e dica "Luta no ar" para quem voa. Equilíbrio simulado antes e depois: a luta nova quase não mudou nada.
     Medido com as vidas de hoje (16 lutas cada): contra um herói, Calvo, Mascarado e Invasor ganham 100% e o **Prisioneiro só 56 a 96%**; contra três, todos perdem; contra dois, depende da dupla, e **Calvo e Mascarado ainda ganham 65 a 87% das duplas com o Ímã**.
     Proposta simulada, **não aplicada** porque as vidas vieram do pedido dele: Calvo 930, Prisioneiro 1300, Mascarado 700, Invasor 860. Mais vida para o Ímã não ajuda.
+    O app caiu durante os testes e a versão 69 do lugar ficou com 102 sobras (corpos, `ServicesLab`, `Remotes`, `CityState`, `MatchBots`). Foram apagadas. **Depois de uma queda, conferir a cena e comparar os scripts antes de salvar.**
 
 `git log` tem um commit por etapa.
 
@@ -998,6 +999,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes_antes_limpeza.rbxl`: com a luta nova e 102 sobras de teste na cena.
+- `HeroisVsVariantes_antes_briga.rbxl`: antes da luta no chão e no céu.
 - `HeroisVsVariantes_antes_graficos.rbxl`: antes das configurações gráficas avançadas.
 - `HeroisVsVariantes_antes_manto_novo.rbxl`: com a primeira forma da nossa capa.
 - `HeroisVsVariantes_antes_capa.rbxl`: com o manto da loja, antes da capa que balança.
