@@ -132,6 +132,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 - Outras skins além da Yourself, da Charlie, da Pim, da Prison Bean Hair e do Mystic Bê: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), o caminho das malhas (`CreateAssetAsync`) é para malha e imagem (não tentei com áudio) e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
+- **Gráficos avançados** (seção 14): no jogo, conferido no modo edição; falta ele ver em jogo, no celular principalmente.
 - **Capa ao vento** (Ímã e Charlie, os únicos com capa): **no jogo**, conferida no modo edição; falta ele ver em jogo. É só código, separada das animações (pedido dele). Manto e capa são **uma malha nossa** com 25 ossos (`tools/cape_mesh.py` a desenha; `106523696361710`, enviada com o sim dele; a primeira forma, `97468734771341`, saiu de uso), no lugar do acessório da loja `87869721048068`, que é de outro criador e não dobra. `Shared/Combat/CapeSim` = a rede de 7 × 5 pontos (vento, corpo, chão, não estica, contas puras); `CapeController` = liga a rede aos ossos no cliente, depois das poses e das cenas; nada vai pela rede. Longe da câmera ou acima do limite de Gráficos (2, 4 ou 8 capas) ela fica pendurada. Na loja também fica parada. A forma é a **segunda** (28/12: "Deixe o modelo mais parecido"): refeita do zero com a cara do manto antigo (gola em pé com corte, peitoral liso com painéis, dobras largas e panos em V); peitoral rígido, só a capa tem ossos. Comparação em `docs/capa_comparacao.png`. A malha antiga não foi reenviada com ossos porque é de outro criador.
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
@@ -498,6 +499,18 @@ Ele fica em cima da laje, acenando com os dois braços. **Variante pode matá-lo
 `buildStreetWear`: marcas de pneu, remendos e bueiros no asfalto.
 **Ajuste Gráficos** (`Util/Quality`, `QualityController`): Leve desliga sombras, raios de sol e Bloom e corta partículas, destroços e pedestres; Bonito deixa tudo; Automático começa em Médio no celular e cai para Leve depois de 12 s abaixo de 26 quadros por segundo.
 
+**Configurações gráficas avançadas** (botão creme no topo de Ajustes; pedido dele). A tela escurece e um boneco de testes de herói sobe num elevador; cinco placas num poste mexem no perfil, e ele reage a cada uma e a cada toque (cabeça, tronco, braços, pernas, costas, toques demais); arrastar o gira. É a única tela cheia de ajustes: as outras são janelas.
+
+| Placa (chave) | Valores | O que muda no jogo |
+|---|---|---|
+| Capas (`capeQuality`) | Simple, Normal, Detailed | Simples: capa parada, como a antiga. Detalhada: dobras finas (só código, mesma malha) e mais capas balançando de uma vez |
+| Distância do detalhe (`carDistance`) | 20 a 160, padrão 60 | até onde carros e peças da rua usam o modelo completo |
+| Distância de desenho (`drawDistance`) | 300 a 1500, padrão 900; 1500 = sem limite | `DrawDistanceController` esconde quarteirões longe da câmera (só na tela da pessoa; chão e ruas ficam) e engrossa o ar quando é curta |
+| Sombras (`shadows`) | ligadas, desligadas | sombras do sol; em Gráficos Leve ficam desligadas de qualquer jeito, e a tela avisa |
+| Partículas (`particles`) | Low, Medium, High | parte da poeira, faíscas e destroços: 35%, 60%, 100% (`Quality.dust`) |
+
+Peças: `Config/GraphicsConfig` (placas, textos, peso), `Lobby/GraphicsShow` (palco e o que ele faz), `Lobby/DummyBody` (corpo, rosto, capa), `Lobby/DummyPlayer` + `Lobby/DummyClips` (gestos), `Lobby/GraphicsRoad` (avenida com os modelos de verdade, montada aos poucos), `Ui/GraphicsPost` (placas), `GraphicsController` (tela, luz, câmera, dedos, saída). `DummyClips` é **gerado**: `docs/animacoes/graficos_boneco.js` → `node tools/export_dummy.mjs`. O palco fica 1400 studs acima da cidade e some ao sair; o corpo do jogador fica onde estava, sem andar. Outra cena que tome a tela (trem, sorteio, resultado) fecha esta.
+
 ---
 
 ## 15. Lobby e trem
@@ -531,12 +544,12 @@ Animações em `Ui/Motion` (respeita redução de movimento). O único brilho em
 | HUD, Transition, TouchControls, ShiftLock, AimMarker | `builders/hud.luau` | HudController, CityHudController, TouchController, TrainController |
 | EmoteWheel e o botão dela (`ShiftLock.Holder.EmoteToggle`) | `builders/hud.luau` | EmoteController |
 | Settings | `builders/menus.luau` | SettingsController |
-| Shop, Draw, Entrance, Result, Tips | montadas na hora com `Ui/Kit` | ShopController, DrawController, EntranceController, ResultController, TipsController |
+| Shop, Draw, Entrance, Result, Tips, Graphics | montadas na hora com `Ui/Kit` | ShopController, DrawController, EntranceController, ResultController, TipsController, GraphicsController |
 | AdminMenu (ReplicatedStorage) | `builders/adminmenu.luau` | DebugController |
 
 HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes, última partida. HUD da partida: times e tempo, minimapa, vida, vidas, carga, 4 golpes, calor (Fulgor), velocidade e lataria (dirigindo), respawn, avisos.
 No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; os botões do carro ficam na beira de cima, ao lado do placar: "Entrar no carro" / "Sair do carro" no mesmo lugar e "Pegar carro" / "Arremessar" ao lado (`TouchController.carSpots`). Eles só valem com um toque de verdade: dedo que arrasta mais de 14 px ou demora mais de 0,7 s não aperta (`bindTap`). Notícia e shift lock ficam abaixo dessa fileira.
-**Janelas:** loja, inventário e ajustes deixam o jogo à vista em volta e começam abaixo dos botões do Roblox (52 px ou mais): `ShopController.window`, `SettingsController.layout`. Ajustes tem duas colunas, ou uma na tela estreita, e rola se faltar altura. O menu de teste encolhe no celular em pé.
+**Janelas:** loja, inventário e ajustes deixam o jogo à vista em volta e começam abaixo dos botões do Roblox (52 px ou mais): `ShopController.window`, `SettingsController.layout`. Ajustes tem duas colunas, ou uma na tela estreita, e rola se faltar altura; no topo, o botão das configurações gráficas avançadas (seção 14). O menu de teste encolhe no celular em pé.
 **Telas que se constroem sozinhas** (`Ui/Kit`): três palcos, PC 1280×720, celular deitado 844×390 e em pé 390×844; `Kit.view` escolhe e escala sem esticar, e tudo fica fora do recorte da câmera do celular. `Ui/Cover.set(motivo, ligado)` esconde HUD, toque, shift lock e menu de teste (atributo `Covered`); some só quando nenhum motivo sobra. Vigiadas por `ScreenSpec` em 6 tamanhos.
 **Sorteio:** a fita com as 4 variantes freia sozinha em 3,4 s e para na sorteada; depois nome, vida e golpes. Acaba em 8 s, antes da câmera do trem (9 s).
 **Fim de partida:** vencedores ao vivo na avenida (`Lobby/ResultSet`), três destaques (só do que alguém fez), "Você ganhou" linha a linha, tabela com a própria linha em creme. Só para quem jogou; o trânsito some perto da cena (atributo `ResultScene` do Workspace, só no cliente).
@@ -580,7 +593,7 @@ Guarda: créditos, heróis e skins comprados, equipados, emotes (`ownedEmotes`, 
 | Controles de toque (touchControls) | Automático, Ligados, Desligados | sim |
 | Gráficos (quality) | Automático, Leve, Bonito | sim (seção 14) |
 | Detalhe dos carros (carDetail) | Automático (celular Médio, PC Máximo), Leve, Médio, Máximo | sim |
-| Distância do detalhe (carDistance) | 20 a 160, padrão 60 | sim |
+| capeQuality, carDistance, drawDistance, shadows, particles | na tela de gráficos avançados (seção 14) | sim |
 | Menos clarões na tela (reduceFlashes) | liga/desliga | sim |
 
 ---
@@ -703,7 +716,7 @@ Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalSc
 - **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Robux, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
 - **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Cape, Emote, Edit, CityHud, Night, Traffic, StreetProp, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Graphics, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Cape, Emote, Edit, CityHud, Night, Traffic, StreetProp, DrawDistance, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -760,7 +773,7 @@ Cape 9, City 25, CityWorld 11, Colorado 14, Combat 30, Data 4, Debug 32, Destruc
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
   só a ferramenta `delete_instances`. Rodar um grupo por vez e conferir a cena antes de salvar.
 - ⚠ `DebugSpec` leva ~32 s (bots lutam em tempo real). Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
-- **Sem o Rustudio:** `tools/sim/run.py` roda os módulos da cidade no `luau` de linha de comando com um motor de mentira (`shim.luau`); `scene.luau` monta a rua e `shot.js` a desenha. Serve para contas e para ver modelos; três testes de pedestres falham nele por limite dele. A prova é sempre o Rustudio.
+- **Sem o Rustudio:** `tools/sim/run.py` roda os módulos da cidade no `luau` de linha de comando com um motor de mentira (`shim.luau`); `scene.luau` monta a rua e `shot.js` a desenha. Serve para contas e para ver modelos; três testes de pedestres falham nele por limite dele. Ele também roda contas de um teste qualquer (o GraphicsSpec quase inteiro). A prova é sempre o Rustudio.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação e rede ficam para o teste manual. Os testes de bots movem o corpo à mão.
 
 ---
@@ -827,6 +840,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Trem | `ui/mockups/trem/index.html` → `train_export.js` → `train_build.py` |
 | Sons (ID, volume, distância) | `Config/SoundData`; quando tocam: `Audio/SoundRules`, `SoundController` |
 | Gráficos leves ou bonitos | `Util/Quality`, `QualityController` |
+| Gráficos avançados: placas, textos, limites | `Config/GraphicsConfig` e `Rules/ProfileSchema`; gestos do boneco: `docs/animacoes/graficos_boneco.js` → `tools/export_dummy.mjs`; avenida: `Lobby/GraphicsRoad` |
 | Entrada das variantes | `Lobby/VariantEntrance` (formação `slots`, rasgos `TEARS`, poses `POSES`); tempos no servidor: `MatchConfig.Entrance*` |
 | Fim de partida, sorteio, dicas | `ResultController` e `Lobby/ResultSet`, `DrawController`, `TipsController` |
 | Cenário da loja | `Lobby/ShopSet` |
@@ -927,13 +941,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 57. Página da capa ao vento, com o modelo do jogo: vento, andar, correr, curvas, voo, pulo e luta, tudo por código. Esperando ele ver antes de ir para o jogo.
 58. Capa no jogo ("Pode enviar a malha e coloca a capa no jogo"): malha nossa com ossos, um envio, Ímã e Charlie, 9 testes.
 59. Manto refeito, bem mais parecido com o antigo, com a capa separada do peitoral (segundo envio, com o sim dele).
-60. "Configurações gráficas avançadas": só a página HTML por enquanto, NADA no jogo; espera o sim dele. Botão no topo de Ajustes, tela escurece, boneco de
-    testes de capa sobe num elevador, placas num poste. Ajustes: Capas (simples, normal, detalhada), Distância do detalhe 20 a 160 (sai de Ajustes e vem
-    para cá), Distância de desenho 300 a 1500 (padrão 900), Sombras e Partículas (as duas são sugestão nossa). Ele reage a cada ajuste e a cada toque
-    (cabeça, tronco, braço, perna, costas, muitos toques). No jogo o boneco pode ser feito de peças e do manto já enviado: nenhum envio novo.
-    Segunda versão ("Da pra fazer melhor kk mais tá legal DMS"): boca e expressões, portas no chão, ventilador que sobe e sopra a capa, carro vermelho que
-    troca do modelo completo para o leve ao passar da linha (com o número pintado na rua), "Peso estimado", dois gestos novos (toca aqui, cansado quando
-    está pesado) e todas as opções sem rolar no celular.
+60. "Configurações gráficas avançadas" (seção 14). Primeiro só a página HTML; ele: "Da pra fazer melhor kk mais tá legal DMS"; segunda versão com boca,
+    ventilador, portas no chão, carro que troca de modelo na linha e "Peso estimado"; ele: "Pode colocar no jogo". Tudo feito no motor, sem envio nenhum:
+    boneco de peças com o manto já enviado. "Distância do detalhe" saiu de Ajustes; Sombras, Partículas e Distância de desenho são novas.
 
 `git log` tem um commit por etapa.
 
@@ -945,6 +955,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes_antes_graficos.rbxl`: antes das configurações gráficas avançadas.
 - `HeroisVsVariantes_antes_manto_novo.rbxl`: com a primeira forma da nossa capa.
 - `HeroisVsVariantes_antes_capa.rbxl`: com o manto da loja, antes da capa que balança.
 - `Herois_vs_Variantes_antes_movesets_variantes.rbxl`: com os golpes antigos das variantes.

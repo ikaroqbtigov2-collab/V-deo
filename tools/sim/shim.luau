@@ -23,7 +23,7 @@ function V3:Lerp(b, a) return self + (b - self) * a end
 function V3:Min(b) return vec(math.min(self.X, b.X), math.min(self.Y, b.Y), math.min(self.Z, b.Z)) end
 function V3:Max(b) return vec(math.max(self.X, b.X), math.max(self.Y, b.Y), math.max(self.Z, b.Z)) end
 env.Vector3 = { new = vec, zero = vec(0, 0, 0), one = vec(1, 1, 1), xAxis = vec(1, 0, 0), yAxis = vec(0, 1, 0), zAxis = vec(0, 0, 1) }
-V2.__index = V2
+V2.__index = function(t, k) if k == "Magnitude" then return math.sqrt(t.X * t.X + t.Y * t.Y) end return V2[k] end
 env.Vector2 = { new = function(x, y) return setmetatable({ X = x or 0, Y = y or 0 }, V2) end }
 env.Vector2.zero = env.Vector2.new()
 
@@ -39,7 +39,7 @@ local function rt(r) return { r[1], r[4], r[7], r[2], r[5], r[8], r[3], r[6], r[
 CF.__index = function(t, k)
 	if k == "Position" then return t.p elseif k == "X" then return t.p.X elseif k == "Y" then return t.p.Y elseif k == "Z" then return t.p.Z
 	elseif k == "Rotation" then return cf(vec(), t.r)
-	elseif k == "LookVector" then return vec(-t.r[3], -t.r[6], -t.r[9]) elseif k == "RightVector" then return vec(t.r[1], t.r[4], t.r[7]) elseif k == "UpVector" then return vec(t.r[2], t.r[5], t.r[8]) end
+	elseif k == "LookVector" then return vec(-t.r[3], -t.r[6], -t.r[9]) elseif k == "RightVector" then return vec(t.r[1], t.r[4], t.r[7]) elseif k == "UpVector" or k == "YVector" then return vec(t.r[2], t.r[5], t.r[8]) elseif k == "XVector" then return vec(t.r[1], t.r[4], t.r[7]) elseif k == "ZVector" then return vec(t.r[3], t.r[6], t.r[9]) end
 	return CF[k]
 end
 CF.__mul = function(a, b) if getmetatable(b) == V3 then return rv(a.r, b) + a.p end return cf(rv(a.r, b.p) + a.p, rm(a.r, b.r)) end
@@ -86,6 +86,7 @@ env.CFrame = {
 	end,
 	identity = cf(vec(), I), Angles = angles, lookAt = look,
 	fromOrientation = function(x, y, z) return cf(vec(), rm(rm(axisAngle(vec(0, 1, 0), y), axisAngle(vec(1, 0, 0), x)), axisAngle(vec(0, 0, 1), z))) end,
+	fromMatrix = function(p, x, y, z) z = z or x:Cross(y).Unit return cf(p, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z }) end,
 	fromAxisAngle = function(a, t) return cf(vec(), axisAngle(a.Unit, t)) end,
 }
 local function col(r, g, b) return setmetatable({ R = r, G = g, B = b }, C3) end
@@ -94,7 +95,12 @@ C3.__eq = function(a, b) return a.R == b.R and a.G == b.G and a.B == b.B end
 function C3:Lerp(b, a) return col(self.R + (b.R - self.R) * a, self.G + (b.G - self.G) * a, self.B + (b.B - self.B) * a) end
 env.Color3 = { new = function(r, g, b) return col(r or 0, g or 0, b or 0) end, fromRGB = function(r, g, b) return col(r / 255, g / 255, b / 255) end,
 	fromHex = function(h) h = h:gsub("#", "") assert(#h == 6, "hex " .. h) return col(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255) end }
-env.UDim2 = { fromScale = function(...) return { ... } end, new = function(...) return { ... } end, fromOffset = function(...) return { ... } end }
+local U2 = {} U2.__index = U2
+local function u2(a, b, c, d) return setmetatable({ X = { Scale = a or 0, Offset = b or 0 }, Y = { Scale = c or 0, Offset = d or 0 } }, U2) end
+U2.__add = function(a, b) return u2(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset, a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset) end
+U2.__sub = function(a, b) return u2(a.X.Scale - b.X.Scale, a.X.Offset - b.X.Offset, a.Y.Scale - b.Y.Scale, a.Y.Offset - b.Y.Offset) end
+env.UDim2 = { new = u2, fromOffset = function(x, y) return u2(0, x, 0, y) end, fromScale = function(x, y) return u2(x, 0, y, 0) end }
+env.Font = { new = function(...) return { ... } end }
 env.UDim = { new = function(...) return { ... } end }
 env.Enum = setmetatable({}, { __index = function(t, k) local e = setmetatable({}, { __index = function(s, n) local v = setmetatable({ Name = n }, { __tostring = function() return k .. "." .. n end }) rawset(s, n, v) return v end }) rawset(t, k, e) return e end })
 for _, n in { "NumberRange", "NumberSequence", "ColorSequence", "NumberSequenceKeypoint", "ColorSequenceKeypoint", "TweenInfo", "RaycastParams", "OverlapParams", "PhysicalProperties", "Rect", "BrickColor", "Region3", "Ray" } do env[n] = { new = function(...) return { ... } end } end
@@ -111,11 +117,14 @@ local PARTS = { Part = true, WedgePart = true, MeshPart = true, BasePart = true 
 local tags, added, removed = {}, {}, {}
 local function signal() local s = { fns = {} } function s:Connect(f) table.insert(s.fns, f) return { Disconnect = function() end } end s.Once = s.Connect function s:Fire(...) for _, f in s.fns do f(...) end end return s end
 local ROOTS = {}
+local GUI = { Frame = true, TextLabel = true, TextButton = true, ImageLabel = true, ImageButton = true, ViewportFrame = true, ScrollingFrame = true }
+local EVENTS = { Activated = true, MouseEnter = true, MouseLeave = true, MouseButton1Down = true, MouseButton1Up = true, InputBegan = true, InputEnded = true, InputChanged = true, SelectionGained = true, SelectionLost = true }
 local function inTree(o) while o do if ROOTS[o] then return true end o = rawget(o, "parent") end return false end
 local function walk(o, f) f(o) for _, c in table.clone(o.kids) do walk(c, f) end end
 local function new(class)
 	local o = { __inst = true, ClassName = class, kids = {}, attrs = {}, tagset = {}, props = { Name = class }, sig = {} }
-	if PARTS[class] then local p = o.props p.Size, p.CFrame, p.Transparency, p.Color, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyMass = vec(4, 1, 2), cf(vec(), I), 0, col(.6, .6, .6), false, true, true, 1 end
+	if PARTS[class] then local p = o.props p.LocalTransparencyModifier = 0 p.Size, p.CFrame, p.Transparency, p.Color, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyMass = vec(4, 1, 2), cf(vec(), I), 0, col(.6, .6, .6), false, true, true, 1 end
+	if GUI[class] then o.props.Position, o.props.Size, o.props.Visible = env.UDim2.new(), env.UDim2.new(), true end
 	return setmetatable(o, Inst)
 end
 local function setParent(o, p)
@@ -134,12 +143,13 @@ Inst.__index = function(o, k)
 	if k == "Orientation" then return vec() end
 	local v = o.props[k] if v ~= nil then return v end
 	for _, c in o.kids do if c.props.Name == k then return c end end
+	if EVENTS[k] then o.props[k] = signal() return o.props[k] end
 	return nil
 end
 Inst.__newindex = function(o, k, v) if k == "Parent" then setParent(o, v) elseif k == "Position" and o.props.CFrame then o.props.CFrame = cf(v, o.props.CFrame.r) else assert(v == nil or not (o.ClassName == "Part" and k == "Size" and not (v.X > 0 and v.Y > 0 and v.Z > 0)), "size") o.props[k] = v end end
 Inst.__eq = rawequal
 Inst.__tostring = function(o) return o.props.Name end
-function Inst:IsA(c) return self.ClassName == c or (PARTS[self.ClassName] and (c == "BasePart" or c == "PVInstance")) or (c == "Light" and self.ClassName:find("Light$") ~= nil) or c == "Instance" end
+function Inst:IsA(c) return self.ClassName == c or (PARTS[self.ClassName] and (c == "BasePart" or c == "PVInstance")) or (c == "Light" and self.ClassName:find("Light$") ~= nil) or (c == "GuiObject" and GUI[self.ClassName] == true) or (c == "GuiButton" and self.ClassName:find("Button$") ~= nil) or c == "Instance" end
 function Inst:GetChildren() return table.clone(self.kids) end
 function Inst:GetDescendants() local out = {} walk(self, function(d) if d ~= self then table.insert(out, d) end end) return out end
 function Inst:FindFirstChild(n, deep) for _, c in self.kids do if c.props.Name == n then return c end end if deep then for _, c in self.kids do local f = c:FindFirstChild(n, true) if f then return f end end end return nil end
@@ -153,6 +163,12 @@ function Inst:GetAttributes() return self.attrs end
 function Inst:GetAttributeChangedSignal() return signal() end
 function Inst:GetPropertyChangedSignal() return signal() end
 function Inst:Destroy() setParent(self, nil) end
+function Inst:AddTag(t) env.game:GetService("CollectionService"):AddTag(self, t) end
+function Inst:HasTag(t) return self.tagset[t] == true end
+function Inst:RemoveTag(t) self.tagset[t] = nil end
+function Inst:GetTags() local out = {} for t in self.tagset do table.insert(out, t) end return out end
+function Inst:Emit() end
+function Inst:Create() return { Play = function() end, Cancel = function() end, Completed = signal() } end
 function Inst:GetPivot() return self.props.PrimaryPart.props.CFrame end
 function Inst:GetFullName() return self.props.Name end
 function Inst:PivotTo(c) local d = c * self:GetPivot():Inverse() for _, p in self:GetDescendants() do if p.props.CFrame then p.props.CFrame = d * p.props.CFrame end end end

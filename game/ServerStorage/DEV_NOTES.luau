@@ -395,7 +395,7 @@ CARS AND DRIVING
   Model: tools/car_export.js writes Shared/City/CarModel (from the HTML car). CarVisual builds it in four
     levels (detail ~670 blocks welded in 10 groups, near ~310 in 5 without the inside, mid ~60, far ~15). Which one a
     car gets: CarController.levelAt / swap, from DriveConfig.Look and the settings carDetail (Auto = Medium on a
-    phone, High elsewhere) and carDistance (studs, 20-160). Held and driven cars are always "detail". VehicleKit.build(kind, colour)
+    phone, High elsewhere) and carDistance (studs, 20-160; its sign is in "Gráficos avançados": GraphicsConfig, GraphicsController). Held and driven cars are always "detail". VehicleKit.build(kind, colour)
     is only an invisible shell (Chassis, Cabin, 4 Wheel); CarController draws the car around every shell in
     Workspace.CityDynamic and lends models to TrafficController. Vans, trucks and
     buses: HeavyController (HeavyModel + BlockVisual; people inside from Riders, a random number per lap of the route).

@@ -17,16 +17,16 @@ return function(t: any)
 
 	t.test("cada ajuste existe no perfil, aceita todos os valores da placa e recusa o resto", function()
 		local Schema = t.fresh(ServerScriptService.Rules.ProfileSchema)
-		local defaults = Schema.default().settings
+		local defaults = Schema.default({}, 0).settings
 		for _, s in Config.SIGNS do
 			t.eq(defaults[s.key], Config.DEFAULT[s.key], `padrão de {s.key}`)
-			local rule = Schema.Settings[s.key]
+			local rule = Schema.SETTINGS[s.key]
 			t.ok(rule, `{s.key} não está no perfil`)
 			for _, o in s.options or {} do
 				t.ok(if rule.kind == "enum" then table.find(rule.values, o.value) else type(o.value) == rule.kind, `{s.key} recusa {o.value}`)
 				t.ok(#o.note > 10, `{s.key}: {o.name} sem explicação`)
 			end
-			if s.min then
+			if s.options == nil then
 				t.ok(rule.min == s.min and rule.max == s.max, `{s.key}: limites diferentes`)
 				t.eq((s.max - s.min) % s.step, 0, "passos inteiros")
 				t.eq((Config.DEFAULT[s.key] - s.min) % s.step, 0, "o padrão é um passo")
@@ -143,7 +143,7 @@ return function(t: any)
 		end
 		t.ok(seen.cabeca and seen.musculo and seen.acenar and seen.soco and seen.pulinho, "respostas repetidas")
 		for _, s in Config.SIGNS do
-			for _, o in s.options or { { value = s.min } } do
+			for _, o in s.options or ({ { value = s.min } } :: any) do
 				t.ok(clips[Show.moveOf(s.key, o.value)], `{s.key} {o.value} sem gesto`)
 			end
 		end
@@ -179,7 +179,7 @@ return function(t: any)
 			s.poke("H")
 			t.eq(s.act.id, "subir", "antes da hora ele não responde")
 			s.mode = "menu"
-			run(1)
+			run(1.8)
 			t.eq(s.act.id, "parado", "subiu e ficou parado")
 			t.ok(s.tip(), "dica")
 			for _, d in s.folder:GetDescendants() do
