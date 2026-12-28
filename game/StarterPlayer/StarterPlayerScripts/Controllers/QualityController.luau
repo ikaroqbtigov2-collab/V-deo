@@ -1,5 +1,5 @@
 --!strict
--- The setting "Gráficos" on this client: tells Quality what was chosen, switches the sun's shadows and rays,
+-- The settings "Gráficos", "Sombras" and "Partículas" on this client: tells Quality what was chosen, switches the sun's shadows and rays,
 -- and on "Automático" steps down to "Leve" when the frame rate stays low. It never climbs back by itself in the
 -- same session: going up and down would be worse than either.
 
@@ -17,9 +17,9 @@ local SLOW_WINDOWS = 4 -- of WINDOW seconds in a row
 local WINDOW = 3
 local SETTLE = 20 -- seconds after joining: loading is always slow
 
-local function apply()
+function QualityController.apply()
 	local low = Quality.level() == "Low"
-	Lighting.GlobalShadows = not low
+	Lighting.GlobalShadows = Quality.shadows()
 	for _, e in Lighting:GetChildren() do
 		if e:IsA("SunRaysEffect") or e:IsA("BloomEffect") then
 			e.Enabled = not low
@@ -27,13 +27,17 @@ local function apply()
 	end
 end
 
-function QualityController.start()
+local function read()
 	Quality.set(SettingsController.get("quality"))
-	apply()
-	SettingsController.changed:Connect(function(key: string, value: any)
-		if key == "quality" then
-			Quality.set(value)
-			apply()
+	Quality.dress(SettingsController.get("particles"), SettingsController.get("shadows"))
+	QualityController.apply()
+end
+
+function QualityController.start()
+	read()
+	SettingsController.changed:Connect(function(key: string)
+		if key == "quality" or key == "particles" or key == "shadows" then
+			read()
 		end
 	end)
 	local frames, since, bad = 0, os.clock() + SETTLE, 0
@@ -51,7 +55,7 @@ function QualityController.start()
 		frames, since = 0, now
 		if bad >= SLOW_WINDOWS then
 			Quality.tire()
-			apply()
+			QualityController.apply()
 			conn:Disconnect()
 		end
 	end)

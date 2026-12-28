@@ -28,6 +28,7 @@ local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
 local CarController = require(script.Parent:WaitForChild("CarController"))
 local HeavyController = require(script.Parent:WaitForChild("HeavyController"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local TrafficController = {}
 
@@ -178,7 +179,7 @@ local function step()
 	end
 	local camPos = camera.CFrame.Position
 	local now = Workspace:GetServerTimeNow()
-	local range = CityConfig.Traffic.RenderDistance
+	local range = math.min(CityConfig.Traffic.RenderDistance, SettingsController.get("drawDistance"))
 	local free = Workspace:GetAttribute("ResultScene") == true -- the winners stand on an avenue
 	table.clear(moveParts)
 	table.clear(moveCFrames)

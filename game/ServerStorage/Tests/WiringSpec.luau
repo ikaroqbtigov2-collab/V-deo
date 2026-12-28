@@ -66,7 +66,7 @@ return function(t: any)
 				end
 			end
 		end
-		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes", "touchControls", "carDetail", "carDistance", "tips" } do
+		for _, key in { "musicVolume", "sfxVolume", "cameraShake", "sensitivity", "quality", "reduceFlashes", "touchControls", "carDetail", "tips" } do
 			t.ok(StarterGui.Settings:FindFirstChild(`Row_{key}`, true), `ajuste {key} sem linha`)
 		end
 		local tr = StarterGui:FindFirstChild("Transition")

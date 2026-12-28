@@ -18,7 +18,8 @@ local player = Players.LocalPlayer
 
 local SettingsController = {}
 
-local CAR_DISTANCE = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig")).Look.distance
+local ADVANCED = require(Shared:WaitForChild("Config"):WaitForChild("GraphicsConfig")).DEFAULT
+local SAVE_AFTER = 0.35 -- seconds a value has to rest before it goes to the server (a ruler being dragged)
 local values: { [string]: any } = {
 	musicVolume = 0.6,
 	sfxVolume = 0.8,
@@ -28,7 +29,12 @@ local values: { [string]: any } = {
 	reduceFlashes = false,
 	touchControls = "Auto",
 	carDetail = "Auto",
-	carDistance = CAR_DISTANCE.default,
+	-- "Gráficos avançados" (GraphicsController)
+	carDistance = ADVANCED.carDistance,
+	capeQuality = ADVANCED.capeQuality,
+	drawDistance = ADVANCED.drawDistance,
+	shadows = ADVANCED.shadows,
+	particles = ADVANCED.particles,
 }
 
 -- step settings: min, max, step, how the value is shown
@@ -37,7 +43,6 @@ local STEPS: { [string]: { min: number, max: number, step: number, show: (number
 	sfxVolume = { min = 0, max = 1, step = 0.1, show = function(v) return `{math.floor(v * 100 + 0.5)}%` end },
 	cameraShake = { min = 0, max = 1, step = 0.25, show = function(v) return `{math.floor(v * 100 + 0.5)}%` end },
 	sensitivity = { min = 0.2, max = 3, step = 0.1, show = function(v) return string.format("%.1fx", v) end },
-	carDistance = { min = CAR_DISTANCE.min, max = CAR_DISTANCE.max, step = CAR_DISTANCE.step, show = function(v) return tostring(math.floor(v + 0.5)) end },
 }
 -- settings with one button that goes through the options in order
 local CYCLES: { [string]: { { value: any, name: string } } } = {
@@ -54,6 +59,7 @@ local gui: ScreenGui
 local changedEvent = Instance.new("BindableEvent")
 SettingsController.changed = changedEvent.Event
 SettingsController.tips = nil :: (() -> string)?
+SettingsController.graphics = nil :: (() -> ())? -- opens "Gráficos avançados" (set by GraphicsController)
 
 local function sel(name: string): any
 	local found = gui:FindFirstChild(name, true)
@@ -81,13 +87,24 @@ local function render()
 	end
 end
 
-local function set(key: string, value: any)
-	if values[key] == value then
+local saves: { [string]: number } = {}
+local function save(key: string)
+	saves[key] = (saves[key] or 0) + 1
+	local turn = saves[key]
+	task.delay(SAVE_AFTER, function()
+		if saves[key] == turn then
+			Net.get("SetSetting"):FireServer(key, values[key])
+		end
+	end)
+end
+
+function SettingsController.set(key: string, value: any)
+	if values[key] == nil or values[key] == value then
 		return
 	end
 	values[key] = value
 	render()
-	Net.get("SetSetting"):FireServer(key, value)
+	save(key)
 	changedEvent:Fire(key, value)
 	if key == "sensitivity" and UserGameSettings then
 		pcall(function()
@@ -102,8 +119,8 @@ function SettingsController.layout(x: number, y: number): (number, number, numbe
 	local one = (x - 64) / 912 < 0.78 -- too narrow for two columns that fingers can use
 	local top, bottom = 60, 14 -- pixels kept free
 	local w = if one then 472 else 912
-	local scale = math.clamp(math.min((x - (if one then 20 else 64)) / w, if one then (if x > y then 0.9 else 1.3) else math.max((y - top - bottom) / 420, 0.86)), 0.5, 1.3)
-	local h = math.min(if one then 760 else 420, (y - top - bottom) / scale)
+	local scale = math.clamp(math.min((x - (if one then 20 else 64)) / w, if one then (if x > y then 0.9 else 1.3) else math.max((y - top - bottom) / 400, 0.86)), 0.5, 1.3)
+	local h = math.min(if one then 640 else 400, (y - top - bottom) / scale)
 	return scale, w, math.floor(h), math.floor((top - bottom) / 2)
 end
 
@@ -128,10 +145,7 @@ function SettingsController.place(root: Instance, x: number, y: number): UDim2
 			row.Position = UDim2.fromOffset(24 + (if one then 0 else (column - 1) * 440), 18 + (place - 1 + (if one then (column - 1) * 5 else 0)) * 60)
 		end
 	end
-	local note = part("CarNote") :: TextLabel
-	note.Position = UDim2.fromOffset(40, if one then 620 else 320)
-	note.Size = UDim2.fromOffset(w - 80, if one then 60 else 20)
-	list.CanvasSize = UDim2.fromOffset(0, if one then 690 else 350)
+	list.CanvasSize = UDim2.fromOffset(0, if one then 566 else 326)
 	return at
 end
 
@@ -176,18 +190,24 @@ function SettingsController.start()
 		UserGameSettings = (UserSettings() :: any):GetService("UserGameSettings")
 	end)
 	;(sel("SettingsClose") :: TextButton).Activated:Connect(SettingsController.close)
+	;(sel("SettingsGraphics") :: TextButton).Activated:Connect(function()
+		if SettingsController.graphics then
+			SettingsController.graphics()
+		end
+	end)
 	for _, d in gui:GetDescendants() do
 		if d:IsA("TextButton") then
 			local kind = d:GetAttribute("Kind")
 			local idle = if kind == "plain" then Theme.color.enamel else Theme.color.well
-			Motion.button(d, nil, { idle = idle, hover = Theme.color.enamelHi })
+			local cream = kind == "cream"
+			Motion.button(d, nil, { idle = if cream then Theme.color.cream else idle, hover = if cream then Color3.fromRGB(243, 238, 226) else Theme.color.enamelHi })
 		end
 	end
 	for key, spec in STEPS do
 		local row = sel(`Row_{key}`) :: Frame
 		local function step(dir: number)
 			local v = math.clamp(values[key] + dir * spec.step, spec.min, spec.max)
-			set(key, math.floor(v / spec.step + 0.5) * spec.step)
+			SettingsController.set(key, math.floor(v / spec.step + 0.5) * spec.step)
 		end
 		(row:FindFirstChild("Minus") :: TextButton).Activated:Connect(function()
 			step(-1)
@@ -204,7 +224,7 @@ function SettingsController.start()
 					at = i
 				end
 			end
-			set(key, options[at % #options + 1].value)
+			SettingsController.set(key, options[at % #options + 1].value)
 		end)
 	end
 	-- not a setting: the tips of the first match, again (TipsController sets SettingsController.tips)

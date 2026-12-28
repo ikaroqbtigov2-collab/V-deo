@@ -70,14 +70,7 @@ local function text(parent: Instance, name: string, value: string, pos: UDim2, s
 	return l
 end
 
-local function wrapped(l: TextLabel): TextLabel
-	l.TextWrapped = true
-	l.TextTruncate = Enum.TextTruncate.None
-	l.TextYAlignment = Enum.TextYAlignment.Top
-	return l
-end
-
--- a plate button; `kind` = "primary" (amber, ink text), "quiet" (well) or "plain" (enamel)
+-- a plate button; `kind` = "primary" (amber, ink text), "cream" (cream, ink text), "quiet" (well) or "plain" (enamel)
 local function button(parent: Instance, name: string, pos: UDim2, size: UDim2, label: string, kind: string?): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = name
@@ -87,11 +80,11 @@ local function button(parent: Instance, name: string, pos: UDim2, size: UDim2, l
 	b.AutoButtonColor = false
 	b.BorderSizePixel = 0
 	local primary = kind == "primary"
-	b.BackgroundColor3 = if primary then C.amber elseif kind == "plain" then C.enamel else C.well
+	b.BackgroundColor3 = if primary then C.amber elseif kind == "cream" then C.cream elseif kind == "plain" then C.enamel else C.well
 	b:SetAttribute("Kind", kind or "quiet")
 	corner(b, Theme.radius)
 	lip(b, size.Y.Offset)
-	text(b, "Label", label, UDim2.fromOffset(0, 0), UDim2.new(1, 0, 1, -Theme.lip), SZ.body, if primary then C.ink else C.cream, CENTER, W.label)
+	text(b, "Label", label, UDim2.fromOffset(0, 0), UDim2.new(1, 0, 1, -Theme.lip), SZ.body, if primary or kind == "cream" then C.ink else C.cream, CENTER, W.label)
 	b.Parent = parent
 	return b
 end
@@ -129,8 +122,9 @@ end
 
 local settings = screen("Settings", 21)
 scrim(settings, "Scrim", 0.3)
-local swin = window(settings, "SettingsWindow", 912, 420)
-text(swin, "Title", "Ajustes", UDim2.fromOffset(24, 0), UDim2.fromOffset(300, 64), SZ.number + 4, C.cream, LEFT, W.number)
+local swin = window(settings, "SettingsWindow", 912, 400)
+text(swin, "Title", "Ajustes", UDim2.fromOffset(24, 0), UDim2.fromOffset(104, 64), SZ.number + 4, C.cream, LEFT, W.number)
+button(swin, "SettingsGraphics", UDim2.new(1, -56 - 8 - 272, 0, 10), UDim2.fromOffset(272, 44), "Configurações gráficas avançadas", "cream") -- GraphicsController
 button(swin, "SettingsClose", UDim2.new(1, -56, 0, 10), UDim2.fromOffset(44, 44), "X")
 box(swin, "Rule", UDim2.fromOffset(0, 64), UDim2.new(1, 0, 0, 2), C.lip)
 -- two columns; SettingsController puts them under each other on a phone standing, and the list scrolls when it is short.
@@ -140,7 +134,7 @@ list.BackgroundTransparency = 1
 list.BorderSizePixel = 0
 list.Position = UDim2.fromOffset(0, 66)
 list.Size = UDim2.new(1, 0, 1, -66 - Theme.lip)
-list.CanvasSize = UDim2.fromOffset(0, 350)
+list.CanvasSize = UDim2.fromOffset(0, 326)
 list.ScrollBarThickness = 4
 list.ScrollBarImageColor3 = C.muted
 list.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -157,7 +151,6 @@ for column, specs in {
 	{
 		{ "quality", "Gráficos", "toggle" },
 		{ "carDetail", "Detalhe dos carros", "toggle" },
-		{ "carDistance", "Distância do detalhe", "step" },
 		{ "reduceFlashes", "Menos clarões na tela", "toggle" },
 		{ "tips", "Dicas do começo", "toggle" }, -- a button: TipsController.again
 	},
@@ -176,9 +169,6 @@ for column, specs in {
 		else
 			button(row, "Toggle", UDim2.new(1, -170, 0, 4), UDim2.fromOffset(166, 44), "", "plain")
 		end
-	end
-	if column == 2 then
-		wrapped(text(list, "CarNote", "Distância em studs até onde os carros ficam detalhados. Mais longe pesa mais no celular.", UDim2.fromOffset(40, 320), UDim2.fromOffset(832, 20), SZ.caption, C.muted, LEFT))
 	end
 end
 settings.Parent = StarterGui

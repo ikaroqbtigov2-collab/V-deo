@@ -62,7 +62,7 @@ export type Effect = { layers: { Layer }, light: { color: Color3, range: number,
 
 local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local function density(): number
-	return Quality.pick(0.35, 0.5, 1)
+	return Quality.pick(0.35, 0.5, 1) * Quality.dustShare()
 end
 local reduceFlashes = false
 local folder: Folder? = nil

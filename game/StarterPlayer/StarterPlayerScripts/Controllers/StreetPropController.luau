@@ -3,6 +3,7 @@
 -- The map has the light version of each (CityKit.skin): it is what is hit and broken, and what is seen from afar. Around
 -- the player each one is covered by the detailed model from PropModel, and the blocks of the map turn invisible on this
 -- machine only. A container is a single block in the map, so it gets the light version here too. When the server breaks a prop, its model goes with it.
+-- How near "near" is follows "Distância do detalhe" (carDistance), the same number the cars use.
 -- Models are reused; the detailed ones are built in the background, a few blocks per frame.
 
 local CollectionService = game:GetService("CollectionService")
@@ -15,11 +16,13 @@ local BlockVisual = require(City:WaitForChild("BlockVisual"))
 local PropModel = require(City:WaitForChild("PropModel"))
 local PropRules = require(City:WaitForChild("PropRules"))
 local TrafficRules = require(City:WaitForChild("TrafficRules"))
+local DriveConfig = require(Shared:WaitForChild("Config"):WaitForChild("DriveConfig"))
 local StreetConfig = require(Shared:WaitForChild("Config"):WaitForChild("StreetConfig"))
 local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
 local VfxKit = require(Shared:WaitForChild("Vfx"):WaitForChild("VfxKit"))
 
 local CarController = require(script.Parent:WaitForChild("CarController"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local CFG = StreetConfig.Props
 local DEVICE = if VfxKit.mobile then "phone" else "other"
@@ -118,7 +121,8 @@ end
 
 -- Asks for a detailed model; when there are enough of them, one that waits unused makes room.
 local function order(kind: string)
-	local limit = CFG.mostNear[preset()] + 4
+	local _, most = StreetPropController.reach(preset(), SettingsController.get("carDistance"))
+	local limit = most + 4
 	if table.find(orders, kind) then
 		return
 	end
@@ -249,10 +253,17 @@ end
 local LATE = 10 -- looks until every covered prop was checked for blocks that arrived late
 local turn = 0
 
+-- How far the detailed ones go, and how many there may be, for a `distance` chosen by the player (pure; tested).
+function StreetPropController.reach(level: string, distance: number): (number, number)
+	local k = distance / DriveConfig.Look.distance.default
+	return CFG.near[level] * k, math.ceil(CFG.mostNear[level] * math.clamp(k, 0.5, 1.75))
+end
+
 -- One look around the player: which props get which model.
 function StreetPropController.step(focus: Vector3)
 	local level = preset()
-	local near, mid = CFG.near[level], CFG.mid[level]
+	local near, most = StreetPropController.reach(level, SettingsController.get("carDistance"))
+	local mid = math.max(CFG.mid[level], near)
 	local found: { Entry } = {}
 	local r = math.ceil(mid / CELL)
 	local cx, cz = focus.X // CELL, focus.Z // CELL
@@ -274,7 +285,7 @@ function StreetPropController.step(focus: Vector3)
 	end)
 	local fine, light = 0, 0
 	for _, e in found do
-		if fine < CFG.mostNear[level] and e.distance < near + (if e.level == "near" then CFG.hold else 0) then
+		if fine < most and e.distance < near + (if e.level == "near" then CFG.hold else 0) then
 			fine += 1
 			e.want = "near"
 		elseif e.prop.kind == "container" and light < CFG.mostMid[level] then

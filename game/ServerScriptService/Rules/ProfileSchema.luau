@@ -17,7 +17,12 @@ ProfileSchema.SETTINGS = {
 	reduceFlashes = { kind = "boolean" },
 	touchControls = { kind = "enum", values = { "Auto", "On", "Off" } },
 	carDetail = { kind = "enum", values = { "Auto", "Low", "Medium", "High" } }, -- DriveConfig.Look
-	carDistance = { kind = "number", min = 20, max = 160 },
+	carDistance = { kind = "number", min = 20, max = 160 }, -- how far cars and street furniture keep the full model
+	-- "Gráficos avançados" (GraphicsConfig)
+	capeQuality = { kind = "enum", values = { "Simple", "Normal", "Detailed" } },
+	drawDistance = { kind = "number", min = 300, max = 1500 },
+	shadows = { kind = "boolean" },
+	particles = { kind = "enum", values = { "Low", "Medium", "High" } },
 } :: { [string]: SettingSpec }
 
 local function defaultSettings()
@@ -31,6 +36,10 @@ local function defaultSettings()
 		touchControls = "Auto",
 		carDetail = "Auto",
 		carDistance = 60,
+		capeQuality = "Normal",
+		drawDistance = 900,
+		shadows = true,
+		particles = "High",
 	}
 end
 

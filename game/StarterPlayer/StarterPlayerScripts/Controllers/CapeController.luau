@@ -2,7 +2,8 @@
 -- The capes on screen (tag "Cape": the Magnet's mantle, a mesh with bones). Client only, nothing goes over the network:
 -- every client works out its own cloth. It never looks at which animation plays. Each frame, after everybody has been
 -- posed (cinematics too), it reads where the torso and the limbs are and lets CapeSim move the net; the bones follow.
--- Far capes, and those past the limit of the setting "Gráficos", hang still.
+-- Far capes, and those past the limit of the setting "Gráficos", hang still. "Capas" (Gráficos avançados): on "Simples"
+-- all of them hang still, as the hard cape did; on "Detalhada" the cloth has small folds and more of them move.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CapeNet = require(Shared:WaitForChild("Combat"):WaitForChild("CapeNet"))
 local CapeSim = require(Shared:WaitForChild("Combat"):WaitForChild("CapeSim"))
 local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
+
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local CapeController = {}
 
@@ -41,6 +44,7 @@ type Entry = {
 }
 local entries: { [BasePart]: Entry } = {}
 local clock = 0
+local quality = "Normal" -- "Simple" | "Normal" | "Detailed"
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -49,6 +53,10 @@ function CapeController.air(t: number, at: Vector3): Vector3
 	local toward = 0.7 + 0.8 * math.sin(t / 41) + 0.3 * math.sin(t / 13)
 	local high = math.clamp(at.Y / ROOFS, 0, 1)
 	return CapeSim.wind(t, at, toward, BREEZE + (HIGH_WIND - BREEZE) * high)
+end
+
+function CapeController.look(which: string)
+	quality = which
 end
 
 local function still(e: Entry)
@@ -146,8 +154,9 @@ local function move(e: Entry, dt: number, t: number)
 	if e.model:GetAttribute("Driving") == true then
 		air = e.torso.AssemblyLinearVelocity -- behind the glass the air rides along
 	end
-	CapeSim.step(e.cape, dt, torso, e.blocks, air, ground(e))
-	CapeSim.pose(e.cape, e.into)
+	local fine = quality == "Detailed"
+	CapeSim.step(e.cape, dt, torso, e.blocks, air, ground(e), if fine then CapeSim.FEEL.fine else nil)
+	CapeSim.pose(e.cape, e.into, fine)
 	for k, bone in e.bones do
 		bone.Transform = e.into[k]
 	end
@@ -160,7 +169,7 @@ end
 
 function CapeController.step(dt: number, focus: Vector3, t: number)
 	clock += dt
-	local reach = Quality.pick(80, 150, 240)
+	local reach = if quality == "Simple" then -1 else Quality.pick(80, 150, 240)
 	table.clear(near)
 	for piece, e in entries do
 		e.distance = (e.torso.Position - focus).Magnitude
@@ -173,7 +182,7 @@ function CapeController.step(dt: number, focus: Vector3, t: number)
 		end
 	end
 	table.sort(near, closer)
-	local most = Quality.pick(2, 4, 8)
+	local most = if quality == "Detailed" then Quality.pick(3, 6, 14) else Quality.pick(2, 4, 8)
 	for k, e in near do
 		if k > most then
 			still(e)
@@ -188,6 +197,12 @@ function CapeController.step(dt: number, focus: Vector3, t: number)
 end
 
 function CapeController.start()
+	CapeController.look(SettingsController.get("capeQuality"))
+	SettingsController.changed:Connect(function(key: string, value: any)
+		if key == "capeQuality" then
+			CapeController.look(value)
+		end
+	end)
 	local waiting: { [Instance]: boolean } = {}
 	local function arrived(piece: Instance)
 		if waiting[piece] then

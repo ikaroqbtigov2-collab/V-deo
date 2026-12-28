@@ -227,7 +227,7 @@ local function letFall(copies: { Copy }, min: Vector3, max: Vector3, seconds: nu
 	e.Speed = NumberRange.new(8, 24)
 	e.SpreadAngle = Vector2.new(85, 85)
 	e.Drag = 1.2
-	e.Rate = Quality.pick(12, 22, 48)
+	e.Rate = Quality.dust(Quality.pick(12, 22, 48))
 	e.Parent = dust
 	dust.Parent = folder
 	table.insert(falls, {

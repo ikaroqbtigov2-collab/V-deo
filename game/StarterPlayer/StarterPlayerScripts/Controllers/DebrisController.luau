@@ -114,10 +114,10 @@ local function puff(at: Vector3, glass: boolean, scale: number)
 	nextPuff = nextPuff % #puffs + 1
 	p.at.WorldPosition = at
 	if glass then
-		p.glass:Emit(Quality.pick(3, 5, 9))
+		p.glass:Emit(math.floor(Quality.dust(Quality.pick(3, 5, 9)) + 0.5))
 	else
 		p.dust.Size = NumberSequence.new(2.6 * scale, 9 * scale)
-		p.dust:Emit(Quality.pick(2, 4, 8))
+		p.dust:Emit(math.floor(Quality.dust(Quality.pick(2, 4, 8)) + 0.5))
 	end
 end
 
@@ -135,7 +135,7 @@ local function onBreaks(payload: any)
 		return -- too far to see
 	end
 	-- far away a break is a puff and a couple of pieces
-	local share = if distance > 300 then 0.34 else Quality.pick(0.35, 0.6, 1)
+	local share = (if distance > 300 then 0.34 else Quality.pick(0.35, 0.6, 1)) * Quality.dustShare()
 	for index, item in payload.list do
 		if typeof(item.p) ~= "Vector3" or typeof(item.s) ~= "Vector3" then
 			continue
@@ -162,7 +162,7 @@ end
 function DebrisController.burst(min: Vector3, max: Vector3, color: Color3, count: number)
 	local middle = (min + max) / 2
 	local floor = floorUnder(Vector3.new(max.X + 6, min.Y + 3, middle.Z))
-	for _ = 1, Quality.pick(count // 3, count // 2, count) do
+	for _ = 1, math.floor(Quality.dust(Quality.pick(count // 3, count // 2, count))) do
 		local at = Vector3.new(rng:NextNumber(min.X, max.X), rng:NextNumber(min.Y, max.Y), rng:NextNumber(min.Z, max.Z))
 		local edge = rng:NextNumber(1.5, 4)
 		spawnPiece(at, Vector3.new(edge, edge * 0.6, edge * 0.8), color, false, Vector3.new(middle.X, min.Y - 6, middle.Z), 90, floor)

@@ -167,7 +167,7 @@ function move(id, poses, o = {}) {
 	prepare(c);
 	const yaw = track(o.yaw), up = track(o.up), eye = Object.fromEntries(['open', 'brow', 'lift', 'x', 'y'].map(k => [k, o.eyes ? track(o.eyes.map(([f, e]) => [f, e[k] ?? (k === 'open' ? 1 : 0)])) : () => (k === 'open' ? 1 : 0)]));
 	eye.smile = track(MOUTH[id].map(m => [m[0], m[1]])); eye.say = track(MOUTH[id].map(m => [m[0], m[2]]));
-	return { ...c, ...o, id, len: c.len, clip: c, yawAt: yaw, upAt: up, eyesAt: f => Object.fromEntries(Object.entries(eye).map(([k, t]) => [k, t(f)])) };
+	return { ...c, ...o, id, len: c.len, clip: c, mouth: MOUTH[id], yawAt: yaw, upAt: up, eyesAt: f => Object.fromEntries(Object.entries(eye).map(([k, t]) => [k, t(f)])) };
 }
 const sway = (k, base) => on(base, { Torso: { tilt: 9 * k, twist: 7 * k, pos: { right: .2 * k, up: -.12 } }, Head: { tilt: -9 * k }, RightLeg: { spread: 5 - 9 * k, raise: -2 }, LeftLeg: { spread: 5 + 9 * k, raise: 2 } });
 const BACK = swap(S, { RightArm: R([1.72, .3, .02], [2.0, -1.45, -.12]), LeftArm: L([1.72, .3, .02], [2.0, -1.45, -.12]), RightLeg: leg(-2, 6), LeftLeg: leg(2, 6) });

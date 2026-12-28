@@ -2,11 +2,11 @@
 -- Client entry point. Start order: HudController (owns the HUD), ShopController + SettingsController
 -- (menus), QualityController (how much is drawn), EntranceController (the variants arrive), DrawController (who became
 -- which variant), TrainController (lobby train + boarding shot), ResultController (end of a match), TipsController (first match), SpectateController, the fight
--- (TouchController = phone controls, MovementController = running + shift lock, FlightController,
+-- (TouchController = phone controls, MovementController = running + shift lock, GraphicsController = "Configurações gráficas avançadas", FlightController,
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
 -- CarController = the cars on screen, DriveController = the own car, LiftController = riding along,
 -- CombatController = input + poses, CapeController = capes in the wind, after the poses, EmoteController = the wheel + its music, EditController = the emote with a camera and sets of its own), then the
--- city: CityHudController (news + minimap), NightController, TrafficController, StreetPropController (lamps, benches, trees up close),
+-- city: CityHudController (news + minimap), NightController, TrafficController, StreetPropController (lamps, benches, trees up close), DrawDistanceController (how far the city is drawn),
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
 -- Then SoundController: everything that is heard, from the same events.
 -- WarCamController: the live camera on the bots' fights (it opens only when the server says so).
@@ -31,6 +31,7 @@ for _, name in {
 	"SpectateController",
 	"TouchController",
 	"MovementController",
+	"GraphicsController",
 	"FlightController",
 	"HeroFxController",
 	"ChannelController",
@@ -48,6 +49,7 @@ for _, name in {
 	"NightController",
 	"TrafficController",
 	"StreetPropController",
+	"DrawDistanceController",
 	"PedestrianController",
 	"DebrisController",
 	"BuildingFxController",

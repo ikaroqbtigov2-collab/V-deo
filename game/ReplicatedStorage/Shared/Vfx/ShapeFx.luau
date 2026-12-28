@@ -13,7 +13,7 @@ local AWAY = CFrame.new(0, -9000, 0)
 local MAX_PARTS = 220
 
 local function density(): number
-	return Quality.pick(0.45, 0.65, 1)
+	return Quality.pick(0.45, 0.65, 1) * Quality.dustShare()
 end
 -- Pools ----------------------------------------------------------------------------------------------------------
 

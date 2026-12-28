@@ -23,6 +23,7 @@ CapeSim.FEEL = {
 	calm = 1.5, -- how fast a swing dies
 	bend = 0.3, -- how much a fold resists
 	wave = 0.42, -- ripples that run down to the hem when air passes
+	fine = 0.7, -- the same with "Capas: Detalhada"
 	top = 60, -- air faster than this (studs/s) pushes no harder
 }
 CapeSim.STEP = 1 / 60
@@ -113,14 +114,14 @@ local function wall(block: Block, back: Vector3): Wall
 	}
 end
 
-local function tick(cape: Cape, torso: CFrame, blocks: { Block }, blow: Vector3, floor: number)
+local function tick(cape: Cape, torso: CFrame, blocks: { Block }, blow: Vector3, floor: number, ripples: number?)
 	local feel = CapeSim.FEEL
 	local p, old = cape.p, cape.old
 	cape.time += STEP
 	local time = cape.time
 	local keep, sq = math.exp(-feel.calm * STEP), STEP * STEP
 	local fall = Vector3.new(0, -feel.gravity * sq, 0)
-	local push, drag, wave, top = feel.push, feel.drag, feel.wave, feel.top
+	local push, drag, wave, top = feel.push, feel.drag, ripples or feel.wave, feel.top
 	for j = CapeNet.PINNED, ROWS - 1 do
 		local row = j / (ROWS - 1)
 		for i = 1, COLS do
@@ -212,8 +213,8 @@ local function tick(cape: Cape, torso: CFrame, blocks: { Block }, blow: Vector3,
 end
 
 -- Moves the cape on. `torso` where it is now, `blocks` what the cloth must not cross, `air` the wind at the body,
--- `floor` the height of the ground.
-function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, air: Vector3, floor: number)
+-- `floor` the height of the ground, `ripples` instead of FEEL.wave.
+function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, air: Vector3, floor: number, ripples: number?)
 	local last = cape.last
 	if last == nil or (torso.Position - last.Position).Magnitude > 25 then -- born, or put somewhere else
 		CapeSim.reset(cape, torso)
@@ -232,7 +233,7 @@ function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, 
 			p[n] += carried
 			old[n] += carried
 		end
-		tick(cape, last:Lerp(torso, k / ticks), blocks, air, floor)
+		tick(cape, last:Lerp(torso, k / ticks), blocks, air, floor, ripples)
 	end
 	cape.last = torso
 end
@@ -252,13 +253,25 @@ for n = SEWN + 1, COUNT do
 end
 
 -- Where each bone goes, as Bone.Transform (from its own rest, in the space of the torso). Fills `into`, from the first
--- point that is not sewn.
-function CapeSim.pose(cape: Cape, into: { CFrame })
+-- point that is not sewn. `folds`: the small folds of "Capas: Detalhada", which only show and never move the net.
+-- `stiff` (0..1): how much of it is the hard cape of "Simples".
+function CapeSim.pose(cape: Cape, into: { CFrame }, folds: boolean?, stiff: number?)
 	local last = cape.last
 	if last == nil then
 		return
 	end
 	local p = cape.p
+	local hard = stiff or 0
+	if folds or hard > 0 then
+		local back, t = last.ZVector, cape.time
+		p = table.create(COUNT, Vector3.zero)
+		for n = 1, COUNT do
+			local i, j = (n - 1) % COLS, (n - 1) // COLS
+			local row = math.max(0, j - 1) / (ROWS - 2)
+			local fold = if folds then row * (0.15 * math.sin(t * 7.5 - j * 1.9 + i * 2.4) + 0.08 * math.sin(t * 12.3 + j * 2.7 - i * 1.6)) else 0
+			p[n] = cape.p[n]:Lerp(last * REST[n], hard) + back * (fold * (1 - hard))
+		end
+	end
 	for n = SEWN + 1, COUNT do
 		local rest = REST[n]
 		local now = last:ToObjectSpace(facing(p, n, (n - 1) % COLS + 1, (n - 1) // COLS) * HOME[n])

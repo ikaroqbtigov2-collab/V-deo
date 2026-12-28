@@ -212,6 +212,13 @@ function ClipPlayer.pose(entries: { [string]: { [string]: number } }): Pose
 	return compose(e)
 end
 
+-- Clips that belong to one scene (the dummy of "Gráficos avançados"): taken in when it opens, so nobody else pays for them.
+function ClipPlayer.learn(prefix: string, more: { [string]: any })
+	for id, clip in more do
+		Clips[prefix .. id] = clip
+	end
+end
+
 function ClipPlayer.exists(id: string): boolean
 	return Clips[id] ~= nil
 end

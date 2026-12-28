@@ -74,6 +74,10 @@ export type Settings = {
 	touchControls: string,
 	carDetail: string,
 	carDistance: number,
+	capeQuality: string,
+	drawDistance: number,
+	shadows: boolean,
+	particles: string,
 }
 
 export type Stats = {
