@@ -143,6 +143,7 @@ return function(t: any)
 		local Tips = t.fresh(Controllers.TipsController)
 		t.eq(#Tips.list(true, true), 4, "quatro para quem dirige")
 		t.eq(#Tips.list(false, false), 3, "sem carros para quem não dirige")
+		t.eq(Tips.list(true, false, true)[4].title, "Luta no ar", "e a luta no ar para quem voa")
 		local size = Vector2.new(844, 390)
 		for _, r in { Rect.new(18, 236, 154, 372), Rect.new(652, 282, 756, 386), Rect.new(756, 160, 824, 228), Rect.new(430, 6, 550, 62) } do
 			local at = Tips.place(r, Vector2.new(290, 142), size)
@@ -153,6 +154,12 @@ return function(t: any)
 			local root = Kit.root(parent, view, "Stage")
 			Tips.card(root, view, Tips.list(true, true)[4], 4, 4)
 			t.eq(look(root, view, name), 2, "dois botões")
+			for _, touch in { true, false } do -- the longest text of all
+				local air = Kit.root(parent, view, "Air")
+				Tips.card(air, view, Tips.list(touch, false, true)[4], 4, 4)
+				t.eq(look(air, view, name), 2, "dois botões")
+				air:Destroy()
+			end
 		end)
 	end)
 

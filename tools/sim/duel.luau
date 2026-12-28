@@ -21,7 +21,7 @@ S.prepare({ FireAllClients = function(_, k, p) if k == "Swing" then fx[p.style] 
 S.setHooks({ phase = function() return "Match" end, impact = function() return 0 end, sweep = function() return 0 end, pickBuildings = function() return {} end, demolish = function() end })
 Bots.setMode("Fight")
 local function place(id, at)
-	local seat = Bots.create() local variant = V[id] ~= nil local def = V[id] or H[id]
+	local seat = Bots.create() local variant = V[id] ~= nil local def = table.clone(V[id] or H[id]) def.health = (JOB.health or {})[id] or def.health
 	local body = Bots.load(seat, CFrame.new(at)) body.PrimaryPart = body.HumanoidRootPart
 	local team = if variant then "Variant" else "Hero"
 	seat:SetAttribute("Team", team) seat:SetAttribute("Character", id)

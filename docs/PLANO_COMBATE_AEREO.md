@@ -1,6 +1,6 @@
 # Luta no céu e no chão: estudo e plano (28/12/2026)
 
-Só plano: **nada disto está no jogo**. Números são propostas, sem simulação ainda. Problemas lidos no código, nunca vistos em jogo por mim.
+**Já está no jogo** (28/12, "Coloca tudo no jogo"): o que vale hoje está em `JOGO.md`, seções 7 e 8. Este arquivo guarda o estudo. Ficou de fora, só se ele pedir: câmera que trava no alvo, barra de equilíbrio e seta de quem está fora da tela.
 
 ## Quem luta no ar hoje
 Só as variantes voam, e elas são do mesmo time. A luta no ar é: variante contra herói pulando, Ímã em cima do carro (e carona), Fulgor planando a ~30 studs, El Colorado saltando na vítima da buzina. O plano tem que servir a quem voa **e** a quem está embaixo.

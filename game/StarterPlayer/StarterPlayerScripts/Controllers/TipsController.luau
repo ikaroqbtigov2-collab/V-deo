@@ -1,5 +1,5 @@
 --!strict
--- Four short tips in the first match, one at a time, with a ring around the real button they talk about. They never
+-- Three to five short tips in the first match, one at a time, with a ring around the real button they talk about. They never
 -- stop the game; "Entendi" goes on, "Pular dicas" ends them. The profile remembers (SetSetting "tutorialDone"); the row
 -- "Dicas do começo" in Ajustes shows them again, in the match or as soon as the next one starts.
 
@@ -29,8 +29,8 @@ export type Tip = { title: string, text: string, on: { string } } -- `on`: names
 local wanted = false -- to be shown as soon as there is a match to show them in
 local current: (() -> ())? = nil
 
--- What is said, for this kind of control and this hero (pure; tested).
-function TipsController.list(touch: boolean, drives: boolean): { Tip }
+-- What is said, for this kind of control and this character (pure; tested).
+function TipsController.list(touch: boolean, drives: boolean, flies: boolean?): { Tip }
 	local out: { Tip } = {
 		if touch
 			then { title = "Andar e olhar", text = "O dedo esquerdo anda. O direito, em qualquer lugar vazio, vira a câmera.", on = { "StickBase" } }
@@ -44,6 +44,11 @@ function TipsController.list(touch: boolean, drives: boolean): { Tip }
 		table.insert(out, if touch
 			then { title = "Carros", text = "Chegue na porta de um carro, van, caminhão ou ônibus. O botão de entrar aparece aqui.", on = { "DriveGroup" } }
 			else { title = "Carros", text = "Chegue na porta de um carro, van, caminhão ou ônibus e aperte T para dirigir.", on = {} })
+	end
+	if flies then
+		table.insert(out, if touch
+			then { title = "Luta no ar", text = "No quarto golpe, olhe para cima ou para baixo. Esquivar logo depois persegue o alvo.", on = { "TouchM1" } }
+			else { title = "Luta no ar", text = "No quarto golpe, segure Espaço (cima) ou C (baixo). Ctrl logo depois persegue o alvo.", on = {} })
 	end
 	return out
 end
@@ -123,7 +128,7 @@ function TipsController.play()
 	TipsController.stop()
 	local touch = player:GetAttribute("TouchControls") == true
 	local hero = HeroData[player:GetAttribute("CharacterId") or ""]
-	local tips = TipsController.list(touch, if hero then hero.car ~= nil else Teams.of(player) ~= "Variant")
+	local tips = TipsController.list(touch, if hero then hero.car ~= nil else Teams.of(player) ~= "Variant", Teams.of(player) == "Variant")
 	local gui = Kit.screen("Tips", 12)
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"

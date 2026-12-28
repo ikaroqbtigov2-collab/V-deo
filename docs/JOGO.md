@@ -120,6 +120,8 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 voo, 3 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 3 danças),
 menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 7 personagens, time neutro e câmera Guerra bot no menu de teste.
 
+**Luta no chão e no céu** (28/12, seções 7 e 8): combo próprio de cada variante, habilidades que mudam com o pé no chão, combo do ar com três finais, perseguir, recompor, troca de golpes, aparar e salto de briga. Tudo no jogo, conferido no modo edição; **falta ele jogar**.
+
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
@@ -260,6 +262,18 @@ Números em `Combat/AbilityKit` (`BASE` e `OVERRIDES`), regras em `Services/Abil
 | Comet | **Rasante** (7 s): mergulho até 70, 14, raio 12 | **Zigue-zague** (8 s): 3 avanços de 34, 7,5 cada, cada um para a mira | **Agarrão aéreo** (13 s): carrega 1,6 s voando para onde olha, arremessa 16; R de novo solta antes | **Caçada aérea**: 5 passadas de 7,5 e 27 contra o prédio mais perto |
 | Ember | **Finta** (7 s): vai de frente, desvia e bate por trás (18), bloqueio não ajuda | **Impacto sísmico** (10 s): 16, raio 16, derruba 1,5 s, pega até 10 de altura | **Interceptação** (12 s): até 125 em quem voa (26 em quem está no chão), 22, joga no chão | **Domínio aéreo**: vai de herói em herói (9 cada) e no fim 22 em todos |
 
+**Com o pé no chão** (sem voar e a menos de 4 studs do chão) a mesma tecla muda; a Interceptação continua a do céu se houver alguém no ar na mira. Números em `AbilityKit`, subtabela `street` de cada tipo; `AbilityKit.grounded(spec)` junta as duas; `VariantKit.form` escolhe na hora do golpe:
+
+| Golpe do céu | No chão vira | O que faz |
+|---|---|---|
+| Rompe-céus | **Cravada** | corre até 28 studs, ergue por cima da cabeça e crava na rua: 21, vence bloqueio |
+| Queda meteórica | **Carga** | corre com o herói no ombro até 30 studs: 8, e 15 na parede ou 9 no aberto |
+| Rasante | **Rasteira** | desliza por baixo de soco e bloqueio, 14, derruba |
+| Interceptação | **Captura** | agarra o braço a 24 studs, até no meio do soco (a menos de 15): 22 |
+| Agarrão aéreo | carrega **correndo** | 74 de velocidade e sobe parede (58) com ele |
+| Caçada, Domínio | rente ao chão | os mesmos golpes, sem decolar |
+
+- **Combo próprio no chão** (`Combat/BrawlData`, clipes em `Combat/BrawlClips`, **gerado** por `node tools/briga_clips.mjs` de `docs/animacoes`): Calvo boxe e chute que joga longe; Prisioneiro lento e pesado, o último enterra; Mascarado quatro chutes rápidos, o último derruba; Invasor cotovelo, joelho e palmas que empurram. **Mesmo dano por segundo para todos** (teste no AirSpec).
 - **Agarrões** (`Services/Abilities/Grab`, atributo `Grabbed`): bloqueio não segura; não pega quem está invulnerável, dirigindo ou já preso. Soltar, morrer ou sair da partida desfaz a solda.
 - **Todo golpe tem uma espera no fim** (`outro`): é a hora de responder. Errar um agarrão recarrega mais rápido (`missCooldown`).
 - **Passivas** (`Combat/Passives`), uma por variante, texto na loja: Adrenalina (Calvo: +4% por acerto, até 28%, some em 4 s sem acertar), Força devastadora (Prisioneiro: quebra 40% mais, buraco 20% maior),
@@ -279,8 +293,16 @@ O cliente prevê e mostra na hora; o servidor confirma.
 **Soco (M1):** 4 golpes, .32 s entre eles, dano 7/7/7/12. Pausa acima de .9 s recomeça. Depois do 4º, espera .85 s. Alcance 5,2 (servidor
 tolera +9 por atraso).
 - Golpes 1 a 3 **prendem a vítima** a 3,4 studs na frente; no ar ela fica suspensa.
-- 4º golpe: no chão arremessa (62); segurando pulo = gancho para cima (64); num pulo = joga para baixo (82); voando = arremessa na direção do soco
-  (96) e a vítima **continua voando**, depois de rodopiar .6 s.
+- 4º golpe de herói: no chão arremessa (62); segurando pulo = gancho para cima (64); num pulo = joga para baixo (82). O das variantes no chão: seção 7.
+
+**No ar** (regras em `Combat/AirRules`, servidor em `Services/Abilities/AirBrawl`, números de cada soco em `BrawlData.Air`):
+- O soco **segue o alvo** enquanto ele anda (`FlightController.follow`), um combo só para todos (ombro, joelho, chute) e cada soco leva os dois um pouco adiante. El Colorado tem a versão desajeitada (`AirClumsy`). Sem poeira de chão lá em cima.
+- **Três finais:** Espaço = para cima (92), C = para baixo (98, abre a rua se cair em até 1,3 s, dano extra), nada = para a frente (96). Celular e controle: para onde a câmera olha.
+- **Perseguir:** esquiva até .5 s depois do final; vai atrás e dá mais um golpe de 60%, uma vez só. Depois do final para baixo, segurar o soco **desce junto**.
+- **Recompor:** quem foi arremessado aperta esquiva (de .2 a 1,15 s) e para no ar; recarga 4 s.
+- **Troca de golpes:** os dois socam de frente ao mesmo tempo (.2 s): 1,6 s apertando soco, quem aperta mais (até 12) ganha 12 de dano; empate separa os dois. Espera 12 s.
+- **Aparar:** bloqueio levantado até .2 s antes do soco: passa por baixo e sai atrás, espera 6 s. Vale também no chão. Giro para o lado corta o soco que persegue.
+- **Salto de briga:** quem não voa, no chão, olhando para alguém no ar a até 45 studs, pula e vai até ele; fica no ar enquanto acerta. Espera 6 s.
 
 **Bloqueio:** −80% de dano pela frente, anda a 45%. Guarda de 5 pontos (soco gasta 1, habilidade 2), recupera 1,5/s após 2 s. Quebrou = 1,6 s atordoado.
 **Esquiva:** velocidade 72, .22 s, invulnerável .14 s, recarga 1,8 s. No ar para frente vira **Impulso**; para os lados, giro.
@@ -681,6 +703,7 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 - **Reveza:** no máximo 2 em cima do mesmo alvo e um combo por vez; os outros cercam, arremessam carro ou vão quebrar prédio. Quem ataca há 12 a 18 s dá a vez.
 - **Ataca** mergulhando com o Impulso, faz combo, golpes, às vezes sobe e mergulha de novo. **Defende** com tempo de reação: bloqueia ou esquiva. **Recua** com pouca vida, mas não foge para sempre.
 - **Derruba prédios:** só variantes, até 2 bots por vez. Atravessa várias vezes o andar baixo mais fraco até cair (na simulação, 10 e 18 s) e desiste depois de 14 passadas.
+- **Luta nova:** os bots usam o combo de cada um, escolhem o final, perseguem, recompõem, apertam na troca de golpes, aparam às vezes e, sem voar, usam o salto de briga (`BotRules.final`, `Temper.air`).
 - **El Colorado bot:** prendeu com a buzina, salta e bate sem esperar a vez do golpe; joga a marreta de longe; usa as anteninhas a partir de 18 studs e responde depois do desvio.
 - **Jeito de cada um** (`BotRules.Temper`): Prisioneiro destrói e joga carro mais, Mascarado quase só bate e foge, Calvo e Invasor no meio. Quando cada golpe das variantes vale a pena: `BotRules.Use` (o Contra-ataque só quando alguém está para bater, a Interceptação em quem voa). Heróis lutam de longe (Fulgor 46, Ímã 40 studs; El Colorado chega perto) e **não** quebram a cidade.
 - Limites: não usam Propulsão, não dirigem. O Ímã monta no carro para chegar perto e depois o arremessa. "Andando" continua a pé; parados, dão e aceitam carona (seção 10).
@@ -694,7 +717,10 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 | Ação | PC | Controle | Celular |
 |---|---|---|---|
 | Soco | clique | R2 | Golpe |
-| Bloquear | F | L2 | Bloquear |
+| Final do combo no ar | segurar Espaço (cima) ou C (baixo) | para onde a câmera olha | para onde a câmera olha |
+| Perseguir, recompor (no ar) | Ctrl | B | Esquivar |
+| Salto de briga (quem não voa) | Espaço, olhando para quem voa | A | Pular |
+| Bloquear (na hora certa: aparar) | F | L2 | Bloquear |
 | Esquiva / Impulso no ar | Ctrl | B | Esquivar |
 | Golpes Q E R, especial G | Q E R G | X Y R1 L1 | botões |
 | Pular / voar (2 toques) | Espaço | A | Pular |
@@ -770,14 +796,17 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 27 arquivos; todos passaram depois dos gráficos avançados (28/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 28 arquivos; todos passaram depois dos gráficos avançados (28/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
   só a ferramenta `delete_instances`. Rodar um grupo por vez e conferir a cena antes de salvar.
 - ⚠ `DebugSpec` leva ~32 s (bots lutam em tempo real). Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
+- **Testes sem o Rustudio, em menos de 1 s:** `python3 tools/sim/run.py AirSpec,VariantSpec --world` (mundo de mentira em `tools/sim/world.luau`; os que precisam dos rigs ou de `Source` falham lá, só por isso). `FightLab` é o laboratório de luta que os testes dividem.
+- **Teclas sem Play:** `tools/sim/run.py tools/sim/client.luau /dev/null --world` liga os controles de verdade num jogador falso e aperta soco, C, Ctrl, Espaço.
+- **Equilíbrio:** `python3 tools/sim/duels.py 16` põe os bots para lutar partidas inteiras (4 variantes contra 1, 2 e 3 heróis, ~75 s). `Tyrant=930` testa outra vida, `with Magnet` só as lutas dele, `show` conta os golpes. Limites: rua vazia, sem prédio, carro nem gente de verdade. ±12 pontos com 16 lutas.
 - **Sem o Rustudio:** `tools/sim/run.py` roda os módulos da cidade no `luau` de linha de comando com um motor de mentira (`shim.luau`); `scene.luau` monta a rua e `shot.js` a desenha. Serve para contas e para ver modelos; três testes de pedestres falham nele por limite dele. Ele também roda contas de um teste qualquer (o GraphicsSpec quase inteiro). A prova é sempre o Rustudio.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação e rede ficam para o teste manual. Os testes de bots movem o corpo à mão.
 
@@ -954,7 +983,10 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
     Tudo está no jogo: 12 clipes, servidor, bots, textos da loja e 20 testes. Falta ele jogar e dizer se o Mascarado ficou fácil demais.
 62. Plano do combate aéreo pedido por ele (`docs/PLANO_COMBATE_AEREO.md`): problemas achados no código e três etapas. Ele corrigiu: "Eu tô falando de lutar no ar", então o centro virou a troca de golpes no céu (combo próprio, perseguir, aparar). **Só plano**, esperando o sim para a página HTML.
 63. Ele pediu bom combate **no chão** para quem voa ("maioria dos ataques estão focados em combate no céu mais maioria dos heróis são terrestres"). Página "Luta no chão e no céu" com 8 cenas: combo próprio
-    de cada variante e a habilidade do céu que muda com o pé no chão (Cravada, Carga, Rasteira, Captura), mais os três finais do ar e a troca de golpes. **Só página e plano, nada no jogo**: esperando ele ver.
+    de cada variante e a habilidade do céu que muda com o pé no chão (Cravada, Carga, Rasteira, Captura), mais os três finais do ar e a troca de golpes. Página aprovada.
+64. "Coloca tudo no jogo" (28/12): a página inteira e o plano do céu foram para o jogo (seções 7 e 8). Bots, textos da loja e dica "Luta no ar" para quem voa. Equilíbrio simulado antes e depois: a luta nova quase não mudou nada.
+    Medido com as vidas de hoje (16 lutas cada): contra um herói, Calvo, Mascarado e Invasor ganham 100% e o **Prisioneiro só 56 a 96%**; contra três, todos perdem; contra dois, depende da dupla, e **Calvo e Mascarado ainda ganham 65 a 87% das duplas com o Ímã**.
+    Proposta simulada, **não aplicada** porque as vidas vieram do pedido dele: Calvo 930, Prisioneiro 1300, Mascarado 700, Invasor 860. Mais vida para o Ímã não ajuda.
 
 `git log` tem um commit por etapa.
 
