@@ -12,6 +12,7 @@ local VALID_KINDS = {
 	metalThrow = true, metalBall = true, metalRide = true, skyfall = true, -- MagnetKit
 	hammer = true, horn = true, antennae = true, surprise = true, -- ColoradoKit
 	flurry = true, riposte = true, skybreak = true, supremacy = true, wreck = true, debris = true, meteorfall = true, ruin = true, -- VariantKit
+	orbit = true, pursuit = true, express = true, relentless = true, -- UnbreakableKit
 	swoop = true, zigzag = true, snatch = true, hunt = true, feint = true, quake = true, intercept = true, dominion = true,
 }
 

@@ -4,7 +4,7 @@ D = os.path.dirname(os.path.abspath(__file__)); src = open(D + '/duel.luau').rea
 seeds = int(sys.argv[1]) if len(sys.argv) > 1 else 6; show = 'show' in sys.argv
 health = ', '.join('%s = %s' % tuple(a.split('=')) for a in sys.argv if '=' in a and '.' not in a.split('=')[0])
 tweak = ', '.join('["%s"] = %s' % tuple(a.split('=')) for a in sys.argv if '=' in a and '.' in a.split('=')[0])
-packs = [['Flare'], ['Magnet'], ['Colorado'], ['Flare', 'Magnet'], ['Flare', 'Colorado'], ['Magnet', 'Colorado'], ['Flare', 'Magnet', 'Colorado']]
+packs = [['Flare'], ['Magnet'], ['Colorado'], ['Unbreakable'], ['Flare', 'Magnet'], ['Flare', 'Colorado'], ['Magnet', 'Colorado'], ['Unbreakable', 'Flare'], ['Unbreakable', 'Magnet'], ['Unbreakable', 'Colorado'], ['Flare', 'Magnet', 'Colorado'], ['Unbreakable', 'Flare', 'Magnet']]
 if 'with' in sys.argv: packs = [h for h in packs if sys.argv[sys.argv.index('with') + 1] in h]
 if 'solo' in sys.argv: packs = [h for h in packs if len(h) == 1]
 if 'duo' in sys.argv: packs = [h for h in packs if len(h) == 2]

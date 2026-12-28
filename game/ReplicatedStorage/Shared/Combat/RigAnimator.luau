@@ -62,6 +62,7 @@ type Rig = {
 	stunAt: number,
 	stunSeconds: number,
 	stunCount: number,
+	channel: string?, -- the one of the last frame
 	stanceUntil: number,
 	freezeUntil: number,
 	pending: number, -- time a far rig has not been stepped yet
@@ -805,6 +806,12 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 
 	-- upper layer
 	local channel = model:GetAttribute("Channel") :: string?
+	-- a move that goes on to its next stretch (grabbed, now drags): what was playing gives way to it
+	if channel and rig.channel and channel ~= rig.channel and Poses.CHANNEL[channel] then
+		rig.action = nil
+		action = nil
+	end
+	rig.channel = channel
 	local exit = rig.exit
 	if exit and not exit.leap then
 		local since = st - exit.at

@@ -37,6 +37,7 @@ local CLEAR_SECONDS = 1.3 -- the sight coming back
 local KINDS = { bolts = true, beam = true, thrust = true, metalThrow = true, metalBall = true, metalRide = true, skyfall = true, hammer = true, horn = true, antennae = true, surprise = true,
 	flurry = true, riposte = true, skybreak = true, supremacy = true, wreck = true, debris = true, meteorfall = true, ruin = true,
 	swoop = true, zigzag = true, snatch = true, hunt = true, feint = true, quake = true, intercept = true, dominion = true,
+	orbit = true, pursuit = true, express = true, relentless = true,
 	hoist = true, charge = true, sweep = true, haul = true, capture = true, -- the forms for the street (AbilityKit.grounded)
 }
 local FACES_AIM = { Volley = true, Beam = true, Solar = true, Hold = true, Ball = true, Skyfall = true, Horn = true, Debris = true, Wreck = true, Riposte = true }

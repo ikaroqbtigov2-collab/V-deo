@@ -40,7 +40,9 @@ return function(t: any)
 		local styles = { BrawlData.Usual, BrawlData.Air, BrawlData.AirClumsy }
 		for id in VariantData do
 			t.ok(BrawlData.Ground[id], `{id}: combo próprio`)
-			table.insert(styles, BrawlData.Ground[id])
+		end
+		for _, style in BrawlData.Ground do
+			table.insert(styles, style)
 		end
 		for _, style in styles do
 			t.eq(#style.steps, BrawlData.STEPS, `{style.id}: quatro golpes`)
@@ -81,15 +83,15 @@ return function(t: any)
 		t.ok(n >= 30, `{n} animações`)
 	end)
 
-	t.test("combo no chão de cada variante: o dano é o mesmo, e cada final faz o seu", function()
+	t.test("combo no chão de cada um: o dano é o mesmo, e cada final faz o seu", function()
 		for id, style in BrawlData.Ground do
 			lab(function(l)
 				local c = l.body(id, Vector3.zero)
-				local v = l.body("Flare", Vector3.new(0, 0, -5))
+				local v = l.body(if VariantData[id] then "Flare" else "Tyrant", Vector3.new(0, 0, -5))
 				faceEach(c, v)
 				l.combo(c, v, false)
 				local hurt = l.hurt(v)
-				t.ok(hurt > 38 and hurt < 56, `{id}: dano {math.floor(hurt)}`)
+				t.ok(hurt > (if VariantData[id] then 38 else 28) and hurt < 56, `{id}: dano {math.floor(hurt)}`)
 				local last = v.b.last
 				if style.final == "far" then
 					t.ok(last.vel.Magnitude > 75 and last.ragdoll, `{id}: joga longe`)

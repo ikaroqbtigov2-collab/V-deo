@@ -113,6 +113,24 @@ Poses.ABILITY = {
 	AirFront = "ar_frente",
 	AirShoulder = "ar_ombro",
 	Brake = "ar_frear",
+	Orbit = "unb_orbita",
+	OrbitAir = "unb_giro",
+	PursuitShoulder = "unb_desequilibra",
+	PursuitBody = "unb_corpo",
+	PursuitExtra = "unb_extra",
+	PursuitExtraAir = "unb_extra_ar",
+	PursuitSkid = "unb_derrapa",
+	ExpressReach = "unb_agarra",
+	ExpressReachAir = "unb_agarra_ar",
+	ExpressUp = "unb_devolve",
+	ExpressDown = "unb_arremessa",
+	RelentlessStart = "unb_arranque",
+	RushPunch1 = "unb_soco1",
+	RushPunch2 = "unb_gancho",
+	RelentlessSpin = "unb_rodopio",
+	RelentlessSpinAir = "unb_rodopio_ar",
+	RelentlessBehind = "unb_costas",
+	RelentlessFinish = "unb_final",
 }
 function Poses.ability(name: string): string
 	return Poses.ABILITY[name] or "apontar"
@@ -132,6 +150,12 @@ Poses.CHANNEL = {
 	Haul = "mascarado_carregar",
 	Charge = "pris_carga",
 	Clash = "ar_troca",
+	PursuitLow = "unb_deslize",
+	Pursuit = "unb_lanca",
+	Drag = "unb_arrasta",
+	Curve = "unb_curva",
+	Climb = "unb_subida",
+	Plunge = "unb_mergulho",
 }
 -- In these the head follows the character attribute "AimDir".
 Poses.HEAD_AIMS = { Volley = true, Beam = true, Solar = true, Hold = true }
@@ -203,9 +227,31 @@ Poses.FULL_BODY = {
 	invasor_dominio = true,
 	calvo_espera = true,
 	mascarado_carregar = true,
+	unb_orbita = true,
+	unb_giro = true,
+	unb_deslize = true,
+	unb_desequilibra = true,
+	unb_lanca = true,
+	unb_corpo = true,
+	unb_extra = true,
+	unb_extra_ar = true,
+	unb_derrapa = true,
+	unb_agarra = true,
+	unb_agarra_ar = true,
+	unb_arrasta = true,
+	unb_devolve = true,
+	unb_curva = true,
+	unb_arremessa = true,
+	unb_arranque = true,
+	unb_rodopio = true,
+	unb_rodopio_ar = true,
+	unb_costas = true,
+	unb_subida = true,
+	unb_mergulho = true,
+	unb_final = true,
 }
 
-for _, style in { BrawlData.Ground.Tyrant, BrawlData.Ground.Butcher, BrawlData.Ground.Comet, BrawlData.Ground.Ember, BrawlData.Air, BrawlData.AirClumsy } do
+for _, style in { BrawlData.Ground.Tyrant, BrawlData.Ground.Butcher, BrawlData.Ground.Comet, BrawlData.Ground.Ember, BrawlData.Ground.Unbreakable, BrawlData.Air, BrawlData.AirClumsy } do
 	for _, b in style.steps do
 		Poses.FULL_BODY[b.clip] = true
 	end
@@ -222,6 +268,7 @@ Poses.STYLE = {
 		idle = "colorado_parado", walk = "colorado_andar", run = "colorado_correr", hit = "colorado_golpeado", hardHit = "colorado_golpe_forte",
 		thrown = "colorado_nocaute", win = "colorado_vitoria", defeat = "colorado_derrota", clumsy = true,
 	},
+	Unbreakable = { idle = "unb_parado", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute", win = "unb_vitoria" },
 } :: { [string]: Style }
 Poses.USUAL = { idle = "parado", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute" } :: Style
 function Poses.style(character: any): Style

@@ -1,6 +1,6 @@
 # Heróis vs Variantes: tudo sobre o jogo
 
-Memória do projeto, para consultar em vez de reler a conversa. Estado de **28/12/2026** (buff do El Colorado).
+Memória do projeto, para consultar em vez de reler a conversa. Estado de **28/12/2026** (Unbreakable, o quarto herói).
 Conferido no código e no lugar aberto no Rustudio.
 
 **Como usar:** ache a seção no índice (ou `grep -n "palavra" docs/JOGO.md`) e leia só ela.
@@ -117,10 +117,12 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 ## 4. Estado
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
-voo, 3 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 3 danças),
-menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 7 personagens, time neutro e câmera Guerra bot no menu de teste.
+voo, 4 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 3 danças),
+menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 8 personagens, time neutro e câmera Guerra bot no menu de teste.
 
 **Luta no chão e no céu** (28/12, seções 7 e 8): combo próprio de cada variante, habilidades que mudam com o pé no chão, combo do ar com três finais, perseguir, recompor, troca de golpes, aparar e salto de briga. Tudo no jogo, conferido no modo edição; **falta ele jogar**.
+
+**Unbreakable** (28/12, seção 6): herói novo, o único que voa sozinho. No jogo, conferido no modo edição; **falta ele jogar**.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
@@ -190,7 +192,7 @@ Spawns: `Workspace.MatchSpawns`, 8 por time, em esquinas. Quem cai abaixo de Y �
 
 ## 6. Heróis
 
-3 heróis, todos **grátis**, não voam. Dados em `Config/HeroData`; números em `Combat/AbilityKit`. Padrão: Flare.
+4 heróis, todos **grátis**. Só o Unbreakable voa sozinho (`flies`). Dados em `Config/HeroData`; números em `Combat/AbilityKit`. Padrão: Flare.
 Corpos em `ReplicatedStorage.HeroRigs` (⚠ **só no arquivo do lugar**, não no repositório).
 
 ### Fulgor (`Flare`): 640 de vida, dirige carros (`car = "drive"`)
@@ -237,6 +239,25 @@ Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/Color
 - Na corrida do combo o servidor manda (`Rush`) e o cliente dono leva o próprio corpo; o servidor confere a distância em cada golpe.
 - A marreta é montada com peças, nas proporções do `marreta_jogo.obj` dele; a malha original **não** foi enviada ao Roblox. A cabeça nunca entra no chão (`ColoradoVfx.overFloor`).
 - ⚠ Nome, golpes e o "CH" vêm do Chapolin Colorado: risco de direito autoral se publicar assim.
+
+### Unbreakable (`Unbreakable`): 760 de vida, voa, ergue e dirige carros
+Rig do dono (`HeroRigs.Unbreakable`, estava no workspace). Ficha dele: lutador que persegue e esmaga, quase sem ataque de longe. Regra dele: **luta tanto no ar quanto no chão**, como todos que voam; cada golpe tem uma forma para cada lugar.
+Código: `Abilities/UnbreakableKit` (usa as ferramentas do `VariantKit`), contas em `Combat/UnbreakableRules`.
+
+| Tecla | Golpe | No chão | No ar | Números |
+|---|---|---|---|---|
+| Q | Quebra-órbita | gancho que joga para cima; a rua cede e quem está colado sente | gira o corpo e soca para longe | 21 / 22, recarga 7 s; errou: .75 s aberto |
+| E | Perseguição implacável | desliza pela rua até o ombro | voa até bater com o corpo | 17; de novo a tecla, mais 10 (uma vez); alcance 46 / 75; recarga 9 s (7 se errar) |
+| R | Devolução expressa | agarra, arrasta 33 studs, joga para cima com um soco | agarra, faz uma curva de 150 graus e joga na rua | 25, até +40% pela velocidade de chegada; recarga 12 s (8) |
+| G (especial) | Não vou parar! | ombro, dois socos, agarra e gira, para cima, desce em cima | dois socos, pelas costas, sobe com o alvo, gira e joga, mergulha | 9 por golpe, final 36, raio 14; sem alvo volta 40% |
+
+- **Desvio:** a Perseguição vira no máximo 200 graus por segundo e **não vira mais no último .13 s**: esquiva para o lado escapa. Quem erra segue reto e freia.
+- **Devolução:** os .23 s de braços abertos são frágeis (qualquer golpe corta); bloquear não adianta.
+- **Passiva Sangue quente** (`Passives` "momentum", `Passives.MOMENTUM`): barra Impulso (atributo `Momentum`, na linha do calor dos olhos no HUD). +12,5% por acerto; apanhar não enche; errar Q, E ou R tira 35%; 3,5 s sem acertar esfria 18% por segundo. Cheia, o próximo golpe forte vence o bloqueio, joga 20% mais longe e empurra quem está perto. **Nunca dá dano a mais nem protege.**
+- **Combo do chão:** por cima, gancho, ombro e soco voando, 7 / 7 / 7 / 12, final longe. No ar, o combo de todos.
+- Animações: 28 clipes em `Combat/UnbreakableClips`, **gerado** por `node tools/unbreakable_clips.mjs` de `docs/animacoes/unbreakable_clips.js`. O mesmo comando leva os caminhos de quem é segurado (`GrabPaths`: scrape, yank, spin, spin_down, clinch, hurl, collar) para a página.
+- **Equilíbrio** (simulação, 10 lutas cada): sozinho perde quase sempre (Calvo, Mascarado e Invasor ganham 85 a 100%, sobrando metade da vida; Prisioneiro cerca de 35 a 65%, metade das lutas sem fim em 150 s). Com o Fulgor, a variante ganha 0 a 5%; com outro herói, 8 a 45%; em trio, 0%.
+- "Perseguição Viltrumita" virou "Perseguição implacável" (nome de outra obra). ⚠ O rig (cabelo e máscara do Invincible) e o jeito lembram Invincible: risco de direito autoral se publicar assim.
 
 ---
 
@@ -595,7 +616,7 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 3. Dois com nomes dados por ele: "BirdBrain" (id `HandOnChin`, não mudar: está salvo nos perfis; dança de @tigerterritory) e "Konton Boogie" (`KontonBoogie`; @hiroskar64 e @marilumique). O terceiro é "Edit" (`Edit`; edição de @world__103), nome escolhido por mim: trocar em `name`, nunca no id. `show = "edit"` liga a câmera e os cenários; `soundSpeed` é a velocidade da música. Grátis (preço 0 = de todo mundo e já vem na roleta; quem já jogava recebe o novo no primeiro lugar vazio, uma vez só). As danças têm autor (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
-Os 3 heróis são grátis; à venda, as 7 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
+Os 4 heróis são grátis; à venda, as 8 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
 **Mystic Bê** (skin só dos ADMs, nos 6 personagens: `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar: o dono e `hcccfbiifb` (`AdminRules.Names`). **Toda skin nova com `admin = true` já é dos dois**, sem mexer em mais nada; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só os ADMs põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
 Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar (vale também para a Prison Bean Hair).
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
@@ -634,7 +655,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - Camadas: base (parado, andar, correr, pulo, queda, levitar, voar) < estado (canal, erguer carro, bloqueio, golpeado, arremessado) < ação (socos, esquiva, golpes). Troca sempre por transição.
 - As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, entrada (queda das variantes, tempo fixo), laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
-- **Jeito próprio** (`Poses.STYLE`, pelo atributo `CharacterId`): parado, andar, correr, golpeado, arremessado, vitória e derrota só daquele personagem. Hoje só o El Colorado; vale também para a loja e o fim de partida. `clumsy` = o peito atrasa e os braços abrem ao virar de repente (`lurched`).
+- **Jeito próprio** (`Poses.STYLE`, pelo atributo `CharacterId`): parado, andar, correr, golpeado, arremessado, vitória e derrota só daquele personagem. Hoje o El Colorado inteiro e o Unbreakable (parado e vitória); vale também para a loja e o fim de partida. `clumsy` = o peito atrasa e os braços abrem ao virar de repente (`lurched`).
 - `Combat/ColoradoClips`: 20 clipes escritos à mão no formato de `Clips` (**não** é gerado; pode editar). `RigAnimator.doing(corpo)` diz o clipe e o quadro: é assim que a marreta e a buzina entram e saem das mãos. Os 12 clipes do buff ficam em `Combat/ColoradoMoveClips`, esse sim **gerado** de `docs/animacoes/colorado.js` por `node tools/colorado_clips.mjs`.
 - `Combat/VariantClips`: os clipes dos golpes novos das variantes (`calvo_*`, `prisioneiro_*`, `mascarado_*`, `invasor_*`, `variante_*` comuns e `agarrado`, de quem está preso), também à mão. `VariantController` põe o bloco de rua nas mãos do Prisioneiro, move o corpo e mostra a sombra da queda.
 - **Emotes:** `docs/animacoes/danca.js` e `konton.js` (páginas `danca.html`, `konton.html`; lista `DANCES` do exportador) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. Corpo inteiro, repetem sem tranco.
@@ -796,8 +817,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 28 arquivos; todos passaram com a luta nova (28/12/2026). `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 29 arquivos; todos passaram com o Unbreakable (28/12/2026). `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 16, War 8, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -989,6 +1010,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 65. "Balanceia" (28/12). A simulação foi corrigida (projétil acerta gente, prédio para o especial do Ímã) e tudo foi medido de novo. **Só mudou a vida do Prisioneiro: 1150 → 1450** (perdia para o Fulgor: ganhava 35%). Mais dano ou menos recarga nele não ajudavam.
     Os bots do Ímã soltam o arremesso em .45 s (era 1,1) e a esfera em 1,2 s, também de perto. Resultado, em vitórias da variante: contra **um** herói, Calvo 92 a 100%, Mascarado 92 a 100%, Invasor 75 a 100%, Prisioneiro 63 a 95%; contra **dois**, de 0 a 32%; contra **três**, 0%.
     A proposta antiga (baixar Calvo, Mascarado e Invasor) foi descartada: vinha da simulação errada.
+66. **Unbreakable**, quarto herói (28/12), com rig e ficha dele, e "vai lutar tanto aéreo quanto terrestre como todos os personagens que voam". Quatro golpes com forma de chão e de ar, passiva com barra, combo próprio, 28 animações, bots, testes e página HTML. Foi direto para o jogo, como os outros heróis de ficha, com a página ao lado.
+    No caminho: a pose de uma pegada cobria a do trecho seguinte (arrastar, carregar). `RigAnimator` agora solta a pose quando o golpe muda de `Channel` no meio; vale também para o Mascarado. Os bots não gastam mais golpe de chão em quem está alto demais (`reachUp`).
 
 `git log` tem um commit por etapa.
 
@@ -1001,6 +1024,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
 - `HeroisVsVariantes_antes_limpeza.rbxl`: com a luta nova e 102 sobras de teste na cena.
+- `HeroisVsVariantes_antes_unbreakable.rbxl`: com o rig do Unbreakable ainda no workspace, antes do herói.
 - `HeroisVsVariantes_antes_briga.rbxl`: antes da luta no chão e no céu.
 - `HeroisVsVariantes_antes_graficos.rbxl`: antes das configurações gráficas avançadas.
 - `HeroisVsVariantes_antes_manto_novo.rbxl`: com a primeira forma da nossa capa.
@@ -1046,6 +1070,7 @@ Emote da edit https://claude.ai/artifact/E1jLwPZWYf12nMhQRSA9C3 (`docs/animacoes
 capa ao vento https://claude.ai/artifact/JUmuKceEDSa82Vn9HhF6oU (`docs/animacoes/capa.html`),
 gráficos avançados https://claude.ai/artifact/BZJc6dHL6MEdZmWiU7mG7K (`docs/animacoes/graficos.html`; `tools/pagina_graficos.sh <pasta>` junta os arquivos),
 El Colorado, três golpes https://claude.ai/artifact/UVpQaZEHQvy2o6F6Sg1mbs (`docs/animacoes/colorado.html`; `tools/pagina_colorado.sh <pasta>` junta os arquivos),
+Unbreakable, golpes no chão e no ar https://claude.ai/artifact/C11YqNrZ2f4dqobKHCPBkP (`docs/animacoes/unbreakable.html`; cenas em `unbreakable.js`; `tools/pagina_briga.sh <pasta> unbreakable` junta os arquivos),
 luta no chão e no céu https://claude.ai/artifact/UY3T1ZYnStDr3xsJFDfLsr (`docs/animacoes/briga.html`; golpes em `briga_clips.js`, no formato de `Clips`; `tools/pagina_briga.sh <pasta>` junta os arquivos),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),

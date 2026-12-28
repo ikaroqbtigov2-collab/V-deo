@@ -2,7 +2,8 @@
 -- Heroes the player buys and equips. Adding a hero = adding an entry here, its numbers in AbilityKit
 -- and, for a whole body of its own, a rig in ReplicatedStorage.HeroRigs (`rig`).
 -- Ability `kind` names the block that runs it: the shared ones live in CombatService, the eye laser
--- in Services/Abilities/LaserKit, the magnetism in MagnetKit and El Colorado's hammer and horn in ColoradoKit.
+-- in Services/Abilities/LaserKit, the magnetism in MagnetKit, El Colorado's hammer and horn in ColoradoKit
+-- and Unbreakable's in UnbreakableKit.
 local Types = require(script.Parent.Parent.Types)
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -65,6 +66,25 @@ local HeroData: { [string]: Types.HeroDef } = {
 			G = { id = "ColoradoSurprise", name = "Combo Surpresa", kind = "surprise" },
 		},
 		palette = { primary = rgb(176, 28, 30), secondary = rgb(238, 190, 44), accent = rgb(255, 240, 200), effect = rgb(255, 196, 58) },
+	},
+	Unbreakable = {
+		id = "Unbreakable",
+		name = "Unbreakable",
+		flies = true,
+		travel = "Voa e corre atrás do alvo",
+		price = 0,
+		health = 760,
+		order = 4,
+		rig = "Unbreakable",
+		description = "Voa, persegue e bate de perto, no céu e na rua. Quase não tem ataque de longe: errou, fica aberto.",
+		passive = { id = "momentum", name = "Sangue quente", text = "Acertar enche o impulso. Cheio, o próximo golpe forte vence o bloqueio e empurra todos em volta." },
+		abilities = {
+			Q = { id = "UnbreakableOrbit", name = "Quebra-órbita", kind = "orbit", text = "No chão, um gancho que joga para cima. No ar, um giro e um soco que manda longe. Se errar, demora a se recompor." },
+			E = { id = "UnbreakablePursuit", name = "Perseguição implacável", kind = "pursuit", text = "Escolhe um alvo e avança até bater com o corpo. Se acertar, aperte de novo para mais um golpe. Dá para desviar." },
+			R = { id = "UnbreakableExpress", name = "Devolução expressa", kind = "express", text = "Agarra e joga: para cima, se estiver no chão, ou contra a rua, se estiver no ar. Chegar rápido aumenta o impacto." },
+			G = { id = "UnbreakableRelentless", name = "Não vou parar!", kind = "relentless", text = "Persegue um só alvo com socos, agarrão e arremesso, e termina com ele no asfalto." },
+		},
+		palette = { primary = rgb(22, 24, 30), secondary = rgb(30, 150, 205), accent = rgb(236, 206, 176), effect = rgb(96, 176, 214) },
 	},
 }
 

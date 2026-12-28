@@ -1,28 +1,28 @@
 // The blows of the fight on the ground and in the air, in the very format of the game's clips (named angles in degrees,
 // limb slides in studs, 60 frames a second). raise 90 = straight ahead; twist + = right shoulder in front; hips 1 = the
 // legs turn with the chest (the spins). Slow into the load, fast into the blow, a long way out. Nothing springs back.
-const leg = (twist, raise, spread, more) => ({ twist, raise, spread, root: 1, ground: 1, ...more });
-const off = (twist, raise, spread, more) => ({ twist, raise, spread, root: 1, ...more }); // off the floor
+export const leg = (twist, raise, spread, more) => ({ twist, raise, spread, root: 1, ground: 1, ...more });
+export const off = (twist, raise, spread, more) => ({ twist, raise, spread, root: 1, ...more }); // off the floor
 export const GUARD = {
 	T: { lean: 10, twist: -25, up: -.35 }, H: { nod: -2, turn: 12 },
 	RA: { raise: 150, swing: 62, forward: .15, right: -.1 }, LA: { raise: 138, swing: 32, forward: .2 }, RL: leg(-25, -16, 6), LL: leg(-10, 14, 4),
 };
-const HOVER = { // the guard with nothing under the feet
+export const HOVER = { // the guard with nothing under the feet
 	T: { lean: 12, twist: -25 }, H: { nod: -6, turn: 14 }, RA: { raise: 146, swing: 60, forward: .15, right: -.1 }, LA: { raise: 132, swing: 30, forward: .25 },
 	RL: off(-20, -28, 6, { up: .1 }), LL: off(-8, 22, 6, { up: .45 }),
 };
-const CHIN = { R: { raise: 152, swing: 64, forward: .1, right: -.12 }, L: { raise: 148, swing: 62, forward: .1, right: .12 } };
-const over = (p, more) => { const out = { ...p }; for (const k in more) out[k] = { ...p[k], ...more[k] }; return out; };
+export const CHIN = { R: { raise: 152, swing: 64, forward: .1, right: -.12 }, L: { raise: 148, swing: 62, forward: .1, right: .12 } };
+export const over = (p, more) => { const out = { ...p }; for (const k in more) out[k] = { ...p[k], ...more[k] }; return out; };
 // the same blow with the other side of the body
-const mirror = p => {
+export const mirror = p => {
 	const flip = (e, list) => { const o = { ...e }; for (const n of list) if (o[n]) o[n] = -o[n]; return o; }, side = e => flip(e, ['right']);
 	return { T: flip(p.T, ['twist', 'tilt', 'right']), H: flip(p.H, ['turn', 'tilt', 'right']), RA: side(p.LA), LA: side(p.RA), RL: side(p.LL), LL: side(p.RL) };
 };
 export const CLIPS = {};
-const clip = (id, o, keys) => { CLIPS[id] = { len: o.len, hit: o.hit ?? null, hold: o.hold ?? null, loop: !!o.loop, leads: o.leads ?? { T: 1, H: -2 }, keys: keys.map(([f, p]) => ({ f, p })) }; };
+export const clip = (id, o, keys, into = CLIPS) => { into[id] = { len: o.len, hit: o.hit ?? null, hold: o.hold ?? null, loop: !!o.loop, leads: o.leads ?? { T: 1, H: -2 }, keys: keys.map(([f, p]) => ({ f, p })) }; };
 // load, a little more load, the blow, the way it goes on, home
-const blow = (id, hit, len, load, strike, past, home = GUARD, leads) => clip(id, { hit, len, hold: hit + Math.round(hit * .7), leads }, [
-	[0, load], [Math.round(hit * .45), over(load, { T: { twist: (load.T.twist ?? 0) * 1.1, forward: (load.T.forward ?? 0) - .06 } })], [hit, strike], [hit + Math.round(hit * .7), past], [len, home]]);
+export const blow = (id, hit, len, load, strike, past, home = GUARD, leads, into = CLIPS) => clip(id, { hit, len, hold: hit + Math.round(hit * .7), leads }, [
+	[0, load], [Math.round(hit * .45), over(load, { T: { twist: (load.T.twist ?? 0) * 1.1, forward: (load.T.forward ?? 0) - .06 } })], [hit, strike], [hit + Math.round(hit * .7), past], [len, home]], into);
 
 // Calvo: a boxer. Two straight ones and the round kick are already his; this one goes under the arms -----------------------
 blow('calvo_corpo', 8, 36, mirror({

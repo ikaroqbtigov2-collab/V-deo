@@ -154,6 +154,29 @@ local BASE: { [string]: Spec } = {
 		missCooldown = 6, maxTime = 3.4, speedMult = 0.4, pose = "GrabReach",
 		street = { kind = "haul", carrySpeed = 74, climb = 58 },
 	},
+	-- UnbreakableKit. impulse = what a full bar adds to the blow; rush = the speed on arrival that counts as the fastest;
+	-- turn = degrees a second he can turn while he goes after somebody; commit = the last seconds, when he cannot any more
+	orbit = {
+		windup = 0.333, contact = 0.333, range = 20, speed = 88, reach = 8, damage = 22, stun = 1.1, knock = 122, lift = 8, breakRadius = 5, destroy = 40, outro = 0.35,
+		missOutro = 0.75, maxTime = 1.8, speedMult = 0.35, pose = "OrbitAir",
+		-- a hook from the knees: up they go, with him free to follow
+		street = { contact = 0.283, windup = 0.283, range = 17, speed = 82, damage = 21, stun = 1.35, knock = 12, lift = 98, wave = 9, low = true, pose = "Orbit" },
+	},
+	pursuit = {
+		windup = 0.12, contact = 0.12, range = 75, speed = 165, runMax = 0.8, turn = 200, commit = 0.13, width = 5.6, damage = 17, stun = 1.05, again = 0.5, extraContact = 0.117,
+		extraDamage = 10, knock = 74, lift = 10, destroy = 40, carry = 0.24, outro = 0.12, missOutro = 0.5, missCooldown = 7, maxTime = 3, speedMult = 0.3, pose = "RelentlessStart",
+		street = { range = 46, speed = 104, runMax = 0.62, low = true, lift = 16 },
+	},
+	express = {
+		windup = 0.233, contact = 0.233, range = 34, speed = 145, runMax = 0.42, carry = 0.55, carrySpeed = 112, throwContact = 0.267, damage = 25, boost = 0.4, rush = 85, stun = 1.15,
+		knock = 30, lift = -145, breakRadius = 6, destroy = 45, outro = 0.35, missOutro = 0.4, missCooldown = 8, maxTime = 3.2, speedMult = 0.35, pose = "ExpressReachAir",
+		street = { range = 24, speed = 100, runMax = 0.36, carrySpeed = 60, throwContact = 0.233, knock = 26, lift = 88, low = true, pose = "ExpressReach" },
+	},
+	relentless = {
+		windup = 0.233, contact = 0.233, range = 70, speed = 150, runMax = 0.8, keep = 11, damage = 9, finalDamage = 36, stun = 1.3, toss = 84, dive = 205, radius = 14,
+		breakRadius = 12, destroy = 65, outro = 0.6, refund = 0.4, maxTime = 7, speedMult = 0.2, pose = "RelentlessStart",
+		street = { low = true },
+	},
 	hunt = {
 		windup = 0.3, contact = 0.3, range = 85, speed = 215, runMax = 0.75, passes = 5, past = 15, width = 7.5, each = 0.22, damage = 7.5, keep = 12, finalDamage = 27,
 		stun = 1.4, knock = 165, outro = 0.35, refund = 0.4, maxTime = 6, speedMult = 0.2, pose = "Gather",
@@ -212,6 +235,11 @@ local OVERRIDES: { [string]: Spec } = {
 	ColoradoHorn = { cooldown = 24 },
 	ColoradoAntennae = { cooldown = 18 },
 	ColoradoSurprise = { damage = 8, range = 48, stun = 1.5 },
+	-- Unbreakable (his special as it is, without the special's scale)
+	UnbreakableOrbit = { cooldown = 7 },
+	UnbreakablePursuit = { cooldown = 9 },
+	UnbreakableExpress = { cooldown = 12 },
+	UnbreakableRelentless = { damage = 9, radius = 14, range = 70, stun = 1.3 },
 	-- The variants (kinds of VariantKit; numbers as they are, without the special's scale)
 	-- Calvo
 	TyrantFlurry = { cooldown = 7 },

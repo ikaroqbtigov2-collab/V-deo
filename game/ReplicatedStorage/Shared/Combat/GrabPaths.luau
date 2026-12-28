@@ -2,10 +2,11 @@
 -- The way a held body goes while somebody lifts it, seen from the root of whoever holds it. The server says which path
 -- (attribute GrabPath on the victim); every client moves the weld along it, the server only knows where it ends.
 -- Keys: t seconds, y up, z behind (-: in front), pitch degrees: 90 = on the back, -270 the same after going right over.
+-- turn = degrees around whoever holds, together with the pose that spins (Unbreakable's).
 
 local GrabPaths = {}
 
-export type Key = { t: number, x: number?, y: number, z: number, pitch: number }
+export type Key = { t: number, x: number?, y: number, z: number, pitch: number, turn: number? }
 export type Path = { pose: string, keys: { Key } }
 
 local F = 1 / 60
@@ -51,6 +52,72 @@ GrabPaths.PATHS = {
 			{ t = 9 * F, y = 0.3, z = -2.3, pitch = 24 },
 		},
 	},
+	-- Unbreakable's. On the back, along the asphalt, under his arm
+	scrape = {
+		pose = "levado",
+		keys = {
+			{ t = 0, y = 0, z = -2.8, pitch = 0 },
+			{ t = 6 * F, y = -1.5, z = -3.4, pitch = 52 },
+			{ t = 11 * F, y = -2.4, z = -3.9, pitch = 84 },
+		},
+	},
+	-- off the ground by the chest, into the fist
+	yank = {
+		pose = "levado",
+		keys = {
+			{ t = 0, y = -2.4, z = -3.9, pitch = 84 },
+			{ t = 8 * F, y = -0.5, z = -3, pitch = 34 },
+			{ t = 14 * F, y = 0.5, z = -3, pitch = 10 },
+		},
+	},
+	-- once round at arm's length, the feet out, and up
+	spin = {
+		pose = "levado",
+		keys = {
+			{ t = 0, y = 0, z = -2.9, pitch = 0, turn = 0 },
+			{ t = 6 * F, y = 0, z = -3.1, pitch = -10, turn = -26 },
+			{ t = 16 * F, y = -0.2, z = -4, pitch = -58, turn = 150 },
+			{ t = 25 * F, y = 0.2, z = -4, pitch = -52, turn = 322 },
+			{ t = 30 * F, y = 2.6, z = -2.6, pitch = -16, turn = 372 },
+		},
+	},
+	-- the same in the air, and down over the head
+	spin_down = {
+		pose = "levado",
+		keys = {
+			{ t = 0, y = 0.6, z = -2.9, pitch = 0, turn = 0 },
+			{ t = 6 * F, y = 0.3, z = -3.1, pitch = -10, turn = -26 },
+			{ t = 16 * F, y = 0.2, z = -4, pitch = -58, turn = 150 },
+			{ t = 24 * F, y = 3.4, z = -1.6, pitch = -40, turn = 312 },
+			{ t = 30 * F, y = -1.4, z = -3.7, pitch = 24, turn = 366 },
+		},
+	},
+	-- in both hands, in flight
+	clinch = {
+		pose = "levado",
+		keys = {
+			{ t = 0, y = 0, z = -2.8, pitch = 0 },
+			{ t = 9 * F, y = -0.5, z = -3.9, pitch = 46 },
+		},
+	},
+	-- from there over the head and down at the street
+	hurl = {
+		pose = "levado",
+		keys = {
+			{ t = 0, y = -0.5, z = -3.9, pitch = 46 },
+			{ t = 9 * F, y = 3.3, z = -0.4, pitch = 84 },
+			{ t = 12 * F, y = 3.4, z = 0, pitch = 90 },
+			{ t = 16 * F, y = -1, z = -3.7, pitch = 60 },
+		},
+	},
+	-- by the collar, on the way up
+	collar = {
+		pose = "erguido",
+		keys = {
+			{ t = 0, y = 0, z = -2.8, pitch = 0 },
+			{ t = 9 * F, y = 1.7, z = -2.3, pitch = -14 },
+		},
+	},
 } :: { [string]: Path }
 
 function GrabPaths.seconds(id: string): number
@@ -87,7 +154,7 @@ function GrabPaths.at(id: string, t: number): CFrame
 		local mb = if after then slope(va, vb, (after :: any)[name] or 0, a.t, b.t, after.t) else (vb - va) / span -- lands at full speed
 		return (2 * u3 - 3 * u2 + 1) * va + (u3 - 2 * u2 + u) * span * ma + (3 * u2 - 2 * u3) * vb + (u3 - u2) * span * mb
 	end
-	return CFrame.new(value("x"), value("y"), value("z")) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(value("pitch")), 0, 0)
+	return CFrame.Angles(0, math.rad(value("turn")), 0) * CFrame.new(value("x"), value("y"), value("z")) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(value("pitch")), 0, 0)
 end
 
 return GrabPaths

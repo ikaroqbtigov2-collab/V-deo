@@ -433,12 +433,24 @@ local function refreshSlots()
 	local chargeText = find("ChargeText") :: TextLabel
 	chargeText.Text = `{math.floor(frac * 100)}%`
 
-	-- how hot the eyes are: laser heroes only
+	-- how hot the eyes are (laser heroes), or how full the bar of "Sangue quente" is: the same row, nobody has both
 	local heatRow = find("HeatRow") :: Frame
 	local body = player.Character
 	local heat = body and body:GetAttribute("Heat")
-	heatRow.Visible = type(heat) == "number" and player:GetAttribute("InMatch") == true
-	if heatRow.Visible then
+	local momentum = body and body:GetAttribute("Momentum")
+	heatRow.Visible = (type(heat) == "number" or type(momentum) == "number") and player:GetAttribute("InMatch") == true
+	local heatMark = find("HeatMark") :: Frame
+	heatMark.Visible = type(heat) == "number"
+	if heatRow.Visible and type(heat) ~= "number" then
+		local full = (momentum :: number) >= 0.999
+		local bar, name, share = find("HeatFill") :: Frame, find("HeatLabel") :: TextLabel, find("HeatText") :: TextLabel
+		bar.Size = UDim2.fromScale(math.clamp(momentum :: number, 0, 1), 1)
+		bar.BackgroundColor3 = if full then C.text else T.hero
+		name.Text = if full then "Golpe forte pronto" else "Impulso"
+		name.TextColor3 = C.text
+		share.TextColor3 = C.text
+		share.Text = `{math.floor((momentum :: number) * 100 + 0.5)}%`
+	elseif heatRow.Visible then
 		local over = ((body :: Model):GetAttribute("OverheatUntil") or 0) > t
 		local hot = over or heat >= CombatConfig.Heat.warnAt
 		local heatFill = find("HeatFill") :: Frame
@@ -449,6 +461,7 @@ local function refreshSlots()
 		heatLabel.TextColor3 = if hot then C.redText else C.text
 		local heatText = find("HeatText") :: TextLabel
 		heatText.Text = `{math.floor(heat * 100 + 0.5)}%`
+		heatText.TextColor3 = T.variantText
 	end
 
 	local revealRow = find("RevealRow") :: Frame

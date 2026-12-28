@@ -99,6 +99,17 @@ BrawlData.Ground = {
 			blow("inv_palmas", 15, 1.179, { gap = 3.9, push = 0, damage = 12, stun = 0.9, react = "dobrar", size = 1.7 }),
 		},
 	},
+	-- Unbreakable: an overhand, a hook, the shoulder, and a punch that takes him off the ground
+	Unbreakable = {
+		id = "Unbreakable",
+		final = "far",
+		steps = {
+			blow("unb_soco1", 8, 0.317, { gap = 3.4, push = 1.4, damage = 7, react = "recuar" }),
+			blow("unb_gancho", 8, 0.317, { gap = 3.3, push = 1.2, damage = 7, react = "girar" }),
+			blow("unb_ombro", 8, 0.317, { gap = 3, push = 1.8, damage = 7, react = "dobrar", size = 1.2 }),
+			blow("unb_voador", 14, 1.179, { gap = 3.6, push = 0, damage = 12, stun = 0.9, react = "dobrar", size = 1.9 }),
+		},
+	},
 } :: { [string]: Style }
 
 -- In the air everybody fights like this; each blow carries both a few studs on.

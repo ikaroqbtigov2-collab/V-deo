@@ -30,9 +30,9 @@ return function(t: any)
 		for _ in variants do
 			v += 1
 		end
-		t.eq(h, 3, "heróis")
+		t.eq(h, 4, "heróis")
 		t.eq(v, 4, "variantes")
-		t.eq(flying, 0, "nenhum herói voa sozinho: um usa o laser, o outro um carro")
+		t.eq(flying, 1, "só o Unbreakable voa sozinho")
 		t.eq(ground, 3, "heróis com deslocamento próprio")
 		for id, def in heroes do
 			t.ok(type(def.travel) == "string" and type(def.rig) == "string", `{id}: deslocamento e rig`)
@@ -46,13 +46,13 @@ return function(t: any)
 				sold += 1
 			end
 		end
-		t.eq(sold, 10, "skins: uma Yourself por personagem, a Charlie do Ímã, a Pim do Fulgor e a Prison Bean Hair do Prisioneiro")
-		t.eq(admin, 7, "Mystic Bê: uma por personagem, só do ADM")
+		t.eq(sold, 11, "skins: uma Yourself por personagem, a Charlie do Ímã, a Pim do Fulgor e a Prison Bean Hair do Prisioneiro")
+		t.eq(admin, 8, "Mystic Bê: uma por personagem, só do ADM")
 	end)
 
 	t.test("preços e vidas batem com a tabela", function()
 		local expected = {
-			Flare = { 0, 640 }, Magnet = { 0, 700 }, Colorado = { 0, 660 },
+			Flare = { 0, 640 }, Magnet = { 0, 700 }, Colorado = { 0, 660 }, Unbreakable = { 0, 760 },
 		}
 		for id, pair in expected do
 			t.eq(heroes[id].price, pair[1], `preço {id}`)

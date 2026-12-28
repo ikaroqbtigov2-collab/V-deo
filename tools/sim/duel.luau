@@ -16,7 +16,7 @@ task.delay = sg.task.delay
 local SSS, RS = game:GetService("ServerScriptService"), game:GetService("ReplicatedStorage")
 local S, Bots, Brain = require(SSS.Services.CombatService), require(SSS.Services.BotService), require(SSS.Services.Bots.BotBrain)
 local V, H = require(RS.Shared.Config.VariantData), require(RS.Shared.Config.HeroData)
-local fx = {}
+local fx, health = {}, {}
 do -- other numbers for some abilities, before anybody is dressed
 	local Kit = require(RS.Shared.Combat.AbilityKit) local get = Kit.get
 	Kit.get = function(ability, slot)
@@ -25,7 +25,13 @@ do -- other numbers for some abilities, before anybody is dressed
 		return spec
 	end
 end
-S.prepare({ FireAllClients = function(_, k, p) if k == "Swing" then fx[p.style] = (fx[p.style] or 0) + 1 elseif k == "Pose" or k == "VariantFx" then local id = k .. ":" .. tostring(p.pose or p.name) fx[id] = (fx[id] or 0) + 1 end end, FireClient = function() end }, function() return sg.clock end)
+S.prepare({ FireAllClients = function(_, k, p) if k == "Swing" then fx[p.style] = (fx[p.style] or 0) + 1 elseif k == "Pose" or k == "VariantFx" then local id = k .. ":" .. tostring(p.pose or p.name) fx[id] = (fx[id] or 0) + 1
+	elseif k == "Ability" and p.id then local id = "Cast:" .. p.id fx[id] = (fx[id] or 0) + 1
+	elseif k == "Hit" and p.victim and p.attacker then -- how much each one took off the other, by hand or with which move
+		local a, h = S.get(p.attacker), p.victim.Humanoid
+		if a then local id = `Dealt:{a.id}:{if a.channel then a.channel.kind else "m1"}` fx[id] = (fx[id] or 0) + ((health[h] or h.MaxHealth) - h.Health) end
+		health[h] = h.Health
+	end end, FireClient = function() end }, function() return sg.clock end)
 S.setHooks({ phase = function() return "Match" end, impact = function() return 0 end, sweep = function() return 0 end, pickBuildings = function(_, _, n) return if n == 2 then { { model = floor }, { model = floor } } else {} end, uproot = function() return {} end, heap = function() end, demolish = function() end })
 Bots.setMode("Fight")
 -- what flies meets bodies too: a body is a 4.6 tall capsule round its root

@@ -320,7 +320,18 @@ local function cast(bot: Bot, c: Combatant, target: Combatant, dist: number, t: 
 			specs[slot] = AbilityKit.grounded(spec) -- what the key does from the street
 		end
 	end
+	local up = 0 -- studs of air under whom it is for: some blows only reach who is near the street
 	local slots = BotRules.usable(specs, dist, function(slot: string)
+		local spec: any = specs[slot]
+		if spec.reachUp and spec.reachUp < 60 then
+			if up == 0 then
+				local hit = Workspace:Raycast(target.root.Position, Vector3.new(0, -60, 0), eyes())
+				up = if hit then hit.Distance - 3 else 60
+			end
+			if up > spec.reachUp then
+				return false
+			end
+		end
 		return if slot == "G" then s.charge >= 1 else CombatRules.cooldownReady(s, slot, at)
 	end)
 	if #slots == 0 then
@@ -922,6 +933,13 @@ function BotBrain.fight(bot: Bot, c: Combatant, t: number, band: { [Instance]: B
 	-- a key held down, a guard up, a car in the hands
 	if target and c.channel then
 		CombatService.act(c.character, "Aim", BotRules.lead(pos, target.root.Position, target.root.AssemblyLinearVelocity, 900, 0.02, rng))
+	end
+	local open = if c.channel then c.channel.open else nil
+	if open and target and st >= open then -- the blow that follows (Unbreakable's pursuit)
+		c.channel.open = nil
+		if rng:NextNumber() < 0.8 then
+			CombatService.act(c.character, "Ability", c.channel.slot, unit(target.root.Position - pos))
+		end
 	end
 	local release = bot.release
 	if release then

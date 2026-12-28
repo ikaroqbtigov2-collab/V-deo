@@ -4,9 +4,10 @@ import * as THREE from './three.module.min.js';
 import { loadRig, body } from './elenco.js';
 import { CLIPS as OLD, FPS, NAME, PARTS } from './colorado.js';
 import { CLIPS } from './briga_clips.js';
-import { LIST, scenes } from './briga.js';
 import { effects } from './colorado_props.js';
 import { street } from './rua.js';
+// which fights: the page says (<body data-fights>), the variants' if it does not
+const { LIST, scenes, EXTRA = {} } = await import(document.body.dataset.fights ?? './briga.js');
 
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = s => { const k = clamp(s, 0, 1); return k * k * (3 - 2 * k); };
@@ -152,7 +153,7 @@ async function choose(id) {
 	const o = LIST.find(q => q.id === id), ask = ++asked;
 	st.side = o.side; st.move = id;
 	$('moves').innerHTML = LIST.filter(q => q.side === o.side).map(q => `<button data-move="${q.id}">${q.name}</button>`).join('');
-	mark('[data-move]', e => e.dataset.move === id); mark('[data-side]', e => e.dataset.side === o.side);
+	mark('[data-move]', e => e.dataset.move === id); { const row = $('row'), b = row.querySelector(`[data-move="${id}"]`); row.scrollTo({ left: b.offsetLeft - row.offsetLeft - row.clientWidth / 2 + b.offsetWidth / 2 }); } mark('[data-side]', e => e.dataset.side === o.side);
 	const [a, b] = await Promise.all(o.cast.map(cast));
 	if (ask !== asked) return;
 	if (him) him.group.visible = foe.group.visible = false;
@@ -240,10 +241,10 @@ function size() {
 }
 
 try {
-	all = { ...await fetch('briga_base.json').then(r => r.json()), ...OLD, ...CLIPS };
+	all = { ...await fetch('briga_base.json').then(r => r.json()), ...OLD, ...CLIPS, ...EXTRA };
 	fx = await effects(scene, kinds);
 	view('cena'); speed(1); play(!reduce);
-	await choose('calvo');
+	await choose(LIST[0].id);
 	addEventListener('resize', size);
 	document.fonts?.ready.then(size);
 	$('load').remove();

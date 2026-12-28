@@ -30,10 +30,10 @@
 -- (DestructionService.sweep); a thrown victim that breaks a wall takes Smash.slamDamage once.
 --
 -- Abilities that last (a held laser, a car in the air) are channels: one at a time per combatant, opened
--- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit) through the `kit` table below. A stun,
+-- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit, UnbreakableKit) through the `kit` table below. A stun,
 -- death or the end of the match closes them.
 --
--- Passives (VariantData.passive, Passives): hit() asks them on the way out, on the way in and when a blow landed;
+-- Passives (`passive` in VariantData and HeroData, Passives): hit() asks them on the way out, on the way in and when a blow landed;
 -- setHooks wraps what breaks the city. A channel with `guard` is asked before anything of a blow happens (counters).
 --
 -- Paralysis (El Colorado's horn, FreezeRules): the body is anchored where it is, in the air too, and can do nothing.
@@ -41,7 +41,7 @@
 -- `thaw` takes the sum in one go and credits everyone. Leaving, dying or the end of the match drops the list.
 --
 -- Character attributes it keeps: Channel (kind of the open channel), AimDir, Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil, HasteUntil, Grabbed (Grab),
--- FrozenAt + FrozenUntil + FrozenHits (paralysed: since, until, hits kept), BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
+-- FrozenAt + FrozenUntil + FrozenHits (paralysed: since, until, hits kept), Momentum (0..1, Unbreakable's bar), BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,6 +64,7 @@ local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 local VehicleKit = require(Shared:WaitForChild("City"):WaitForChild("VehicleKit"))
 local LiftRules = require(Combat:WaitForChild("LiftRules"))
 local Passives = require(Combat:WaitForChild("Passives"))
+local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 
 local Abilities = script.Parent:WaitForChild("Abilities")
@@ -73,6 +74,7 @@ local LaserKit = require(Abilities:WaitForChild("LaserKit"))
 local MagnetKit = require(Abilities:WaitForChild("MagnetKit"))
 local ColoradoKit = require(Abilities:WaitForChild("ColoradoKit"))
 local VariantKit = require(Abilities:WaitForChild("VariantKit"))
+local UnbreakableKit = require(Abilities:WaitForChild("UnbreakableKit"))
 local Projectiles = require(Abilities:WaitForChild("Projectiles"))
 
 local M1 = CombatConfig.M1
@@ -224,6 +226,11 @@ end
 
 export type RegisterInfo = { player: Player?, seat: Instance?, team: string, kind: string, id: string, abilities: { [string]: any }, color: Color3?, car: string? }
 
+-- Unbreakable's bar, for the screen (0..1 in twentieths).
+local function publishMomentum(c: Combatant)
+	c.character:SetAttribute("Momentum", if c.passive == "momentum" then math.floor(c.memo.momentum * 20 + 0.5) / 20 else nil)
+end
+
 function CombatService.register(character: Model, info: RegisterInfo): Combatant?
 	unregister(character)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -238,6 +245,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		laser = laser or LaserKit.run[ability.kind] ~= nil
 	end
 	local torso = character:FindFirstChild("Torso") :: BasePart?
+	local own: any = VariantData[info.id] or HeroData[info.id]
 	local c: Combatant = {
 		character = character,
 		humanoid = humanoid,
@@ -247,7 +255,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		onKnock = nil,
 		onRush = nil,
 		onLeg = nil,
-		passive = if VariantData[info.id] and VariantData[info.id].passive then VariantData[info.id].passive.id else nil,
+		passive = if own and own.passive then own.passive.id else nil,
 		memo = Passives.new(),
 		frozen = nil,
 		freezeReady = 0,
@@ -287,6 +295,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		character:SetAttribute(name, nil)
 	end
 	AirBrawl.forget(c)
+	publishMomentum(c)
 	character:SetAttribute("Heat", if laser then 0 else nil)
 	if info.player then
 		byPlayer[info.player] = c
@@ -638,6 +647,7 @@ export type HitOpts = {
 -- What a clean blow does to the passives of the two.
 local function learn(a: Combatant, v: Combatant, t: number)
 	Passives.landed(a.passive, a.memo, t)
+	publishMomentum(a)
 	if a.passive == "predator" then
 		local rule = Passives.PREDATOR
 		a.state.speedMult, a.state.speedMultUntil = rule.speed, t + rule.seconds
@@ -1374,6 +1384,16 @@ kit = {
 		refreshSpeed(v)
 		task.delay(seconds + 0.02, refreshSpeed, v)
 	end,
+	-- Unbreakable's bar: a strong move that caught nobody takes from it; a full one is spent on the next that does.
+	missed = function(c: Combatant)
+		Passives.missed(c.passive, c.memo)
+		publishMomentum(c)
+	end,
+	spend = function(c: Combatant): boolean
+		local had = Passives.spend(c.passive, c.memo)
+		publishMomentum(c)
+		return had
+	end,
 	charge = function(c: Combatant, amount: number)
 		CombatRules.addCharge(c.state, amount)
 		publishCharge(c)
@@ -1451,7 +1471,7 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	end
 	c.aim = validUnit(aimArg) or c.aim
 	spec = VariantKit.form(kit, c, spec) -- some of the variants' change with the feet on the ground
-	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind]
+	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind] or UnbreakableKit.run[spec.kind]
 	if c.driving and not AbilityKit.atWheel(spec.kind) then
 		return
 	elseif c.lifted and (t < c.liftReady or not AbilityKit.onLift(spec.kind)) then
@@ -2106,6 +2126,7 @@ function CombatService.resetAll()
 		c.state = CombatRules.newState()
 		AirBrawl.forget(c)
 		c.memo = Passives.new()
+		publishMomentum(c)
 		publishCharge(c)
 		if c.character.Parent then
 			setFlying(c, false)
@@ -2120,6 +2141,12 @@ function CombatService.stepAbilities(dt: number)
 	for _, c in combatants do
 		if c.frozen and t >= c.frozen.untilT then
 			thaw(c, "done")
+		end
+	end
+	for _, c in combatants do
+		if c.passive == "momentum" then
+			Passives.rest(c.passive, c.memo, t, dt)
+			publishMomentum(c)
 		end
 	end
 	stepPending()

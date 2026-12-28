@@ -128,7 +128,7 @@ function TipsController.play()
 	TipsController.stop()
 	local touch = player:GetAttribute("TouchControls") == true
 	local hero = HeroData[player:GetAttribute("CharacterId") or ""]
-	local tips = TipsController.list(touch, if hero then hero.car ~= nil else Teams.of(player) ~= "Variant", Teams.of(player) == "Variant")
+	local tips = TipsController.list(touch, if hero then hero.car ~= nil else Teams.of(player) ~= "Variant", if hero then hero.flies else Teams.of(player) == "Variant")
 	local gui = Kit.screen("Tips", 12)
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"

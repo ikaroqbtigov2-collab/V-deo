@@ -33,6 +33,7 @@ export type HeroDef = {
 	abilities: { [Slot]: AbilityDef },
 	palette: Palette,
 	rig: string?, -- model in ReplicatedStorage.HeroRigs
+	passive: { id: string, name: string, text: string }?, -- Passives; player-facing (pt-BR)
 }
 
 export type VariantDef = {

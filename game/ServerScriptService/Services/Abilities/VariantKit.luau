@@ -82,14 +82,14 @@ local function topple(ctx: any, c: any, range: number)
 	end
 end
 
-type Blow = { damage: number, stun: number, knock: Vector3?, hold: Vector3?, air: boolean?, heavy: boolean?, ragdoll: boolean?, guard: number?, sure: boolean?, down: string?, laid: boolean?, react: string? }
+type Blow = { damage: number, stun: number, knock: Vector3?, hold: Vector3?, air: boolean?, heavy: boolean?, ragdoll: boolean?, guard: number?, sure: boolean?, down: string?, laid: boolean?, react: string?, stands: boolean? }
 
 -- One blow by hand. `sure`: it goes through a block (it came out of a hold or closes a special).
 local function strike(ctx: any, c: any, spec: any, v: any, b: Blow): boolean
 	return ctx.hit(c, v, {
 		amount = b.damage, stun = b.stun, knock = b.knock, hold = b.hold, air = b.air, heavy = b.heavy, ragdoll = b.ragdoll,
 		guardCost = if b.sure then 100 else b.guard or 1, melee = true, source = spec.id,
-		down = b.down, laid = b.laid, react = b.react,
+		down = b.down, laid = b.laid, react = b.react, stands = b.stands,
 	})
 end
 
@@ -1126,6 +1126,12 @@ function VariantKit.form(ctx: any, c: any, spec: any): any
 	end
 	return AbilityKit.grounded(spec)
 end
+
+-- What UnbreakableKit builds with too.
+VariantKit.tools = {
+	CLOSE = CLOSE, flying = flying, look = look, apart = apart, towards = towards, pose = pose, show = show, smash = smash, plough = plough, strike = strike, front = front,
+	ahead = ahead, around = around, groundBelow = groundBelow, play = play, reach = reach, hold = hold, putDown = putDown,
+}
 
 function VariantKit.reset()
 	Grab.reset()

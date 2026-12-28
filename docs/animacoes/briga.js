@@ -6,7 +6,7 @@ const D = Math.PI / 180, FLAT = -2.5;
 const ahead = yaw => [-Math.sin(yaw * D), -Math.cos(yaw * D)];
 
 // Two people and where they are, blow by blow.
-class Duel {
+export class Duel {
 	constructor(all, o) {
 		Object.assign(this, { all, yaw: 0, x: 0, y: 0, z: 0, fx: [], shakes: [], stops: [], marks: [], props: [], trails: [], cuts: [], h: { plays: [], path: [] }, g: { plays: [], path: [] } }, o);
 	}
