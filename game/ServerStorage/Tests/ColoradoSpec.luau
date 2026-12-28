@@ -280,6 +280,172 @@ return function(t: any)
 		end
 	end)
 
+	t.test("a marreta escolhe: salta em quem a buzina prendeu, bate em quem está perto, joga em quem está longe na mira", function()
+		local function m(z: number, x: number?, held: boolean?)
+			return { offset = Vector3.new(x or 0, 0, -z), held = held }
+		end
+		local function what(list: any): (string, number?)
+			return ColoradoRules.hammer(list, LOOK, HAMMER)
+		end
+		local k, i = what({ m(6), m(30, 10, true) })
+		t.ok(k == "leap" and i == 2, "presa: salta, mesmo com outra perto")
+		k, i = what({ m(34), m(12) })
+		t.ok(k == "blow" and i == 2, "perto: bate")
+		k, i = what({ m(34) })
+		t.ok(k == "throw" and i == 1, "longe: joga")
+		k, i = what({ m(34, 30), m(60) })
+		t.ok(k == "blow" and i == nil, "fora da mira ou longe demais: bate no ar")
+		k, i = what({ m(45, 0, true) })
+		t.ok(k == "throw" and i == 1, "presa, mas longe demais para saltar: joga")
+	end)
+
+	t.test("salto: espera agachado, sobe em arco e chega na frente da vítima na hora", function()
+		for _, high in { 0, 14 } do
+			local pos, target = Vector3.zero, Vector3.new(0, high, -28)
+			local r = { speed = 58, standoff = 3.3, wait = HAMMER.leapWait, land = HAMMER.leapContact, lift = HAMMER.leapLift }
+			local top, stood = 0, 0
+			for f = 0, math.ceil(HAMMER.leapContact * 60) - 1 do
+				local v, waits = ColoradoRules.rush(pos, target, r, f / 60)
+				stood += if waits then 1 else 0
+				pos += v / 60
+				top = math.max(top, pos.Y - high * f / 42)
+				t.ok(v.Magnitude < 140, `velocidade {v.Magnitude}`)
+			end
+			t.ok(math.abs(stood - HAMMER.leapWait * 60) <= 1, "agachado antes")
+			t.ok((pos - (target + Vector3.new(0, 0, 3.3))).Magnitude < 1, `chegou a {(pos - target).Magnitude}`)
+			t.ok(top > 2.5, `arco de {top}`)
+		end
+	end)
+
+	t.test("arremesso: 14 de dano, quem voa cai, a marreta volta, e ele bate sem ela enquanto isso", function()
+		lab(function(l)
+			local hero = l.body("Colorado", "Hero", Vector3.zero)
+			local v = l.body("Tyrant", "Variant", Vector3.new(0, 14, -34), true)
+			v.character:SetAttribute("CanFly", true)
+			v.character:SetAttribute("Flying", true)
+			l.S.act(hero.character, "Ability", "Q", (v.root.Position - hero.root.Position).Unit)
+			l.run(HAMMER.throwContact - 0.05)
+			t.eq(v.humanoid.Health, 1000, "ainda mirando")
+			l.run(0.6)
+			local took = 1000 - v.humanoid.Health
+			t.ok(took > 8 and took < 22, `dano {took}`)
+			t.eq(v.character:GetAttribute("Flying") == true, false, "caiu")
+			t.ok(l.last("Knock", l.told).vel.Y < 0, "para baixo")
+			t.eq(l.count("HammerBack"), 1, "volta uma vez")
+			t.eq(l.last("HammerBack").met, true, "acertou")
+			t.eq(hero.channel, nil, "mãos livres")
+			local swings = l.count("Swing")
+			l.S.act(hero.character, "M1", {}, false, false)
+			t.eq(l.count("Swing"), swings + 1, "dá soco sem a marreta")
+			l.run(1)
+			t.ok(not CombatRules.cooldownReady(hero.state, "Q", l.clock), "recarregando")
+			t.eq(took, 1000 - v.humanoid.Health, "não acerta na volta")
+		end)
+		lab(function(l) -- a wall in between: it stops there
+			local hero = l.body("Colorado", "Hero", Vector3.zero)
+			local v = l.body("Tyrant", "Variant", Vector3.new(0, 0, -34))
+			l.S.act(hero.character, "Ability", "Q", LOOK)
+			l.run(HAMMER.throwContact - 0.1)
+			local wall = Instance.new("Part")
+			wall.Anchored = true
+			wall.Size = Vector3.new(40, 40, 2)
+			wall.Position = AT + Vector3.new(0, 10, -18)
+			wall.Parent = l.folder
+			l.run(1)
+			t.eq(v.humanoid.Health, 1000, "a parede segura")
+			t.eq(l.last("HammerBack").wall, true, "bateu na parede")
+		end)
+	end)
+
+	t.test("buzina e salto: marreta pronta na hora, pendurado até a buzina soltar, cada acerto dele adianta a buzina, até 4 s", function()
+		for _, high in { 0, 13 } do
+			lab(function(l)
+				local hero = l.body("Colorado", "Hero", Vector3.zero, true)
+				local friend = l.body("Flare", "Hero", Vector3.new(6, 0, 0))
+				local v = l.body("Tyrant", "Variant", Vector3.new(0, high, -26))
+				v.character:SetAttribute("Flying", high > 0)
+				hero.state.cooldowns.Q = l.clock + 5
+				local look = (v.root.Position - hero.root.Position).Unit
+				l.S.act(hero.character, "Ability", "E", look)
+				l.run(1, function()
+					if v.frozen and hero.state.cooldowns.Q ~= 0 then
+						error("a marreta não recarregou")
+					end
+				end)
+				t.ok(v.frozen ~= nil, "presa")
+				t.eq(hero.channel, nil, "mãos livres")
+				t.eq(v.character:GetAttribute("FrozenBy"), hero.character.Name, "sabe de quem é")
+				local ready = hero.state.cooldowns.E
+				l.S.act(hero.character, "Ability", "Q", look)
+				local r = l.last("Rush", l.told)
+				t.ok(r.target == v.character and r.land == HAMMER.leapContact, "salta nela")
+				t.eq(l.last("Pose").pose, if high > 0 then "HammerLeapAir" else "HammerLeap", "pose")
+				hero.root.CFrame = CFrame.lookAt(v.root.Position + Vector3.new(0, 0, 3.3), v.root.Position) -- his client took him there
+				l.run(HAMMER.leapContact + 0.05)
+				t.eq(v.character:GetAttribute("FrozenHits"), 1, "marretada guardada")
+				t.ok(math.abs(hero.state.cooldowns.E - (ready - 1)) < 1e-6, "um segundo a menos")
+				t.eq(hero.character:GetAttribute("Clinging") ~= nil, high > 0, "pendurado só no ar")
+				l.S.hit(friend, v, { amount = 10, stun = 0, source = "teste" })
+				t.ok(math.abs(hero.state.cooldowns.E - (ready - 1)) < 1e-6, "golpe do amigo não conta")
+				for _ = 1, 4 do
+					l.S.act(hero.character, "M1", { v.character }, false, high > 0)
+					task.wait(0.09) -- the fist lands by the real clock
+					l.run(0.33)
+				end
+				t.eq(l.count("Swing"), 4, "quatro socos")
+				if v.frozen then
+					t.ok(v.character:GetAttribute("FrozenHits") >= 5, `guardados: {v.character:GetAttribute("FrozenHits")}`)
+				end
+				t.ok(math.abs(hero.state.cooldowns.E - (ready - 4)) < 1e-6, `até quatro: {ready - hero.state.cooldowns.E}`)
+				l.run(HORN.seconds)
+				t.eq(v.frozen, nil, "soltou")
+				t.eq(hero.character:GetAttribute("Clinging"), nil, "e ele também")
+				if high > 0 then
+					t.eq(l.last("Rush", l.told).target, nil, "o corpo dele fica livre")
+				end
+				t.ok(1000 - v.humanoid.Health > 50, `dano do combo: {1000 - v.humanoid.Health}`)
+			end)
+		end
+	end)
+
+	t.test("anteninhas: desvia do próximo golpe uma vez, quem bateu fica aberto; feixe, defesa e agarrão não gastam", function()
+		lab(function(l)
+			local hero = l.body("Colorado", "Hero", Vector3.zero, true)
+			local v = l.body("Tyrant", "Variant", Vector3.new(0, 0, -5), true)
+			local function sense()
+				hero.state.cooldowns = {}
+				l.S.act(hero.character, "Ability", "R", LOOK)
+				l.run(SENSE.maxTime + 0.1)
+				t.eq(hero.channel, nil, "um segundo parado")
+				t.ok((hero.character:GetAttribute("DodgeUntil") or 0) > l.clock, "pronto")
+			end
+			local blow = { amount = 20, stun = 0.5, melee = true, source = "teste" }
+			sense()
+			l.S.hit(v, hero, { amount = 1, stun = 0, tick = true, source = "teste" })
+			t.ok(hero.evade ~= nil, "feixe não gasta")
+			local health = hero.humanoid.Health
+			t.eq(l.S.hit(v, hero, blow), false, "não pega")
+			t.eq(hero.humanoid.Health, health, "sem dano")
+			t.ok(CombatRules.stunned(v.state, l.clock), "ela fica aberta")
+			t.eq(l.last("Slip").near, true, "de perto")
+			t.eq(l.last("Pose").pose, "Tripped", "tropeça")
+			t.ok(typeof(l.last("Rush", l.told).slide) == "Vector3", "ele sai de lado")
+			t.ok(CombatRules.canAct(hero.state, l.clock), "e já pode responder")
+			l.run(SENSE.open + 0.05)
+			t.ok(CombatRules.canAct(v.state, l.clock), "0,9 s e acaba")
+			t.eq(l.S.hit(v, hero, blow), true, "o segundo pega")
+			l.run(1)
+			sense()
+			l.run(SENSE.ready)
+			t.eq(l.S.hit(v, hero, blow), true, "o tempo passou")
+			l.run(1)
+			sense()
+			v.root.CFrame += Vector3.new(0, 0, -60)
+			t.eq(l.S.hit(v, hero, blow), false, "de longe também desvia")
+			t.ok(CombatRules.canAct(v.state, l.clock), "mas ela não tropeça")
+		end)
+	end)
+
 	t.test("anteninhas: uma variante, só para os heróis, por alguns segundos", function()
 		lab(function(l)
 			local hero = l.body("Colorado", "Hero", Vector3.zero, true)
@@ -459,6 +625,94 @@ return function(t: any)
 		(require(Shared.Audio.SoundKit) :: any).clear()
 		local Shapes = require(Shared.Vfx.ShapeFx) :: any
 		Shapes.clear()
+		VfxKit.folder():Destroy()
+		if not ok then
+			error(err, 0)
+		end
+	end)
+
+	t.test("no cliente: a marreta sai da mão, vai, volta e é pega; pendurado até soltar, e cai de pé", function()
+		local RigAnimator = require(Shared.Combat.RigAnimator) :: any
+		local Controller = require(StarterPlayer.StarterPlayerScripts.Controllers.ColoradoController) :: any
+		local VfxKit = require(Shared.Vfx.VfxKit) :: any
+		local camera = Workspace.CurrentCamera
+		local eye = (if camera then camera.CFrame.Position else Vector3.zero) + Vector3.new(0, 400, 0)
+		local rig, target = CharacterBuilder.rig("Colorado"), CharacterBuilder.rig("Tyrant")
+		local function place(model: Model, at: Vector3)
+			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+			root.Anchored = true
+			root.CFrame = CFrame.lookAt(at, at + LOOK)
+			model.Parent = Workspace
+		end
+		rig:SetAttribute("CharacterId", "Colorado")
+		place(rig, eye + Vector3.new(0, 0, 30))
+		place(target, eye + Vector3.new(0, 6, -6))
+		local floor = Instance.new("Part")
+		floor.Anchored = true
+		floor.Size = Vector3.new(80, 1, 80)
+		floor.Position = eye + Vector3.new(0, -13.5, 10)
+		floor.Parent = Workspace
+		local ok, err = pcall(function()
+			t.ok(RigAnimator.track(rig), "rig animado")
+			local clock = os.clock()
+			local at: { Vector3 } = {}
+			local function run(seconds: number)
+				for _ = 1, math.floor(seconds * 60 + 0.5) do
+					clock += 1 / 60
+					RigAnimator.step(1 / 60, eye, clock)
+					Controller.step(1 / 60, clock)
+					local prop = VfxKit.folder():FindFirstChild("ChipoteChillon") :: Model?
+					if prop then
+						table.insert(at, prop:GetPivot().Position)
+					end
+				end
+			end
+			local function near(name: string): number
+				return ((VfxKit.folder():FindFirstChild("ChipoteChillon") :: Model):GetPivot().Position - (rig:FindFirstChild(name) :: BasePart).Position).Magnitude
+			end
+			RigAnimator.play(rig, "colorado_arremesso", 0.5, 0, clock)
+			Controller.onFx("HammerAim", { who = rig, target = target, seconds = 0.5 }, clock)
+			run(0.45)
+			t.ok(near("Right Arm") < 2.4, "na mão até soltar")
+			local shown = #at
+			run(0.15) -- the server's word comes late: it is already flying
+			t.ok(near("Right Arm") > 4, "voando")
+			t.eq(#at - shown, 9, "sem sumir")
+			Controller.onFx("HammerThrow", { who = rig, target = target, dir = LOOK, speed = 105 }, clock)
+			run(0.2)
+			local tip = target:GetPivot().Position
+			Controller.onFx("HammerBack", { who = rig, pos = tip, dir = LOOK, seconds = 0.6, met = true }, clock)
+			run(0.58)
+			t.eq((RigAnimator.doing(rig, clock)), "colorado_pegar", "ergue as mãos")
+			t.ok(near("Right Arm") < 5, `chega na mão: {near("Right Arm")}`)
+			run(0.1)
+			t.ok(near("Right Arm") < 2.6, "pegou")
+			for i = 2, #at do
+				t.ok((at[i] - at[i - 1]).Magnitude < 5.5, `pulo de {(at[i] - at[i - 1]).Magnitude} no quadro {i}`)
+			end
+			run(1.4)
+			t.eq(VfxKit.folder():FindFirstChild("ChipoteChillon"), nil, "guardada")
+
+			rig:SetAttribute("Clinging", Workspace:GetServerTimeNow() + 60)
+			RigAnimator.play(rig, "colorado_salto_ar", 0.7, 0, clock)
+			run(1.6)
+			t.eq((RigAnimator.doing(rig, clock)), "colorado_salto_ar", "pendurado")
+			RigAnimator.play(rig, "colorado_pendurado1", 0.13, 0, clock)
+			run(0.8)
+			t.eq((RigAnimator.doing(rig, clock)), "colorado_pendurado1", "continua lá")
+			rig:SetAttribute("Clinging", nil)
+			run(1 / 60)
+			t.eq((RigAnimator.doing(rig, clock)), "colorado_pouso", "cai")
+			run(2)
+			t.eq((RigAnimator.doing(rig, clock)), nil, "de pé")
+		end)
+		RigAnimator.untrack(rig)
+		rig:Destroy()
+		target:Destroy()
+		floor:Destroy()
+		Controller.step(1 / 60);
+		(require(Shared.Audio.SoundKit) :: any).clear();
+		(require(Shared.Vfx.ShapeFx) :: any).clear()
 		VfxKit.folder():Destroy()
 		if not ok then
 			error(err, 0)

@@ -57,7 +57,7 @@ local HeroData: { [string]: Types.HeroDef } = {
 		health = 660,
 		order = 3,
 		rig = "Colorado",
-		description = "Atrapalhado e corajoso. Causa pouco dano sozinho, mas a buzina paralisa uma variante no ar e guarda todos os golpes do time para o final.",
+		description = "Atrapalhado e corajoso. A buzina paralisa uma variante, até no ar, e guarda os golpes do time para o final. Sozinho, ele salta até ela e bate enquanto dá tempo.",
 		abilities = {
 			Q = { id = "ColoradoHammer", name = "Chipote Chillón", kind = "hammer" },
 			E = { id = "ColoradoHorn", name = "Buzina Paralisadora", kind = "horn" },

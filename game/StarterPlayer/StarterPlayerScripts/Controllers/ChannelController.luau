@@ -42,6 +42,7 @@ local FACES_AIM = { Volley = true, Beam = true, Solar = true, Hold = true, Ball 
 local player = Players.LocalPlayer
 local ChannelController = {}
 ChannelController.aimOverride = nil :: (() -> Vector3)? -- DriveController aims with the mouse
+ChannelController.guess = nil :: ((spec: any, aim: Vector3) -> (string?, number?))? -- ColoradoController: which move the hammer will be
 
 local remote: RemoteEvent
 local held: { slot: string, spec: any }? = nil
@@ -159,7 +160,11 @@ function ChannelController.press(slot: string, spec: any)
 	sentAim = aim
 	remote:FireServer("Ability", slot, aim)
 	if spec.pose then
-		RigAnimator.play(character, Poses.ability(spec.pose), math.max(spec.contact or spec.windup or 0.1, 0.08), 0.12)
+		local pose, contact = nil, nil
+		if ChannelController.guess then
+			pose, contact = ChannelController.guess(spec, aim)
+		end
+		RigAnimator.play(character, Poses.ability(pose or spec.pose), math.max(contact or spec.contact or spec.windup or 0.1, 0.08), 0.12)
 	end
 	if spec.kind == "thrust" and driving() then
 		thrust = { since = os.clock(), confirmed = false, slot = slot } -- the server throws us out first

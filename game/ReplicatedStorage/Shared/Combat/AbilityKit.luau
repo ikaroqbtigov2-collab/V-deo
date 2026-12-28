@@ -25,9 +25,14 @@
 --   metalBall  radiusMin..radiusMax and damage..damageMax by charge, blast (extra radius of the burst)
 --   metalRide  grab, launchSpeed (the car when you jump off with the key)
 --   hammer     contact (seconds until the blow), reach (how far he hops to somebody), range + cone (whom it hits), knock +
---              lift on the ground, airKnock + airDrop on a flier; under lowHeight a flier falls for a moment
---   horn       squeezes (seconds of each), range + cone, waveSpeed, seconds (how long it paralyses)
---   antennae   revealAt, seconds, refresh (between two positions), error (studs the position may be off)
+--              lift on the ground, airKnock + airDrop on a flier; under lowHeight a flier falls for a moment.
+--              Nobody near and somebody at throwRange (cone throwCone): it is thrown (throwContact, throwSpeed, throwDamage,
+--              throwStun, throwKnock, throwDrop, throwWidth; back in backMin..backMax seconds). Somebody his own horn holds within
+--              leapRange: he leaps there (leapWait on the ground, leapContact when it lands, leapLift)
+--   horn       squeezes (seconds of each), range + cone, waveSpeed, seconds (how long it paralyses); each of his own blows meanwhile takes cut
+--              seconds off its cooldown, cutMost times
+--   antennae   revealAt, seconds, refresh (between two positions), error (studs the position may be off); for ready seconds the
+--              next blow is dodged by itself and whoever gave it from within openReach stays open for open seconds
 --   surprise   posing, speed + range + cone + runMax (the run), blows (seconds of each), finalAt, finalDamage, launch +
 --              launchLift, then dropAfter + dropSpeed (the fall), keep (studs the victim may be away), refund (charge)
 --   missCooldown = the wait when it caught nobody
@@ -73,15 +78,18 @@ local BASE: { [string]: Spec } = {
 		lift = 30, carvePower = 80, speedMult = 0.15, windup = 0, contact = 2.7, pose = "TearDown",
 	},
 	hammer = {
-		windup = 0.5, contact = 0.5, maxTime = 1.3, reach = 15, hopSpeed = 58, range = 8.5, cone = 0.25, damage = 17, stun = 0.75, knock = 76, lift = 16,
+		windup = 0.5, contact = 0.5, maxTime = 1.3, reach = 15, hopSpeed = 58, range = 8.5, cone = 0.25, damage = 22, stun = 0.75, knock = 76, lift = 16,
 		airKnock = 60, airDrop = 48, lowHeight = 14, carvePower = 20, breakRadius = 4, speedMult = 0.35, pose = "Hammer",
+		throwRange = 50, throwCone = 0.9, throwContact = 0.5, throwSpeed = 105, throwDamage = 14, throwStun = 0.9, throwKnock = 44, throwDrop = 40, throwWidth = 3.6,
+		backMin = 0.4, backMax = 0.72, leapRange = 36, leapWait = 0.3, leapContact = 0.7, leapLift = 5,
 	},
 	horn = {
 		windup = 0.34, contact = 0.34, squeezes = { 0.34, 0.64, 0.94 }, maxTime = 1.45, range = 36, cone = 0.8, waveSpeed = 110, seconds = 3.2,
-		missCooldown = 10, speedMult = 0.35, pose = "Horn",
+		missCooldown = 10, speedMult = 0.35, pose = "Horn", cut = 1, cutMost = 4,
 	},
 	antennae = {
-		windup = 0.35, contact = 0.35, revealAt = 1.05, maxTime = 1.8, seconds = 8, refresh = 1.3, error = 18, missCooldown = 6, speedMult = 0, pose = "Sense",
+		windup = 1, contact = 1, revealAt = 0.82, maxTime = 1, seconds = 8, refresh = 1.3, error = 18, missCooldown = 6, speedMult = 0, pose = "Sense",
+		ready = 5, open = 0.9, openReach = 14,
 	},
 	surprise = {
 		windup = 0.3, contact = 0.3, posing = 0.7, speed = 98, range = 48, cone = 0.45, runMax = 0.8, blows = { 0.16, 0.4, 0.64, 1.06, 1.28 }, blowContact = 0.13,
@@ -184,9 +192,9 @@ local OVERRIDES: { [string]: Spec } = {
 	MagnetRide = { cooldown = 12 },
 	MagnetSkyfall = { damage = 70, radius = 30, range = 190, stun = 1.4, knock = 60 },
 	-- El Colorado (numbers as they are, without the special's scale)
-	ColoradoHammer = { cooldown = 7 },
+	ColoradoHammer = { cooldown = 6 },
 	ColoradoHorn = { cooldown = 24 },
-	ColoradoAntennae = { cooldown = 20 },
+	ColoradoAntennae = { cooldown = 18 },
 	ColoradoSurprise = { damage = 8, range = 48, stun = 1.5 },
 	-- The variants (kinds of VariantKit; numbers as they are, without the special's scale)
 	-- Calvo

@@ -207,7 +207,7 @@ function BotService.ready(seat: Instance)
 	-- the jump at somebody of El Colorado's moves (a player's client does it in RushController)
 	c.onRush = function(r: any?)
 		local target = if r and typeof(r.target) == "Instance" then r.target:FindFirstChild("HumanoidRootPart") else nil
-		bot.rush = if r and target then { target = target, speed = r.speed, standoff = r.standoff, reach = r.reach, untilT = os.clock() + r.seconds } else nil
+		bot.rush = if r and target then { target = target, move = r, reach = r.reach, startT = os.clock(), untilT = os.clock() + r.seconds } else nil
 	end
 	-- a stretch of a variant's move (a player's client flies it in VariantController)
 	c.onLeg = function(leg: any?)
@@ -592,7 +592,8 @@ local function moveBody(bot: Bot, c: CombatService.Combatant, dt: number, t: num
 	if rush then
 		if t < rush.untilT and not stunned and rush.target.Parent and (rush.target.Position - root.Position).Magnitude <= rush.reach then
 			humanoid:Move(Vector3.zero)
-			root.AssemblyLinearVelocity = ColoradoRules.chase(root.Position, rush.target.Position, rush.standoff, rush.speed) + Vector3.new(0, Workspace.Gravity * dt, 0)
+			local v, waits = ColoradoRules.rush(root.Position, rush.target.Position, rush.move, t - rush.startT)
+			root.AssemblyLinearVelocity = if waits then Vector3.new(0, root.AssemblyLinearVelocity.Y, 0) else v + Vector3.new(0, Workspace.Gravity * dt, 0)
 			turnTo(root, rush.target.Position)
 			return
 		end

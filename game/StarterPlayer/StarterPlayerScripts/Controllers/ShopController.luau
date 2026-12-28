@@ -66,9 +66,9 @@ local KINDS: { [string]: string } = {
 	metalBall = "Segure para juntar carros e sucata. Quanto mais tempo, maior a esfera e o dano.",
 	metalRide = "Sobe em um carro e voa. Aperte de novo para jogar o carro.",
 	skyfall = "Arranca até dois prédios próximos e derruba no lugar marcado.",
-	hammer = "Uma marretada com as duas mãos. Empurra o alvo e derruba um pouco quem voa.",
-	horn = "Paralisa a variante atingida, até no ar. Os golpes do time ficam guardados e caem todos juntos no final.",
-	antennae = "Mostra a região de uma variante para o time por alguns segundos.",
+	hammer = "De perto, uma marretada com as duas mãos. De longe, joga a marreta e derruba quem voa. Em quem a buzina prendeu, salta até a vítima.",
+	horn = "Paralisa a variante atingida, até no ar. Os golpes ficam guardados e caem juntos no final. A marreta recarrega na hora.",
+	antennae = "Mostra a região de uma variante para o time. Por 5 segundos, desvia sozinho do próximo golpe e deixa quem bateu aberto.",
 	surprise = "Corre até o alvo e bate várias vezes. O último golpe joga longe. Se ele apanhar antes, o combo para.",
 	status = "Muda o ritmo da luta por alguns segundos.",
 }

@@ -9,7 +9,9 @@ FreezeRules.IMMUNITY = 9 -- seconds after a paralysis in which the same body can
 FreezeRules.MAX_SECONDS = 4 -- no source may hold anybody longer than this, whatever its numbers say
 
 export type Entry = { who: any, amount: number, hits: number, order: number }
-export type Hold = { untilT: number, startT: number, by: any, entries: { [any]: Entry }, count: number, hits: number, total: number, open: boolean }
+export type Hold = { untilT: number, startT: number, by: any, entries: { [any]: Entry }, count: number, hits: number, total: number, open: boolean,
+	struck: ((by: any) -> ())?, -- told of every blow kept (ColoradoKit)
+}
 
 function FreezeRules.new(by: any, now: number, seconds: number): Hold
 	return {

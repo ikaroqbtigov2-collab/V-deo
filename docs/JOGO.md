@@ -1,6 +1,6 @@
 # Heróis vs Variantes: tudo sobre o jogo
 
-Memória do projeto, para consultar em vez de reler a conversa. Estado de **25/12/2026** (El Colorado).
+Memória do projeto, para consultar em vez de reler a conversa. Estado de **28/12/2026** (buff do El Colorado).
 Conferido no código e no lugar aberto no Rustudio.
 
 **Como usar:** ache a seção no índice (ou `grep -n "palavra" docs/JOGO.md`) e leia só ela.
@@ -125,7 +125,7 @@ vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremess
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
 van, caminhão e ônibus com passageiros, peças da rua detalhadas, sair do carro sem cair, carona fácil, cidade viva (motoristas, carros vazios, derrubar pedestres), pedestres novos e iguais para todos, civil do telhado que pode ser morto, dirigir e roubar van, caminhão e ônibus, entrada só com as variantes dos jogadores,
 bots que voam, caçam e derrubam prédios, sons, golpes das variantes que quebram prédios, ajuste Gráficos, as cinco telas novas,
-time neutro, câmera Guerra bot, os 16 golpes novos das variantes e as passivas, El Colorado inteiro (sensação da corrida do combo, buzina com vários jogadores, marcador no celular),
+time neutro, câmera Guerra bot, os 16 golpes novos das variantes e as passivas, El Colorado inteiro (sensação da corrida do combo, arremesso, salto e desvio novos, buzina com vários jogadores, marcador no celular),
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
@@ -221,13 +221,17 @@ Código: `Abilities/ColoradoKit`, contas em `Combat/FreezeRules` e `Combat/Color
 
 | Tecla | Golpe | Como funciona | Números |
 |---|---|---|---|
-| Q | Chipote Chillón | marretada de duas mãos; empurra; quem voa a menos de 14 studs do chão cai um pouco, mais alto só perde altura | 17, alcance 8,5, contato em .5 s, recarga 7 s |
-| E | Buzina Paralisadora | aperta 3 vezes; a onda prende **uma** variante, no chão ou no ar | alcance 36, 3,2 s presa, recarga 24 s (10 se errar), parede protege |
-| R | Anteninhas de Vinil | para, escuta e aponta; o time vê uma variante na tela e no minimapa | lugar com erro de até 18 studs, 8 s, recarga 20 s |
+| Q | Chipote Chillón | três usos, o servidor escolhe (`ColoradoRules.hammer`). **Perto:** marretada de duas mãos, empurra; quem voa a menos de 14 studs do chão cai, mais alto só perde altura. **Longe, na mira:** joga a marreta; quem voa cai; ela volta sozinha e ele fica com as mãos livres. **Em quem a buzina dele prendeu:** salta até a vítima, no ar também | 22, alcance 8,5, contato em .5 s; arremesso 14, de 15 a 50 studs, cerca de 1 s sem ela; salto até 36 studs, .7 s; recarga 6 s |
+| E | Buzina Paralisadora | aperta 3 vezes; a onda prende **uma** variante, no chão ou no ar. Prendeu: a marreta recarrega na hora e as mãos ficam livres; cada acerto **dele** nela tira 1 s da buzina, até 4 s | alcance 36, 3,2 s presa, recarga 24 s (10 se errar), parede protege |
+| R | Anteninhas de Vinil | para 1 s, escuta e aponta; o time vê uma variante na tela e no minimapa. Por 5 s ele **desvia sozinho do próximo golpe** | lugar com erro de até 18 studs, 8 s, recarga 18 s; quem bateu a até 14 studs fica aberto 0,9 s |
 | G (especial) | Combo Surpresa | pose, corrida até o alvo (também no ar), 5 golpes e um final que joga longe e derruba | 8 cada, final 34, alcance 48; **apanhou antes do fim, para** e volta 40% da carga |
 
 - **Paralisia:** presa, a variante não anda, voa, bate, usa golpe nem cura, e nada a empurra. Todo dano (de qualquer jogador, carro ou prédio) é **guardado** com o valor original, um registro por golpe, e sai de uma vez no fim. Quem mais bateu é o último a contar, então leva a eliminação. Depois ela fica **9 s imune** a outra buzina. Se a partida acaba ou ela sai, os golpes somem.
-- Atributos `FrozenAt`, `FrozenUntil`, `FrozenHits`. Na tela: o ar para em volta da vítima, com névoa e cacos parados no ar, um a mais por golpe (até 24), que tremem mais perto do fim; no fim, até 8 impactos rápidos e um grande.
+- **Pendurado** (atributo `Clinging`): vítima presa no ar, ele fica agarrado nela até a buzina soltar e bate com `colorado_pendurado1..4`; depois cai de pé (`colorado_pouso`). Apanhou, solta.
+- **Desvio** (atributo `DodgeUntil`, `c.evade`): vale uma vez. Não gasta com feixe contínuo, com a defesa levantada nem atordoado; agarrão pega do mesmo jeito.
+- **Marreta voando:** o servidor calcula o voo (`stepThrown`), o cliente desenha (`HammerAim`, `HammerThrow`, `HammerBack`). A marreta sai da mão pela pose, sem esperar a internet; a pose do Q também é adivinhada pelo cliente com a mesma regra do servidor.
+- **Equilíbrio** (simulação fora do jogo, com chance de acerto suposta): de 3/0/17/7% para 37/14/72/57% de vitória sozinho contra Calvo, Prisioneiro, Mascarado e Invasor. Se ficar fácil contra o Mascarado, baixar primeiro o dano do arremesso (`throwDamage`).
+- Atributos `FrozenAt`, `FrozenUntil`, `FrozenHits`, `FrozenBy`. Na tela: o ar para em volta da vítima, com névoa e cacos parados no ar, um a mais por golpe (até 24), que tremem mais perto do fim; no fim, até 8 impactos rápidos e um grande.
 - Na corrida do combo o servidor manda (`Rush`) e o cliente dono leva o próprio corpo; o servidor confere a distância em cada golpe.
 - A marreta é montada com peças, nas proporções do `marreta_jogo.obj` dele; a malha original **não** foi enviada ao Roblox. A cabeça nunca entra no chão (`ColoradoVfx.overFloor`).
 - ⚠ Nome, golpes e o "CH" vêm do Chapolin Colorado: risco de direito autoral se publicar assim.
@@ -609,7 +613,7 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - As pernas continuam andando sob os socos; clipes em `Poses.FULL_BODY` tomam as pernas.
 - Clipes: parado, andar, correr, pulo, queda, levitar, voar, voo_lado, impulso, soco1 a 3, chute, gancho, martelo, bloquear, guarda, guarda_quebrada, golpeado, golpe_forte, nocaute, dash_frente/tras/esq/dir, investida, deslizar, pancada_chao, apontar, puxar, poder, carregar, entrada (queda das variantes, tempo fixo), laser_rajada/raio/propulsao/cego, ima_segurar/lancar/bola/arremesso/surf/predios.
 - **Jeito próprio** (`Poses.STYLE`, pelo atributo `CharacterId`): parado, andar, correr, golpeado, arremessado, vitória e derrota só daquele personagem. Hoje só o El Colorado; vale também para a loja e o fim de partida. `clumsy` = o peito atrasa e os braços abrem ao virar de repente (`lurched`).
-- `Combat/ColoradoClips`: 20 clipes escritos à mão no formato de `Clips` (**não** é gerado; pode editar). `RigAnimator.doing(corpo)` diz o clipe e o quadro: é assim que a marreta e a buzina entram e saem das mãos.
+- `Combat/ColoradoClips`: 20 clipes escritos à mão no formato de `Clips` (**não** é gerado; pode editar). `RigAnimator.doing(corpo)` diz o clipe e o quadro: é assim que a marreta e a buzina entram e saem das mãos. Os 12 clipes do buff ficam em `Combat/ColoradoMoveClips`, esse sim **gerado** de `docs/animacoes/colorado.js` por `node tools/colorado_clips.mjs`.
 - `Combat/VariantClips`: os clipes dos golpes novos das variantes (`calvo_*`, `prisioneiro_*`, `mascarado_*`, `invasor_*`, `variante_*` comuns e `agarrado`, de quem está preso), também à mão. `VariantController` põe o bloco de rua nas mãos do Prisioneiro, move o corpo e mostra a sombra da queda.
 - **Emotes:** `docs/animacoes/danca.js` e `konton.js` (páginas `danca.html`, `konton.html`; lista `DANCES` do exportador) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. Corpo inteiro, repetem sem tranco.
   BirdBrain: 31,5 s, 160 batidas por minuto, blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
@@ -677,6 +681,7 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 - **Reveza:** no máximo 2 em cima do mesmo alvo e um combo por vez; os outros cercam, arremessam carro ou vão quebrar prédio. Quem ataca há 12 a 18 s dá a vez.
 - **Ataca** mergulhando com o Impulso, faz combo, golpes, às vezes sobe e mergulha de novo. **Defende** com tempo de reação: bloqueia ou esquiva. **Recua** com pouca vida, mas não foge para sempre.
 - **Derruba prédios:** só variantes, até 2 bots por vez. Atravessa várias vezes o andar baixo mais fraco até cair (na simulação, 10 e 18 s) e desiste depois de 14 passadas.
+- **El Colorado bot:** prendeu com a buzina, salta e bate sem esperar a vez do golpe; joga a marreta de longe; usa as anteninhas a partir de 18 studs e responde depois do desvio.
 - **Jeito de cada um** (`BotRules.Temper`): Prisioneiro destrói e joga carro mais, Mascarado quase só bate e foge, Calvo e Invasor no meio. Quando cada golpe das variantes vale a pena: `BotRules.Use` (o Contra-ataque só quando alguém está para bater, a Interceptação em quem voa). Heróis lutam de longe (Fulgor 46, Ímã 40 studs; El Colorado chega perto) e **não** quebram a cidade.
 - Limites: não usam Propulsão, não dirigem. O Ímã monta no carro para chegar perto e depois o arremessa. "Andando" continua a pé; parados, dão e aceitam carona (seção 10).
 - Custo medido no modo edição: 1 a 2,5 ms por quadro com 4 a 6 bots lutando (chegou a 4 com o aparelho carregado). Decidem 8 vezes por segundo.
@@ -739,7 +744,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roup
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Reset |
 | PedEvent | S→C | All (quem chega ou partida nova), State (quem fugiu, caiu ou voltou), Extra (motorista expulso, civil do telhado) |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
-| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; variantes: Leg (movimento), Grabbed, VariantFx (Punch, Launch, Slam, Wreck, Burst, Dash, Catch, Parry, TakeOff, Mark, Rip); El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, SurpriseFinal, SurpriseEnd; só para quem interessa: Rush, Trace (time dos heróis), Notice |
+| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; variantes: Leg (movimento), Grabbed, VariantFx (Punch, Launch, Slam, Wreck, Burst, Dash, Catch, Parry, TakeOff, Mark, Rip); El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, HammerAim, HammerThrow, HammerBack, Slip, SurpriseFinal, SurpriseEnd; só para quem interessa: Rush, Trace (time dos heróis), Notice |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste, ou `tutorialDone`; pronto |
@@ -766,7 +771,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 ## 26. Testes
 
 `ServerStorage/Tests`, rodam no **modo edição**: 27 arquivos; todos passaram depois dos gráficos avançados (28/12/2026). ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Cape 9, City 25, CityWorld 11, Colorado 14, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
+Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Util 4, Variant 16, War 8, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -944,9 +949,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 60. "Configurações gráficas avançadas" (seção 14). Primeiro só a página HTML; ele: "Da pra fazer melhor kk mais tá legal DMS"; segunda versão com boca,
     ventilador, portas no chão, carro que troca de modelo na linha e "Peso estimado"; ele: "Pode colocar no jogo". Tudo feito no motor, sem envio nenhum:
     boneco de peças com o manto já enviado. "Distância do detalhe" saiu de Ajustes; Sombras, Partículas e Distância de desenho são novas. Na primeira versão a Distância de desenho escondia prédios; ele: "quero que a draw distance afete só as entidades como carros e pedestres e não o mapa". `DrawDistanceController` foi apagado. Não esconder o mapa de novo.
-61. Buff do El Colorado para o 1 contra 1 ("mesmo sendo um suporte ele consiga lutar bem num combate 1v1"), plano aceito para começar: **por enquanto só a página HTML**, nada mudou no jogo. Q 22 de dano, recarga 6 s; com o alvo entre 15 e 50 studs vira **arremesso da marreta** (14 de dano, derruba quem voa, cerca de 1 s sem ela).
+61. Buff do El Colorado para o 1 contra 1 ("mesmo sendo um suporte ele consiga lutar bem num combate 1v1"), plano aceito, página HTML, e depois "Coloca no jogo" (28/12). Q 22 de dano, recarga 6 s; com o alvo entre 15 e 50 studs vira **arremesso da marreta** (14 de dano, derruba quem voa, cerca de 1 s sem ela).
     E: se prende, a marreta recarrega na hora e o Q vira **salto até a vítima** (no ar também); cada golpe dele nela tira 1 s da buzina, até 4 s. R: 1 s parado, recarga 18 s, e por 5 s ele **desvia sozinho do próximo golpe** (não de agarrão), quem bateu fica 0,9 s aberto. G, vida, socos: iguais. Sem passiva.
-    Os clipes novos estão em `docs/animacoes/colorado.js` (`OWN`), no formato do jogo. Falta: ele ver, depois kit, números, bots, textos da loja e `ColoradoSpec`.
+    Tudo está no jogo: 12 clipes, servidor, bots, textos da loja e 20 testes. Falta ele jogar e dizer se o Mascarado ficou fácil demais.
 
 `git log` tem um commit por etapa.
 
@@ -964,6 +969,7 @@ No celular dele, em `/sdcard/Download/`:
 - `Herois_vs_Variantes_antes_movesets_variantes.rbxl`: com os golpes antigos das variantes.
 - `Herois_vs_Variantes_antes_sem_aneis.rbxl`: com os anéis neon nos efeitos.
 - `HeroisVsVariantes_antes_emote_edit.rbxl`: antes do emote Edit.
+- `HeroisVsVariantes_antes_buff.rbxl`: antes dos golpes novos do El Colorado.
 - `Herois_vs_Variantes_antes_texturas_proprias.rbxl`: com a roupa do El Colorado em peças e as texturas de partícula do Roblox.
 - `Herois_vs_Variantes_antes_roupa_colorado.rbxl`: com a camisa e a calça originais do El Colorado e os efeitos de partícula.
 - `Herois_vs_Variantes_antes_el_colorado.rbxl`: com o rig do El Colorado ainda no workspace, antes do herói.

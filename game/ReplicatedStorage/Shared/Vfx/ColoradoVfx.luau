@@ -48,12 +48,27 @@ local SOFT: { [string]: VfxKit.Effect } = {
 	-- the last blow of the special (points where the victim goes)
 	Launch = { layers = { star(15), glow(14, 0.2), sparks(20, 0.8, 120, 24, 0.4), air(9, 5, 30, 95, 16, 0.4), dust(9, 1.5, 5, 22, 0.75) }, light = { color = GOLD, range = 28, seconds = 0.22 } },
 	Pop = { layers = { dust(5, 0.4, 1.7, 3, 0.4) } },
+	-- the hammer leaves the hand, and comes back into it
+	Whoosh = { layers = { dust(5, 0.8, 2.6, 7, 0.45) } },
+	Catch = { layers = { dust(7, 0.5, 2, 7, 0.4), sparks(4, 0.3, 16, 180, 0.2) } },
+	-- a foot that slips
+	Scrape = { layers = { dust(9, 0.6, 2.6, 9, 0.6, 1) } },
+	-- a blow that goes past
+	Whiff = { layers = { air(6, 2.4, 12, 34, 40, 0.62) } },
+	-- back on the floor, on all fours
+	Land = { layers = { dust(13, 1, 3.8, 17, 0.9, 1) } },
 }
 
 -- The hard parts: bits of the ground and of what was hit (ShapeFx). `up` is where it points, `s` its size.
 local EFFECTS: { [string]: (at: Vector3, up: Vector3, s: number) -> () } = {
 	Knock = function(at, up, s)
 		ShapeFx.chips(at, up, { count = 9, size = 0.3 * s, speed = 24, life = 0.5, colors = RUBBLE, spread = 62 })
+	end,
+	Scrape = function(at, up, s)
+		ShapeFx.chips(at, up, { count = 5, size = 0.2 * s, speed = 13, life = 0.45, colors = RUBBLE, spread = 70 })
+	end,
+	Land = function(at, up, s)
+		ShapeFx.chips(at, up, { count = 11, size = 0.28 * s, speed = 18, life = 0.7, colors = RUBBLE, spread = 75 })
 	end,
 	Release = function(at, up, s)
 		ShapeFx.chips(at, up, { count = 20, size = 0.5 * s, speed = 58, life = 0.75, colors = RUBBLE, spread = 180 })
@@ -192,6 +207,14 @@ function ColoradoVfx.overFloor(cf: CFrame, floorY: number, front: Vector3, size:
 		return cf
 	end
 	return CFrame.new(cf.Position) * CFrame.fromAxisAngle(axis.Unit, up:Angle(turned)) * cf.Rotation
+end
+
+-- The thrown hammer, `s` 0..1 of its way back: up in an arc and turning over itself into the way the hands hold it.
+function ColoradoVfx.backAt(from: CFrame, hands: CFrame, s: number, lift: number, side: Vector3): CFrame
+	local k = math.clamp(s, 0, 1)
+	local p = from.Position:Lerp(hands.Position, k * (1.12 - 0.12 * k)) + Vector3.new(0, 4 * k * (1 - k) * lift, 0)
+	local turn = from.Rotation:Lerp(hands.Rotation, k * k * (3 - 2 * k))
+	return CFrame.new(p) * CFrame.fromAxisAngle(side, math.pi * 4 * (1 - (1 - k) ^ 1.25)) * turn
 end
 
 export type HornProp = Prop & { squeeze: (amount: number) -> (), mouth: () -> Vector3 }

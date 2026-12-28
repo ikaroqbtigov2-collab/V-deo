@@ -84,6 +84,11 @@ local function myStunned(character: Model): boolean
 	return player:GetAttribute("GettingOut") == true or (character:GetAttribute("StunUntil") or 0) > serverNow()
 end
 
+-- El Colorado holding on to whoever his horn keeps in the air.
+local function clinging(character: Model): boolean
+	return (character:GetAttribute("Clinging") or 0) > Workspace:GetServerTimeNow()
+end
+
 local function myDef(): any
 	local id = player:GetAttribute("CharacterId")
 	local team = Teams.of(player)
@@ -432,6 +437,12 @@ local function doM1()
 	local jumpHeld = UserInputService:IsKeyDown(Enum.KeyCode.Space) or TouchController.isHeld("Jump")
 	local mode = CombatRules.finisherMode(airborne, jumpHeld, flying)
 	local clip = Poses.m1(step, mode)
+	if clinging(character) then -- hanging on to somebody: the body stays where it is
+		RigAnimator.play(character, Poses.cling(step), M1.contact, 0)
+		SoundKit.play(if step == M1.steps then "SwingHeavy" else "Swing", root.Position)
+		remote:FireServer("M1", targetsInFront(character, root, M1.range), false, true)
+		return
+	end
 	local target = if inAir(humanoid) then pickAirTarget(character, root) else nil
 	local targetRoot = target and target:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if targetRoot then
@@ -485,7 +496,7 @@ local function doDash()
 	if seated() then
 		return
 	end
-	if character == nil or humanoid == nil or root == nil or myStunned(character) then
+	if character == nil or humanoid == nil or root == nil or myStunned(character) or clinging(character) then
 		return
 	end
 	local t = os.clock()
@@ -583,10 +594,12 @@ local function onFx(kind: string, p: any)
 	local character = player.Character
 	if kind == "Swing" then
 		if p.who ~= character and typeof(p.who) == "Instance" then
-			RigAnimator.play(p.who, Poses.m1(p.step or 1, p.mode), M1.contact, 0)
+			RigAnimator.play(p.who, if clinging(p.who) then Poses.cling(p.step or 1) else Poses.m1(p.step or 1, p.mode), M1.contact, 0)
 		end
 	elseif kind == "Pose" then
-		if typeof(p.who) == "Instance" and type(p.pose) == "string" then
+		if p.guessed and p.who == character and RigAnimator.doing(p.who) == Poses.ability(p.pose) then
+			return -- already doing it since the key went down
+		elseif typeof(p.who) == "Instance" and type(p.pose) == "string" then
 			RigAnimator.play(p.who, Poses.ability(p.pose), tonumber(p.contact) or 0.1, math.clamp(tonumber(p.hold) or 0.12, 0, 2))
 		end
 	elseif kind == "Hit" then

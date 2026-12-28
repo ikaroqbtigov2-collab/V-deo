@@ -257,6 +257,14 @@ function RigAnimator.play(model: Model, id: string, contact: number, hold: numbe
 	rig.stanceUntil = t + 3.5
 end
 
+-- Drops the move it is in; the usual pose fades back.
+function RigAnimator.stop(model: Model)
+	local rig = rigs[model]
+	if rig then
+		rig.action = nil
+	end
+end
+
 -- Hit stop: hold the current pose for `seconds`; the move goes on from the same frame.
 function RigAnimator.freeze(model: Model, seconds: number)
 	local rig = rigs[model]
@@ -750,7 +758,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		rig.stunCount += 1
 		rig.stunAt = t
 		rig.stunSeconds = stunUntil - st
-		if rig.action and rig.action.id ~= "guarda_quebrada" then
+		if rig.action and not (Poses.THROUGH_STUN :: any)[rig.action.id] then
 			rig.action = nil
 		end
 		rig.stanceUntil = math.max(rig.stanceUntil, t + rig.stunSeconds + 2)
@@ -760,7 +768,8 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	local action = rig.action
 	if action then
 		local elapsed = t - action.t0
-		local left = action.full and rig.speed > 6 and elapsed > action.contact + action.holdTime -- walks out of it
+		local stays: number = (Poses.STAYS :: any)[action.id] or 0
+		local left = action.full and rig.speed > 6 and elapsed > action.contact + action.holdTime + stays -- walks out of it
 		if elapsed >= action.length or left then
 			rig.action = nil
 			action = nil
@@ -791,7 +800,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	elseif lifted then
 		top, fade, full = "lift", FADE.lift, true
 		upper = matePose(rig, dt, st, t)
-	elseif action and (not stunned or action.id == "guarda_quebrada") then
+	elseif action and (not stunned or (Poses.THROUGH_STUN :: any)[action.id]) then
 		top, fade, full = `action{action.serial}`, if action.contact < 0.05 then 0.17 else math.clamp(action.contact, 0.1, 0.18), action.full
 		upper = ClipPlayer.sample(action.id, RigAnimator.frameAt(action, t - action.t0))
 	elseif knocked then

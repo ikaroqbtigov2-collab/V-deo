@@ -107,6 +107,8 @@ export type Combatant = {
 	passive: string?, -- Passives
 	memo: Passives.Memo,
 	frozen: FreezeRules.Hold?, -- paralysed: the damage kept meanwhile
+	evade: ((a: any, o: any) -> boolean)?, -- true: that blow does nothing (ColoradoKit's antennae)
+	evadedAt: number?, -- and when it last did (bots answer)
 	freezeReady: number, -- when it may be paralysed again
 	wasAnchored: boolean?, -- before the paralysis (training dummies)
 	team: string, -- "Hero" | "Variant" | "Lobby" | "Dummy"
@@ -251,7 +253,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	character:SetAttribute("Carrying", nil)
 	character:SetAttribute("Driving", nil)
 	character:SetAttribute("Channel", nil)
-	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "HasteUntil", "Grabbed" } do
+	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "FrozenBy", "HasteUntil", "Grabbed", "DodgeUntil", "Clinging" } do
 		character:SetAttribute(name, nil)
 	end
 	character:SetAttribute("Heat", if laser then 0 else nil)
@@ -493,6 +495,7 @@ local function freeze(a: Combatant, v: Combatant, seconds: number): boolean
 	v.character:SetAttribute("StunUntil", s.stunUntil)
 	v.character:SetAttribute("FrozenHits", 0)
 	v.character:SetAttribute("FrozenAt", t)
+	v.character:SetAttribute("FrozenBy", a.character.Name)
 	v.character:SetAttribute("FrozenUntil", hold.untilT)
 	refreshSpeed(v)
 	if a.seat and v.seat and hooks.reportHit then
@@ -515,7 +518,7 @@ thaw = function(v: Combatant, reason: string)
 	v.state.frozenUntil = 0
 	v.state.stunUntil = math.min(v.state.stunUntil, t)
 	v.root.Anchored = v.wasAnchored == true
-	for _, name in { "FrozenUntil", "FrozenAt", "FrozenHits" } do
+	for _, name in { "FrozenUntil", "FrozenAt", "FrozenHits", "FrozenBy" } do
 		v.character:SetAttribute(name, nil)
 	end
 	if v.onKnock and v.character.Parent then
@@ -585,6 +588,10 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		fx:FireAllClients("Hit", { victim = v.character, attacker = a.character, pos = v.root.Position, dodged = true })
 		return false
 	end
+	if v.evade and v.evade(a, o) then
+		fx:FireAllClients("Hit", { victim = v.character, attacker = a.character, pos = v.root.Position, dodged = true })
+		return false
+	end
 	if v.driving then -- a car around it: no stun, and the push goes to the car
 		o = table.clone(o)
 		if o.knock and o.knock.Magnitude > 20 and hooks.carKick then
@@ -617,6 +624,9 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 	end
 	if r.damage > 0 then
 		hurt(v, if cheat(a, "strong") then math.max(r.damage, v.humanoid.MaxHealth) else r.damage, a.seat or a)
+		if v.frozen and v.frozen.struck then
+			v.frozen.struck(a)
+		end
 		CombatRules.addCharge(a.state, r.damage * CombatConfig.Charge.perDamageDealt)
 		CombatRules.addCharge(v.state, r.damage * CombatConfig.Charge.perDamageTaken)
 		publishCharge(a)
@@ -1114,6 +1124,17 @@ local function setCooldown(c: Combatant, slot: string, seconds: number?)
 	end
 end
 
+-- Takes `seconds` off the wait of a slot (nil: all of it).
+local function recharge(c: Combatant, slot: string, seconds: number?)
+	local at = c.state.cooldowns[slot]
+	if at then
+		c.state.cooldowns[slot] = if seconds then at - seconds else 0
+		if c.player then
+			c.player:SetAttribute(`Cooldown_{slot}`, c.state.cooldowns[slot])
+		end
+	end
+end
+
 local function stepChannels(dt: number)
 	local t = now()
 	for _, c in combatants do
@@ -1211,6 +1232,7 @@ local kit = {
 	open = openChannel,
 	close = closeChannel,
 	cooldown = setCooldown,
+	recharge = recharge,
 	setFlying = setFlying,
 	all = function(): { [Model]: Combatant }
 		return combatants
@@ -1887,6 +1909,9 @@ function CombatService.resetAll()
 		closeChannel(c, "reset")
 		thaw(c, "reset")
 		c.freezeReady = 0
+		c.evade = nil
+		c.character:SetAttribute("DodgeUntil", nil)
+		c.character:SetAttribute("Clinging", nil)
 		if c.carrying then
 			releaseCar(c, nil)
 		end

@@ -69,7 +69,7 @@ export type Bot = {
 	body: Model?,
 	died: RBXScriptConnection?,
 	leg: { leg: any, untilT: number }?, -- a stretch of a variant's move (LegRules)
-	rush: { target: BasePart, speed: number, standoff: number, reach: number, untilT: number }?, -- a move throws it at somebody
+	rush: { target: BasePart, move: any, reach: number, startT: number, untilT: number }?, -- a move throws it at somebody
 	held: { point: Vector3, face: Vector3, untilT: number }?,
 	downUntil: number, -- thrown: physics has the body
 	drive: { vel: Vector3, untilT: number }?, -- lunge or dash
@@ -759,6 +759,37 @@ local function choose(bot: Bot, c: Combatant, band: { [Instance]: Bot }, t: numb
 	return who[i], prey[i].chasers
 end
 
+-- Whoever this bot's own horn holds now (El Colorado): nobody else matters until it lets go.
+local function caught(c: Combatant): Combatant?
+	if c.specs.E == nil or c.specs.E.kind ~= "horn" then
+		return nil
+	end
+	for _, v in CombatService.everyone() do
+		if v.frozen and v.frozen.by == (c.seat or c) and (v.root.Position - c.root.Position).Magnitude < 60 then
+			return v
+		end
+	end
+	return nil
+end
+
+-- The leap to them with the hammer, then the fists; what it would do in his place.
+local function finish(bot: Bot, c: Combatant, v: Combatant, t: number)
+	local offset = v.root.Position - c.root.Position
+	local at = Workspace:GetServerTimeNow()
+	bot.face = v.root.Position
+	bot.guardUntil = 0
+	if c.channel then
+		bot.move = Vector3.zero
+	elseif at - (v.frozen :: any).startT >= 0.3 and CombatRules.canAct(c.state, at) and CombatRules.cooldownReady(c.state, "Q", at) then
+		bot.move = Vector3.zero
+		CombatService.act(c.character, "Ability", "Q", unit(offset))
+	elseif offset.Magnitude <= BotRules.MELEE + 0.4 then
+		punch(bot, c, v, t)
+	else
+		walkTo(bot, c, v.root.Position)
+	end
+end
+
 -- Lets go of everything it was in the middle of.
 function BotBrain.calm(bot: Bot)
 	bot.mind = nil
@@ -829,6 +860,16 @@ function BotBrain.fight(bot: Bot, c: Combatant, t: number, band: { [Instance]: B
 		return
 	end
 	m.hurlAt = nil
+	local held = caught(c)
+	if held then
+		m.target, m.seenAt, m.plan = held, t, "attack"
+		finish(bot, c, held, t)
+		return
+	end
+	if c.evadedAt then -- a blow has just gone past it: whoever gave it is open
+		c.evadedAt = nil
+		bot.punchAt = math.min(bot.punchAt, t + 0.2)
+	end
 	dodge(bot, c, t)
 
 	-- what it is in the middle of

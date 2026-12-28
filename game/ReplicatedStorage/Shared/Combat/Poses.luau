@@ -24,6 +24,17 @@ function Poses.dash(dir: string): string
 	return Poses.DASH[dir] or "dash_frente"
 end
 
+-- El Colorado hanging on to somebody who is paralysed in the air (attribute Clinging): his four blows from there
+function Poses.cling(step: number): string
+	return `colorado_pendurado{math.clamp(step, 1, 4)}`
+end
+-- the clips that end hanging there, and go on until he lets go
+Poses.HANGS = { colorado_salto_ar = true, colorado_pendurado1 = true, colorado_pendurado2 = true, colorado_pendurado3 = true, colorado_pendurado4 = true }
+-- Played through a stun: they are the stun.
+Poses.THROUGH_STUN = { guarda_quebrada = true, desviado = true }
+-- Seconds these stay after the blow even when the body still carries speed (it has just flown there).
+Poses.STAYS = { colorado_salto = 0.25, colorado_salto_ar = 9, colorado_pendurado1 = 9, colorado_pendurado2 = 9, colorado_pendurado3 = 9, colorado_pendurado4 = 9 }
+
 -- AbilityKit pose name -> clip
 Poses.ABILITY = {
 	Lunge = "investida",
@@ -39,7 +50,13 @@ Poses.ABILITY = {
 	TearDown = "ima_predios",
 	Hammer = "colorado_marreta",
 	Horn = "colorado_buzina",
-	Sense = "colorado_anteninhas",
+	HammerThrow = "colorado_arremesso",
+	HammerCatch = "colorado_pegar",
+	HammerLeap = "colorado_salto",
+	HammerLeapAir = "colorado_salto_ar",
+	Sense = "colorado_anteninhas_curta",
+	Slip = "colorado_desvio",
+	Tripped = "desviado",
 	SensePoint = "colorado_achei",
 	Surprise = "colorado_heroico",
 	SurpriseRun = "colorado_investida",
@@ -114,6 +131,16 @@ Poses.FULL_BODY = {
 	ima_predios = true,
 	colorado_marreta = true,
 	colorado_anteninhas = true,
+	colorado_anteninhas_curta = true,
+	colorado_salto = true,
+	colorado_salto_ar = true,
+	colorado_pendurado1 = true,
+	colorado_pendurado2 = true,
+	colorado_pendurado3 = true,
+	colorado_pendurado4 = true,
+	colorado_pouso = true,
+	colorado_desvio = true,
+	desviado = true,
 	colorado_achei = true,
 	colorado_heroico = true,
 	colorado_investida = true,

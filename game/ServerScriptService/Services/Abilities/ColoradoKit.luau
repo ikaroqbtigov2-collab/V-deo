@@ -1,15 +1,20 @@
 --!strict
 -- El Colorado's abilities, server side. He does little damage alone: he opens the door for the others.
---   hammer    both hands over the head and one blow. Throws the target back; a flier loses height, and close to the
---             ground it falls for a moment (it can take off again as soon as it is back on its feet)
+--   hammer    somebody near: both hands over the head and one blow. Throws the target back; a flier loses height, and
+--             close to the ground it falls for a moment (it can take off again as soon as it is back on its feet)
+--             somebody far: he throws it. A flier falls. About a second without it, with his fists free, and it is back
+--             somebody his horn holds: he leaps there, in the air too, and stays for a combo
 --   horn      three squeezes of the rubber bulb, three waves ahead. The first enemy a wave meets is paralysed
---             (CombatService: freeze / thaw; the damage kept meanwhile is FreezeRules)
---   antennae  stops, listens and points: one variant shown to his side for a few seconds, only roughly where
+--             (CombatService: freeze / thaw; the damage kept meanwhile is FreezeRules). The hammer is ready at once,
+--             and his own blows on it bring the horn back sooner
+--   antennae  stops, listens and points: one variant shown to his side for a few seconds, only roughly where.
+--             For a few seconds the next blow is dodged by itself, and whoever gave it from near is left open
 --   surprise  the special: heroic pose, a run at one enemy, a series of blows and the last one that throws it far and
 --             down. Any hit he takes before the end stops it
 -- The client moves the body (ColoradoController); the server decides whom, when and how much.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = Shared:WaitForChild("Combat")
@@ -28,6 +33,9 @@ type Trace = { id: number, owner: any, victim: any, untilT: number, nextAt: numb
 local later: { Later } = {} -- waves on their way, bodies about to drop
 local traces: { Trace } = {}
 local lastTrace = 0
+type Thrown = { spec: any, target: any, pos: Vector3, dir: Vector3, gone: number, backAt: number? }
+local thrown: { [any]: Thrown } = {} -- his hammer on its way, by who threw it
+local clings: { [any]: any } = {} -- who hangs on to whom
 
 local function after(ctx: any, seconds: number, run: () -> ())
 	table.insert(later, { at = ctx.now() + seconds, run = run })
@@ -37,9 +45,26 @@ local standing, flat, clear, choose, height = KitTools.standing, KitTools.flat, 
 
 -- Skill 1 ----------------------------------------------------------------------------------------------
 
-local function hammer(ctx: any, c: any, spec: any)
+-- Everybody the hammer could go for now, and what it does with them (ColoradoRules.hammer).
+local function plan(ctx: any, c: any, spec: any): (string, any?)
+	local who: { any }, marks: { ColoradoRules.HammerMark } = {}, {}
+	local now = ctx.now()
+	for _, v in ctx.all() do
+		if ctx.canDamage(c, v) then
+			local offset = v.root.Position - c.root.Position
+			if offset.Magnitude <= math.max(spec.throwRange, spec.leapRange) and clear(ctx, c.root.Position, v.root.Position) then
+				table.insert(who, v)
+				local mine = v.frozen ~= nil and v.frozen.by == (c.seat or c) and v.frozen.untilT - now > spec.leapContact + 0.1
+				table.insert(marks, { offset = offset, held = mine })
+			end
+		end
+	end
+	local what, i = ColoradoRules.hammer(marks, c.aim, spec)
+	return what, if i then who[i] else nil
+end
+
+local function blow(ctx: any, c: any, spec: any, target: any?)
 	local struck = false
-	local target = choose(ctx, c, spec.reach, 0.3, 9)
 	if target and (target.root.Position - c.root.Position).Magnitude > ColoradoRules.STANDOFF + 0.6 then
 		ctx.rush(c, { target = target.character, speed = spec.hopSpeed, standoff = ColoradoRules.STANDOFF, seconds = spec.contact, reach = spec.reach + 4 })
 	end
@@ -83,13 +108,172 @@ local function hammer(ctx: any, c: any, spec: any)
 	})
 end
 
+-- Lets go of whoever he hangs on to. `keep`: his body already has something else to do.
+local function letGo(ctx: any, c: any, keep: boolean?)
+	if clings[c] then
+		clings[c] = nil
+		c.character:SetAttribute("Clinging", nil)
+		if not keep then
+			ctx.rush(c, nil)
+		end
+	end
+end
+
+-- To whoever the horn holds: one jump, the hammer on the way down, and then he is right there with his fists. Somebody
+-- in the air he hangs on to until the horn lets them go (his client keeps him there; the step below ends it).
+local function leap(ctx: any, c: any, spec: any, target: any)
+	local up = height(ctx, target) > 4
+	local hanging = false
+	ctx.fx("Pose", { who = c.character, pose = if up then "HammerLeapAir" else "HammerLeap", contact = spec.leapContact, guessed = true })
+	ctx.rush(c, {
+		target = target.character, speed = spec.hopSpeed, standoff = ColoradoRules.STANDOFF, reach = spec.leapRange + 8,
+		wait = spec.leapWait, land = spec.leapContact, lift = spec.leapLift,
+		seconds = if up then target.frozen.untilT - ctx.now() + 0.2 else spec.leapContact + 0.15,
+	})
+	ctx.open(c, {
+		kind = "HammerLeap", slot = spec.slot, spec = spec, maxTime = spec.maxTime,
+		step = function(_, t: number)
+			if t < spec.leapContact then
+				return
+			end
+			local offset = target.root.Position - c.root.Position
+			if standing(target) and offset.Magnitude <= spec.range then
+				local dir = if offset.Magnitude > 0.5 then offset.Unit else c.root.CFrame.LookVector
+				ctx.fx("HammerTap", { who = c.character, pos = target.root.Position - dir * 1.2, dir = dir, n = 0 })
+				ctx.hit(c, target, { amount = spec.damage, stun = spec.stun, knock = dir * spec.knock, guardCost = 2, heavy = true, ragdoll = true, melee = true, source = spec.id })
+				if up and target.frozen then
+					hanging = true
+					clings[c] = target
+					c.character:SetAttribute("Clinging", target.frozen.untilT)
+				end
+			end
+			ctx.close(c, "done")
+		end,
+		stop = function()
+			if not hanging then
+				ctx.rush(c, nil)
+			end
+			ctx.cooldown(c, spec.slot, spec.cooldown)
+		end,
+	})
+end
+
+-- One hand, over the head, and the hammer goes. It flies on the server (stepThrown); his hands are free meanwhile.
+local function throw(ctx: any, c: any, spec: any, target: any)
+	local gone = false
+	ctx.fx("Pose", { who = c.character, pose = "HammerThrow", contact = spec.throwContact, guessed = true })
+	ctx.fx("HammerAim", { who = c.character, target = target.character, seconds = spec.throwContact })
+	ctx.open(c, {
+		kind = "HammerThrow", slot = spec.slot, spec = spec, maxTime = spec.maxTime,
+		step = function(_, t: number)
+			if not gone and t >= spec.throwContact then
+				gone = true
+				local from = c.root.Position + Vector3.new(0, 1.5, 0)
+				local dir = if c.aim.Magnitude > 0 then c.aim else c.root.CFrame.LookVector
+				if standing(target) then
+					local to = target.root.Position - from
+					to += target.root.AssemblyLinearVelocity * math.min(to.Magnitude / spec.throwSpeed, 0.4)
+					if to.Magnitude > 0.5 then
+						dir = to.Unit
+					end
+				end
+				thrown[c] = { spec = spec, target = target, pos = from, dir = dir, gone = 0, backAt = nil }
+				ctx.fx("HammerThrow", { who = c.character, target = target.character, dir = dir, speed = spec.throwSpeed })
+			elseif gone and t >= spec.throwContact + 0.12 then
+				ctx.close(c, "done")
+			end
+		end,
+		stop = function()
+			ctx.cooldown(c, spec.slot, spec.cooldown)
+		end,
+	})
+end
+
+-- One frame of a hammer on its way: somebody, a wall or the end of its reach, and it turns back.
+local function stepThrown(ctx: any, c: any, h: Thrown, dt: number)
+	local spec = h.spec
+	if not standing(c) then
+		thrown[c] = nil
+		return
+	elseif h.backAt then
+		if ctx.now() >= h.backAt then
+			thrown[c] = nil
+		end
+		return
+	end
+	if standing(h.target) then
+		h.dir = ColoradoRules.steer(h.dir, h.target.root.Position - h.pos, 1.1 * dt)
+	end
+	local step = h.dir * spec.throwSpeed * dt
+	local wall = Workspace:Raycast(h.pos, step, KitTools.cityOnly(ctx))
+	local to = if wall then wall.Position else h.pos + step
+	local met: any, near = nil, spec.throwWidth
+	for _, v in ctx.all() do
+		if ctx.canDamage(c, v) then
+			local along = math.clamp((v.root.Position - h.pos):Dot(h.dir), 0, (to - h.pos).Magnitude)
+			local d = (v.root.Position - (h.pos + h.dir * along)).Magnitude
+			if d <= near then
+				met, near = v, d
+			end
+		end
+	end
+	h.gone += step.Magnitude
+	h.pos = to
+	if met == nil and wall == nil and h.gone < spec.throwRange + 8 then
+		return
+	end
+	local landed = false
+	if met then
+		local flying = met.character:GetAttribute("Flying") == true
+		local knock = flat(h.dir, h.dir) * spec.throwKnock + Vector3.new(0, if flying then -spec.throwDrop else 14, 0)
+		h.pos = met.root.Position - h.dir
+		landed = ctx.hit(c, met, { amount = spec.throwDamage, stun = spec.throwStun, knock = knock, guardCost = 2, heavy = true, ragdoll = true, source = spec.id })
+		if landed and flying and not met.frozen and not met.state.blocking then
+			ctx.setFlying(met, false)
+		end
+	elseif wall and ctx.inMatch() and ctx.hooks.impact then
+		ctx.hooks.impact(wall.Position, spec.breakRadius, spec.carvePower, c.seat)
+	end
+	local seconds = math.clamp((h.pos - c.root.Position).Magnitude / 45, spec.backMin, spec.backMax)
+	h.backAt = ctx.now() + seconds
+	ctx.fx("HammerBack", { who = c.character, pos = h.pos, dir = h.dir, seconds = seconds, met = landed, wall = wall ~= nil and met == nil })
+end
+
+local function hammer(ctx: any, c: any, spec: any)
+	letGo(ctx, c)
+	if thrown[c] then -- only with the wait switched off (test menu): it jumps back to his hand
+		thrown[c] = nil
+		ctx.fx("HammerBack", { who = c.character, pos = c.root.Position, seconds = 0 })
+	end
+	local what, target = plan(ctx, c, spec)
+	if what == "leap" then
+		leap(ctx, c, spec, target)
+	elseif what == "throw" then
+		throw(ctx, c, spec, target)
+	else
+		blow(ctx, c, spec, target)
+	end
+end
+
 -- Skill 2 ----------------------------------------------------------------------------------------------
+
+-- The horn has somebody: the hammer is ready at once, and every blow of his that is kept brings the horn itself closer.
+local function hold(ctx: any, c: any, v: any, spec: any)
+	local cuts = 0
+	v.frozen.struck = function(by: any)
+		if by == c and cuts < spec.cutMost then
+			cuts += 1
+			ctx.recharge(c, spec.slot, spec.cut)
+		end
+	end
+	ctx.recharge(c, "Q")
+end
 
 local function horn(ctx: any, c: any, spec: any)
 	local done, caught = 0, false
-	ctx.open(c, {
+	local channel: any = {
 		kind = "Horn", slot = spec.slot, spec = spec, maxTime = spec.maxTime,
-		step = function(_, t: number)
+		step = function(self: any, t: number)
 			local at = spec.squeezes[done + 1]
 			if at == nil or t < at then
 				return
@@ -107,8 +291,20 @@ local function horn(ctx: any, c: any, spec: any)
 			after(ctx, (v.root.Position - c.root.Position).Magnitude / spec.waveSpeed, function()
 				if not standing(v) then
 					return
-				end
-				if not ctx.freeze(c, v, spec.seconds) and c.player then
+				elseif ctx.freeze(c, v, spec.seconds) then
+					local open = c.channel
+					if open and open.kind == "Horn" then
+						ctx.close(c, "done") -- his hands are free from here on: the time is running
+					end
+					hold(ctx, c, v, spec)
+					for i = done + 1, #spec.squeezes do -- the last squeezes are only noise, if he does nothing else
+						after(ctx, spec.squeezes[i] - spec.squeezes[done], function()
+							if standing(c) and c.channel == nil and clings[c] == nil and c.state.swingUntil < ctx.now() then
+								ctx.fx("Horn", { who = c.character, dir = c.aim, n = i })
+							end
+						end)
+					end
+				elseif c.player then
 					ctx.tell(c.player, "Notice", { text = "A variante resistiu à buzina" })
 				end
 			end)
@@ -116,7 +312,8 @@ local function horn(ctx: any, c: any, spec: any)
 		stop = function()
 			ctx.cooldown(c, spec.slot, if caught then spec.cooldown else spec.missCooldown)
 		end,
-	})
+	}
+	ctx.open(c, channel)
 end
 
 -- Skill 3 ----------------------------------------------------------------------------------------------
@@ -153,6 +350,46 @@ local function showTrace(ctx: any, tr: Trace, first: boolean)
 	})
 end
 
+-- The next blow does nothing to him: he slips under it. True: this one. Not while he cannot move, not from a grab
+-- (Grab stuns first), not the ticks of a beam. A guard that is up does its own work.
+local function warn(ctx: any, c: any, spec: any)
+	local untilT = ctx.now() + spec.ready
+	c.character:SetAttribute("DodgeUntil", untilT)
+	c.evade = function(a: any, o: any): boolean
+		local now = ctx.now()
+		if now >= untilT then
+			c.evade = nil
+			return false
+		elseif o.tick or c.frozen or c.driving or c.lifted or c.state.blocking or now < c.state.iframeUntil or now < c.state.stunUntil then
+			return false
+		end
+		c.evade = nil
+		c.evadedAt = now
+		c.character:SetAttribute("DodgeUntil", nil)
+		c.state.iframeUntil = math.max(c.state.iframeUntil, now + 0.35) -- the rest of the same blow
+		local to = a.root.Position - c.root.Position
+		local near = to.Magnitude <= spec.openReach
+		local free = c.channel == nil and clings[c] == nil
+		local side = flat(Vector3.new(-to.Z, 0, to.X), c.root.CFrame.RightVector)
+		if not clear(ctx, c.root.Position, c.root.Position + side * 5) then
+			side = -side
+		end
+		if free then
+			ctx.fx("Pose", { who = c.character, pose = "Slip", contact = 0.1 })
+			ctx.rush(c, { target = a.character, slide = side, speed = 11, standoff = ColoradoRules.STANDOFF, seconds = 0.24, reach = 400 })
+		end
+		if near then
+			local up = a.character:GetAttribute("Flying") == true
+			ctx.stun(a, spec.open)
+			if not up then
+				ctx.fx("Pose", { who = a.character, pose = "Tripped", contact = 0.05 })
+			end
+		end
+		ctx.fx("Slip", { who = c.character, by = a.character, near = near, free = free })
+		return true
+	end
+end
+
 local function antennae(ctx: any, c: any, spec: any)
 	local found: any = nil
 	local revealed = false
@@ -163,6 +400,7 @@ local function antennae(ctx: any, c: any, spec: any)
 				return
 			end
 			revealed = true
+			warn(ctx, c, spec)
 			local who: { any }, list: { ColoradoRules.Trace } = {}, {}
 			for _, v in ctx.all() do
 				if v.team ~= "Dummy" and ctx.canDamage(c, v) then
@@ -192,7 +430,7 @@ local function antennae(ctx: any, c: any, spec: any)
 			showTrace(ctx, tr, true)
 		end,
 		stop = function()
-			ctx.cooldown(c, spec.slot, if found then spec.cooldown else spec.missCooldown)
+			ctx.cooldown(c, spec.slot, if revealed then spec.cooldown else spec.missCooldown)
 		end,
 	})
 end
@@ -200,6 +438,7 @@ end
 -- The special ------------------------------------------------------------------------------------------
 
 local function surprise(ctx: any, c: any, spec: any)
+	letGo(ctx, c)
 	local stage, since = "pose", 0
 	local target: any = nil
 	local blows, winding = 0, false
@@ -307,8 +546,16 @@ end
 
 ColoradoKit.run = { hammer = hammer, horn = horn, antennae = antennae, surprise = surprise } :: { [string]: (any, any, any, Vector3) -> () }
 
-function ColoradoKit.step(ctx: any, _dt: number)
+function ColoradoKit.step(ctx: any, dt: number)
 	local now = ctx.now()
+	for c, h in thrown do
+		stepThrown(ctx, c, h, dt)
+	end
+	for c, v in clings do
+		if v.frozen == nil or not standing(v) or not standing(c) or c.frozen or now < c.state.stunUntil or (v.root.Position - c.root.Position).Magnitude > 16 then
+			letGo(ctx, c)
+		end
+	end
 	for i = #later, 1, -1 do
 		local l = later[i]
 		if now >= l.at then
@@ -331,6 +578,8 @@ end
 function ColoradoKit.reset()
 	table.clear(later)
 	table.clear(traces)
+	table.clear(thrown)
+	table.clear(clings)
 end
 
 return ColoradoKit

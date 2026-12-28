@@ -68,6 +68,10 @@ export const CLIPS = {};
 	const back = s => ({ RA: { raise: 74, swing: -16, spread: 34, forward: -.35 * s, up: .05 } }), fist = (raise, more) => ({ RA: { raise, swing: -26, spread: 0, forward: .95, up: .05, ...more } });
 	const hang = cling(1, -10, 8, back(1));
 	CLIPS.colorado_salto_ar = clip(66, 42, 48, { H: -1 }, [...start, [42, smack], [48, after], [58, cling(-.4, -18, 8, back(.8))], [66, hang]]);
+	// The game plays each blow by its own key press: the four of the hang apart, and every one of them (and the leap) goes on
+	// swinging from the shoulder until something else happens.
+	const swing = (from, first = -.5) => [0, 1, 2, 3, 4].map(i => [from + 34 * (i + 1), cling(first * (i % 2 ? -1 : 1) * .9, -12, 6 + (i % 2) * 2, back(.8))]);
+	CLIPS.colorado_salto_ar = clip(236, 42, 48, { H: -1 }, [...start, [42, smack], [48, after], [58, cling(-.4, -18, 8, back(.8))], [66, hang], ...swing(66)]);
 	CLIPS.colorado_pendurado = clip(150, 13, 18, { H: -1, RL: 2, LL: 2 }, [
 		[0, hang], [8, cling(-.6, -40, 2, back(1.3))], [13, cling(-1, 30, 17, fist(88))], [18, cling(-.9, 34, 19, fist(86))],
 		[30, cling(1, -42, 0, { RA: { raise: 44, swing: -6, spread: 30, forward: -.4, up: 0 } })], [35, cling(.7, 26, 12, fist(112, { up: .2 }))], [40, cling(.3, 31, 11, fist(118, { up: .24 }))],
@@ -81,6 +85,14 @@ export const CLIPS = {};
 		[130, { ...cling(.6, -16, -3, { RA: { raise: 160, swing: 46, spread: 20, forward: .1, up: .16 } }), H: { nod: -6, turn: 12, tilt: -12 } }],
 		[150, hang],
 	]);
+	const cut = (name, from, hit, last, keep) => {
+		const keys = CLIPS.colorado_pendurado.keys.filter(k => k.f >= from && k.f <= keep).map(k => [k.f - from, k.p]), end = keep - from + 18;
+		CLIPS[name] = clip(end + 170, hit - from, last - from, { H: -1, RL: 2, LL: 2 }, [...keys, [end, hang], ...swing(end)]);
+	};
+	cut('colorado_pendurado1', 0, 13, 18, 18);
+	cut('colorado_pendurado2', 18, 35, 40, 40);
+	cut('colorado_pendurado3', 40, 60, 65, 65);
+	cut('colorado_pendurado4', 65, 87, 92, 130);
 	// back on the floor from up there: all fours, one look at his own legs, chest out
 	const legs = { T: { lean: 6, twist: 0, up: .1 }, H: { nod: -30 }, RA: { raise: 118, spread: 52, up: .2 }, LA: { raise: 112, spread: 58, up: .2 }, RL: air(0, 6, 10), LL: air(0, 22, 10, { up: .2 }) };
 	const squat = { T: { lean: 46, twist: 8, up: -1.12, forward: .25 }, H: { nod: -28 }, RA: { raise: 74, spread: 30, swing: 0, forward: .2 }, LA: { raise: 66, spread: 36, swing: 0, forward: .2 }, RL: leg(-14, -40, 13), LL: leg(14, 38, 13) };
@@ -124,6 +136,8 @@ export const CLIPS = {};
 	const sit = { T: { lean: 24, twist: -10, up: -.9 }, H: { nod: -20, turn: 6 }, RA: { raise: 30, spread: 26 }, LA: { raise: 52, spread: 14, swing: 20 }, RL: leg(-16, -36, 9), LL: leg(6, 36, 8) };
 	CLIPS.tombo = clip(110, null, null, { H: -2 }, [[0, flat], [50, { ...flat, H: { nod: 6, turn: 10, tilt: 2 }, LL: { raise: 40, spread: 10, up: .3 } }], [78, sit], [110, GUARD]]);
 }
+// what tools/colorado_clips.mjs writes into the game
+export const GAME = ['colorado_arremesso', 'colorado_pegar', 'colorado_salto', 'colorado_salto_ar', 'colorado_pendurado1', 'colorado_pendurado2', 'colorado_pendurado3', 'colorado_pendurado4', 'colorado_pouso', 'colorado_anteninhas_curta', 'colorado_desvio', 'desviado'];
 export const OWN = ['colorado_arremesso', 'colorado_pegar', 'colorado_salto', 'colorado_salto_ar', 'colorado_pendurado', 'colorado_pouso', 'colorado_anteninhas_curta', 'colorado_desvio', 'desviado'];
 
 // Clip -> pose: the sums of the game's ClipPlayer -----------------------------------------------------------------------

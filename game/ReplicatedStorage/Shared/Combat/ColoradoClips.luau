@@ -6,6 +6,7 @@
 -- The hammer and the horn are not here: ColoradoVfx puts them in the hands of whoever plays these clips.
 
 local Clips = require(script.Parent.Clips)
+local ColoradoMoveClips = require(script.Parent.ColoradoMoveClips)
 
 type Entry = Clips.Entry
 type Pose = { [string]: Entry }
@@ -323,6 +324,11 @@ do
 		RL = { raise = 12, spread = 11, up = 0.1 }, LL = { raise = -9, spread = 11, up = 0.05 },
 	}
 	Own.paralisado = { len = 60, loop = true, hit = nil, hold = nil, leads = {}, keys = { { f = 0, p = stiff }, { f = 30, p = stiff }, { f = 60, p = stiff } } }
+end
+
+-- The moves drawn on the page
+for id, clip in ColoradoMoveClips :: any do
+	Own[id] = clip
 end
 
 return Own
