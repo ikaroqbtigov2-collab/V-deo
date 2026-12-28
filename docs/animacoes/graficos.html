@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gráficos avançados</title>
+<meta name="claude:search" content="Protótipo do menu de configurações gráficas avançadas de um jogo de heróis: a tela escurece, um boneco de testes com roupa de herói e capa sobe num elevador e mostra cada ajuste com o próprio corpo. A pessoa muda a qualidade da capa, a distância do detalhe, a distância de desenho, sombras e partículas, e pode tocar ou girar o boneco para ele reagir.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--enamel:#232d2a;--hi:#2f3c38;--lip:#131917;--well:#181f1d;--cream:#e6e0d2;--muted:#a3aba1;--amber:#ceaa60;--ink:#1c2220;--night:#050606}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--night);color:var(--cream);font:16px/1.35 "Roboto Condensed","Arial Narrow",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;min-width:44px;padding:0 14px 3px;border-radius:2px;background:var(--well);box-shadow:inset 0 -3px 0 var(--lip);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;color:var(--cream);user-select:none;-webkit-user-select:none;transition:background .1s}
+button:hover{background:var(--hi)}
+button:focus-visible,input:focus-visible,#cena:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}
+h1,h2{margin:0;font-size:30px;line-height:1.05;font-weight:700}
+output{color:var(--amber);font-weight:700;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.main{background:var(--amber);color:var(--ink);box-shadow:inset 0 -3px 0 #8c713b}
+.main:hover{background:#debe7a}
+
+#saguao{position:fixed;inset:0;background:#39423f url(saguao.jpg) center/cover;display:grid;place-items:center;padding:60px 12px 14px}
+#janela{width:min(912px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--enamel);border-radius:2px;box-shadow:inset 0 -3px 0 var(--lip)}
+#janela header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 24px 12px;border-bottom:2px solid var(--lip)}
+#linhas{overflow:auto;padding:18px 24px 26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:8px 16px}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--well);border-radius:2px;padding:4px 4px 4px 16px;min-height:52px;font-weight:700}
+.linha div{display:flex;align-items:center;flex:none}
+.linha output{width:70px;text-align:center;font-size:19px}
+.linha button{background:var(--enamel)}
+.linha button:hover{background:var(--hi)}
+.linha .giro{width:158px}
+#abrir{min-height:48px;font-size:17px;padding:0 18px 3px;background:var(--cream);color:var(--ink);box-shadow:inset 0 -3px 0 #a9a494}
+#abrir:hover{background:#f3eee2}
+
+#palco{position:fixed;inset:0;background:var(--night)}
+#cena{position:absolute;inset:0;touch-action:none;cursor:grab;outline:0}
+#cena:active{cursor:grabbing}
+#cena canvas{display:block}
+#dica{opacity:0;position:absolute;margin:0;color:var(--muted);font-size:16px;transform:translateX(-50%);pointer-events:none;transition:opacity .5s;text-align:center;width:max-content;max-width:80vw}
+
+/* the post with its signs, each one pointing at him */
+#poste{position:absolute;right:0;top:0;bottom:0;width:min(476px,46vw);padding:18px 40px 14px 0;display:flex;flex-direction:column;gap:9px;justify-content:center}
+#poste{background:linear-gradient(90deg,transparent,rgb(5 6 6/.72) 30%)}
+#poste::before{content:"";position:absolute;right:20px;top:0;bottom:0;width:12px;background:linear-gradient(90deg,#565c5a,#838a86 35%,#454b49);transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+#lista{display:flex;flex-direction:column;gap:9px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-left:16px;margin-left:-16px;flex:0 1 auto}
+#lista::-webkit-scrollbar{display:none}
+.placa{position:relative;flex:none;margin-right:-26px;padding:10px 40px 13px 46px;background:linear-gradient(var(--enamel) calc(100% - 3px),var(--lip) 0);clip-path:polygon(0 50%,26px 0,100% 0,100% 100%,26px 100%);transition:transform .3s cubic-bezier(.2,.7,.2,1),background .2s}
+.placa::after{content:"";position:absolute;right:9px;top:50%;width:7px;height:30px;margin-top:-15px;background:radial-gradient(circle at 50% 3.5px,#99a19c 3px,transparent 3.5px),radial-gradient(circle at 50% 26.5px,#99a19c 3px,transparent 3.5px)}
+.placa.agora{transform:translateX(-14px);background:linear-gradient(var(--hi) calc(100% - 3px),var(--lip) 0)}
+.placa h2{font-size:19px;line-height:1.2;white-space:nowrap}
+.topo{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:7px}
+.placa output small{font-size:14px;color:var(--muted);font-weight:500}
+#nota{margin:0;padding-left:30px;color:var(--muted);font-size:15px;min-height:2.7em;flex:none}
+.opcoes{display:flex;gap:6px}
+.opcoes button{flex:1 1 0;padding:0 6px 3px}
+.opcoes button[aria-checked=true]{background:var(--cream);color:var(--ink);box-shadow:inset 0 -3px 0 #a9a494}
+.regua{position:relative;height:44px}
+.regua i{position:absolute;left:7px;right:7px;top:8px;height:8px;background:repeating-linear-gradient(90deg,#6b756f 0 1px,transparent 1px calc((100% - 1px)/var(--n)));pointer-events:none}
+.regua input{all:unset;box-sizing:border-box;position:absolute;inset:0;width:100%;height:44px;cursor:pointer;touch-action:pan-y}
+.regua input::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--cream) var(--v),var(--well) var(--v));margin-top:14px}
+.regua input::-moz-range-track{height:8px;background:var(--well);margin-top:14px}
+.regua input::-moz-range-progress{height:8px;background:var(--cream)}
+.regua input::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:30px;margin-top:-11px;background:var(--cream);border-radius:2px;box-shadow:inset 0 -3px 0 #a9a494,0 0 0 3px var(--enamel)}
+.regua input::-moz-range-thumb{width:15px;height:30px;border:0;background:var(--cream);border-radius:2px}
+#poste>header{padding:0 0 4px 30px}
+#fim{display:flex;gap:8px;padding-left:30px;margin-right:-4px}
+#fim button{flex:1 1 0;background:var(--enamel)}
+#fim button:hover{background:var(--hi)}
+#fim .main{background:var(--amber)}
+#poste.fora{pointer-events:none;background:none}
+#poste.fora::before{transform:translateY(-100%)}
+#poste>header,.placa,#fim,#nota{opacity:1;transition:opacity .35s,transform .45s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*70ms)}
+#poste.fora>header,#poste.fora .placa,#poste.fora #fim,#poste.fora #nota{opacity:0;transform:translateX(70px);transition-delay:0s}
+#poste.pronto .placa{transition-delay:0s}
+#preto{position:fixed;inset:0;background:var(--night);opacity:0;pointer-events:none;transition:opacity .45s;display:grid;place-items:center;color:var(--muted)}
+#preto.on{opacity:1;pointer-events:auto}
+
+@media(max-height:660px){#poste{gap:7px;padding-top:10px;padding-bottom:8px;justify-content:flex-start}h1{font-size:24px}.placa{padding-top:7px;padding-bottom:9px}.topo{margin-bottom:4px}#lista{gap:7px}.placa h2{font-size:17px}#nota{font-size:14px;line-height:1.25;min-height:2.5em}}
+@media(max-width:760px) and (orientation:portrait){
+#poste{top:auto;left:0;width:auto;height:54%;padding:0 34px 12px 14px;justify-content:flex-start}
+#poste::before{right:14px}
+#poste{background:linear-gradient(transparent,var(--night) 34px)}
+#nota{padding-left:0}.placa h2{font-size:17px}
+#poste>header{padding-left:0}h1{font-size:24px}
+#fim{padding-left:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<main id="saguao">
+<section id="janela" aria-labelledby="t1">
+<header><h1 id="t1">Ajustes</h1><button id="abrir">Configurações gráficas avançadas</button></header>
+<div id="linhas"></div>
+</section>
+</main>
+<div id="palco" hidden>
+<div id="cena" tabindex="0" role="button" aria-label="Boneco de testes: toque para ele reagir"></div>
+<p id="dica">Toque nele ou arraste para girar</p>
+<section id="poste" class="fora" aria-labelledby="t2">
+<header><h1 id="t2">Gráficos avançados</h1></header>
+<div id="lista"></div>
+<p id="nota" aria-live="polite"></p>
+<div id="fim"><button id="padrao">Voltar ao padrão</button><button id="pronto" class="main">Pronto</button></div>
+</section>
+</div>
+<div id="preto"></div>
+<script type="module" src="graficos.js"></script>
+</body>
+</html>

@@ -927,6 +927,10 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 57. Página da capa ao vento, com o modelo do jogo: vento, andar, correr, curvas, voo, pulo e luta, tudo por código. Esperando ele ver antes de ir para o jogo.
 58. Capa no jogo ("Pode enviar a malha e coloca a capa no jogo"): malha nossa com ossos, um envio, Ímã e Charlie, 9 testes.
 59. Manto refeito, bem mais parecido com o antigo, com a capa separada do peitoral (segundo envio, com o sim dele).
+60. "Configurações gráficas avançadas": só a página HTML por enquanto, NADA no jogo; espera o sim dele. Botão no topo de Ajustes, tela escurece, boneco de
+    testes de capa sobe num elevador, placas num poste. Ajustes: Capas (simples, normal, detalhada), Distância do detalhe 20 a 160 (sai de Ajustes e vem
+    para cá), Distância de desenho 300 a 1500 (padrão 900), Sombras e Partículas (as duas são sugestão nossa). Ele reage a cada ajuste e a cada toque
+    (cabeça, tronco, braço, perna, costas, muitos toques). No jogo o boneco pode ser feito de peças e do manto já enviado: nenhum envio novo.
 
 `git log` tem um commit por etapa.
 
@@ -978,6 +982,7 @@ emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emote
 Konton Boogie https://claude.ai/artifact/AbhSctemPNo9rrTg2kfAYs (`docs/animacoes/konton.html`),
 Emote da edit https://claude.ai/artifact/E1jLwPZWYf12nMhQRSA9C3 (`docs/animacoes/edit.html`),
 capa ao vento https://claude.ai/artifact/JUmuKceEDSa82Vn9HhF6oU (`docs/animacoes/capa.html`),
+gráficos avançados https://claude.ai/artifact/BZJc6dHL6MEdZmWiU7mG7K (`docs/animacoes/graficos.html`; `tools/pagina_graficos.sh <pasta>` junta os arquivos),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
 entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`),
