@@ -47,7 +47,7 @@ export async function loadRig(url) {
 		g.setAttribute('skinWeight', new THREE.BufferAttribute(read(a.WEIGHTS_0), 4));
 		if (p.indices !== undefined) g.setIndex(new THREE.BufferAttribute(read(p.indices), 1));
 		if (a.NORMAL === undefined) g.computeVertexNormals();
-		pieces.push([g, paints[p.material ?? 0]]);
+		pieces.push([g, paints[p.material ?? 0], m.name]);
 	}
 	// the file looks to +z, the poses look to -z; a small rig is the same body made smaller
 	const size = doc.nodes.find(n => n.name === 'HumanoidRootPart').translation[1] / 3;

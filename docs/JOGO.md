@@ -132,6 +132,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 - Outras skins além da Yourself, da Charlie, da Pim, da Prison Bean Hair e do Mystic Bê: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), o caminho das malhas (`CreateAssetAsync`) é para malha e imagem (não tentei com áudio) e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
+- **Capa ao vento** (Ímã e Charlie, os únicos com capa): pronta **só na página**, esperando o sim dele. É só código, separada das animações (pedido dele): `docs/animacoes/capa.js` é uma rede de 7 × 8 pontos presa sob a gola que lê onde o tronco está, a velocidade e o vento, bate nas costas, nos braços e nas pernas e não estica. Contas puras, para passar a Luau. A malha do jogo (manto e capa são uma peça só, `87869721048068`) é de outro criador da loja: no jogo publicado `EditableMesh` não a carrega. Para o jogo há dois caminhos: montar a parte pendurada com placas finas nossas (sem envio), ou enviar uma malha nossa com ossos (precisa do sim dele).
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
 
@@ -922,6 +923,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 54. Página do emote da edit (vídeo de @world__103): dança, câmera própria, cenários e corações. Esperando ele ver antes de ir para o jogo.
 55. Emote da edit refeito ("dá pra fazer melhor"): personagens do jogo no lugar do boneco, transições da edit, grupo, banda, fila, cenários 3D com luz e sombra.
 56. Emote Edit no jogo ("Coloca no jogo"): câmera de quem dança, 13 cenários, elenco, corações, pano e música a 1,08×. `tools/push.py` passou a aceitar scripts grandes (acima de 100 mil letras vai por arquivo).
+57. Página da capa ao vento, com o modelo do jogo: vento, andar, correr, curvas, voo, pulo e luta, tudo por código. Esperando ele ver antes de ir para o jogo.
 
 `git log` tem um commit por etapa.
 
@@ -970,6 +972,7 @@ Páginas (privadas dele): carro https://claude.ai/artifact/PW2DMFKj6PXuEk6QYvL8v
 emote de dança https://claude.ai/artifact/M6GpLkDw9sLYNvYKtdGbby, loja de emotes e roleta https://claude.ai/artifact/PpEhQShURzW3w6tnNUS1sK (`docs/animacoes/emotes.html`),
 Konton Boogie https://claude.ai/artifact/AbhSctemPNo9rrTg2kfAYs (`docs/animacoes/konton.html`),
 Emote da edit https://claude.ai/artifact/E1jLwPZWYf12nMhQRSA9C3 (`docs/animacoes/edit.html`),
+capa ao vento https://claude.ai/artifact/JUmuKceEDSa82Vn9HhF6oU (`docs/animacoes/capa.html`),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
 entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`),
