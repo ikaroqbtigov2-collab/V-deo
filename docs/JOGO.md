@@ -952,7 +952,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 61. Buff do El Colorado para o 1 contra 1 ("mesmo sendo um suporte ele consiga lutar bem num combate 1v1"), plano aceito, página HTML, e depois "Coloca no jogo" (28/12). Q 22 de dano, recarga 6 s; com o alvo entre 15 e 50 studs vira **arremesso da marreta** (14 de dano, derruba quem voa, cerca de 1 s sem ela).
     E: se prende, a marreta recarrega na hora e o Q vira **salto até a vítima** (no ar também); cada golpe dele nela tira 1 s da buzina, até 4 s. R: 1 s parado, recarga 18 s, e por 5 s ele **desvia sozinho do próximo golpe** (não de agarrão), quem bateu fica 0,9 s aberto. G, vida, socos: iguais. Sem passiva.
     Tudo está no jogo: 12 clipes, servidor, bots, textos da loja e 20 testes. Falta ele jogar e dizer se o Mascarado ficou fácil demais.
-62. Plano do combate aéreo pedido por ele (`docs/PLANO_COMBATE_AEREO.md`): problemas achados no código e quatro etapas. **Só plano**, esperando ele escolher.
+62. Plano do combate aéreo pedido por ele (`docs/PLANO_COMBATE_AEREO.md`): problemas achados no código e três etapas. Ele corrigiu: "Eu tô falando de lutar no ar", então o centro virou a troca de golpes no céu (combo próprio, perseguir, aparar). **Só plano**, esperando o sim para a página HTML.
 
 `git log` tem um commit por etapa.
 

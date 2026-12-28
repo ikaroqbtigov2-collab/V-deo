@@ -24,32 +24,37 @@ Só as variantes voam, e elas são do mesmo time. A luta no ar é: variante cont
 - **Trava boa troca de alvo fácil** e mostra os dois na tela.
 
 ## Plano
-### Etapa 1: consertos e câmera
-- Soco acompanha o alvo no caminho; o corpo vira e inclina para ele (até 50°).
-- Até 14 studs: como hoje. De 14 a 34: vira **investida**, um pouco mais lenta e visível, recarga 1,5 s; se for desviada, .5 s aberto.
-- Giro lateral **corta** a perseguição por .35 s; invulnerável de .14 para .2 s.
-- **Travar alvo:** câmera mantém os dois na tela, suave; lados = girar em volta dele. PC: botão do meio do mouse; controle: apertar o analógico direito; celular: tocar no inimigo (sem botão novo). Passar o olhar para o lado troca. Solta a mais de 160 studs ou 1,5 s atrás de parede. Desliga nos Ajustes.
+**Correção dele (28/12): "Eu tô falando de lutar no ar".** O centro é a troca de golpes lá em cima, não câmera nem derrubar quem voa. A primeira versão do plano errou nisso.
 
-### Etapa 2: combo que continua
-- **Direção no 4º soco:** pular = para cima, C = para baixo, nada = para a frente. No celular usa o ângulo da câmera.
-- **Perseguir:** Esquiva até .5 s depois do 4º soco voa atrás da vítima (150 studs/s) e abre outro combo com 60% do dano. Uma vez por sequência.
-- **Recompor:** quem foi arremessado aperta Esquiva no rodopio e para no ar, .2 s protegido, recarga 4 s. Cedo demais: quem esperou pune.
-- Teto: combo de variante 43 hoje; com perseguição 69 (11% da vida de um herói de 640).
+Mais três coisas do código: os socos no ar são **as mesmas animações do chão** (`Poses.m1`: soco1, soco2, soco3, chute); quem apanha no ar usa a mesma reação do chão; e golpe forte solta **poeira de chão no meio do céu** (`CombatVfx.ground` no "Hit").
 
-### Etapa 3: derrubar quem voa
-- **Equilíbrio** (100, só de quem voa): soco 8, 4º soco 20, golpe forte 30, raio 12 por segundo; volta 20/s após 2 s sem apanhar.
-- Zerou: **queda** de 1,6 s, abre buraco onde cai, depois 10 s sem cair de novo. Um combo tira 44: sozinho é raro, dois ou três juntos conseguem (meta do jogo).
-- Mostrador fino e discreto junto dos colchetes do alvo, sem neon. Marreta, buzina e agarrões continuam como estão.
+### Etapa 1: os golpes no ar
+- **Combo próprio do ar**, corpo inteiro, 4 golpes: soco entrando com o ombro, joelhada, chute girando, e o final. Mesmo dano (7/7/7/12) e ritmo (.32 s) de hoje.
+- **A briga anda pelo céu:** cada golpe leva os dois uns 6 a 8 studs, em vez de parados no mesmo ponto.
+- **Três finais:** de dois punhos para baixo, gancho para cima, chute de dois pés para a frente. Pular, C ou nada (celular: ângulo da câmera).
+- **Quem apanha reage no ar:** dobra no joelhaço, gira no chute, corpo solto quando é arremessado.
+- Junto: soco segue o alvo, corpo vira e inclina para ele, sem poeira de chão no céu.
 
-### Etapa 4: acabamento
-- **Choque:** duas investidas de frente se anulam e jogam os dois para trás.
-- Seta na beira da tela para ataque vindo de fora da visão.
-- Pausa curta no 4º soco, vento e poeira com as texturas nossas (sem anéis), sons da biblioteca.
-- Bots: perseguem, recompõem, evitam ficar cercados quando o equilíbrio está baixo.
+### Etapa 2: a briga continua
+- **Perseguir:** Esquiva até .5 s depois do final voa até a vítima e bate de novo (para baixo se ela subiu, contra prédio se foi para a frente). 60% do dano, uma vez por sequência.
+- **Descer junto:** no final para baixo, segurar o soco desce agarrado com a vítima até o chão ou através do prédio. Cuidado para não repetir o Rompe-céus do Calvo.
+- **Recompor:** quem foi arremessado aperta Esquiva e para no ar, pronto para responder. Recarga 4 s.
+
+### Etapa 3: defesa e troca de golpes
+- **Troca de golpes:** os dois socam de frente quase juntos (.2 s) e os punhos se chocam: 1,6 s trocando golpes rápidos, apertando no ritmo. Quem acerta mais vence e arremessa o outro. Empate joga os dois para trás. Um terceiro que bater encerra. Espera 12 s.
+- **Aparar:** bloquear até .2 s antes do golpe: passa por baixo e sai nas costas. Errou, fica só no bloqueio normal. Espera 6 s.
+- **Giro lateral** corta a perseguição do soco.
+
+### Quem não voa também luta lá em cima
+- **Salto de briga:** herói que pula mirando em quem voa a até 45 studs sobe até ele, e fica no ar enquanto o combo acerta. Errou ou acabou a sequência, cai.
+- Fulgor e Ímã usam o mesmo combo quando estão no alto; El Colorado ganha a versão atrapalhada dele.
+
+### Depois, se ele quiser
+Câmera que trava no alvo (tocar no inimigo no celular), equilíbrio que derruba quem voa, seta de ataque vindo de fora da tela. Bots aprendem os golpes novos no fim de cada etapa.
 
 ## Como fazer
-- Poses novas (investida, perseguir, recompor, queda, choque) **primeiro em HTML**, com o modelo do jogo. Consertos sem visual novo podem ir direto.
-- Aproveitar: `LegRules` (perseguir), `FlightController.override/face/knock`, `KnockUntil`, `setFlying`, `Passives`. Novo: `AirRules` (puro, com testes) e `LockController`.
-- O servidor confere distância, tempo e recarga de perseguir, recompor e queda.
-- Simular o equilíbrio 1x1, 1x2 e 1x3 antes de fechar os números.
+- Golpes, reações e troca de golpes **primeiro em HTML**, dois personagens do jogo brigando no céu. Consertos sem visual novo podem ir direto.
+- Aproveitar: `LegRules` (perseguir), `FlightController.override/face/knock`, `KnockUntil`, `setFlying`, `Passives`. Novo: `AirRules` (puro, com testes).
+- O servidor confere distância, tempo e recarga de tudo, e decide a troca de golpes pelos toques recebidos, com limite de frequência.
+- Simular 1x1, 1x2 e 1x3 antes de fechar os números.
 - Riscos: câmera enjoar (suavizar, poder desligar), celular com atraso (tolerância do servidor), Mascarado forte demais fugindo (olhar primeiro o alcance de perseguir).
