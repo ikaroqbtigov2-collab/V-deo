@@ -927,7 +927,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 45. Time neutro (só do menu de teste) e Guerra bot, a câmera que filma ao vivo as brigas dos bots.
 46. `hcccfbiifb` vira ADM junto com o dono: os dois têm sozinhos toda skin de ADM.
 47. Skin Prison Bean Hair, do Prisioneiro, com a cabeça que ele modelou.
-48. As 10 rigs (2 heróis, 4 variantes, Pim, Charlie, Prison Bean Hair, Mystic Bê) exportadas em `models/rigs/*.glb` para ele animar por fora: esqueleto R6 de 6 ossos nos pivôs do jogo, 1 unidade = 1 stud, roupas e acessórios juntos. Feitas por `tools/rig_dump.luau` (partes e juntas), `tools/rig_pull.py` (malhas e imagens) e `tools/rig_export.py` (monta o .glb); abertas, animadas e exportadas de volta no Blender 5.3. A animação que ele devolver em .glb vira clipe do jogo (o conversor ainda não existe).
+48. As 10 rigs (2 heróis, 4 variantes, Pim, Charlie, Prison Bean Hair, Mystic Bê) exportadas em `models/rigs/*.glb` para ele animar por fora: esqueleto R6 de 6 ossos nos pivôs do jogo, 1 unidade = 1 stud, roupas e acessórios juntos. Feitas por `tools/rig_dump.luau` (partes e juntas), `tools/rig_pull.py` (malhas e imagens) e `tools/rig_export.py` (monta o .glb); abertas, animadas e exportadas de volta no Blender 5.3. A animação que ele devolver em .glb vira clipe do jogo (o conversor ainda não existe). Depois entrou a 11ª, `El_Colorado.glb`.
 
 49. **El Colorado**, terceiro herói, com rig, marreta e ficha dele: paralisia que guarda os golpes, marcador das anteninhas, combo que para se ele apanhar, 20 animações próprias. Rodaram em 25/12 os 17 testes ligados a ele (todos menos City, CityWorld, Destruction, Street e Train).
 
@@ -944,6 +944,9 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 60. "Configurações gráficas avançadas" (seção 14). Primeiro só a página HTML; ele: "Da pra fazer melhor kk mais tá legal DMS"; segunda versão com boca,
     ventilador, portas no chão, carro que troca de modelo na linha e "Peso estimado"; ele: "Pode colocar no jogo". Tudo feito no motor, sem envio nenhum:
     boneco de peças com o manto já enviado. "Distância do detalhe" saiu de Ajustes; Sombras, Partículas e Distância de desenho são novas. Na primeira versão a Distância de desenho escondia prédios; ele: "quero que a draw distance afete só as entidades como carros e pedestres e não o mapa". `DrawDistanceController` foi apagado. Não esconder o mapa de novo.
+61. Buff do El Colorado para o 1 contra 1 ("mesmo sendo um suporte ele consiga lutar bem num combate 1v1"), plano aceito para começar: **por enquanto só a página HTML**, nada mudou no jogo. Q 22 de dano, recarga 6 s; com o alvo entre 15 e 50 studs vira **arremesso da marreta** (14 de dano, derruba quem voa, cerca de 1 s sem ela).
+    E: se prende, a marreta recarrega na hora e o Q vira **salto até a vítima** (no ar também); cada golpe dele nela tira 1 s da buzina, até 4 s. R: 1 s parado, recarga 18 s, e por 5 s ele **desvia sozinho do próximo golpe** (não de agarrão), quem bateu fica 0,9 s aberto. G, vida, socos: iguais. Sem passiva.
+    Os clipes novos estão em `docs/animacoes/colorado.js` (`OWN`), no formato do jogo. Falta: ele ver, depois kit, números, bots, textos da loja e `ColoradoSpec`.
 
 `git log` tem um commit por etapa.
 
@@ -997,6 +1000,7 @@ Konton Boogie https://claude.ai/artifact/AbhSctemPNo9rrTg2kfAYs (`docs/animacoes
 Emote da edit https://claude.ai/artifact/E1jLwPZWYf12nMhQRSA9C3 (`docs/animacoes/edit.html`),
 capa ao vento https://claude.ai/artifact/JUmuKceEDSa82Vn9HhF6oU (`docs/animacoes/capa.html`),
 gráficos avançados https://claude.ai/artifact/BZJc6dHL6MEdZmWiU7mG7K (`docs/animacoes/graficos.html`; `tools/pagina_graficos.sh <pasta>` junta os arquivos),
+El Colorado, três golpes https://claude.ai/artifact/UVpQaZEHQvy2o6F6Sg1mbs (`docs/animacoes/colorado.html`; `tools/pagina_colorado.sh <pasta>` junta os arquivos),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
 pedestres novos e roubar o carro https://claude.ai/artifact/ThvTAYPAbtp5NXFwfBuLRZ (`ui/mockups/carro/rua.html`),
 entrada, sorteio, fim de partida, loja e dicas https://claude.ai/artifact/8UacF92oAc1v8JwX1wFrrT (`ui/mockups/fatia4/`),

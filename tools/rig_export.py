@@ -9,7 +9,7 @@ import zstandard
 from PIL import Image
 
 D, OUT = sys.argv[1], sys.argv[2]
-NAMES = dict(Flare='Fulgor', Magnet='Ima', MagnetCharlie='Ima_Charlie', PimFlare='Fulgor_Pim', MysticBe='Mystic_Be', Tyrant='Calvo',
+NAMES = dict(Flare='Fulgor', Colorado='El_Colorado', Magnet='Ima', MagnetCharlie='Ima_Charlie', PimFlare='Fulgor_Pim', MysticBe='Mystic_Be', Tyrant='Calvo',
              Butcher='Prisioneiro', Comet='Mascarado', Ember='Invasor', PrisonBean='Prisioneiro_Prison_Bean_Hair')
 LIMBS = ['Torso', 'Head', 'Right Arm', 'Left Arm', 'Right Leg', 'Left Leg']
 JOINT = {'Torso': 'RootJoint', 'Head': 'Neck', 'Right Arm': 'Right Shoulder', 'Left Arm': 'Left Shoulder', 'Right Leg': 'Right Hip', 'Left Leg': 'Left Hip'}

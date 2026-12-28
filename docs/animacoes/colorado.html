@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Colorado: três golpes</title>
+<meta name="claude:search" content="Demonstração 3D dos três golpes novos do El Colorado, com o modelo do jogo: arremesso da marreta, salto até a vítima presa pela buzina e desvio atrapalhado das anteninhas. A pessoa escolhe o golpe, arrasta o tempo, vê em câmera lenta, gira a câmera e troca o alvo no ar ou no chão.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pagina.css">
+<style>
+#top #note{min-height:4.2em}
+@media(max-width:760px),(max-height:520px){#top #note{display:block;min-height:0;font-size:14px;line-height:1.3}#top{max-width:none}}
+@media(max-width:760px){#top{right:12px}#top #note{min-height:2.6em}}
+@media(max-height:520px){#top{max-width:34vw}#top #note{font-size:13px}#bar #opts{grid-column:2;grid-row:2}#bar #parts{grid-column:2;grid-row:1}#bar #moves{grid-column:1;grid-row:1}#bar #time{grid-column:1;grid-row:2}#bar #views{display:none}}
+@media(min-width:1000px){#bar #moves{grid-column:1}#bar #parts{grid-column:2}#bar #parts{justify-content:flex-end}}
+</style>
+</head>
+<body>
+<div id="load">Montando a cena</div>
+<div id="stage"></div>
+<div id="top" class="plate">
+<h1>El Colorado: três golpes</h1>
+<p id="now"></p>
+<p id="note"></p>
+</div>
+<div id="bar" class="plate">
+<div class="line" id="moves" role="group" aria-label="Golpe"><button data-move="arremesso">Arremesso</button><button data-move="salto">Salto</button><button data-move="desvio">Desvio</button><button id="other"></button></div>
+<div class="line" id="parts" role="group" aria-label="Momentos do golpe"></div>
+<div id="time"><button id="play">Pausar</button><input id="scrub" type="range" min="0" max="100" step="1" value="0" aria-label="Quadro do golpe"><span id="clock"></span></div>
+<div class="line" id="views" role="group" aria-label="Câmera"><button data-view="cena">Cena</button><button data-view="jogo">Como no jogo</button><button data-view="lado">Lado</button><button data-view="frente">Frente</button><button data-view="perto">De perto</button></div>
+<div class="line" id="opts" role="group" aria-label="Velocidade"><button data-speed="1">Normal</button><button data-speed="0.5">Metade</button><button data-speed="0.2">Bem lento</button></div>
+</div>
+<script type="module" src="colorado_cena.js"></script>
+</body>
+</html>
