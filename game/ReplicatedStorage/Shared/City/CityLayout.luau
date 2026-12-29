@@ -129,14 +129,16 @@ end
 
 -- Traffic routes --------------------------------------------------------------------------------
 -- Each route is a rectangle of street indices, driven clockwise (cw = true) or counter-clockwise.
+-- `every`: at least this many cycles between its vehicles. HotelAvenue and Houses share a lane: 9 and 15 cycles long,
+-- both every 3, they never reach a light together.
 -- `kind` sets the pace; `mix` = the vehicles that follow each other on it (only `kind` when there is none).
-export type Route = { id: string, x1: number, x2: number, z1: number, z2: number, cw: boolean, kind: string, mix: { string }? }
+export type Route = { id: string, x1: number, x2: number, z1: number, z2: number, cw: boolean, kind: string, mix: { string }?, every: number? }
 
 CityLayout.Routes = {
 	{ id = "PlazaRing", x1 = -1, x2 = 0, z1 = -1, z2 = 0, cw = true, kind = "car" },
 	{ id = "CentreLoop", x1 = -2, x2 = 1, z1 = -3, z2 = 1, cw = false, kind = "taxi", mix = { "taxi", "bus", "taxi", "van" } },
 	{ id = "BigRing", x1 = -5, x2 = 4, z1 = -5, z2 = 4, cw = true, kind = "bus", mix = { "bus", "car", "truck", "bus", "car" } },
-	{ id = "HotelAvenue", x1 = -4, x2 = 4, z1 = 1, z2 = 2, cw = false, kind = "car", mix = { "car", "bus", "car", "van" } },
+	{ id = "HotelAvenue", x1 = -4, x2 = 4, z1 = 1, z2 = 2, cw = false, kind = "car", mix = { "car", "bus", "van" }, every = 3 },
 	{ id = "PortRun", x1 = 3, x2 = 5, z1 = -6, z2 = 1, cw = true, kind = "van", mix = { "truck", "van" } },
 	{ id = "Industry", x1 = -6, x2 = 0, z1 = -6, z2 = -3, cw = false, kind = "van", mix = { "van", "truck" } },
 	{ id = "Houses", x1 = -6, x2 = 5, z1 = 2, z2 = 5, cw = true, kind = "car" },

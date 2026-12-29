@@ -1,11 +1,14 @@
 --!strict
--- Where every person of the city is, pure and the same on every machine: each one walks a loop of their own (once
--- around the block, or across the street and around the next one too), with stops, crossing only while that street's
+-- Where every person of the city is and what they are doing, pure and the same on every machine.
+--
+-- Their routine: each one walks a loop of their own (once around the block, or across the street and around the next one
+-- too), with stops (a shop window, the phone, a chat with whoever they walk with), crossing only while that street's
 -- traffic is on red. Position = a lookup by Workspace:GetServerTimeNow(), like TrafficRules, so it costs no network.
 --
--- What the clock cannot know is a State the server decides and sends (PedestrianService): somebody ran away from there
--- to here, or was struck down. An Extra is a person outside the loops: the driver thrown out of a car, or the civilian
--- a variant threw off a rooftop.
+-- What the clock cannot know is a State the server decides and sends (PedMind thinks, PedestrianService sends): a plan,
+-- which is a list of steps (startled, runs there, hides, peeks, walks back), or a dead body. A plan costs one message,
+-- however long it is; when it ends they are back in their routine. An Extra is a person outside the loops: the driver
+-- thrown out of a car, or the civilian a variant threw off a rooftop.
 
 local CityLayout = require(script.Parent.CityLayout)
 local PedKit = require(script.Parent.PedKit)
@@ -24,27 +27,37 @@ export type Route = {
 	keys: { Key }, period: number, phase: number,
 	look: PedKit.Look, off: number, -- 0..1: their own rhythm
 	inner: number, -- studs away from the kerb: those who go one way leave room for those who come the other
+	behind: number, -- studs behind the friend they walk with
 }
+-- One thing they do. `points`: they go through them (a "hit" is thrown to its only one); without, they stay and face `yaw`.
+export type Step = { act: string, seconds: number, yaw: number, points: { Vector3 } }
 export type State = {
-	kind: string, -- "run" | "down" | "back"
+	kind: string, -- "plan" | "down" (dead) | "back"
 	at: number,
-	s: number, -- studs along the loop when it began
-	run: number, -- studs they run, negative = back the way they came
-	rest: number, -- seconds they catch their breath after it
-	shift: number, -- their clock from then on
+	pos: Vector3, -- the root when it began
+	shift: number, -- the clock of their routine from then on
 	life: number, -- how many times somebody else took this place (another look)
-	x: number, z: number, -- down: the way they are thrown
-	far: number, drop: number,
+	bones: number, -- what is broken (BONES), added up
+	stay: boolean, -- the last step goes on until the server says something else
+	steps: { Step },
+	push: Vector3, far: number, drop: number, -- the way they are thrown
 }
-export type Down = { at: number, x: number, z: number, far: number, drop: number, pos: Vector3 }
 -- `pull`: the car a thief drags them out of (DrivePose.pulled), before the first step of their own.
--- `kind`: of the vehicle they come out of; nil = a car.
-export type Extra = { look: PedKit.Look, at: number, points: { Vector3 }, down: Down?, pull: CFrame?, kind: string? }
+-- `kind`: of the vehicle they come out of; nil = a car. `state`: what happened to them after that. `gone`: when they fade.
+export type Extra = { look: PedKit.Look, at: number, points: { Vector3 }, state: State?, pull: CFrame?, kind: string?, gone: number? }
 
+PedRules.BONES = { LeftArm = 1, RightArm = 2, LeftLeg = 4, RightLeg = 8, Ribs = 16, Head = 32 }
+-- What a step can be, in the order it travels in; and how fast the ones that go somewhere are.
+PedRules.ACTS = {
+	"walk", "hurry", "run", "limp", "crawl", "sneak", "hit", "lie", "writhe", "rise", "sit", "look", "startle", "hide", "peek", "cower", "film",
+	"help", "call", "stand", "phone", "talk",
+}
+PedRules.SPEED = { walk = CFG.WalkSpeed, hurry = 8, run = CFG.RunSpeed, limp = 2.7, crawl = 1.6, sneak = 3.4 } :: { [string]: number }
 PedRules.EXTRAS = 100000 -- their ids start here
 PedRules.FADE = 0.8
 local ID = 64
 local ACROSS = 12 -- of a block's people, how many walk two blocks (three for each side)
+local PAIRS = 18 -- of the others, those up to this number walk two by two
 local N = CityLayout.N
 local COLS = 2 * N + 1
 local SIDES = { Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0), Vector3.new(0, 0, -1) }
@@ -62,10 +75,33 @@ local function homeOf(id: number): (number, number, number)
 	return cell % COLS - N, math.floor(cell / COLS) - N, id % ID
 end
 
+-- The crosswalks cars turn into: whoever crosses there has the light, and so does the car. Nobody's loop uses them.
+local turned: { [string]: boolean }? = nil
+local function carsTurnInto(at: Vector3): boolean
+	local known = turned
+	if known == nil then
+		known = {}
+		for _, route in CityLayout.Routes do
+			local corners = CityLayout.routeCorners(route)
+			for k, c in corners do
+				local out = (corners[k % #corners + 1] - c).Unit
+				known[`{math.floor((c.X + out.X * 17) / 8 + 0.5)},{math.floor((c.Z + out.Z * 17) / 8 + 0.5)}`] = true
+			end
+		end
+		turned = known
+	end
+	return (known :: any)[`{math.floor(at.X / 8 + 0.5)},{math.floor(at.Z / 8 + 0.5)}`] == true
+end
+
 -- The block a person also visits, when they are one of those who cross.
 local function visits(i: number, j: number, n: number): Vector3?
 	local side = SIDES[(n - 1) % 4 + 1]
-	return if n <= ACROSS and inside(i + side.X, j + side.Z) then side else nil
+	if n > ACROSS or not inside(i + side.X, j + side.Z) then
+		return nil
+	end
+	local street = CityLayout.blockCenter(i, j) + side * (CityLayout.BLOCK / 2)
+	local along = Vector3.new(-side.Z, 0, side.X) * (CityLayout.BLOCK / 2 - 17)
+	return if carsTurnInto(street + along) or carsTurnInto(street - along) then nil else side
 end
 
 function PedRules.groundY(pos: Vector3): number
@@ -102,6 +138,19 @@ function PedRules.route(id: number): Route
 	end
 	local i, j, n = homeOf(id)
 	local rng = Random.new(CityLayout.seed(i, j) * ID + n)
+	if n > ACROSS and n <= PAIRS and n % 2 == 0 then -- with a friend: the same walk, a step behind and to the side
+		local friend = PedRules.route(id - 1)
+		local keys = {}
+		for k, key in friend.keys do
+			keys[k] = { t = key.t, s = key.s, pose = key.pose, turn = if key.pose == "talk" then 0.35 else key.turn }
+		end
+		local with = table.clone(friend)
+		with.keys, with.look, with.off, with.behind = keys, PedKit.randomLook(rng), rng:NextNumber(), 2.7
+		with.inner = friend.inner + (if friend.inner > 0 then -1.5 else 1.5)
+		routes[id] = with
+		return with
+	end
+	local friends = n > ACROSS and n <= PAIRS
 	local points, axis, inner = loopOf(i, j, n, rng)
 	local speed = CFG.WalkSpeed * rng:NextNumber(0.88, 1.12)
 	local sums, length = { 0 }, 0
@@ -123,15 +172,21 @@ function PedRules.route(id: number): Route
 	for _ = 1, rng:NextInteger(2, if axis then 5 else 4) do
 		local k = rng:NextInteger(1, #points)
 		local s = sums[k] + rng:NextNumber(12, 200)
-		local free = s < sums[k + 1] - 12
+		local free = s < sums[k + 1] - 12 and (axis == nil or k % 4 ~= 0) -- never in the middle of the street
 		for _, h in halts do
 			free = free and math.abs(h.s - s) > 6
 		end
 		if free then
 			table.insert(halts, {
 				s = s, seconds = rng:NextNumber(CFG.PauseSeconds[1], CFG.PauseSeconds[2]) * 2, turn = rng:NextInteger(-1, 1) * 1.4,
-				pose = if rng:NextNumber() < 0.45 then "phone" else "stand", crossing = nil,
+				pose = "", crossing = nil,
 			})
+			local h, mood = halts[#halts], rng:NextNumber()
+			h.pose = if friends then "talk" elseif mood < 0.3 then "phone" elseif mood < 0.6 then "window" elseif mood < 0.8 then "look" else "stand"
+			if friends then
+				h.seconds *= 2.5
+				h.turn = 2.75 -- back to the one who walks with them
+			end
 		end
 	end
 	table.sort(halts, function(a, b)
@@ -165,11 +220,23 @@ function PedRules.route(id: number): Route
 	local route: Route = {
 		points = points, sums = sums, length = length, crossings = crossings, keys = keys, period = period,
 		phase = if axis then rng:NextInteger(0, 40) * TrafficRules.CYCLE else rng:NextNumber(0, period),
-		look = PedKit.randomLook(rng), off = rng:NextNumber(), inner = inner,
+		look = PedKit.randomLook(rng), off = rng:NextNumber(), inner = inner, behind = 0,
 	}
 	routes[id] = route
 	return route
 end
+
+-- From 0 to `length` in `span` seconds, gathering speed for `up` of them and slowing down for the last `down`.
+local function ease(t: number, span: number, length: number, up: number, down: number): number
+	local v = length / math.max(span - (up + down) / 2, 1e-6)
+	if t < up then
+		return v * t * t / (2 * up)
+	elseif t > span - down then
+		return length - v * (span - t) * (span - t) / (2 * down)
+	end
+	return v * (t - up / 2)
+end
+local GATHER = 0.5 -- seconds to walk at full pace
 
 -- Along the loop at a moment of its clock: studs, pose and which way they turn while standing.
 local function sample(r: Route, clock: number): (number, string, number)
@@ -186,7 +253,12 @@ local function sample(r: Route, clock: number): (number, string, number)
 	end
 	local a, b = keys[lo], keys[hi]
 	local span = b.t - a.t
-	return a.s + (b.s - a.s) * (if span > 0 then (u - a.t) / span else 0), a.pose, a.turn
+	if b.s == a.s or span <= 0 then
+		return a.s, a.pose, a.turn
+	end
+	local up = if lo > 1 then math.min(GATHER, span / 2) else 0 -- the first key is the end of the last lap
+	local down = if b.pose ~= "walk" then math.min(GATHER, span / 2) else 0
+	return a.s + ease(u - a.t, span, b.s - a.s, up, down), a.pose, a.turn
 end
 
 -- The clock's moment at which they walk past `s`.
@@ -195,7 +267,16 @@ local function clockAt(r: Route, s: number): number
 	for k = 1, #r.keys - 1 do
 		local a, b = r.keys[k], r.keys[k + 1]
 		if b.s > a.s and s <= b.s then
-			return a.t + (b.t - a.t) * (s - a.s) / (b.s - a.s)
+			local lo, hi = a.t, b.t
+			for _ = 1, 22 do
+				local mid = (lo + hi) / 2
+				if sample(r, mid) < s and mid < r.period then
+					lo = mid
+				else
+					hi = mid
+				end
+			end
+			return math.min(hi, r.period - 1e-6)
 		end
 	end
 	return 0
@@ -242,53 +323,147 @@ local function pastStops(mid: Vector3, i: number, j: number): Vector3
 	return mid
 end
 
--- Root position and facing at `s`: corners are rounded and the kerb is a step, not a jump.
+-- Root position and facing at `s`: corners are rounded, the kerb is a step and not a jump, and nobody walks along a ruler.
 function PedRules.place(r: Route, s: number, way: number): (Vector3, Vector3)
-	local a, b = pointAt(r, s - 0.9), pointAt(r, s + 0.9)
-	local y = (PedRules.groundY(a) + PedRules.groundY(b)) / 2 + PedKit.FEET
+	s -= r.behind
+	local a, b = pointAt(r, s - 2), pointAt(r, s + 2)
+	local y = (PedRules.groundY(pointAt(r, s - 0.6)) + PedRules.groundY(pointAt(r, s + 0.6))) / 2 + PedKit.FEET
 	local mid, dir = (a + b) / 2, (b - a) * way
 	dir = Vector3.new(dir.X, 0, dir.Z)
 	local i, j = CityLayout.blockAt(mid)
-	if r.inner > 0 then
-		local x, z = mid.X - i * CityLayout.BLOCK, mid.Z - j * CityLayout.BLOCK
-		local along = math.min(math.abs(x), math.abs(z))
-		local k = math.clamp((72 - along) / 14, 0, 1) -- the benches and newsstands are near the corners
-		if k > 0 and math.max(math.abs(x), math.abs(z)) < CityLayout.SIDEWALK_LINE + 2 then
-			local shift = r.inner * k * k * (3 - 2 * k)
-			mid -= if math.abs(x) > math.abs(z) then Vector3.new(math.sign(x) * shift, 0, 0) else Vector3.new(0, 0, math.sign(z) * shift)
-		end
+	local x, z = mid.X - i * CityLayout.BLOCK, mid.Z - j * CityLayout.BLOCK
+	local along = math.min(math.abs(x), math.abs(z))
+	local k = math.clamp((72 - along) / 14, 0, 1) -- the benches and newsstands are near the corners
+	if k > 0 and math.max(math.abs(x), math.abs(z)) < CityLayout.SIDEWALK_LINE + 2 then
+		local drift = 0.5 * math.sin(s / 17 + r.off * 6.3) + 0.3 * math.sin(s / 7.3 + r.off * 19)
+		local shift = (math.max(r.inner, 0) + drift) * k * k * (3 - 2 * k)
+		mid -= if math.abs(x) > math.abs(z) then Vector3.new(math.sign(x) * shift, 0, 0) else Vector3.new(0, 0, math.sign(z) * shift)
 	end
 	mid = pastStops(mid, i, j)
 	return Vector3.new(mid.X, y, mid.Z), if dir.Magnitude > 0.01 then dir.Unit else Vector3.zAxis
 end
 
--- Where a person is. Returns the root position, the facing, what they do ("walk", "stand", "phone", "run", "down",
--- "gone"), studs along the loop and seconds since the State began.
+-- Plans ---------------------------------------------------------------------------------------------------
+
+local function facing(yaw: number): Vector3
+	return Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+end
+
+function PedRules.yawTo(from: Vector3, to: Vector3): number
+	return math.atan2(from.X - to.X, from.Z - to.Z)
+end
+
+local function standing(at: Vector3): Vector3
+	return Vector3.new(at.X, PedRules.groundY(at) + PedKit.FEET, at.Z)
+end
+PedRules.standing = standing
+
+local RAMP = 0.4
+
+-- Going from `from` through `points`: how long it takes.
+function PedRules.go(act: string, from: Vector3, points: { Vector3 }, pace: number?): Step
+	local length, last = 0, from
+	for _, p in points do
+		length += ((p - last) * Vector3.new(1, 0, 1)).Magnitude
+		last = p
+	end
+	return { act = act, seconds = length / (PedRules.SPEED[act] * (pace or 1)) + RAMP, yaw = 0, points = points }
+end
+
+function PedRules.stop(act: string, seconds: number, yaw: number): Step
+	return { act = act, seconds = seconds, yaw = yaw, points = {} }
+end
+
+-- The place `d` studs along the way from `from` through `points`.
+local function through(from: Vector3, points: { Vector3 }, d: number): Vector3
+	local last = from
+	for _, p in points do
+		local leg = (p - last) * Vector3.new(1, 0, 1)
+		local length = leg.Magnitude
+		if d <= length then
+			return if length > 1e-4 then last + leg * (d / length) else last
+		end
+		d -= length
+		last = p
+	end
+	return last
+end
+
+function PedRules.seconds(st: State): number
+	local all = 0
+	for _, step in st.steps do
+		all += step.seconds
+	end
+	return all
+end
+
+-- Where a plan has them: root, facing, act, studs along the way (or 0), seconds of this step. nil: it is over.
+function PedRules.planAt(st: State, now: number): (Vector3?, Vector3, string, number, number)
+	local t = math.max(now - st.at, 0)
+	local at = st.pos
+	local look = Vector3.zAxis
+	for k, step in st.steps do
+		local moves = PedRules.SPEED[step.act] ~= nil and #step.points > 0
+		if t < step.seconds or (st.stay and k == #st.steps) then
+			if not moves then
+				return at, facing(step.yaw), step.act, 0, t
+			end
+			local length, last = 0, at
+			for _, p in step.points do
+				length += ((p - last) * Vector3.new(1, 0, 1)).Magnitude
+				last = p
+			end
+			local ramp = math.min(RAMP, step.seconds / 2)
+			local d = ease(math.min(t, step.seconds), step.seconds, length, ramp, ramp)
+			local soft = math.min(1.6, d, length - d) -- round corners
+			local a, b = through(at, step.points, d - soft), through(at, step.points, d + soft)
+			local ahead = through(at, step.points, math.min(d + 0.8, length)) - through(at, step.points, math.max(d - 0.8, 0))
+			local mid = (a + b) / 2
+			local i, j = CityLayout.blockAt(mid)
+			if soft > 0.8 then
+				mid = pastStops(mid, i, j)
+			end
+			local y = (PedRules.groundY(a) + PedRules.groundY(b)) / 2 + PedKit.FEET
+			ahead = Vector3.new(ahead.X, 0, ahead.Z)
+			return Vector3.new(mid.X, y, mid.Z), if ahead.Magnitude > 0.01 then ahead.Unit else look, step.act, d, t
+		end
+		t -= step.seconds
+		if #step.points > 0 then
+			at = standing(step.points[#step.points])
+		end
+		look = facing(step.yaw)
+	end
+	return nil, look, "", 0, t
+end
+
+-- Where a person is. Returns the root position, the facing, what they do (a pose of the routine, one of ACTS, "down" or
+-- "gone"), studs along their way and seconds since that began.
 function PedRules.where(id: number, st: State?, now: number): (Vector3, Vector3, string, number, number)
-	local r = PedRules.route(id)
-	local shift = if st then st.shift else r.phase
 	local since = if st then now - st.at else 0
 	if st and st.kind == "down" then
-		local pos = PedRules.place(r, st.s, 1)
-		return pos, Vector3.new(-st.x, 0, -st.z), if since < PedRules.lasts(st.drop) then "down" else "gone", st.s, since
-	elseif st and st.kind == "run" then
-		local way = math.sign(st.run)
-		local seconds = math.abs(st.run) / CFG.RunSpeed
-		if since < seconds then
-			local s = st.s + way * math.max(since, 0) * CFG.RunSpeed
-			local pos, dir = PedRules.place(r, s, way)
-			return pos, dir, "run", s * way, since
-		elseif since < seconds + st.rest then
-			local pos, dir = PedRules.place(r, st.s + st.run, way)
-			return pos, dir, "stand", st.s + st.run, since
+		return st.pos, -st.push, if since < PedRules.lasts(st.drop) then "down" else "gone", 0, since
+	elseif st and st.kind == "plan" then
+		local pos, dir, act, along, t = PedRules.planAt(st, now)
+		if pos then
+			return pos, dir, act, along, t
 		end
 	end
-	local s, pose, turn = sample(r, now + shift)
+	local r = PedRules.route(id)
+	local s, pose, turn = sample(r, now + (if st then st.shift else r.phase))
 	local pos, dir = PedRules.place(r, s, 1)
-	if turn ~= 0 then
+	if pose == "window" then -- the building is beside the sidewalk
+		local i, j = CityLayout.blockAt(pos)
+		local c = CityLayout.blockCenter(i, j) - pos
+		dir = if math.abs(c.X) > math.abs(c.Z) then Vector3.new(math.sign(c.X), 0, 0) else Vector3.new(0, 0, math.sign(c.Z))
+	elseif turn ~= 0 then
 		dir = CFrame.fromAxisAngle(Vector3.yAxis, turn):VectorToWorldSpace(dir)
 	end
 	return pos, dir, pose, s, since
+end
+
+-- In their routine right now (no plan, or it is over)?
+function PedRules.free(st: State?, now: number): boolean
+	return st == nil or st.kind == "back" or (st.kind == "plan" and not st.stay and now - st.at > PedRules.seconds(st))
 end
 
 -- Seconds from the blow until the body is gone.
@@ -301,57 +476,65 @@ function PedRules.lookOf(id: number, st: State?): PedKit.Look
 	return if life == 0 then PedRules.route(id).look else PedKit.lookOf(`{id}-{life}`)
 end
 
--- They run from `from`: along their loop, to the side that ends farther away. nil when they cannot (already running,
--- or on the ground).
-function PedRules.flee(id: number, st: State?, now: number, from: Vector3): State?
-	local _, _, mode, s = PedRules.where(id, st, now)
-	if mode == "run" or mode == "down" or mode == "gone" then
-		return nil
-	end
+-- The closest place of their own loop on the block `pos` is on. nil: their loop does not go there.
+function PedRules.nearest(id: number, pos: Vector3): number?
 	local r = PedRules.route(id)
-	local length = CFG.RunSpeed * CFG.FleeSeconds * (0.75 + 0.5 * r.off)
-	local best, way = -1, 1
-	for _, side in { 1, -1 } do
-		local d = math.min((pointAt(r, s + side * 25) - from).Magnitude, (pointAt(r, s + side * length) - from).Magnitude)
-		if d > best then
-			best, way = d, side
+	local i, j = CityLayout.blockAt(pos)
+	local best, s = math.huge, nil
+	for k, p in r.points do
+		local q = r.points[k % #r.points + 1]
+		local way = q - p
+		local length = way.Magnitude
+		local d = math.clamp((pos - p):Dot(way) / length, 2.5, length - 2.5)
+		local at = p + way * (d / length)
+		local ai, aj = CityLayout.blockAt(at)
+		local gap = ((at - pos) * Vector3.new(1, 0, 1)).Magnitude
+		if gap < best and ai == i and aj == j then
+			local crossing = false
+			for _, c in r.crossings do
+				crossing = crossing or (r.sums[k] + d > c.from - 6 and r.sums[k] + d < c.to + 6)
+			end
+			if not crossing then
+				best, s = gap, r.sums[k] + d
+			end
 		end
 	end
-	local stop = (s + way * length) % r.length
-	for _, c in r.crossings do -- nobody catches their breath in the middle of the street
-		if stop > c.from - 3 and stop < c.to + 3 then
-			length += if way == 1 then c.to + 3 - stop else stop - c.from + 3
-		end
-	end
-	local rest = 2.5 + 4 * r.off
-	local resume = now + length / CFG.RunSpeed + rest
-	local clock = clockAt(r, s + way * length)
-	if #r.crossings > 0 then -- their clock has to meet the lights again
-		local wait = (clock - resume) % TrafficRules.CYCLE
-		rest += wait
-		resume += wait
-	end
-	return {
-		kind = "run", at = now, s = s, run = way * length, rest = rest, shift = (clock - resume) % r.period, life = if st then st.life else 0,
-		x = 0, z = 0, far = 0, drop = 0,
-	}
+	return s
 end
 
+-- Ends a plan at `s` of their loop: adds the wait that makes their clock meet the lights again.
+function PedRules.resume(id: number, st: State, s: number)
+	local r = PedRules.route(id)
+	local over = st.at + PedRules.seconds(st)
+	local clock = clockAt(r, s)
+	if #r.crossings > 0 then
+		local wait = (clock - over) % TrafficRules.CYCLE
+		local _, dir = PedRules.place(r, s, 1)
+		table.insert(st.steps, PedRules.stop(if r.off < 0.5 then "phone" else "look", wait, math.atan2(-dir.X, -dir.Z)))
+		over += wait
+	end
+	st.stay = false
+	st.shift = (clock - over) % r.period
+end
+
+-- Dead where they stand (or fly).
 function PedRules.fall(id: number, st: State?, now: number, push: Vector3, far: number, drop: number): State?
-	local _, _, mode, s = PedRules.where(id, st, now)
+	local pos, _, mode = PedRules.where(id, st, now)
 	if mode == "down" or mode == "gone" then
 		return nil
 	end
-	local r = PedRules.route(id)
 	return {
-		kind = "down", at = now, s = (if mode == "run" and st then s * math.sign(st.run) else s) % r.length, run = 0, rest = 0,
-		shift = if st then st.shift else r.phase, life = if st then st.life else 0, x = push.X, z = push.Z, far = far, drop = drop,
+		kind = "down", at = now, pos = pos, shift = if st then st.shift else PedRules.route(id).phase, life = if st then st.life else 0,
+		bones = 0, stay = false, steps = {}, push = push, far = far, drop = drop,
 	}
 end
 
 -- Somebody else, on the same loop.
 function PedRules.replace(st: State, now: number): State
-	return { kind = "back", at = now, s = 0, run = 0, rest = 0, shift = st.shift, life = st.life + 1, x = 0, z = 0, far = 0, drop = 0 }
+	return {
+		kind = "back", at = now, pos = Vector3.zero, shift = st.shift, life = st.life + 1, bones = 0, stay = false, steps = {},
+		push = Vector3.zAxis, far = 0, drop = 0,
+	}
 end
 
 -- The ids of everyone whose loop comes within `radius` of `center`.
@@ -433,9 +616,12 @@ local function outBy(ex: Extra): number
 end
 
 local function extraEnd(ex: Extra): number
-	local down = ex.down
-	if down then
-		return down.at + PedRules.lasts(down.drop)
+	if ex.gone then
+		return ex.gone
+	end
+	local st = ex.state
+	if st then
+		return if st.kind == "down" then st.at + PedRules.lasts(st.drop) elseif st.stay then math.huge else st.at + PedRules.seconds(st)
 	end
 	local length = 0
 	for k = 2, #ex.points - 1 do
@@ -447,9 +633,14 @@ PedRules.extraEnd = extraEnd
 
 -- Same answer as `where`; also "pull", while a thief has hold of them.
 function PedRules.extraWhere(ex: Extra, now: number): (Vector3, Vector3, string, number, number)
-	local down = ex.down
-	if down then
-		return down.pos, Vector3.new(-down.x, 0, -down.z), if now < extraEnd(ex) then "down" else "gone", 0, now - down.at
+	local st = ex.state
+	if st then
+		local over = now >= extraEnd(ex)
+		if st.kind == "down" then
+			return st.pos, -st.push, if over then "gone" else "down", 0, now - st.at
+		end
+		local pos, dir, act, along, t = PedRules.planAt(st, now)
+		return pos or st.pos, dir, if over or pos == nil then "gone" else act, along, t
 	end
 	local t = math.max(now - ex.at, 0)
 	local p = ex.points
@@ -479,25 +670,84 @@ function PedRules.extraWhere(ex: Extra, now: number): (Vector3, Vector3, string,
 	return p[#p], Vector3.zAxis, "gone", s, t
 end
 
--- On the wire: one flat list of numbers for each person.
-local FIELDS = { "at", "s", "run", "rest", "shift", "life", "x", "z", "far", "drop" }
-local KINDS = { "run", "down", "back" }
+-- On the wire: one buffer for everyone who changed.
+local KINDS = { "plan", "down", "back" }
 
-function PedRules.pack(id: number, st: State, out: { number })
-	table.insert(out, id)
-	table.insert(out, table.find(KINDS, st.kind) :: number)
-	for _, name in FIELDS do
-		table.insert(out, (st :: any)[name])
+function PedRules.pack(list: { { id: number, st: State } }): buffer
+	local size = 0
+	for _, e in list do
+		size += 53
+		for _, step in e.st.steps do
+			size += 10 + 8 * #step.points
+		end
 	end
+	local b = buffer.create(size)
+	local at = 0
+	local function u8(v: number)
+		buffer.writeu8(b, at, v)
+		at += 1
+	end
+	local function f32(v: number)
+		buffer.writef32(b, at, v)
+		at += 4
+	end
+	for _, e in list do
+		local st = e.st
+		buffer.writeu32(b, at, e.id)
+		buffer.writef64(b, at + 4, st.at)
+		at += 12
+		u8(table.find(KINDS, st.kind) :: number)
+		u8(st.life % 256)
+		u8(st.bones)
+		u8(if st.stay then 1 else 0)
+		for _, v in { st.pos.X, st.pos.Y, st.pos.Z, st.push.X, st.push.Z, st.far, st.drop } do
+			f32(v)
+		end
+		buffer.writef64(b, at, st.shift)
+		at += 8
+		u8(#st.steps)
+		for _, step in st.steps do
+			u8(table.find(PedRules.ACTS, step.act) :: number)
+			f32(step.seconds)
+			f32(step.yaw)
+			u8(#step.points)
+			for _, p in step.points do
+				f32(p.X)
+				f32(p.Z)
+			end
+		end
+	end
+	return b
 end
 
-function PedRules.unpack(list: { number }, fn: (number, State) -> ())
-	for i = 1, #list - #FIELDS - 1, #FIELDS + 2 do
-		local st: any = { kind = KINDS[list[i + 1]] }
-		for k, name in FIELDS do
-			st[name] = list[i + 1 + k]
+function PedRules.unpack(b: buffer, fn: (number, State) -> ())
+	local at, size = 0, buffer.len(b)
+	local function u8(): number
+		at += 1
+		return buffer.readu8(b, at - 1)
+	end
+	local function f32(): number
+		at += 4
+		return buffer.readf32(b, at - 4)
+	end
+	while at < size do
+		local id, began = buffer.readu32(b, at), buffer.readf64(b, at + 4)
+		at += 12
+		local kind, life, bones, stay = KINDS[u8()], u8(), u8(), u8() == 1
+		local pos = Vector3.new(f32(), f32(), f32())
+		local push = Vector3.new(f32(), 0, f32())
+		local far, drop = f32(), f32()
+		local shift = buffer.readf64(b, at)
+		at += 8
+		local steps: { Step } = {}
+		for k = 1, u8() do
+			local step: Step = { act = PedRules.ACTS[u8()], seconds = f32(), yaw = f32(), points = {} }
+			for n = 1, u8() do
+				step.points[n] = Vector3.new(f32(), 0, f32())
+			end
+			steps[k] = step
 		end
-		fn(list[i], st)
+		fn(id, { kind = kind, at = began, pos = pos, shift = shift, life = life, bones = bones, stay = stay, steps = steps, push = push, far = far, drop = drop })
 	end
 end
 

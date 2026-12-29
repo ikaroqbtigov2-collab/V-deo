@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gente da rua</title>
+<meta name="claude:search" content="Demonstração 3D das pessoas da rua de Heros Unbound: quatro cenas gravadas do próprio código do jogo, com a rua do mapa. Mostra gente andando, fugindo e se escondendo de uma variante, ferida com ossos quebrados e socorrida, e carros fazendo a curva. Dá para escolher a cena, seguir cada pessoa e ler o que ela faz, girar a câmera e ver em câmera lenta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pagina.css">
+<style>
+#top #note{min-height:4.2em}
+#tag{position:fixed;left:0;top:0;padding:5px 11px 8px;font-size:15px;line-height:1.25;pointer-events:none;white-space:nowrap;will-change:transform}
+#tag b{display:block;font-size:16px}#tag span{color:var(--amber)}
+.say{position:fixed;left:0;top:0;padding:3px 10px 5px;background:var(--cream);color:var(--ink);font-weight:700;font-size:15px;border-radius:2px;pointer-events:none;white-space:nowrap}
+@media(max-width:760px),(max-height:520px){#top #note{display:block;min-height:0;font-size:14px;line-height:1.3}#top{max-width:none}}
+@media(max-width:760px){#top{right:12px}#top #note{min-height:2.6em}}
+@media(max-height:520px){#top{max-width:34vw}#top #note{font-size:13px}#bar #opts{grid-column:2;grid-row:2}#bar #parts{grid-column:2;grid-row:1}#bar #moves{grid-column:1;grid-row:1}#bar #time{grid-column:1;grid-row:2}}
+@media(min-width:1000px){#bar #moves{grid-column:1}#bar #parts{grid-column:2}#bar #parts{justify-content:flex-end}#bar #time{grid-column:1}#bar #opts{grid-column:2}}
+</style>
+</head>
+<body>
+<div id="load">Montando a rua</div>
+<div id="stage"></div>
+<div id="tag" class="plate" hidden></div>
+<div id="says"></div>
+<div id="top" class="plate">
+<h1>Gente da rua</h1>
+<p id="now"></p>
+<p id="note"></p>
+</div>
+<div id="bar" class="plate">
+<div class="line" id="moves" role="group" aria-label="Cena"><button data-scene="calmo">Dia comum</button><button data-scene="medo">Medo</button><button data-scene="ossos">Ossos quebrados</button><button data-scene="curvas">Carros na curva</button></div>
+<div class="line" id="parts" role="group" aria-label="Momentos da cena"></div>
+<div id="time"><button id="play">Pausar</button><input id="scrub" type="range" min="0" max="100" step="1" value="0" aria-label="Tempo da cena"><span id="clock"></span></div>
+<div class="line" id="opts" role="group" aria-label="Câmera e velocidade"><button id="follow">Seguir outra pessoa</button><button id="slow">Câmera lenta</button><button id="free">Ver a rua toda</button></div>
+</div>
+<script type="module" src="gente.js"></script>
+</body>
+</html>

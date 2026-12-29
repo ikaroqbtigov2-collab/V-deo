@@ -9,8 +9,8 @@ local CombatConfig = require(Combat:WaitForChild("CombatConfig"))
 local PedHits = {}
 
 -- after: seconds from the event; seconds: how long it lasts; at = a fixed place, or offset = from the attacker's root;
--- car: it follows that car.
-export type Zone = { after: number, seconds: number, radius: number, at: Vector3?, offset: Vector3?, car: Model?, burst: boolean }
+-- car: it follows that car; harm: out of the 80 to 125 a person has (CityConfig.Pedestrians.Hurt.Health).
+export type Zone = { after: number, seconds: number, radius: number, at: Vector3?, offset: Vector3?, car: Model?, burst: boolean, harm: number }
 
 local VARIANT: { [string]: number } = { Punch = 3, Slam = 9, Wreck = 9, Burst = 8, Launch = 4 } -- VariantKit's blows, studs at size 1
 local BODY = 1.6 -- half a person, added to every reach
@@ -26,26 +26,26 @@ function PedHits.zone(kind: string, p: any): Zone?
 	end
 	if kind == "Swing" then
 		local reach = CombatConfig.M1.range
-		return { after = 0.07, seconds = 0.08, radius = reach / 2 + BODY, offset = Vector3.new(0, 0, -reach / 2 - 0.5), burst = false }
+		return { after = 0.07, seconds = 0.08, radius = reach / 2 + BODY, offset = Vector3.new(0, 0, -reach / 2 - 0.5), burst = false, harm = 42 }
 	elseif kind == "Impact" and typeof(p.pos) == "Vector3" then
-		return { after = 0, seconds = 0, radius = math.max(tonumber(p.size) or 0, 2) + BODY, at = p.pos, burst = true }
+		return { after = 0, seconds = 0, radius = math.max(tonumber(p.size) or 0, 2) + BODY, at = p.pos, burst = true, harm = 55 }
 	elseif kind == "VariantFx" and typeof(p.pos) == "Vector3" and VARIANT[p.name] then
-		return { after = 0, seconds = 0, radius = VARIANT[p.name] * (tonumber(p.scale) or 1) + BODY, at = p.pos, burst = true }
+		return { after = 0, seconds = 0, radius = VARIANT[p.name] * (tonumber(p.scale) or 1) + BODY, at = p.pos, burst = true, harm = if p.name == "Punch" then 48 else 78 }
 	elseif kind == "CarThrow" and typeof(p.car) == "Instance" then
-		return { after = 0, seconds = 2, radius = 7, car = p.car, burst = false }
+		return { after = 0, seconds = 2, radius = 7, car = p.car, burst = false, harm = 100 }
 	elseif kind == "Ability" and type(p.id) == "string" then
 		local wait = tonumber(p.windup) or 0
 		local radius = tonumber(p.radius) or 0
 		if p.echo and typeof(p.pos) == "Vector3" then -- the ground hit at the end of a dash
-			return { after = 0, seconds = 0, radius = radius + BODY, at = p.pos, burst = true }
+			return { after = 0, seconds = 0, radius = radius + BODY, at = p.pos, burst = true, harm = 78 }
 		elseif p.kind == "area" then
 			local spec = AbilityKit.get({ id = p.id, kind = p.kind }, if type(p.slot) == "string" then p.slot else "Q")
 			local lasts = ((spec.hits or 1) - 1) * (spec.interval or 0.2)
-			return { after = wait, seconds = lasts, radius = radius + BODY, offset = Vector3.new(0, 0, -(spec.offset or 0)), burst = true }
+			return { after = wait, seconds = lasts, radius = radius + BODY, offset = Vector3.new(0, 0, -(spec.offset or 0)), burst = true, harm = 74 }
 		elseif p.kind == "dash" then
-			return { after = wait, seconds = tonumber(p.duration) or 0.3, radius = 4.5 + BODY, offset = Vector3.zero, burst = false }
+			return { after = wait, seconds = tonumber(p.duration) or 0.3, radius = 4.5 + BODY, offset = Vector3.zero, burst = false, harm = 62 }
 		elseif p.kind == "pull" then
-			return { after = wait, seconds = 0.1, radius = 5 + BODY, offset = Vector3.new(0, 0, -5), burst = false }
+			return { after = wait, seconds = 0.1, radius = 5 + BODY, offset = Vector3.new(0, 0, -5), burst = false, harm = 40 }
 		end
 	end
 	return nil
@@ -58,6 +58,11 @@ function PedHits.ram(velocity: Vector3, flying: boolean, driving: boolean, wide:
 		return if speed > 18 then (if wide then 6 else 5.4) else 0
 	end
 	return if flying and speed > 55 then 3.4 else 0
+end
+
+-- What being run over (or flown into) at this speed does.
+function PedHits.ramHarm(speed: number, wide: boolean?): number
+	return math.clamp(speed * 1.15, 24, 130) * (if wide then 1.35 else 1)
 end
 
 -- The way someone at `pos` is thrown.

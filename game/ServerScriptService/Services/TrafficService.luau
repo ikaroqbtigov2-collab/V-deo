@@ -56,6 +56,25 @@ function TrafficService.positionOf(id: string, now: number?): (Vector3?, Vector3
 	return pos, dir
 end
 
+-- Cars that stand still within `radius`: the parked ones and the ones left lying around. fn(id, chassis, size).
+function TrafficService.still(pos: Vector3, radius: number, fn: (string, CFrame, Vector3) -> ())
+	for _, v in vehicles do
+		local ph = physical[v.id]
+		local at: CFrame? = nil
+		if ph then
+			local chassis = ph.model.PrimaryPart
+			if chassis and not ph.model:GetAttribute("Carried") and chassis.AssemblyLinearVelocity.Magnitude < 2 and chassis.CFrame.UpVector.Y > 0.7 then
+				at = chassis.CFrame
+			end
+		elseif v.spot and (v.spot.pos - pos).Magnitude < radius then
+			at = CFrame.lookAt(v.spot.pos, v.spot.pos + v.spot.dir)
+		end
+		if at and (at.Position - pos).Magnitude < radius then
+			fn(v.id, at, (VehicleKit.Specs[v.kind] or VehicleKit.Specs.car).size)
+		end
+	end
+end
+
 type Far = (kind: string, cf: CFrame, pos: Vector3) -> number
 
 -- The chassis of a vehicle on its route.
@@ -148,8 +167,7 @@ function TrafficService.take(id: string): Model?
 			chassis:SetNetworkOwner(nil)
 		end)
 		-- keep its momentum along the lane
-		local speed = (TrafficRules.SPEED :: any)[v.kind] or TrafficRules.SPEED.car
-		chassis.AssemblyLinearVelocity = if v.spot then Vector3.zero else dir * speed * 0.6
+		chassis.AssemblyLinearVelocity = if v.spot then Vector3.zero else dir * (TrafficRules.pace(v, timelines, now))
 	end
 	physical[id] = { model = model, id = id, expires = now + CityConfig.Traffic.PhysicsLifetime }
 	cityState():SetAttribute(`Taken_{id}`, true)

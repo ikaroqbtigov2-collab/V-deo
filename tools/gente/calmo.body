@@ -1,0 +1,61 @@
+local HZ=20
+local C=Vector3.new(-118,0,150)
+local realclock=os.clock
+os=setmetatable({clock=function() return time end},{__index=os}) env.os=os
+local Cfg=require(RS.Shared.Config.CityConfig).Pedestrians
+Cfg.NearRange=400 Cfg.FullRange=400
+local TR=require(City.TrafficRules) local tl=TR.allTimelines() local vs=TR.vehicles(tl)
+local ctl=require(game:GetService("StarterPlayer").StarterPlayerScripts.Controllers.PedestrianController)
+local folder=Instance.new("Folder") folder.Parent=W
+ctl.test.begin(folder,40,40,clock,75)
+local cam=W.CurrentCamera cam.CFrame=CFrame.lookAt(C+Vector3.new(0,20,0),C,Vector3.zAxis)
+local fighting={}
+service.connect({send=function(k,a,b) ctl.test.event(k,a,b) end,fighters=function() return fighting end,still=Traffic.still},clock)
+local who=Instance.new("Model") local root=Instance.new("Part") root.Name="HumanoidRootPart" root.Size=Vector3.new(2,2,1) root.CFrame=CFrame.new(0,900,0) root.Parent=who Instance.new("Humanoid").Parent=who who:SetAttribute("Team","Variant") who.Parent=W
+fighting[who]=true
+local function num(x) local s=string.format("%.3f",x):gsub("0+$",""):gsub("%.$","") return s=="-0" and "0" or s end
+local kinds={} local figs={} local frames={} local says={}
+local function cf(c) local x,y,z,w=toQuat(c.r) if w<0 then x,y,z,w=-x,-y,-z,-w end return string.format("%.2f,%.2f,%.2f,%d,%d,%d,%d",c.X+118,c.Y,c.Z-150,math.round(x*1000),math.round(y*1000),math.round(z*1000),math.round(w*1000)) end
+local function PARTOF(fig,i) local p=fig.parts[i] local w=p:FindFirstChildOfClass("Weld") if w then for k=1,6 do if fig.roots[k]==w.Part0 then return k,w.C0 end end end for k=1,6 do if fig.roots[k]==p then return k,CFrame.new() end end end
+local function figOf(d)
+ local lk=d.fig.look local key=lk.model.."_"..lk.paint
+ if not kinds[key] then kinds[key]=true
+  local parts={}
+  local inv={} for i=1,6 do inv[i]=d.fig.roots[i].CFrame:Inverse() end
+  for i,p in d.fig.parts do local r,off=PARTOF(d.fig,i) 
+   local x,y,z,w=toQuat(off.r) local s=p.Size
+   table.insert(parts,string.format("[%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%d]",r-1,num(off.X),num(off.Y),num(off.Z),num(x),num(y),num(z),num(w),num(s.X),num(s.Y),num(s.Z),math.floor(p.Color.R*255+.5)*65536+math.floor(p.Color.G*255+.5)*256+math.floor(p.Color.B*255+.5), d.fig.colors[i]==0 and 1 or 0)) end
+  figs[key]="["..table.concat(parts,",").."]"
+ end
+ return key
+end
+local vpose function act(t) root.CFrame=CFrame.new(0,900,0) end
+local modes={}
+for f=0,SECS*HZ-1 do
+ local t=f/HZ
+ time=T0+t
+ act(t)
+ service.step(time)
+ if f==0 then for _=1,3 do ctl.test.fill() end end
+ ctl.test.update() tick(40)
+ if f==0 then for _=1,140 do ctl.test.update() tick(40) end end
+ local row={}
+ for id,d in ctl.test.drawn do
+  if d.fig and d.fig.level=="near" then
+   local key=figOf(d) local six={} for i=1,6 do six[i]=cf(d.fig.roots[i].CFrame) end
+   table.insert(row,string.format('[%d,"%s",%d,"%s",%d,%s]',id,key,d.fig.phoneShown and 1 or 0,d.mode,ctl.test.states[id] and ctl.test.states[id].bones or 0,table.concat(six,",")))
+   modes[d.mode]=(modes[d.mode] or 0)+1
+   if d.spoke==time then for _,b in folder:GetChildren() do if b.ClassName=="BillboardGui" and b.Adornee==d.fig.roots[2] then table.insert(says,string.format('[%s,%d,"%s"]',num(t),id,b:FindFirstChild("Text").Text)) end end end
+  end
+ end
+ local cars={}
+ for k,v in vs do local p=TR.vehicleAt(v,tl,time) if math.abs(p.X+118)<110 and math.abs(p.Z-150)<110 then local pos,dir=TR.place(v,tl,time) local pace,br=TR.pace(v,tl,time) table.insert(cars,string.format('[%d,%.2f,%.2f,%.4f,%.1f,%d]',k,pos.X+118,pos.Z-150,math.atan2(-dir.X,-dir.Z),pace,br and 1 or 0)) end end
+ local vv="0" if vpose then local s={} for i=1,6 do s[i]=cf(vpose[i]) end vv="["..table.concat(s,",").."]" end
+ table.insert(frames,"["..num(t).."," .."["..table.concat(row,",").."],["..table.concat(cars,",").."],"..vv..',"'..TR.light("NS",time)..'","'..TR.light("EW",time)..'"]')
+end
+local s={} for k,v in modes do table.insert(s,k.."="..math.floor(v/HZ)) end table.sort(s) print(T0,"segundos-pessoa:",table.concat(s," "),"falas",#says)
+for _,h in service.hurt() do print(h.id,table.concat(h.bones,"+"),h.walks,math.floor(h.pos.X+118),math.floor(h.pos.Z-150)) end
+local fg={} for k,v in figs do table.insert(fg,'"'..k..'":'..v) end
+local vk={} for k,v in vs do vk[k]='["'..v.kind..'",'..v.colorIndex..']' end
+local pk={} Traffic.still(C,130,function(id,c) local v=nil for _,q in TR.parked() do if q.id==id then v=q end end table.insert(pk,string.format('[%d,%.2f,%.2f,%.4f]',v.colorIndex,c.X+118,c.Z-150,math.atan2(-c.LookVector.X,-c.LookVector.Z))) end)
+print('JSON:{"hz":'..HZ..',"figs":{'..table.concat(fg,",")..'},"cars":['..table.concat(vk,",")..'],"parked":['..table.concat(pk,",")..'],"says":['..table.concat(says,",")..'],"frames":['..table.concat(frames,",").."]}")

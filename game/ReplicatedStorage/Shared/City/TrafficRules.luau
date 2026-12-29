@@ -6,6 +6,8 @@
 --   NS (streets running north-south): green [0,12) yellow [12,14) red [14,28)
 --   EW (streets running east-west):   red [0,14) green [14,26) yellow [26,28)
 -- A vehicle reaching a stop line on anything but green waits for the next green.
+-- A route is a line with round corners (`path`), and a timeline says how far along it a vehicle is: it pulls away, brakes
+-- for a red light, slows down into a corner and speeds up out of it.
 -- Each loop ends with a dwell (a bus stop) so its length is a multiple of the cycle: the timeline
 -- then repeats exactly, and positionAt is a lookup, not a simulation.
 
@@ -19,8 +21,26 @@ TrafficRules.SPEED = { car = 46, taxi = 50, bus = 34, van = 40, truck = 38 }
 -- from the middle of a vehicle to its axles: it is on the lane there, so a long one turns a corner over its own length
 local AXLES = { car = 5, taxi = 5, van = 5, truck = 7, bus = 9 } :: { [string]: number }
 
-export type Key = { t: number, pos: Vector3, dir: Vector3 }
-export type Timeline = { period: number, keys: { Key }, route: string, kind: string }
+-- how hard they pull away and brake (studs/s2), and how fast they go through a corner to the right and to the left
+type Pace = { pull: number, brake: number, right: number, left: number }
+local PACE: { [string]: Pace } = {
+	car = { pull = 17, brake = 24, right = 15, left = 21 },
+	taxi = { pull = 20, brake = 27, right = 16, left = 23 },
+	van = { pull = 13, brake = 20, right = 13, left = 18 },
+	truck = { pull = 10, brake = 17, right = 11, left = 16 },
+	bus = { pull = 9, brake = 16, right = 10, left = 15 },
+}
+-- a long one swings out before a corner to the right, so that its side does not climb the sidewalk
+local SWING = { truck = 1.2, bus = 2.6 } :: { [string]: number }
+local SWING_FROM = 30 -- studs before and after the corner
+TrafficRules.RADIUS = { right = 10, left = 21 } -- of the corners, on the lane
+
+type Piece = { from: number, length: number, pos: Vector3, dir: Vector3, turn: number } -- turn: radius, + = to the right, 0 = straight
+type Bend = { from: number, to: number, right: boolean }
+export type Path = { pieces: { Piece }, length: number, bends: { Bend } }
+-- From a key to the next one the speed changes evenly. `pos`, `dir`: where that is.
+export type Key = { t: number, s: number, v: number, pos: Vector3, dir: Vector3 }
+export type Timeline = { period: number, keys: { Key }, route: string, kind: string, path: Path }
 
 function TrafficRules.light(axis: string, t: number): string
 	local u = t % TrafficRules.CYCLE
@@ -58,90 +78,166 @@ local function rightOf(dir: Vector3): Vector3
 	return Vector3.new(-dir.Z, 0, dir.X)
 end
 
--- Builds the repeating timeline for one route. `phase` = global time (mod CYCLE) at loop start.
-function TrafficRules.buildTimeline(route: CityLayout.Route, phase: number): Timeline
-	local speed = (TrafficRules.SPEED :: any)[route.kind] or TrafficRules.SPEED.car
-	local corners = CityLayout.routeCorners(route)
-	local laneY = CityLayout.ROAD_TOP
-	local keys: { Key } = {}
-	local t = 0
-	local n = #corners
-
-	-- lane-offset corner points
-	local lanePts = {}
-	for k = 1, n do
-		local prev = corners[(k - 2) % n + 1]
-		local cur = corners[k]
-		local nxt = corners[k % n + 1]
-		local dIn = (cur - prev).Unit
-		local dOut = (nxt - cur).Unit
-		lanePts[k] = cur + (rightOf(dIn) + rightOf(dOut)) * CityLayout.LANE_OFFSET + Vector3.new(0, laneY, 0)
-	end
-
-	-- start half a block after corner 1 (always mid-block, never inside an intersection)
-	local startPos = lanePts[1] + (corners[2] - corners[1]).Unit * (CityLayout.BLOCK / 2)
-	local pos = startPos
-	local function push(dir: Vector3)
-		table.insert(keys, { t = t, pos = pos, dir = dir })
-	end
-
-	for side = 1, n do
-		local a = corners[side]
-		local b = corners[side % n + 1]
-		local dir = (b - a).Unit
-		local axis = if math.abs(dir.X) > 0.5 then "EW" else "NS"
-		local sideEnd = lanePts[side % n + 1]
-		-- intersections along this side (street crossings), measured from the side's start corner
-		local crossings = {}
-		local length = (b - a).Magnitude
-		local steps = math.floor(length / CityLayout.BLOCK + 0.5)
-		for s = 1, steps do -- s = steps is the corner we turn at
-			table.insert(crossings, a + dir * (s * CityLayout.BLOCK))
+-- Where the lane is `s` studs from its start, and which way it goes there.
+function TrafficRules.at(path: Path, s: number): (Vector3, Vector3)
+	s %= path.length
+	local list = path.pieces
+	local lo, hi = 1, #list
+	while lo < hi do
+		local mid = (lo + hi + 1) // 2
+		if list[mid].from <= s then
+			lo = mid
+		else
+			hi = mid - 1
 		end
-		-- on side 1 we start mid-side: skip crossings behind the start
-		for _, crossing in crossings do
-			local centre = Vector3.new(crossing.X, laneY, crossing.Z) + rightOf(dir) * CityLayout.LANE_OFFSET
-			local along = (centre - pos):Dot(dir)
-			if along > TrafficRules.STOP_BEFORE then
-				local stopPos = centre - dir * TrafficRules.STOP_BEFORE
-				push(dir)
-				t += (stopPos - pos).Magnitude / speed
-				pos = stopPos
-				local wait = TrafficRules.waitForGreen(axis, phase + t)
-				if wait > 0 then
-					push(dir)
-					t += wait
-					pos = stopPos
-				end
+	end
+	local p = list[lo]
+	local d = s - p.from
+	if p.turn == 0 then
+		return p.pos + p.dir * d, p.dir
+	end
+	local a = d / math.abs(p.turn)
+	local side = rightOf(p.dir) * math.sign(p.turn)
+	local radius = math.abs(p.turn)
+	return p.pos + p.dir * (math.sin(a) * radius) + side * ((1 - math.cos(a)) * radius), p.dir * math.cos(a) + side * math.sin(a)
+end
+
+-- The lane of a route: it starts half a block after corner 1 (always mid-block, never inside an intersection).
+-- Second: the stop lines, in order; third: the corners.
+type Line = { s: number, axis: string }
+local function laneOf(route: CityLayout.Route): (Path, { Line }, { Bend })
+	local corners = CityLayout.routeCorners(route)
+	local n = #corners
+	local lane, ins, outs = {}, {}, {}
+	for k = 1, n do
+		local dIn = (corners[k] - corners[(k - 2) % n + 1]).Unit
+		local dOut = (corners[k % n + 1] - corners[k]).Unit
+		lane[k] = corners[k] + (rightOf(dIn) + rightOf(dOut)) * CityLayout.LANE_OFFSET + Vector3.new(0, CityLayout.ROAD_TOP, 0)
+		ins[k], outs[k] = dIn, dOut
+	end
+	local pieces: { Piece }, lines: { Line }, bends: { Bend } = {}, {}, {}
+	local pos = lane[1] + outs[1] * (CityLayout.BLOCK / 2)
+	local first, s = pos, 0
+	local function straight(to: Vector3, dir: Vector3)
+		local axis = if math.abs(dir.X) > 0.5 then "EW" else "NS"
+		-- the stop lines on the way: one before each crossing street
+		local a = if dir.X ~= 0 then pos.X * dir.X else pos.Z * dir.Z
+		local length = (to - pos).Magnitude
+		for k = math.floor(a / CityLayout.BLOCK) - 1, math.ceil((a + length) / CityLayout.BLOCK) + 1 do
+			local d = (k + 0.5) * CityLayout.BLOCK - TrafficRules.STOP_BEFORE - a
+			if d > 0 and d <= length then
+				table.insert(lines, { s = s + d, axis = axis })
 			end
 		end
-		-- drive to the turn point (or, on the last side, back to the start)
-		push(dir)
-		local target = if side == n then nil else sideEnd
-		if target then
-			t += (target - pos).Magnitude / speed
-			pos = target
+		table.insert(pieces, { from = s, length = length, pos = pos, dir = dir, turn = 0 })
+		s += length
+		pos = to
+	end
+	for step = 1, n do
+		local k = step % n + 1
+		local right = rightOf(ins[k]):Dot(outs[k]) > 0
+		local radius = if right then TrafficRules.RADIUS.right else TrafficRules.RADIUS.left
+		straight(lane[k] - ins[k] * radius, ins[k])
+		local length = radius * math.pi / 2
+		table.insert(pieces, { from = s, length = length, pos = pos, dir = ins[k], turn = if right then radius else -radius })
+		table.insert(bends, { from = s, to = s + length, right = right })
+		s += length
+		pos = lane[k] + outs[k] * radius
+	end
+	straight(first, outs[1])
+	return { pieces = pieces, length = s, bends = bends }, lines, bends
+end
+
+type Mark = { s: number, v: number } -- a place and the speed there
+type Move = { t: number, s: number, v: number }
+
+-- From mark to mark: up to `top` and back down where there is room.
+local function drive(marks: { Mark }, t: number, top: number, pace: Pace): { Move }
+	local out: { Move } = { { t = t, s = marks[1].s, v = marks[1].v } }
+	for k = 1, #marks - 1 do
+		local a, b = marks[k], marks[k + 1]
+		local d = b.s - a.s
+		if d < 1e-6 then
+			continue
 		end
-		if side == n then
-			-- side n ends at corner 1; then the first half of side 1 to the start point
-			t += (lanePts[1] - pos).Magnitude / speed
-			pos = lanePts[1]
-			local dir1 = (corners[2] - corners[1]).Unit
-			push(dir1)
-			t += (startPos - pos).Magnitude / speed
-			pos = startPos
+		local peak = math.sqrt((2 * pace.pull * pace.brake * d + pace.brake * a.v * a.v + pace.pull * b.v * b.v) / (pace.pull + pace.brake))
+		peak = math.max(math.min(top, peak), a.v, b.v)
+		local up, down = (peak * peak - a.v * a.v) / (2 * pace.pull), (peak * peak - b.v * b.v) / (2 * pace.brake)
+		local s = a.s
+		local v = a.v
+		for _, leg in { { up, peak }, { d - up - down, peak }, { down, b.v } } do
+			if leg[1] > 1e-6 then
+				t += 2 * leg[1] / (v + leg[2])
+				s += leg[1]
+				v = leg[2]
+				table.insert(out, { t = t, s = s, v = v })
+			end
 		end
+	end
+	return out
+end
+
+local function timeAt(moves: { Move }, s: number): number
+	for k = 1, #moves - 1 do
+		local a, b = moves[k], moves[k + 1]
+		if s <= b.s then
+			local acc = (b.v * b.v - a.v * a.v) / (2 * (b.s - a.s))
+			local v = math.sqrt(math.max(a.v * a.v + 2 * acc * (s - a.s), 0))
+			return a.t + 2 * (s - a.s) / math.max(a.v + v, 1e-6)
+		end
+	end
+	return moves[#moves].t
+end
+
+-- Builds the repeating timeline for one route. `phase` = global time (mod CYCLE) at loop start.
+function TrafficRules.buildTimeline(route: CityLayout.Route, phase: number): Timeline
+	local top = (TrafficRules.SPEED :: any)[route.kind] or TrafficRules.SPEED.car
+	local pace = PACE[route.kind] or PACE.car
+	local path, lines, bends = laneOf(route)
+	local keys: { Key } = {}
+	local function push(m: Move)
+		local pos, dir = TrafficRules.at(path, math.min(m.s, path.length - 1e-6))
+		table.insert(keys, { t = m.t, s = m.s, v = m.v, pos = pos, dir = dir })
+	end
+	local from, t = 0, 0 -- the last place it stood
+	-- the way from there to `s`: through every corner on it, `slow` at the end
+	local function way(s: number, slow: boolean): { Move }
+		local marks: { Mark } = { { s = from, v = 0 } }
+		for _, b in bends do
+			if b.from > from and b.to <= s then
+				local v = if b.right then pace.right else pace.left
+				table.insert(marks, { s = b.from, v = v })
+				table.insert(marks, { s = b.to, v = v })
+			end
+		end
+		table.insert(marks, { s = s, v = if slow then 0 else top })
+		return drive(marks, t, top, pace)
+	end
+	for k, line in lines do
+		local ahead = if lines[k + 1] then lines[k + 1].s else path.length
+		local pass = timeAt(way(ahead, false), line.s)
+		if TrafficRules.light(line.axis, phase + pass) ~= "Green" then
+			local moves = way(line.s, true)
+			for _, m in moves do
+				push(m)
+			end
+			from = line.s
+			t = moves[#moves].t
+			t += TrafficRules.waitForGreen(line.axis, phase + t)
+		end
+	end
+	for _, m in way(path.length, true) do
+		push(m)
+		t = m.t
 	end
 	-- dwell so the loop is a whole number of cycles
 	local period = math.ceil((t + 2) / TrafficRules.CYCLE) * TrafficRules.CYCLE
-	local firstDir = (corners[2] - corners[1]).Unit
-	push(firstDir)
-	table.insert(keys, { t = period, pos = startPos, dir = firstDir })
-	return { period = period, keys = keys, route = route.id, kind = route.kind }
+	push({ t = period, s = path.length, v = 0 })
+	return { period = period, keys = keys, route = route.id, kind = route.kind, path = path }
 end
 
--- Position and heading at loop-local time u (0 <= u < period).
-function TrafficRules.sample(tl: Timeline, u: number): (Vector3, Vector3)
+-- How far along its lane at loop-local time u (0 <= u < period), how fast, and how the speed changes (studs/s2).
+function TrafficRules.progress(tl: Timeline, u: number): (number, number, number)
 	local keys = tl.keys
 	local lo, hi = 1, #keys
 	while hi - lo > 1 do
@@ -154,11 +250,17 @@ function TrafficRules.sample(tl: Timeline, u: number): (Vector3, Vector3)
 	end
 	local a, b = keys[lo], keys[hi]
 	local span = b.t - a.t
-	local alpha = if span > 0 then math.clamp((u - a.t) / span, 0, 1) else 0
-	local pos = a.pos:Lerp(b.pos, alpha)
-	local delta = b.pos - a.pos
-	local dir = if delta.Magnitude > 0.01 then delta.Unit else a.dir
-	return pos, dir
+	if span <= 0 or b.s == a.s then
+		return a.s, 0, 0
+	end
+	local d = math.clamp(u - a.t, 0, span)
+	local acc = (b.v - a.v) / span
+	return a.s + a.v * d + acc * d * d / 2, a.v + acc * d, acc
+end
+
+-- Position and heading at loop-local time u.
+function TrafficRules.sample(tl: Timeline, u: number): (Vector3, Vector3)
+	return TrafficRules.at(tl.path, (TrafficRules.progress(tl, u)))
 end
 
 -- Vehicles: each route gets a few vehicles spaced whole cycles apart (never queue on each other).
@@ -171,7 +273,7 @@ function TrafficRules.vehicles(timelines: { Timeline }): { Vehicle }
 		-- the loop ends with a dwell at the start point: two vehicles must never dwell together
 		local lastDrive = tl.keys[#tl.keys - 1].t
 		local dwell = tl.period - lastDrive
-		local minStride = math.ceil((dwell + 6) / TrafficRules.CYCLE) * TrafficRules.CYCLE
+		local minStride = math.max(math.ceil((dwell + 6) / TrafficRules.CYCLE), CityLayout.Routes[r].every or 1) * TrafficRules.CYCLE
 		local count = math.max(1, math.min(5, tl.period // minStride))
 		local stride = tl.period // count
 		stride -= stride % TrafficRules.CYCLE
@@ -308,32 +410,17 @@ function TrafficRules.vehicleAt(v: Vehicle, timelines: { Timeline }, now: number
 	return TrafficRules.sample(tl, u)
 end
 
--- The point `ahead` studs further along the way (behind when negative) from loop-local time u.
-local function along(tl: Timeline, u: number, ahead: number): Vector3
-	local keys = tl.keys
-	local pos = TrafficRules.sample(tl, u)
-	local step = if ahead > 0 then 1 else -1
-	local left = math.abs(ahead)
-	local k = 1
-	while k < #keys and keys[k + 1].t <= u do
-		k += 1
+local function swung(path: Path, s: number, most: number): Vector3
+	local pos, dir = TrafficRules.at(path, s)
+	if most == 0 then
+		return pos
 	end
-	if step == 1 then
-		k += 1
-	end
-	for _ = 1, 12 do -- the keys of a wait share one place
-		if k > #keys then
-			k = 2 -- the last key is the first place again
-		elseif k < 1 then
-			k = #keys - 1
+	s %= path.length
+	for _, b in path.bends do
+		if b.right and s > b.from - SWING_FROM and s < b.to + SWING_FROM then
+			local k = 1 - math.max(b.from - s, s - b.to, 0) / SWING_FROM
+			return pos - rightOf(dir) * (most * k * k * (3 - 2 * k))
 		end
-		local d = keys[k].pos - pos
-		if d.Magnitude >= left then
-			return if d.Magnitude > 1e-3 then pos + d.Unit * left else pos
-		end
-		left -= d.Magnitude
-		pos = keys[k].pos
-		k += step
 	end
 	return pos
 end
@@ -346,8 +433,20 @@ function TrafficRules.place(v: Vehicle, timelines: { Timeline }, now: number): (
 	local tl = timelines[v.route]
 	local u = (now - v.offset) % tl.period
 	local reach = AXLES[v.kind] or AXLES.car
-	local front, back = along(tl, u, reach), along(tl, u, -reach)
+	local s = TrafficRules.progress(tl, u)
+	local most = SWING[v.kind] or 0
+	local front, back = swung(tl.path, s + reach, most), swung(tl.path, s - reach, most)
 	return (front + back) / 2, (front - back).Unit
+end
+
+-- How fast it goes, and whether its brake lights are on.
+function TrafficRules.pace(v: Vehicle, timelines: { Timeline }, now: number): (number, boolean)
+	if v.spot then
+		return 0, false
+	end
+	local tl = timelines[v.route]
+	local _, speed, acc = TrafficRules.progress(tl, (now - v.offset) % tl.period)
+	return speed, speed < 0.05 or acc < -0.5
 end
 
 -- Which lap of its route a vehicle is on: a bus takes other passengers on each (Riders).

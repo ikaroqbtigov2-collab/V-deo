@@ -34,7 +34,7 @@ local TrafficController = {}
 
 -- seat: the driver's limbs from the chassis, for the steering angle `hand`
 type Driver = { fig: PedKit.Figure, seat: PedKit.Frames, hand: number }
-type Car = { v: CarVisual.Visual, pose: CarVisual.Pose, last: Vector3, look: Vector3, driver: Driver?, driven: boolean }
+type Car = { v: CarVisual.Visual, pose: CarVisual.Pose, last: Vector3, look: Vector3, lean: number, dip: number, driver: Driver?, driven: boolean }
 
 local LIGHT_COLORS = {
 	Green = Color3.fromRGB(60, 220, 90),
@@ -111,13 +111,13 @@ local function drive(id: string, car: Car, root: CFrame)
 end
 
 -- One car or taxi, on its route or parked: the right model for the distance, wheels that roll and turn.
-local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, distance: number)
+local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, distance: number, now: number)
 	local at = pos + Vector3.new(0, CAR_Y, 0)
 	local car = cars[v.id]
 	if car == nil then
 		local new: Car = {
 			v = CarController.borrow(v.kind, v.colorIndex, CarController.levelAt(distance), true), pose = { spin = 0, steer = 0 },
-			last = at, look = dir, driver = nil, driven = TrafficRules.driven(v),
+			last = at, look = dir, lean = 0, dip = 0, driver = nil, driven = TrafficRules.driven(v),
 		}
 		cars[v.id] = new
 		car = new
@@ -139,21 +139,27 @@ local function moveCar(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, dist
 	end
 	if close and car.driven then
 		local rolled = (at - car.last):Dot(dir)
+		local pace, braking = TrafficRules.pace(v, timelines, now)
 		car.pose.spin = ((car.pose.spin or 0) + rolled / 1.3) % SPIN
 		local turn = if rolled > 0.02 then math.atan(car.look:Cross(dir).Y / rolled * -10) else 0
 		car.pose.steer = (car.pose.steer or 0) * 0.8 + math.clamp(turn, -0.6, 0.6) * 0.2
-		CarVisual.setLights(car.v, CarController.isNight(), rolled < 0.02, false)
+		CarVisual.setLights(car.v, CarController.isNight(), braking, false)
+		-- it leans out of the curve, and dips when it brakes
+		local lean = math.clamp(-car.look:Cross(dir).Y * 1.3, -0.035, 0.035)
+		car.lean += (lean - car.lean) * 0.12
+		car.dip += ((if braking and pace > 1 then -0.016 elseif pace > 1 and pace < 16 then 0.008 else 0) - car.dip) * 0.1
+		car.pose.body = CFrame.Angles(car.dip, 0, car.lean)
 	end
 	car.last, car.look = at, dir
 	CarVisual.frames(car.v, root, car.pose, moveParts, moveCFrames)
 end
 
 local function moveHeavy(v: TrafficRules.Vehicle, pos: Vector3, dir: Vector3, now: number)
-	local last = heavy[v.id]
 	heavy[v.id] = pos
+	local _, braking = TrafficRules.pace(v, timelines, now)
 	HeavyController.draw(v.id, {
 		id = v.id, kind = v.kind, paint = v.colorIndex, root = CFrame.lookAt(pos, pos + dir), distance = CarController.distanceTo(pos + Vector3.new(0, 4, 0)),
-		lap = TrafficRules.lap(v, timelines, now), night = CarController.isNight(), braking = last ~= nil and (pos - last).Magnitude < 0.02,
+		lap = TrafficRules.lap(v, timelines, now), night = CarController.isNight(), braking = braking,
 	}, moveParts, moveCFrames)
 end
 
@@ -165,7 +171,7 @@ local function stepParked(camPos: Vector3, reach: number)
 		local v = parked[i]
 		local spot = v.spot :: { pos: Vector3, dir: Vector3 }
 		if (spot.pos - camPos).Magnitude < reach and not taken[v.id] then
-			moveCar(v, spot.pos, spot.dir, CarController.distanceTo(spot.pos))
+			moveCar(v, spot.pos, spot.dir, CarController.distanceTo(spot.pos), 0)
 		elseif cars[v.id] then
 			release(v.id)
 		end
@@ -191,7 +197,7 @@ local function step()
 		if near and not taken[v.id] then
 			pos, dir = TrafficRules.place(v, timelines, now)
 			if VehicleKit.voxel(v.kind) then
-				moveCar(v, pos, dir, CarController.distanceTo(pos))
+				moveCar(v, pos, dir, CarController.distanceTo(pos), now)
 			else
 				moveHeavy(v, pos, dir, now)
 			end

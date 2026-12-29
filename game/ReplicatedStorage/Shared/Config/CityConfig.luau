@@ -21,14 +21,40 @@ local CityConfig = {
 		Range = 250,
 		WalkSpeed = 5.5,
 		RunSpeed = 17,
-		FleeRadius = 70, -- a variant closer than this makes them run
-		FleeSeconds = 6,
 		PauseSeconds = { 2, 6 },
 		LieSeconds = 2.5, -- one a variant struck down fades after this
 		BackSeconds = 45, -- and then somebody else takes their place, when no player is this close:
 		BackRange = 110,
+		Mind = { -- PedMind: how the ones who see danger think
+			Fear = 74, -- studs: closer than this they run
+			Watch = { 58, 125 }, -- between these, the bold stop and look
+			Close = 46, -- whoever is watching or helping leaves
+			TooClose = 13, -- closer than this, the hiding place is no good
+			CoverRange = 90, -- how far away they look for one
+			Calm = { 4, 13 }, -- seconds of quiet before they look out (the bold, the timid)
+			Think = 0.5, -- seconds between two thoughts
+			Most = 130, -- people with a plan at once, in the whole city
+		},
+		Hurt = {
+			Health = { 80, 125 },
+			DeadlyDrop = 12, -- studs of fall nobody survives
+			Stay = 150, -- somebody hurt waits this long; then, unseen, they are gone
+			HelpRange = 55, -- who comes to help is closer than this
+			HelpAfter = 4, -- seconds of quiet first
+		},
+		Lines = { -- what they say, by what they do; `Share` of them
+			Share = 0.45,
+			run = { "Socorro!", "Corre!", "Sai da frente!", "Fujam!", "Uma variante!" },
+			film = { "Olha aquilo!", "Tá gravando?", "Não acredito." },
+			hide = { "Fica quieto.", "Ele viu a gente?", "Por favor, não." },
+			peek = { "Já foi?", "Acho que passou." },
+			leg = { "Minha perna!", "Não consigo levantar!", "Alguém me ajuda!" },
+			arm = { "Meu braço!", "Ai, meu braço..." },
+			ribs = { "Não consigo... respirar.", "Minhas costelas..." },
+			help = { "Calma, estou aqui.", "Não se mexe.", "Vai ficar tudo bem." },
+			call = { "Preciso de uma ambulância!", "Tem gente ferida aqui!" },
+		},
 		DriverLines = { "Meu carro!", "Ei! Sai daí!", "Leva, leva!", "Socorro!" },
-		ScreamLines = { "Socorro!", "Corre!", "Aaaah!", "Uma variante!", "Fujam!" },
 	},
 	Destruction = {
 		Cell = 32, -- spatial hash cell (studs, 3D)

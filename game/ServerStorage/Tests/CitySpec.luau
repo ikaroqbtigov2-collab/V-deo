@@ -492,37 +492,139 @@ return function(t: any)
 		t.ok(kinds >= 6, `{kinds} tipos de pessoa no quarteirão`)
 	end)
 
-	t.test("pedestres: quem foge vai para longe e volta ao passeio sem pular", function()
-		local PedRules = t.fresh(City.PedRules)
+	t.test("pedestres: quem se assusta corre para um esconderijo da calçada, sem pular, e volta ao passeio", function()
+		local PedRules, PedPaths = t.fresh(City.PedRules), t.fresh(City.PedPaths)
+		local PedMind = t.fresh(ServerScriptService.Rules.PedMind)
+		local hid, watched, back = 0, 0, 0
 		for n = 1, 28 do
 			local id = PedRules.idOf(0, 0, n)
 			local now = 70000 + n * 9
 			local at = PedRules.where(id, nil, now)
-			local danger = at + Vector3.new(6, 0, 4)
-			local st = PedRules.flee(id, nil, now, danger)
-			t.ok(st ~= nil, "foge")
-			t.eq(PedRules.flee(id, st, now + 1, danger), nil, "já está correndo")
-			local before = at
-			local far, last = 0, ""
-			for i = 1, 900 do
-				local t2 = now + i / 15
-				local pos, _, mode = PedRules.where(id, st, t2)
-				t.ok((pos - before).Magnitude < 17 / 15 + 0.9, `{n} pula {(pos - before).Magnitude} em {mode}`)
-				before = pos
-				far = math.max(far, (pos - danger).Magnitude)
-				if last == "run" and mode ~= "run" then
-					local i2, j2 = CityLayout.blockAt(pos)
-					local c = CityLayout.blockCenter(i2, j2)
-					t.ok(math.max(math.abs(pos.X - c.X), math.abs(pos.Z - c.Z)) < 112, "para na calçada, não na rua")
-				end
-				last = mode
-			end
-			t.ok(far > 40, `{n} só foi a {far}`)
-			local list = {}
-			PedRules.pack(id, st, list)
-			PedRules.unpack(list, function(id2, st2)
-				t.ok(id2 == id and st2.kind == "run" and st2.s == st.s and st2.shift == st.shift and st2.run == st.run, "chega igual do outro lado")
+			local danger: Vector3? = at + Vector3.new(26, 0, 14)
+			local states: { [number]: any } = {}
+			local world: any = {
+				now = now, states = states, rng = Random.new(n),
+				danger = function(pos: Vector3, within: number): Vector3?
+					return if danger and ((danger - pos) * Vector3.new(1, 0, 1)).Magnitude < within then danger else nil
+				end,
+				covers = function()
+					return { { key = "banca", at = CFrame.new(PedPaths.onto(at + Vector3.new(-20, 0, -20))), size = Vector3.new(6, 8, 4), good = 1 } }
+				end,
+				hiding = function()
+					return 0
+				end,
+				resting = function()
+					return false
+				end,
+			}
+			local mind = PedMind.new(id, now)
+			states[id] = PedMind.scare(mind, world, danger, false)
+			local st = states[id]
+			t.ok(st ~= nil and st.kind == "plan", "reage")
+			t.eq(PedMind.scare(mind, world, danger, false), nil, "já está fugindo")
+			PedRules.unpack(PedRules.pack({ { id = id, st = st } }), function(id2, st2)
+				t.ok(id2 == id and #st2.steps == #st.steps and math.abs(st2.shift - st.shift) < 1e-6 and st2.stay == st.stay, "chega igual do outro lado")
+				local a, b = PedRules.where(id, st, now + 2), PedRules.where(id, st2, now + 2)
+				t.ok((a - b).Magnitude < 0.01, "no mesmo lugar para todos")
 			end)
+			local before, done = at, false
+			for i = 1, 1500 do
+				world.now = now + i / 15
+				if i == 300 then
+					danger = nil
+				end
+				if i % 8 == 0 and not done then
+					local new, over = PedMind.think(mind, world)
+					states[id] = new or states[id]
+					done = over
+				end
+				local pos, _, mode = PedRules.where(id, states[id], world.now)
+				t.ok((pos - before).Magnitude < 17 / 15 * 1.2 + 0.4, `{n} pula {(pos - before).Magnitude} em {mode}`)
+				t.ok(not CityLayout.inLot(pos), "não entra no prédio")
+				before = pos
+				if i == 299 then
+					hid += if mode == "hide" then 1 else 0
+					watched += if mode ~= "hide" and mode ~= "cower" then 1 else 0
+				end
+			end
+			back += if done and PedRules.free(states[id], world.now) then 1 else 0
+		end
+		t.ok(hid >= 12, `{hid} escondidos`)
+		t.ok(back >= 24, `{back} de 28 voltaram ao passeio`)
+	end)
+
+	t.test("pedestres: um golpe quebra ossos, dois matam; perna quebrada não anda; curado levanta", function()
+		local PedRules = t.fresh(City.PedRules)
+		local PedMind = t.fresh(ServerScriptService.Rules.PedMind)
+		local PedKit = t.fresh(City.PedKit)
+		local alive, limps, walks, second = 0, 0, 0, 0
+		for n = 1, 60 do
+			local id = PedRules.idOf(n % 3, 1, n % 28 + 1)
+			local states: { [number]: any } = {}
+			local world: any = {
+				now = 80000 + n * 7, states = states, rng = Random.new(n),
+				covers = function()
+					return {}
+				end,
+				resting = function()
+					return false
+				end,
+			}
+			local mind = PedMind.new(id, world.now)
+			states[id] = PedMind.strike(mind, world, Vector3.new(0, 0, 1), 0.6, 0, 42)
+			local st = states[id]
+			if st.kind == "down" then
+				continue
+			end
+			alive += 1
+			t.eq(st.steps[1].act, "hit", "é atirado")
+			t.eq(PedMind.strike(mind, world, Vector3.xAxis, 1, 0, 42), nil, "no ar não apanha de novo")
+			local acts = {}
+			for _, step in st.steps do
+				acts[step.act] = true
+			end
+			if mind.bones > 0 and PedMind.legs(mind.bones) > 0 then
+				limps += 1
+				t.ok(not acts.walk and not acts.run and st.stay, "de perna quebrada não anda")
+				world.now += 60
+				local up = PedMind.mend(mind, world)
+				t.ok(up ~= nil and up.bones == 0 and up.steps[1].act == "rise", "curado, levanta")
+			else
+				walks += 1
+				t.ok(acts.rise and not st.stay and st.bones == mind.bones, "levanta e segue com o osso quebrado")
+				world.now += 30
+				local again = PedMind.strike(mind, world, Vector3.xAxis, 1, 0, 60)
+				second += if again and again.kind == "down" then 1 else 0
+			end
+			t.ok(#PedKit.act("sit", 1, 0.2, st.bones, 0) == 6, "tem pose")
+		end
+		t.ok(alive >= 55, `{alive} de 60 sobrevivem ao primeiro soco`)
+		t.ok(limps >= 8 and walks >= 15, `{limps} sem andar, {walks} andando`)
+		t.ok(second > walks / 3, `{second} morrem no segundo`)
+		local mind = PedMind.new(PedRules.idOf(0, 0, 1), 80000)
+		local far = PedMind.strike(mind, { now = 80000, states = {}, rng = Random.new(1) } :: any, Vector3.xAxis, 1, 40, 10)
+		t.eq(far and far.kind, "down", "ninguém sobrevive a uma queda de quarenta studs")
+	end)
+
+	t.test("trânsito: curva redonda, sem saltar de direção, freando antes e acelerando depois", function()
+		local timelines = TrafficRules.allTimelines()
+		for r, tl in timelines do
+			local before: Vector3?, was: Vector3?, fastest, slowest = nil, nil, 0, math.huge
+			for i = 0, math.floor(math.min(tl.period, 240) * 20) do
+				local pos, dir = TrafficRules.sample(tl, i / 20)
+				if before and was then
+					local moved = (pos - before).Magnitude
+					t.ok(moved < 52 / 20, `rota {r} pula {moved}`)
+					local bend = math.deg(math.acos(math.clamp(dir:Dot(was), -1, 1)))
+					t.ok(bend < 9, `rota {r} vira {bend} graus de uma vez`)
+					if bend > 0.5 then
+						slowest = math.min(slowest, moved * 20)
+					end
+					fastest = math.max(fastest, moved * 20)
+				end
+				before, was = pos, dir
+			end
+			t.ok(fastest > slowest * 1.5, `rota {r}: {fastest} na reta e {slowest} na curva`)
 		end
 	end)
 
@@ -586,27 +688,28 @@ return function(t: any)
 			t.eq(asked, 0, "nem no telhado")
 			pos, dir = PedRules.where(id, nil, time + 0.1)
 			punch("Variant")
-			t.eq(one.test.states[id] and one.test.states[id].kind, "down", "o da variante derruba")
+			local st = one.test.states[id]
+			t.ok(st and (st.kind == "down" or st.steps[1].act == "hit"), "o da variante derruba")
 			local ran = 0
 			for _, st in one.test.states do
-				ran += if st.kind == "run" then 1 else 0
+				ran += if st.kind == "plan" and st.steps[1].act ~= "hit" then 1 else 0
 			end
-			t.ok(ran >= 1, "os outros correm")
+			t.ok(ran >= 1, "os outros se assustam")
 			service.driverOut("Houses_1", CFrame.new(workspace.CurrentCamera.CFrame.Position), 1)
 			local extras = 0
 			for _, extra in one.test.extras do
 				extras += 1
-				t.ok(extra.down ~= nil or #extra.points == 4, "o civil cai do telhado e o motorista corre para a calçada")
+				t.ok(extra.state ~= nil or #extra.points == 4, "o civil cai do telhado e o motorista corre para a calçada")
 			end
 			t.eq(extras, 2, "um civil e um motorista")
 			two.test.event("All", service.snapshot())
 			local a, _, modeA = PedRules.where(id, one.test.states[id], time + 0.2)
 			local b, _, modeB = PedRules.where(id, two.test.states[id], time + 0.2)
-			t.ok((a - b).Magnitude < 1e-6 and modeA == "down" and modeB == "down", "quem chega depois vê igual")
+			t.ok((a - b).Magnitude < 1e-3 and modeA == modeB and (modeA == "down" or modeA == "hit"), "quem chega depois vê igual")
 			who:SetAttribute("Team", "Variant")
 			fighting[who] = true
 			root.CFrame = CFrame.new(5000, 5, 5000)
-			time += 60
+			time += 160
 			service.step(time)
 			t.eq(one.test.states[id].kind, "back", "depois, com todos longe, outra pessoa toma o lugar")
 			service.reset()

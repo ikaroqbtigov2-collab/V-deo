@@ -210,7 +210,7 @@ end
 -- while it carries the weight: no skating.
 
 type Hand = { number } -- swing forward, out, bend: how far the fist comes up in front
-type Body = { x: number?, y: number, lean: number, yaw: number, roll: number }
+type Body = { x: number?, z: number?, y: number, lean: number, yaw: number, roll: number }
 
 local HAND = 1.5
 local GROUND = CFrame.new(0, -PedKit.FEET, 0)
@@ -233,7 +233,7 @@ end
 local function rig(body: Body, hands: { Hand }, feet: { Vector3 }, turn: number, nod: number): Frames
 	local rad = math.rad
 	local q = CFrame.fromOrientation(rad(-body.lean), rad(body.yaw), rad(-body.roll))
-	local t = CFrame.new(body.x or 0, body.y, 0) * q
+	local t = CFrame.new(body.x or 0, body.y, body.z or 0) * q
 	local pelvis = CFrame.fromOrientation(rad(-body.lean * 0.35), rad(-body.yaw * 0.5), 0)
 	local out: Frames = { t }
 	local head = q:Lerp(CFrame.identity, 0.75) * CFrame.fromOrientation(rad(nod), rad(turn), 0)
@@ -368,6 +368,269 @@ function PedKit.fromPose(root: CFrame, pose: ClipPlayer.Pose, out: Frames)
 	out[4] = at(torso * pose.RA, "RA")
 	out[5] = at(root * pose.LL, "LL")
 	out[6] = at(root * pose.RL, "RL")
+end
+
+-- Afraid, hurt and helping ------------------------------------------------------------------------------------
+-- One function for every act of a plan (PedRules.ACTS) that is not a step of the walk. No elastic moves: what changes
+-- pose is blended by whoever draws.
+
+PedKit.RISE = 2.1 -- seconds from lying to standing
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function hands(frames: Frames, left: Hand?, right: Hand?): Frames
+	local out = table.clone(frames)
+	local t = frames[1]
+	local q = t.Rotation
+	for k, hand in { [1] = left, [2] = right } do
+		local s = if k == 1 then -1 else 1
+		local swing, wide, bend = math.rad(hand[1]), math.rad(hand[2]), hand[3]
+		local dir = Vector3.new(s * math.sin(wide), -math.cos(wide) * math.cos(swing), -math.cos(wide) * math.sin(swing))
+		local shoulder = Vector3.new(s * 1.5, 0.5 - bend * 0.5, -bend * 0.35)
+		out[2 + k] = limb(t * shoulder, t * (shoulder + dir * HAND), q)
+	end
+	return out
+end
+
+local LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG, RIBS, HEAD = 1, 2, 4, 8, 16, 32 -- PedRules.BONES
+local function broke(bones: number, bone: number): boolean
+	return bit32.band(bones, bone) ~= 0
+end
+
+-- How somebody with a broken arm or ribs holds themselves, whatever the rest of them does.
+function PedKit.nurse(frames: Frames, bones: number): Frames
+	local left, right = broke(bones, LEFT_ARM), broke(bones, RIGHT_ARM)
+	if left and right then
+		return hands(frames, { 14, -6, 0.35 }, { 10, -4, 0.3 })
+	elseif left then -- the good hand carries the other forearm against the belly
+		return hands(frames, { 40, -34, 0.7 }, { 56, -42, 0.8 })
+	elseif right then
+		return hands(frames, { 56, -42, 0.8 }, { 40, -34, 0.7 })
+	elseif broke(bones, RIBS) then
+		return hands(frames, nil, { 34, -44, 0.75 })
+	end
+	return frames
+end
+
+-- On the back, as the fall leaves them. `curl` 0..1: how much they clutch what hurts.
+local function lying(t: number, off: number, bones: number, curl: number): Frames
+	local breath = math.sin(t * 2.1 + off * 7)
+	local roll = curl * (9 * math.sin(t * 1.15 + off * 9) + 4 * math.sin(t * 2.7))
+	local body = CFrame.new(0.12 * curl * math.sin(t * 1.15 + off * 9), 0.56 - PedKit.FEET + 0.015 * breath, 0) * CFrame.Angles(math.rad(92 - 7 * curl), 0, 0) * CFrame.Angles(0, math.rad(roll), 0)
+	local function put(x: number, y: number, ax: number, az: number, down: number): CFrame
+		return body * CFrame.new(x, y, 0) * CFrame.Angles(math.rad(ax), 0, math.rad(az)) * CFrame.new(0, down, 0)
+	end
+	local grab = curl * 58 + 3 * curl * breath
+	local kick = 0.5 + 0.5 * math.sin(t * 1.9 + off * 4)
+	local leftBad, rightBad = broke(bones, LEFT_LEG), broke(bones, RIGHT_LEG)
+	return {
+		body,
+		put(0, 1, 12 * curl, 9 + 10 * curl * math.sin(t * 1.4 + off * 3), 0.5),
+		put(-1.5 + 0.25 * curl, 0.5, grab, -38 + 74 * curl, -0.5),
+		put(1.5 - 0.25 * curl, 0.5, grab, 68 - 104 * curl, -0.5),
+		put(-0.5, -1, if leftBad then 0 else curl * (8 + 14 * kick), if leftBad then -24 else -7, -1),
+		put(0.5, -1, if rightBad then 0 else curl * (8 + 14 * (1 - kick)), if rightBad then 27 else 14, -1),
+	}
+end
+
+-- Back to the wall. One leg stretched; a broken one is held with both hands.
+local function sitting(t: number, off: number, bones: number): Frames
+	local b, w = math.sin(t * 1.9 + off * 7), math.sin(t * 0.43 + off * 11)
+	local bad = if broke(bones, LEFT_LEG) then -1 elseif broke(bones, RIGHT_LEG) then 1 else 0
+	local lean = if bad ~= 0 then 6 else -9
+	local held: Hand = { 50 + b, -20, 0.55 }
+	local frames = rig(
+		{ y = 1.44 + 0.012 * b, z = 0.1, lean = lean + b, yaw = -bad * 6 + 2 * w, roll = bad * 3 },
+		if bad < 0 then { { 48 + b, -4, 0.5 }, held } elseif bad > 0 then { held, { 48 + b, -4, 0.5 } } else { { 22, 9, 0.2 }, { 24, 7, 0.2 } },
+		{ Vector3.new(if bad < 0 then -0.62 else -0.75, 0, -2.45), Vector3.new(if bad > 0 then 0.62 else 0.8, 0, -2.3) },
+		18 * w, if bad ~= 0 then -16 + 5 * w else -6 + 3 * b
+	)
+	return PedKit.nurse(frames, bit32.band(bones, if bad == 0 then 0xff else LEFT_ARM + RIGHT_ARM))
+end
+
+local function kneeling(y: number, lean: number, arms: { Hand }, turn: number, nod: number, x: number?): Frames
+	return rig({ x = x, y = y, lean = lean, yaw = 0, roll = 0 }, arms, { Vector3.new(-0.5, 0, -0.95), Vector3.new(0.5, 0, 2.3) }, turn, nod)
+end
+
+local OVER_HEAD: { Hand } = { { 148, -16, 0.7 }, { 152, -18, 0.7 } }
+
+type Act = (t: number, off: number, bones: number) -> Frames
+local ACT: { [string]: Act } = {
+	startle = function(t)
+		local k = smooth(t / 0.16)
+		return rig(
+			{ y = 2.95 - 0.13 * k, z = 0.25 * k, lean = 3 - 15 * k, yaw = 6 * k, roll = 0 },
+			{ { 8 + 84 * k, 10 + 8 * k, 0.1 + 0.7 * k }, { 8 + 76 * k, 10 + 12 * k, 0.1 + 0.7 * k } },
+			{ Vector3.new(-0.55, 0, -0.25), Vector3.new(0.6, 0, 0.2 + 0.75 * k) }, 0, 4
+		)
+	end,
+	look = function(t, off)
+		local w = math.sin(t * 1.55 + off * 6)
+		local turn = w * math.abs(w) ^ 0.4
+		return rig(
+			{ x = 0.05 * w, y = 2.93, lean = 6, yaw = 9 * turn, roll = 1.2 * w }, { { 24, 5, 0.35 }, { 30, 3, 0.4 } },
+			{ Vector3.new(-0.56, 0, -0.3), Vector3.new(0.58, 0, 0.35) }, 40 * turn, 2
+		)
+	end,
+	window = function(t, off)
+		local w = math.sin(t * 0.6 + off * 9)
+		return rig(
+			{ x = 0.05 * w, y = 2.98, lean = 3 + w, yaw = 3 * w, roll = w }, { { 5, 5, 0.1 }, { 6, 5, 0.1 } },
+			{ Vector3.new(-0.5, 0, 0.06), Vector3.new(0.56, 0, -0.2) }, 17 * w, -5 + 4 * math.sin(t * 0.37 + off * 5)
+		)
+	end,
+	talk = function(t, off)
+		-- they take turns: one talks with a hand, the other nods
+		local mine = smooth(math.sin(t * 0.7 + off * 40) * 2 + 0.5)
+		local g, b = math.sin(t * 3.1 + off * 9), math.sin(t * 1.5 + off * 7)
+		return rig(
+			{ x = 0.05 * b, y = 2.985 + 0.012 * b, lean = 2 + mine * 2, yaw = 4 * mine * g, roll = b },
+			{ { 5 + mine * 12, 5, 0.1 + mine * 0.2 }, { 6 + mine * (46 + 13 * g), 5 + mine * 6 * g, 0.1 + mine * 0.55 } },
+			{ Vector3.new(-0.52, 0, 0.1), Vector3.new(0.56, 0, -0.16) }, 5 * g * mine, if mine > 0.5 then 1 else -3 + 5 * math.sin(t * 4.2)
+		)
+	end,
+	hide = function(t, off)
+		local shake, b = 0.012 * math.sin(t * 27 + off * 9), math.sin(t * 3.4 + off * 7)
+		return kneeling(1.66 + 0.02 * b, 40 + b, OVER_HEAD, 6 * math.sin(t * 0.5 + off * 8), -20, shake)
+	end,
+	peek = function(t, off)
+		local k = smooth(t / 0.9)
+		local w = math.sin(math.max(t - 0.7, 0) * 1.7)
+		return rig(
+			{ y = 1.66 + 0.72 * k, lean = 40 - 22 * k, yaw = 6 * w * k, roll = 0 },
+			{ { 148 - 108 * k, -16 + 14 * k, 0.7 }, { 152 - 104 * k, -18 + 14 * k, 0.7 } },
+			{ Vector3.new(-0.5, 0, -0.95 + 0.3 * k), Vector3.new(0.5, 0, 2.3 - 1.0 * k) }, 38 * w * k, -20 + 22 * k
+		)
+	end,
+	cower = function(t, off)
+		local shake, b = 0.014 * math.sin(t * 29 + off * 9), math.sin(t * 3.8 + off * 7)
+		return rig(
+			{ x = shake, y = 1.72 + 0.02 * b, lean = 50 + b, yaw = 0, roll = 0 }, OVER_HEAD,
+			{ Vector3.new(-0.5, 0, 2.35), Vector3.new(0.5, 0, 2.2) }, 0, -30
+		)
+	end,
+	film = function(t, off)
+		local w, b = math.sin(t * 0.9 + off * 7), math.sin(t * 1.5 + off * 5)
+		return rig(
+			{ x = 0.05 * w, y = 2.97, lean = -1 + b, yaw = 5 * w, roll = w }, { { 84 + b, -20, 0.8 }, { 93 + b, -9, 0.9 } },
+			{ Vector3.new(-0.56, 0, -0.35), Vector3.new(0.6, 0, 0.3) }, 3 * w, 3
+		)
+	end,
+	help = function(t, off)
+		local g, b = math.sin(t * 1.3 + off * 7), math.sin(t * 2.3 + off * 3)
+		return kneeling(1.7 + 0.02 * b, 30 + 2 * g, { { 58 + 6 * g, 2, 0.35 }, { 66 - 7 * g, -6, 0.4 } }, 7 * g, -17 + 3 * b)
+	end,
+	call = function(t, off)
+		local g, b = math.sin(t * 1.9 + off * 7), math.sin(t * 1.5)
+		return rig(
+			{ x = 0.05 * b, y = 2.97, lean = 4, yaw = 7 * g, roll = b }, { { 34 + 20 * g, 10, 0.45 }, { 137, 3, 0.85 } },
+			{ Vector3.new(-0.55, 0, -0.2), Vector3.new(0.58, 0, 0.25) }, 16 * g, -3
+		)
+	end,
+	lie = function(t, off, bones)
+		return lying(t, off, bones, 0)
+	end,
+	writhe = function(t, off, bones)
+		return lying(t, off, bones, smooth(t / 0.9))
+	end,
+	sit = function(t, off, bones)
+		return sitting(t, off, bones)
+	end,
+}
+ACT.rise = function(t, off, bones)
+	-- on the elbows, on one knee with a hand on it, up
+	local a = lying(t, off, bones, 1)
+	local half = rig({ y = 1.35, z = 0.2, lean = -34, yaw = 8, roll = 6 }, { { -38, 16, 0 }, { 26, -12, 0.4 } }, { Vector3.new(-0.55, 0, -2.2), Vector3.new(0.6, 0, -1.75) }, -8, 8)
+	local knee = rig({ y = 1.75, z = 0.1, lean = 30, yaw = -5, roll = 3 }, { { 42, 2, 0.35 }, { 30, 8, 0.1 } }, { Vector3.new(-0.5, 0, -0.95), Vector3.new(0.5, 0, 2.2) }, 6, -12)
+	local up = ACT.look(0, off, bones)
+	local x = math.clamp(t / PedKit.RISE, 0, 1)
+	local from, to, k = a, half, x / 0.32
+	if x > 0.66 then
+		from, to, k = knee, up, (x - 0.66) / 0.34
+	elseif x > 0.32 then
+		from, to, k = half, knee, (x - 0.32) / 0.34
+	end
+	k = smooth(k)
+	local out = {}
+	for i = 1, 6 do
+		out[i] = from[i]:Lerp(to[i], k)
+	end
+	return out
+end
+
+local LIMP = 2.7 -- studs of a whole limping step
+-- `bad`: -1 the left leg, 1 the right one. The good leg carries, the other barely touches the ground.
+local function limp(distance: number, bad: number): Frames
+	local phase = distance / LIMP % 1
+	local w = 2 * math.pi * phase
+	local gy, gz = foot(phase, 0.7, LIMP * 0.35, 0.28)
+	local by, bz = foot(phase + 0.46, 0.4, LIMP * 0.2, 0.12)
+	local dip = math.sin(w - 0.6)
+	local held: Hand, free: Hand = { 24 + 4 * dip, -6, 0.25 }, { 14 - 16 * dip, 17, 0.2 }
+	local good, hurt = Vector3.new(-bad * 0.42, gy, -gz), Vector3.new(bad * 0.56, by, -bz - 0.12)
+	return rig(
+		{ x = -bad * (0.1 + 0.09 * dip), y = 2.84 + 0.09 * dip, lean = 15 - 4 * dip, yaw = bad * 7, roll = -bad * (3 + 5 * dip) },
+		if bad < 0 then { held, free } else { free, held }, if bad < 0 then { hurt, good } else { good, hurt }, 0, -7
+	)
+end
+
+local CRAWL = 2.2 -- studs of a pull with each arm
+local function crawl(distance: number, bones: number): Frames
+	local w = 2 * math.pi * distance / CRAWL
+	local a, b = math.sin(w), math.cos(w)
+	local left, right = broke(bones, LEFT_LEG), broke(bones, RIGHT_LEG)
+	return rig(
+		{ y = 0.86 + 0.05 * b, z = 0.2, lean = 80, yaw = 5 * a, roll = 0 },
+		{ { if broke(bones, LEFT_ARM) then 78 else 164 + 17 * a, 10, 0.1 }, { if broke(bones, RIGHT_ARM) then 78 else 164 - 17 * a, 10, 0.1 } },
+		{ Vector3.new(if left then -0.55 else -0.9 - 0.1 * a, 0, if left then 3.1 else 2.75 - 0.35 * a), Vector3.new(if right then 0.7 else 0.9 - 0.1 * a, 0, if right then 3.1 else 2.75 + 0.35 * a) },
+		0, 6
+	)
+end
+
+local SNEAK = 1.9
+local function sneak(distance: number): Frames
+	local phase = distance / SNEAK
+	local ly, lz = foot(phase, 0.6, SNEAK * 0.3, 0.2)
+	local ry, rz = foot(phase + 0.5, 0.6, SNEAK * 0.3, 0.2)
+	local w = 2 * math.pi * phase
+	return rig(
+		{ y = 2.3 + 0.04 * math.cos(2 * w), lean = 42, yaw = 5 * math.cos(w), roll = 0 }, { { 58, 2, 0.5 }, { 62, 2, 0.5 } },
+		{ Vector3.new(-0.5, ly, -lz + 0.55), Vector3.new(0.5, ry, -rz + 0.55) }, 0, 14
+	)
+end
+
+-- Any act: `t` seconds into it, or `distance` studs along the way. nil: not one of these (walk, run, hit).
+function PedKit.act(act: string, t: number, off: number, bones: number, distance: number): Frames?
+	if act == "limp" then
+		return PedKit.nurse(limp(distance, if broke(bones, LEFT_LEG) then -1 else 1), bit32.band(bones, LEFT_ARM + RIGHT_ARM))
+	elseif act == "crawl" then
+		return crawl(distance, bones)
+	elseif act == "sneak" then
+		return sneak(distance)
+	end
+	local fn = ACT[act]
+	if fn == nil then
+		return nil
+	end
+	local frames = fn(t, off, bones)
+	if bones > 0 and (act == "look" or act == "peek" or act == "window") then
+		if act == "look" and broke(bones, HEAD) and not broke(bones, LEFT_ARM + RIGHT_ARM) then
+			return hands(frames, nil, { 146, -8, 0.8 }) -- a hand to the head
+		end
+		return PedKit.nurse(frames, bones)
+	end
+	return frames
+end
+
+-- Turns the head to something `yaw` radians to the left of where they face, as far as a neck goes.
+function PedKit.glance(frames: Frames, yaw: number): Frames
+	local out = table.clone(frames)
+	local neck = frames[1] * Vector3.new(0, 1, 0)
+	out[2] = CFrame.new(neck) * CFrame.Angles(0, math.clamp(yaw, -1.1, 1.1), 0) * CFrame.new(-neck) * frames[2]
+	return out
 end
 
 -- Struck down: thrown back off the feet, lands lying, slides to a stop. Off a rooftop (`drop` studs), the fall goes on

@@ -1,14 +1,16 @@
 --!strict
 -- Draws the people of the city. Everybody sees the same ones: PedRules says where each person is at this moment of the
--- server's clock, and PedestrianService tells who ran away and who was struck down (remote PedEvent). This machine only
--- picks the ones to draw (CityConfig.Pedestrians: the closest MaxPC / MaxMobile, a few of them with all the details),
+-- server's clock, and PedestrianService tells what the scared, the hurt and the ones who help are doing (remote PedEvent).
+-- This machine only picks the ones to draw (CityConfig.Pedestrians: the closest MaxPC / MaxMobile, a few of them with all the details),
 -- blends their movements and moves the limbs with one BulkMoveTo per frame, the distant ones in fewer steps.
--- No physics, and nothing is asked of the server.
+-- What is only seen here, on nobody's clock: heads that turn to whoever passes, a step aside not to bump into people, and
+-- what they shout. No physics, and nothing is asked of the server.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -25,6 +27,14 @@ local PedRules = require(City:WaitForChild("PedRules"))
 
 local CFG = CityConfig.Pedestrians
 local BLEND = 0.24 -- seconds from one movement to the next
+local SLOW: { [string]: number } = { -- or more, into these
+	crawl = 0.9, sit = 0.8, limp = 0.4, hide = 0.34, cower = 0.3, help = 0.6, look = 0.38, window = 0.5, talk = 0.5, stand = 0.4, phone = 0.45,
+	film = 0.55, call = 0.6, walk = 0.32, down = 0.1, hit = 0.08, startle = 0.09,
+}
+local STILL: { [string]: boolean } = { -- in place: the distant ones move in fewer steps
+	stand = true, phone = true, window = true, talk = true, look = true, film = true, hide = true, cower = true, sit = true, lie = true, help = true, call = true,
+}
+local CALM: { [string]: boolean } = { walk = true, stand = true, phone = true, window = true, talk = true, film = false }
 local PER_FRAME = 45 -- people looked at each frame to find the closest ones
 local SPARE = 6 -- idle figures kept for each look
 
@@ -45,7 +55,10 @@ type Drawn = {
 	last: PedKit.Frames?,
 	slip: Vector3, -- what is left of a jump the server's news caused
 	drawnAt: number,
-	state: any, -- the State or the Down already shown
+	state: any, -- the State already shown
+	gaze: number, -- the head, radians to the left
+	aside: number, -- studs to their right, not to bump into somebody
+	spoke: number, -- os.clock()
 }
 
 local states: { [number]: PedRules.State } = {}
@@ -178,10 +191,10 @@ end
 local function add(id: number, near: boolean)
 	local extra = extras[id]
 	local off = if extra then id * 0.37 % 1 else PedRules.route(id).off
-	local st: any = if extra then extra.down else states[id]
+	local st: PedRules.State? = if extra then extra.state else states[id]
 	drawn[id] = {
 		id = id, fig = nil, near = near, off = off, texting = off * 17 % 1 < 0.16, pos = Vector3.zero, yaw = 0, mode = "", since = 0,
-		begun = -1, from = nil, last = nil, slip = Vector3.zero, drawnAt = 0, state = if st and st.kind ~= "run" and serverNow() - st.at > 0.5 then st else nil,
+		begun = -1, from = nil, last = nil, slip = Vector3.zero, drawnAt = 0, state = if st and serverNow() - st.at > 0.5 then st else nil, gaze = 0, aside = 0, spoke = -100,
 	}
 end
 
@@ -267,20 +280,91 @@ local function lerpFrames(a: PedKit.Frames, b: PedKit.Frames, k: number): PedKit
 end
 
 -- The server's news about somebody: the body goes from where it was seen to where it is, and reacts.
-local function react(d: Drawn, st: any, pos: Vector3)
+local function react(d: Drawn, st: PedRules.State, pos: Vector3)
 	d.state = st
 	if d.drawnAt > 0 then
 		local jump = d.pos - pos
 		d.slip = if jump.Magnitude < 14 and st.kind ~= "back" then jump else Vector3.zero
 	end
-	if st.kind == "run" then
-		SoundKit.play("Scream", pos)
-		if d.off * 31 % 1 < 0.6 then
-			say(d, CFG.ScreamLines[math.floor(d.off * 97) % #CFG.ScreamLines + 1])
-		end
-	elseif st.kind == nil or st.kind == "down" then
+	if st.kind == "down" or (st.steps[1] and st.steps[1].act == "hit") then
 		CombatVfx.burst(pos, Color3.fromRGB(150, 146, 138), false)
+	elseif st.steps[1] and st.steps[1].act == "startle" then
+		SoundKit.play("Scream", pos)
 	end
+end
+
+-- What they say when they begin to do something: some of them, and not all the time.
+local function speak(d: Drawn, act: string, bones: number)
+	local clock = os.clock()
+	local lines = CFG.Lines :: any
+	local list = lines[act]
+	if act == "writhe" or act == "sit" or act == "crawl" then
+		local B = PedRules.BONES
+		list = if bit32.band(bones, B.LeftLeg + B.RightLeg) ~= 0 then lines.leg elseif bit32.band(bones, B.LeftArm + B.RightArm) ~= 0 then lines.arm else lines.ribs
+	end
+	if list == nil or clock - d.spoke < 5 or (d.off * 31 + clock * 0.13) % 1 > CFG.Lines.Share then
+		return
+	end
+	d.spoke = clock
+	say(d, list[math.floor(d.off * 97 + clock) % #list + 1])
+end
+
+-- Who else is on the sidewalk: the fighters close to the camera, once per frame.
+local passers: { Vector3 } = {}
+local function lookAround(camPos: Vector3)
+	table.clear(passers)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and (root.Position - camPos).Magnitude < 90 then
+			table.insert(passers, root.Position)
+		end
+	end
+end
+
+-- Whoever comes the other way makes them step aside; whoever passes makes them turn the head.
+local function notice(d: Drawn, pos: Vector3, dir: Vector3, mode: string, dt: number, clock: number)
+	local right = Vector3.new(-dir.Z, 0, dir.X)
+	local push, gaze = 0, 0
+	if mode == "walk" or mode == "hurry" then
+		local function meet(other: Vector3, share: number)
+			local off = other - pos
+			local ahead, side = off:Dot(dir), off:Dot(right)
+			if ahead > -1.6 and ahead < 6.5 and math.abs(side) < 2.5 and math.abs(off.Y) < 5 then
+				local close = 1 - math.max(ahead, 0) / 6.5
+				push -= (if side >= 0 then 1 else -1) * (2.5 - math.abs(side)) * share * close * (2 - close)
+			end
+		end
+		for _, at in passers do
+			meet(at, 1)
+		end
+		for id, other in drawn do
+			if id ~= d.id and other.drawnAt > 0 then
+				meet(other.pos, 0.55)
+			end
+		end
+	end
+	if CALM[mode] or mode == "look" then
+		local best = 17
+		for _, at in passers do
+			local off = at - pos
+			local far = off.Magnitude
+			if far < best and off:Dot(dir) > -far * 0.35 then
+				best = far
+				gaze = math.atan2(off.X * dir.Z - off.Z * dir.X, off:Dot(dir))
+			end
+		end
+		if best == 17 and mode == "walk" and not d.texting then -- something in a window, or across the street
+			local w = math.sin(clock * 0.31 + d.off * 50)
+			gaze = if math.abs(w) > 0.72 then math.sign(w) * 0.75 else 0
+		end
+	elseif mode == "run" then -- a look back over the shoulder
+		local w = math.sin(clock * 1.7 + d.off * 40)
+		gaze = if w > 0.62 then (if d.off < 0.5 then 1.05 else -1.05) else 0
+	end
+	d.aside += (math.clamp(push, -1.1, 1.1) - d.aside) * (1 - math.exp(-dt * 4.5))
+	d.gaze += (math.clamp(gaze, -1.1, 1.1) - d.gaze) * (1 - math.exp(-dt * 6))
+	return right
 end
 
 local builds = 0 -- figures made in this frame
@@ -323,7 +407,8 @@ end
 local function show(d: Drawn, now: number, clock: number)
 	local pos, dir, mode, along, since = whereIs(d.id, now)
 	local extra = extras[d.id]
-	local st: any = if extra then extra.down else states[d.id]
+	local st: PedRules.State? = if extra then extra.state else states[d.id]
+	local bones = if st then st.bones else 0
 	if st and st ~= d.state then
 		react(d, st, pos)
 	end
@@ -334,7 +419,7 @@ local function show(d: Drawn, now: number, clock: number)
 	local alpha = 1
 	if mode == "gone" then
 		alpha = 0
-	elseif mode == "down" then
+	elseif mode == "down" and st then
 		alpha = math.clamp((PedRules.lasts(st.drop) - since) / PedRules.FADE, 0, 1)
 	elseif extra then
 		alpha = math.clamp((PedRules.extraEnd(extra) - now) / PedRules.FADE, 0, 1)
@@ -349,30 +434,48 @@ local function show(d: Drawn, now: number, clock: number)
 	-- the way they face turns with them, except in the air
 	local yaw = math.atan2(-dir.X, -dir.Z)
 	local turn = (yaw - d.yaw + math.pi) % (2 * math.pi) - math.pi
-	d.yaw = if first or mode == "down" or mode == "pull" then yaw else d.yaw + turn * (1 - math.exp(-dt * (if mode == "run" then 14 else 8)))
-	local walkingPhone = mode == "walk" and d.texting
+	d.yaw = if first or mode == "down" or mode == "pull" or mode == "hit" or mode == "lie"
+		then yaw
+		else d.yaw + turn * (1 - math.exp(-dt * (if mode == "run" then 13 elseif mode == "startle" then 16 elseif mode == "crawl" or mode == "sit" then 3.5 else 7)))
+	local right = notice(d, pos, dir, mode, dt, clock)
+	local walkingPhone = mode == "walk" and d.texting and bones == 0
 	local pose = if walkingPhone then "text" else mode
 	if pose ~= d.mode then
+		-- where the throw ends is where the lying begins
+		local landed = d.mode == "hit"
+		d.from, d.begun = if first or landed then nil else d.last, clock
+		d.slip = if landed then Vector3.zero else d.slip
 		d.mode = pose
-		d.from, d.begun = if first then nil else d.last, clock
+		if d.fig and not first then
+			speak(d, mode, bones)
+		end
 	end
 	local frames: PedKit.Frames
-	if mode == "down" then
+	local act = PedKit.act(mode, since, d.off, bones, along)
+	if (mode == "down" or mode == "hit") and st then
 		frames = PedKit.hit(since, st.far, st.drop)
+	elseif act then
+		frames = act
 	elseif mode == "pull" and extra and extra.pull then
 		local seat = DrivePose.of(extra.kind)
 		frames = {}
 		PedKit.fromPose((CFrame.new(pos) * CFrame.Angles(0, yaw, 0)):ToObjectSpace(extra.pull * seat.SEAT), seat.pulled(since), frames)
-	elseif mode == "run" or mode == "walk" then
-		frames = PedKit.step(pose, along)
+	elseif mode == "run" or mode == "walk" or mode == "hurry" then
+		frames = PedKit.step(if mode == "hurry" then "walk" else pose, along)
 	elseif d.near then
 		frames = PedKit.stand(clock, d.off, mode == "phone")
 	else
 		frames = PedKit.idle(clock, d.off, mode == "phone")
 	end
+	if act == nil and bones > 0 and mode ~= "hit" and mode ~= "down" then
+		frames = PedKit.nurse(frames, bones)
+	end
+	if d.near and math.abs(d.gaze) > 0.02 and not walkingPhone and mode ~= "phone" then
+		frames = PedKit.glance(frames, d.gaze)
+	end
 	local from = d.from
 	if from then
-		local k = (clock - d.begun) / (if mode == "down" then 0.1 else BLEND)
+		local k = (clock - d.begun) / (SLOW[mode] or BLEND)
 		if k >= 1 then
 			d.from = nil
 		else
@@ -380,8 +483,8 @@ local function show(d: Drawn, now: number, clock: number)
 		end
 	end
 	d.last = frames
-	PedKit.showPhone(fig, walkingPhone or mode == "phone")
-	d.pos = pos + d.slip
+	PedKit.showPhone(fig, walkingPhone or mode == "phone" or mode == "film" or mode == "call")
+	d.pos = pos + d.slip + right * d.aside
 	PedKit.move(fig, CFrame.new(d.pos) * CFrame.Angles(0, d.yaw, 0), frames, moveParts, moveCFrames)
 end
 
@@ -422,14 +525,15 @@ local function update()
 	local camPos, ahead = camera.CFrame.Position, camera.CFrame.LookVector
 	local clock, now = os.clock(), serverNow()
 	look(camPos, now, PER_FRAME)
+	lookAround(camPos)
 	table.clear(moveParts)
 	table.clear(moveCFrames)
 	for id, d in drawn do
 		-- far away or out of sight: fewer steps
 		local off = d.pos - camPos
 		local every = if d.drawnAt == 0 or d.fig == nil then 1 elseif off:Dot(ahead) < -12 then 8 elseif off.Magnitude > CFG.FullRange then 3 elseif d.near or off.Magnitude < CFG.FullRange / 2 then 1 else 2
-		if not d.near and (d.mode == "stand" or d.mode == "phone") then
-			every = math.max(every, 5)
+		if not d.near and STILL[d.mode] and clock - d.begun > 1 then
+			every = math.max(every, 4)
 		end
 		if (frame + id) % every == 0 then
 			show(d, now, clock)
@@ -473,7 +577,7 @@ local function onEvent(kind: string, a: any, b: any)
 		local camera = Workspace.CurrentCamera
 		if not known and camera and (b.points[1] - camera.CFrame.Position).Magnitude < range then
 			add(a, true)
-			if b.down == nil then -- a driver
+			if b.state == nil then -- a driver
 				show(drawn[a], serverNow(), os.clock())
 				say(drawn[a], CFG.DriverLines[a % #CFG.DriverLines + 1])
 			end

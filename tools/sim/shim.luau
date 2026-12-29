@@ -17,6 +17,7 @@ V3.__mul = function(a, b)
 end
 V3.__div = function(a, b) if type(b) == "number" then return vec(a.X / b, a.Y / b, a.Z / b) end return vec(a.X / b.X, a.Y / b.Y, a.Z / b.Z) end
 V3.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
+V3.__tostring = function(a) return `{a.X}, {a.Y}, {a.Z}` end
 function V3:Dot(b) return self.X * b.X + self.Y * b.Y + self.Z * b.Z end
 function V3:Cross(b) return vec(self.Y * b.Z - self.Z * b.Y, self.Z * b.X - self.X * b.Z, self.X * b.Y - self.Y * b.X) end
 function V3:Lerp(b, a) return self + (b - self) * a end
