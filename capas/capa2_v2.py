@@ -40,8 +40,8 @@ for i in range(26): p = Vector((125 + q.gauss(-13, 4), 1 + 9*q.random()**1.5, 60
 dust((104, 16, 132), (13, 20, 12), (.13, .115, .105), .9, 1, 1.5); dust((147, 10, 128), (9, 13, 9), (.15, .13, .12), .9, 4, 1.6); dust((125, 1.6, 100), (22, 2.6, 14), (.52, .43, .36), .035, 7, 2.2)
 for x, z, e in ((-15, 40, 2600), (18, 56, 2600)): lamp((125 + x, 2.5, 60 + z), e, (1, .40, .13), 1.5)
 # the title: the letters stand on the road
-cream, red_, side = enamel('cream', (.80, .73, .58)), enamel('redE', (.62, .05, .04)), enamel('side', (.055, .05, .05), 1); H_ = 1.12; P = facing((125.95, G0 + .02, 68.2), (0, 0, -1))
-letters('HERÓIS', H_, cream, side, P @ mv(-.62, 0, 0), .34, 'RIGHT', loose=.9, seed=2); letters('VS', H_*.62, cream, side, P @ mv(0, 0, .1), .26, loose=1.2, seed=4); letters('VARIANTES', H_, red_, side, P @ mv(.62, 0, 0), .34, 'LEFT', loose=.9, seed=3)
+cream, red_, side = enamel('cream', (.80, .73, .58)), enamel('redE', (.62, .05, .04)), enamel('side', (.055, .05, .05), 1); H_ = 1.3; P = facing((125, G0 + .02, 68.2), (0, 0, -1))
+letters('HEROS', H_, cream, side, P @ mv(-1.17, 0, 0), .36, 'RIGHT', loose=.9, seed=2); letters('UNBOUND', H_, red_, side, P @ mv(-.74, 0, 0), .36, 'LEFT', loose=.9, seed=3)
 # one large cold light for the sky behind the reader; the sun does the edges
 p = Vector((125, 5, 76)); lamp((134, 15, 50), 4200, (.80, .86, 1), 7, to=p); v = Vector((125, 14, 87)); lamp((130, 12, 70), 1000, (.80, .84, 1), 6, to=v)
 if no_title: clean(.34)

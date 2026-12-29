@@ -19,11 +19,12 @@ R = [box(-24, 24, -3, -1.2, -11, 7, tar), box(-24, 24, -3, -.35, -11.8, -11, pal
 R += [box(-9.6 + i*.36, -9.42 + i*.36, -1.0, .2, -.9, -.84, iron, 5) for i in range(11)] + [box(-24 + i*2.4, -23.94 + i*2.4, -1.2, -1.185, -11, 7, (.27, .265, .26)) for i in range(20)] + [rod_row((4, -.9, -10.4), (22, -.9, -10.4), .3, rust), rod_row((-3, -.95, -9.8), (-22, -.95, -9.8), .22, iron)]
 blocks(R, city_materials(), 'roof', P)
 TOP, LOW = 1.28 + 1.55, .0; w1 = 4.9; T = []
-for y in (LOW + .22, LOW + 1.05, TOP + .25, TOP + 1.35): T.append(rod_row((-w1, y, -.34), (w1, y, -.34), .11, iron))
-for x in (-4.5, -2.25, 0, 2.25, 4.5): T += [rod_row((x, -1.2, -.5), (x, TOP + 1.4, -.5), .15, iron), rod_row((x, -1.2, -3.0), (x, TOP + .5, -.6), .11, rust), rod_row((x, .9, -.6), (x, .2, -1.9), .07, iron)]
+for y in (.35, 1.3, 2.5, 3.8): T.append(rod_row((-w1, y, -.34), (w1, y, -.34), .11, iron))
+for x in (-4.5, -2.25, 0, 2.25, 4.5): T += [rod_row((x, -1.2, -.5), (x, 4.25, -.5), .15, iron), rod_row((x, -1.2, -3.0), (x, TOP + .5, -.6), .11, rust), rod_row((x, .9, -.6), (x, .2, -1.9), .07, iron)]
 blocks(T, city_materials(), 'frame', P)['title'] = 1
 cream, red_, blue_, side = enamel('cream', (.80, .73, .58)), enamel('redE', (.46, .035, .032)), enamel('blueE', (.05, .17, .42)), enamel('side', (.05, .05, .052), 1)
-letters('VARIANTES', 1.95, red_, side, P @ mv(0, LOW, 0), .34, loose=.5, seed=3); letters('HERÓIS', 1.95, cream, side, P @ mv(-4.75, TOP - .42, 0), .34, 'LEFT', loose=.4, seed=2); letters('VS', 1.4, cream, side, P @ mv(2.55, TOP - .42, 0), .3, 'LEFT', loose=.4, seed=4)
+low = letters('UNBOUND', 2.2, red_, side, P @ mv(0, 0, 0), .34, loose=.5, seed=3); letters('HEROS', 3.12, cream, side, P @ mv(0, 2.08, 0), .38, loose=.4, seed=2)
+o, mid, wide = low[-1]; o.matrix_world = C @ P @ mv(mid - wide*.36, 1.44, .06) @ rz(11) @ mv(wide*.42, -1.5, 0)      # the D hangs by one bolt
 ful = Actor('Fulgor', W_(-7.2, .5, -2.2), dict(T=A(lean=6, twist=-34), H=A(nod=-6, turn=30), RA=A(up_=-24, spread=16), LA=A(up_=30, spread=12), RL=A(root=1, ground=1, up_=-22, spread=10), LL=A(root=1, ground=1, up_=24, spread=8)), yaw=yaw0 - 112)
 mas = F.actor('Mascarado', .82, -.28, 19, dict(T=A(lean=-20, twist=16, tilt=-8), H=A(nod=8, turn=-10), RA=A(up_=74, spread=48), LA=A(up_=58, spread=62), RL=A(up_=48, spread=10), LL=A(up_=70, spread=10, up=.4)), yaw=138, roll=-18, **L)
 ima = F.actor('Ima', -.47, .74, 23, dict(T=A(lean=4, twist=-26), H=A(nod=4, turn=18), RA=A(up_=128, spread=10, forward=.4), LA=A(up_=12, spread=26, forward=-.1), RL=A(up_=-14, spread=4), LL=A(up_=20, spread=4, up=.4)), yaw=-146, **L); cape(ima, 'Item Torso', blow=(-1.2, 1.5), wave=.3, lift=.5)

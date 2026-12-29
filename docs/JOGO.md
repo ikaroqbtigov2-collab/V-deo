@@ -1069,7 +1069,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 72. **Web-Man: curva na queda e riscos do sentido** (29/12, depois de ele jogar): "não está conseguindo fazer curva no ar quando está caindo". Causa: acima de 62 studs/s o empurrão do direcional era zerado se ele apontasse um pouco para a frente. Agora a velocidade gira em vez de somar.
 73. **Web-Man mais resistente e sentido útil** (29/12): "tá morrendo mto rápido em um 1v1 e o sentido tá meio inútil". Vida 640 → 680, reflexo automático, aviso antes do golpe, janela da esquiva .32 → .45 s. Os bots dele reagiam em .05 s e escondiam o problema na simulação.
 74. **Duas capas do jogo em 3D** (29/12): "Cria umas 2 capas para o jogo em 3D faz bem bonito". Feitas no Blender, fora do Rustudio (`capas/`, seção 32).
-75. **Capas, segunda versão** (29/12): "Deixa menos slop, não esta ruim, eu gostei de como está". Mesma ideia, cenas refeitas (`capas/*_v2.py`, seção 32).
+75. **Capas, segunda versão** (29/12): "Deixa menos slop, não esta ruim, eu gostei de como está". Título com o nome que ele deu ao jogo: **"Heros Unbound"** (escrito assim por ele). Mesma ideia, cenas refeitas (`capas/*_v2.py`, seção 32).
 
 `git log` tem um commit por etapa.
 
