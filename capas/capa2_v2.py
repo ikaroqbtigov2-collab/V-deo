@@ -1,4 +1,4 @@
-"""Cover 2, end of the afternoon: the five heroes in the broken avenue, the four variants over them. python capa2_v2.py <out> <width> <samples> [clean]"""
+"""Cover 2, end of the afternoon: the five heroes in the broken avenue, the four variants over them. python capa2_v2.py <out> <width> <samples> [clean | title]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 a_ = sys.argv[sys.argv.index(__file__) + 1:] if __file__ in sys.argv else sys.argv[1:]; out, W, spp, no_title = a_[0], int(a_[1]), int(a_[2]), 'clean' in a_; HDRI = os.environ['HDRI']
@@ -41,8 +41,8 @@ dust((104, 16, 132), (13, 20, 12), (.13, .115, .105), .9, 1, 1.5); dust((147, 10
 for x, z, e in ((-15, 40, 2600), (18, 56, 2600)): lamp((125 + x, 2.5, 60 + z), e, (1, .40, .13), 1.5)
 # the title: the letters stand on the road
 cream, red_, side = enamel('cream', (.80, .73, .58)), enamel('redE', (.62, .05, .04)), enamel('side', (.055, .05, .05), 1); H_ = 1.3; P = facing((125, G0 + .02, 68.2), (0, 0, -1))
-letters('HEROS', H_, cream, side, P @ mv(-1.17, 0, 0), .36, 'RIGHT', loose=.9, seed=2); letters('UNBOUND', H_, red_, side, P @ mv(-.74, 0, 0), .36, 'LEFT', loose=.9, seed=3)
+letters('HEROES', H_, cream, side, P @ mv(-.67, 0, 0), .36, 'RIGHT', loose=.9, seed=2); letters('UNBOUND', H_, red_, side, P @ mv(-.24, 0, 0), .36, 'LEFT', loose=.9, seed=3)
 # one large cold light for the sky behind the reader; the sun does the edges
 p = Vector((125, 5, 76)); lamp((134, 15, 50), 4200, (.80, .86, 1), 7, to=p); v = Vector((125, 14, 87)); lamp((130, 12, 70), 1000, (.80, .84, 1), 6, to=v)
-if no_title: clean(.34)
+if no_title or 'title' in a_: clean(.34, no_title)
 render(out)

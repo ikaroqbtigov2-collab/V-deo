@@ -1,4 +1,4 @@
-"""Cover 1, day: the fight over the roof with the city's old sign. python capa1_v2.py <out> <width> <samples> [clean]"""
+"""Cover 1, day: the fight over the roof with the city's old sign. python capa1_v2.py <out> <width> <samples> [clean | title]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 a_ = sys.argv[sys.argv.index(__file__) + 1:] if __file__ in sys.argv else sys.argv[1:]; out, W, spp, no_title = a_[0], int(a_[1]), int(a_[2]), 'clean' in a_; HDRI = os.environ['HDRI']
@@ -23,7 +23,7 @@ for y in (.35, 1.3, 2.5, 3.8): T.append(rod_row((-w1, y, -.34), (w1, y, -.34), .
 for x in (-4.5, -2.25, 0, 2.25, 4.5): T += [rod_row((x, -1.2, -.5), (x, 4.25, -.5), .15, iron), rod_row((x, -1.2, -3.0), (x, TOP + .5, -.6), .11, rust), rod_row((x, .9, -.6), (x, .2, -1.9), .07, iron)]
 blocks(T, city_materials(), 'frame', P)['title'] = 1
 cream, red_, blue_, side = enamel('cream', (.80, .73, .58)), enamel('redE', (.46, .035, .032)), enamel('blueE', (.05, .17, .42)), enamel('side', (.05, .05, .052), 1)
-low = letters('UNBOUND', 2.2, red_, side, P @ mv(0, 0, 0), .34, loose=.5, seed=3); letters('HEROS', 3.12, cream, side, P @ mv(0, 2.08, 0), .38, loose=.4, seed=2)
+low = letters('UNBOUND', 2.2, red_, side, P @ mv(0, 0, 0), .34, loose=.5, seed=3); letters('HEROES', 2.66, cream, side, P @ mv(0, 2.08, 0), .38, loose=.4, seed=2)
 o, mid, wide = low[-1]; o.matrix_world = C @ P @ mv(mid - wide*.36, 1.44, .06) @ rz(11) @ mv(wide*.42, -1.5, 0)      # the D hangs by one bolt
 ful = Actor('Fulgor', W_(-7.2, .5, -2.2), dict(T=A(lean=6, twist=-34), H=A(nod=-6, turn=30), RA=A(up_=-24, spread=16), LA=A(up_=30, spread=12), RL=A(root=1, ground=1, up_=-22, spread=10), LL=A(root=1, ground=1, up_=24, spread=8)), yaw=yaw0 - 112)
 mas = F.actor('Mascarado', .82, -.28, 19, dict(T=A(lean=-20, twist=16, tilt=-8), H=A(nod=8, turn=-10), RA=A(up_=74, spread=48), LA=A(up_=58, spread=62), RL=A(up_=48, spread=10), LL=A(up_=70, spread=10, up=.4)), yaw=138, roll=-18, **L)
@@ -39,5 +39,5 @@ dust(hit + go*2.2 + F.way(0, .5, 0), (3.4, 2.6, 3.0), (.80, .77, .72), 1.6, 2, 1
 hot = glow_mat('hot', (1, .50, .16), 9); red, redh = glow_mat('red', (1, .10, .05), 13), halo_mat('redh', (1, .03, .02), 2.2, .7)
 face = ful.at('H', 0, .62, -.62); end = mas.at('T', .1, .3, -.5); beam(face, end, .085, red, redh); sparks(end, 16, 2.0, [hot], 4, .018, out=F.way(.8, .5, .3), start=.1); lamp(end + F.way(-.5, .2, .9)*1.1, 60, (1, .2, .09), .3); dust(end + F.way(.7, .5, -.3)*1.3, (1.5, 1.2, 1.3), (.2, .19, .19), 1.1, 5, 1.8)
 w_, n, b = material('web', Roughness=.6); b.inputs['Base Color'].default_value = (.82, .84, .86, 1); hand = wm.at('LA', 0, -1.95, -.3); top = F.at(-.62, 1.7, 13); web(hand, top, w_, .035); web(hand, hand - (top - hand)*.06, w_, .03, 3)
-if no_title: clean(.56)
+if no_title or 'title' in a_: clean(.56, no_title)
 render(out)

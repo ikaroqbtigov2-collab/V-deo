@@ -325,7 +325,7 @@ def dust(at, size, color, thick, seed=0, scale=1.6, edge=.45, glow=None):  # a c
     v = n('VectorMath', _op='ADD', i0=p, i1=(seed*7.3, seed*3.1, seed*1.7)); w = n('TexNoise', 1, Vector=v, Scale=scale*.8, Detail=2.); v = n('VectorMath', _op='ADD', i0=v, i1=n('VectorMath', _op='SCALE', i0=w, Scale=.35)); f = n('TexNoise', Vector=v, Scale=scale, Detail=7., Roughness=.58)
     r = n('VectorMath', 1, 'LENGTH', i0=p); d = n.math('SUBTRACT', n.math('ADD', n.math('MULTIPLY', f, 1.9), -.42), n.math('MULTIPLY', n.math('POWER', r, 1.6), 1.0)); d = n.math('MULTIPLY', n.math('MINIMUM', n.math('MAXIMUM', d, 0.), edge), thick/edge)
     x = n('VolumePrincipled', Color=(*color, 1), Density=d, Anisotropy=.25); k = n.n.new('ShaderNodeOutputMaterial'); n.l.new(x, k.inputs[1]); o.data.materials.append(m); o['card'] = True; return o
-def clean(top):                                                         # the same picture without the title; only its lower part (0..top) is drawn again
+def clean(top, hide=True):                                              # draws only the lower part (0..top) again: without the title, or (hide=False) with a new one
     r = bpy.context.scene.render; r.use_border, r.use_crop_to_border = True, False; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = 0, 1, 0, top
     for o in bpy.data.objects:
-        if o.get('letter') or o.get('title'): o.hide_render = True
+        if hide and (o.get('letter') or o.get('title')): o.hide_render = True
