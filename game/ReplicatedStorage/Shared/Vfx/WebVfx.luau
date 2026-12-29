@@ -163,36 +163,49 @@ end
 
 export type Wrap = { set: (body: CFrame, how: number) -> (), destroy: () -> () }
 
--- where the bands go, in the space of the torso
+-- where the bands go, in the space of the torso, and the outline they lie on (x, z, front first, once round) at a height
 local ROUND = {
-	arms = { x = 2.08, z = 0.62, top = 0.85, low = -1.05 }, -- the arms tied down along the sides
-	chest = { x = 1.08, z = 0.58, top = 0.5, low = -0.6 },
-	legs = { x = 1.07, z = 0.58, top = -1.35, low = -2.75 },
+	arms = { top = 0.54, low = -0.95 }, -- the arms tied down along the sides (web_amarrado: a little forward, further in at the hands)
+	chest = { top = 0.5, low = -0.6 },
+	legs = { top = -1.35, low = -2.75 },
 }
+local function outline(where: string, y: number, out: number): { Vector3 }
+	if where == "arms" then
+		local front, back, wide = -0.71 + y * 0.1 - out, 0.47 + y * 0.09 + out, 1.88 + y * 0.06 + out
+		return { Vector3.new(-wide + 0.12, y, front), Vector3.new(wide - 0.12, y, front), Vector3.new(wide, y, back - 0.17), Vector3.new(0.98, y, back), Vector3.new(-0.98, y, back), Vector3.new(-wide, y, back - 0.17) }
+	end
+	local x, z = 1.02 + out, 0.52 + out
+	return { Vector3.new(-x, y, -z), Vector3.new(x, y, -z), Vector3.new(x, y, z), Vector3.new(-x, y, z) }
+end
 
 function WebVfx.newWrap(bands: number, where: string, seed: number?): Wrap
 	count += 1
 	local rng = Random.new(seed or 5)
 	local r = (ROUND :: any)[where] or ROUND.chest
-	bands = math.clamp(math.floor(bands), 1, Quality.pick(6, 10, 16))
+	bands = math.clamp(math.floor(bands), 1, Quality.pick(5, 7, 10))
 	local folder = Instance.new("Folder")
 	folder.Name = "WebWrap"
 	local pieces: { { part: BasePart, at: CFrame, from: number } } = {}
 	for i = 0, bands - 1 do
-		local t = if bands > 1 then (i * 5 % bands) / (bands - 1) else 0.5
-		local y = r.top + (r.low - r.top) * t + rng:NextNumber(-0.05, 0.05)
-		local tip = rng:NextNumber(-0.3, 0.3)
-		local sx, sz = r.x + rng:NextNumber(0, 0.05), r.z + rng:NextNumber(0, 0.06)
-		for strand = 0, 1 do
-			local dy = (strand - 0.5) * 0.17 + rng:NextNumber(-0.02, 0.02)
-			local corner = { Vector3.new(-sx, y + dy - tip, -sz), Vector3.new(sx, y + dy + tip, -sz), Vector3.new(sx, y + dy + tip, sz), Vector3.new(-sx, y + dy - tip, sz) }
-			for k = 1, 4 do
-				local a, b = corner[k], corner[k % 4 + 1]
+		local t = if bands > 1 then (i * 3 % bands) / (bands - 1) else 0.5
+		local y = r.top + (r.low - r.top) * t + rng:NextNumber(-0.06, 0.06)
+		local tip = rng:NextNumber(-0.26, 0.26)
+		for strand = 0, 2 do -- threads side by side, never quite parallel
+			local dy = (strand - 1) * 0.1 + rng:NextNumber(-0.03, 0.03)
+			local own, pitch = tip + rng:NextNumber(-0.09, 0.09), rng:NextNumber(-0.1, 0.1)
+			local out = 0.015 + (i % 3) * 0.018 + strand * 0.006
+			local round = outline(where, y + dy, out)
+			local wide = round[2].X
+			for k, p in round do
+				round[k] = p + Vector3.new(0, own * p.X / wide + pitch * p.Z, 0)
+			end
+			for k, a in round do
+				local b = round[k % #round + 1]
 				local p = VfxKit.holder("Band", folder)
 				p.Material = Enum.Material.SmoothPlastic
-				p.Color = if strand == 0 then PALE elseif i % 3 == 0 then DARK else BRIGHT
-				p.Size = Vector3.new(0.05, 0.13, (b - a).Magnitude + 0.04)
-				table.insert(pieces, { part = p, at = CFrame.lookAt((a + b) / 2, b), from = (i + k / 5) / bands })
+				p.Color = if (strand + i) % 3 == 0 then PALE elseif (strand + i) % 3 == 1 then BRIGHT else DARK
+				p.Size = Vector3.new(0.035, 0.07 + rng:NextNumber(0, 0.04), (b - a).Magnitude + 0.03)
+				table.insert(pieces, { part = p, at = CFrame.lookAt((a + b) / 2, b), from = (i + k / (#round + 1)) / bands })
 			end
 		end
 	end

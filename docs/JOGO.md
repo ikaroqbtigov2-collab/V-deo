@@ -117,14 +117,14 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 ## 4. Estado
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
-voo, 4 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 3 danças),
+voo, 5 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 3 danças),
 menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 8 personagens, time neutro e câmera Guerra bot no menu de teste.
 
 **Luta no chão e no céu** (28/12, seções 7 e 8): combo próprio de cada variante, habilidades que mudam com o pé no chão, combo do ar com três finais, perseguir, recompor, troca de golpes, aparar e salto de briga. Tudo no jogo, conferido no modo edição; **falta ele jogar**.
 
 **Unbreakable** (28/12, seção 6): herói novo, o único que voa sozinho. No jogo, conferido no modo edição; **falta ele jogar**.
 
-**Web-Man** (29/12, seção 6): herói novo, **só na página** (golpes e balanço jogável). O jogo não tem nada dele ainda: espera o ok do dono.
+**Web-Man** (29/12, seção 6): quinto herói, balança em teias e luta pendurado nas variantes. No jogo, conferido no modo edição; **falta ele jogar** (sensação do balanço, rede com atraso e celular só aparecem jogando).
 
 - **Máscara de pano do Mascarado** (28/12): **no jogo**, conferida no modo edição; falta ele ver em jogo. É o modelo exato que ele escolheu (acessório "Shiesty Mark Variant", de Skat3rWolfLight; **ele disse ter a permissão do criador**), só com os triângulos cortados e 45 ossos: malha `80382683161847` (enviada com o sim dele), textura original `75314902422443`. `Shared/Combat/MaskSim` = a rede de 9 × 7 pontos (vento, rosto, peito, mãos; nunca cobre os olhos); `MaskController` = liga aos ossos no cliente, depois das poses e cenas. Etiqueta `ClothMask`. Segue o ajuste "Capas" (em Simples fica parada) e "Gráficos" (1, 2 ou 5 máscaras; 45, 80 ou 130 studs). Na loja fica parada.
 
@@ -196,7 +196,7 @@ Spawns: `Workspace.MatchSpawns`, 8 por time, em esquinas. Quem cai abaixo de Y �
 
 ## 6. Heróis
 
-4 heróis, todos **grátis**. Só o Unbreakable voa sozinho (`flies`). Dados em `Config/HeroData`; números em `Combat/AbilityKit`. Padrão: Flare.
+5 heróis, todos **grátis**. Só o Unbreakable voa sozinho (`flies`). Dados em `Config/HeroData`; números em `Combat/AbilityKit`. Padrão: Flare.
 Corpos em `ReplicatedStorage.HeroRigs` (⚠ **só no arquivo do lugar**, não no repositório).
 
 ### Fulgor (`Flare`): 640 de vida, dirige carros (`car = "drive"`)
@@ -266,15 +266,34 @@ Código: `Abilities/UnbreakableKit` (usa as ferramentas do `VariantKit`), contas
 
 ---
 
-### Web-Man (`webman`): só na página, ainda fora do jogo
-Pedido de 29/12 com ficha dele e o rig em `workspace["Web-Man"]` (intocado). Lutador, acrobata e perseguidor: combos, ar, esquiva e teia. Três sistemas separados que se misturam: **luta** (forte mesmo sem teia), **movimento** (balanço) e **ligação com o inimigo** (pendurar na variante). Regras dele: física de pêndulo de verdade, "não automática"; soltar conserva a velocidade; o inimigo preso continua voando e atacando e pode arrebentar a linha; nada de segurar para sempre; sem invulnerabilidade.
+### Web-Man (`WebMan`): 640 de vida, balança em teias (`webs = true`), dirige carros
+**No jogo** (29/12; "coloca todas essas suas atualizações no jogo"). Pedido com ficha dele e o rig do workspace (o molde agora é `HeroRigs.WebMan`, montado por `builders/webman.luau`). Lutador, acrobata e perseguidor: combos, ar, esquiva e teia. Três sistemas separados que se misturam: **luta** (forte mesmo sem teia), **movimento** (balanço) e **ligação com o inimigo** (pendurar na variante). Regras dele: física de pêndulo de verdade, "não automática"; soltar conserva a velocidade; o inimigo preso continua voando e atacando e pode arrebentar a linha; nada de segurar para sempre; sem invulnerabilidade.
 Não usar "Homem-Aranha" nem "Spider" no texto do jogo. É visivelmente parecido com o herói famoso: risco avisado.
-- **Rosto:** o dono achou que o rosto "ainda está meio destacado da cabeça". A máscara solta saiu e a arte dela foi pintada na malha redonda da cabeça, em volta toda (`tools/web_head_texture.py`, saída `art/fx/web_head.png`, 1024 px). No jogo isso pede **dois envios** (a imagem e a malha da cabeça com o novo desdobramento), com o ok dele.
-- **Camisa sem a marca da loja** (29/12): o criador da shirt (id 1814630885) deixou tirar a marca da face de baixo do torso para usar no jogo. `tools/web_shirt.py` pinta por cima com o azul da própria face; saída `art/fx/web_shirt.png` (585 x 559, feita da cópia de 292 px que a engine entrega; com o arquivo do criador sai mais nítida). Já vale na página e em `models/rigs/Web_Man.glb`. No jogo pede **um envio** da camisa, com o ok do dono.
+- **Código:** `Combat/WebRules` (contas puras: balanço, linha na variante, chute; números em `WEB`, `TIE`, `HANG`, `KICK`), `WebController` (o próprio corpo balança no cliente dele, a cada passo), `Abilities/WebLine` (servidor: confere cada teia, a linha na variante, golpes nas costas, chute, contra-ataque), `Abilities/WebManKit` (Q, E, R, G), `Vfx/WebVfx` (fios foscos, respingo, enrolar, aviso; nunca anel), `BrawlData.Ground.WebMan` e `AirWeb` (socos).
+
+| Tecla | Golpe | No chão | No ar | Números |
+|---|---|---|---|---|
+| Q | Dança aracnídea | passo para o lado, dois socos, rasteira, joelhada | avança, bate por baixo, chuta para longe | 24 / 29, recarga 7 s (5 se errar) |
+| E | Chicote de teia | duas teias puxam o alvo: joelhada, volta no fio, chute | o mesmo, joga mais longe | 20 / 23, alcance 38 / 46, recarga 10 s; alvo pesado demais: quem vai é ele |
+| R | Emboscada aracnídea | teia por perto, passa por cima, bate pelas costas | igual, mais rápida | 22, recarga 11 s; sem lugar para prender, vai no salto |
+| G (especial) | Teia sem fim! | 6 teias, golpes por todos os lados, alvo amarrado, soco que afunda a rua | igual | 73 / 76; sem alvo volta 40% |
+
+- **Balanço** (só no ar): segurar Espaço prende a teia na parede, soltar conserva a velocidade; F recolhe, C alonga. Sem parede no alcance (135) não há teia. A volta baixa fica a 8 studs da rua. Um golpe Q, E, R ou G solta a linha.
+- **Linha na variante:** mirar nela e apertar Espaço prende; soltar a tecla **não** solta. Dura 6,5 s sem força, menos se ela puxa ou bate; F recolhe até as costas (4,2 s lá). Nas costas: 5 golpes (5/5/7/8/12) e pula fora; Espaço solta. Ela continua voando e atacando. Espera 1,6 s para prender de novo.
+- **Chute voador:** soco durante o balanço, com inimigo à frente a até 75: 13, até +7 pela velocidade; espera 3,2 s.
+- **Soco segurado** (.3 s, no chão, parado de pé): quebra a guarda (`break`, 13).
+- **Passiva Sentido aracnídeo** (`Passives.SENSE`): riscos na cabeça apontam o golpe que vem. Esquiva até .32 s antes: escapa, corre 25% mais por 2,5 s e, por 1,1 s, o próximo soco puxa quem atacou (`AnswerUntil`). Volta a valer em 2,4 s. **Golpe de área acerta do mesmo jeito.**
+- **Celular:** com ele no balanço, os botões viram Recolher, Alongar e Soltar (`TouchController.setWebMode`). HUD: linha "Linha" ou "Agarrado nele" mostra quanto falta (`WebLeft`).
+- **Bots** usam os quatro golpes, o chute, a esquiva e o contra-ataque, mas **não balançam** de prédio em prédio.
+- **Equilíbrio** (simulação, 16 lutas cada; rua vazia, sem balanço): contra ele **sozinho** a variante ganha 81 a 96% (Prisioneiro 56%, com 6 de 16 sem fim); contra ele e mais um, 0 a 18%; em trio, 0%. Balançando de verdade ele deve render mais: olhar isso quando o dono jogar.
+- **Rosto:** o dono achou que o rosto "ainda está meio destacado da cabeça": a arte foi pintada na malha da cabeça, em volta toda (`tools/web_head_texture.py`, `art/fx/web_head.png`).
+- **Camisa sem a marca da loja:** o criador da shirt (id 1814630885) deixou tirar a marca da face de baixo do torso para usar no jogo (`tools/web_shirt.py`, `art/fx/web_shirt.png`, 585 x 559, feita da cópia de 292 px que a engine entrega; com o arquivo do criador sai mais nítida).
+- **Três envios** com o ok dele (conta dele): camisa `108564384272997`, imagem da cabeça `131498006963351`, malha da cabeça `111614813145298`. ⚠ Em um **grupo**, dar permissão de uso ou reenviar.
+- **Clipes:** 60 em `Combat/WebManClips`, **gerado** por `node tools/webman_clips.mjs` de `docs/animacoes/webman_clips.js`.
 - **Página** (`docs/animacoes/webman.html`): 15 cenas (`webman.js`), 60 clipes (`webman_clips.js`), teia desenhada (`teia_desenho.js`: fios foscos, enrolar o corpo, aviso do sentido, sem anel) e o botão **Balançar**, que abre o modo jogável (`teia_jogo.js`, cidade sem fim em `teia_cidade.js`).
-- **Revisão da postura** (29/12: "as pernas ... meio quebradas", "parece que ele luta torto"). Três causas: o peito inclinava para onde o tronco girava (de costas parecia caindo de lado), a coxa saía pelas costas nas poses baixas, e o parado era de quatro. Agora o parado é **em pé** (peso de uma perna para a outra, olha a rua, testa o lançador) e todo clipe passa por `prumo.js` no fim de `webman_clips.js`: traz o tronco para cima dos pés, prende a perna no quadril, deixa a sola na rua e a cabeça olhando para o mesmo lado. Chutes giratórios são endireitados só em parte. `node tools/pose_check.mjs webman_clips.js` mede cada quadro (coxa fora do peito, perna solta, corpo torto, pés cruzados, bota na rua): 38 de 60 fora da régua antes, 12 depois, quase todos chutes giratórios e golpes no ar. No jogo, exportar os clipes **depois** do prumo.
+- **Revisão da postura** (29/12: "as pernas ... meio quebradas", "parece que ele luta torto"). Três causas: o peito inclinava para onde o tronco girava (de costas parecia caindo de lado), a coxa saía pelas costas nas poses baixas, e o parado era de quatro. Agora o parado é **em pé** (peso de uma perna para a outra, olha a rua, testa o lançador) e todo clipe passa por `prumo.js` no fim de `webman_clips.js`: traz o tronco para cima dos pés, prende a perna no quadril, deixa a sola na rua e a cabeça olhando para o mesmo lado. Chutes giratórios são endireitados só em parte. `node tools/pose_check.mjs webman_clips.js` mede cada quadro (coxa fora do peito, perna solta, corpo torto, pés cruzados, bota na rua): 38 de 60 fora da régua antes, 12 depois, quase todos chutes giratórios e golpes no ar. Os clipes do jogo saem **depois** do prumo.
 - **Golpes:** M1 no chão jab, cruzado, giro e mortal (contato 8/8/8/14); pesado que quebra guarda; Q Dança aracnídea; E Chicote de teia; R Emboscada aracnídea; G Teia sem fim!; cada um com forma de chão e de ar. Passiva: Sentido aracnídeo (aviso, desvio na hora certa e contra-ataque).
-- **Teia** (`teia.js`, contas puras, para levar ao jogo; números em `WEB`): gravidade 118, alcance 135, intervalo de 0,16 s entre teias, a linha na variante dura 6,5 s sem força (arrebenta em uns 4,5 s com ela puxando), nas costas dela 4,2 s, recolher 44 studs/s, alongar 40. `node tools/teia_check.mjs` confere período, energia, soltar, 20 balanços de 20 s (média 84 studs/s, até 186), paredes e a variante.
+- **Teia da página** (`teia.js`; os mesmos números de `WebRules.WEB`): gravidade 118, alcance 135, intervalo de 0,16 s entre teias, a linha na variante dura 6,5 s sem força (arrebenta em uns 4,5 s com ela puxando), nas costas dela 4,2 s, recolher 44 studs/s, alongar 40. `node tools/teia_check.mjs` confere período, energia, soltar, 20 balanços de 20 s (média 84 studs/s, até 186), paredes e a variante.
 - **Controles da página:** WASD, mouse, Espaço (pular; no ar, segurar a teia), F recolhe, C alonga, clique bate. Celular: direcional, Teia (arrastar gira a câmera), Bater, Recolher e Alongar.
 
 ## 7. Variantes
@@ -632,8 +651,8 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 3. Dois com nomes dados por ele: "BirdBrain" (id `HandOnChin`, não mudar: está salvo nos perfis; dança de @tigerterritory) e "Konton Boogie" (`KontonBoogie`; @hiroskar64 e @marilumique). O terceiro é "Edit" (`Edit`; edição de @world__103), nome escolhido por mim: trocar em `name`, nunca no id. `show = "edit"` liga a câmera e os cenários; `soundSpeed` é a velocidade da música. Grátis (preço 0 = de todo mundo e já vem na roleta; quem já jogava recebe o novo no primeiro lugar vazio, uma vez só). As danças têm autor (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
-Os 4 heróis são grátis; à venda, as 8 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
-**Mystic Bê** (skin só dos ADMs, nos 6 personagens: `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar: o dono e `hcccfbiifb` (`AdminRules.Names`). **Toda skin nova com `admin = true` já é dos dois**, sem mexer em mais nada; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só os ADMs põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
+Os 5 heróis são grátis; à venda, as 9 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
+**Mystic Bê** (skin só dos ADMs, em todos os personagens (9): `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar: o dono e `hcccfbiifb` (`AdminRules.Names`). **Toda skin nova com `admin = true` já é dos dois**, sem mexer em mais nada; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só os ADMs põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
 Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar (vale também para a Prison Bean Hair).
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
 **Yourself** (`avatar = true`, Especial, 2500, uma por personagem): quando o avatar carrega no corpo do saguão, o servidor guarda uma cópia sem scripts em `ReplicatedStorage.Avatars` (`CharacterBuilder.keepAvatar`, nome `Avatar_<id>`; some quando a pessoa sai). `CharacterBuilder.rigOf(dados, skin, id do jogador)` escolhe o rig em todo lugar: partida, loja, sorteio, entrada, fim de partida, menu de teste (boneco "você"). Golpes, vida e cor dos efeitos continuam do personagem. Se o Roblox não entregar o avatar, fica o corpo simples do saguão.
@@ -758,6 +777,9 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 | Perseguir, recompor (no ar) | Ctrl | B | Esquivar |
 | Salto de briga (quem não voa) | Espaço, olhando para quem voa | A | Pular |
 | Bloquear (na hora certa: aparar) | F | L2 | Bloquear |
+| Web-Man: teia (no ar, segurar); soltar da variante | Espaço | A | Pular / Soltar |
+| Web-Man: recolher / alongar a linha | F / C (ou Ctrl) | L2 / B | Recolher / Alongar |
+| Web-Man: quebrar a guarda (no chão) | segurar o clique | segurar R2 | segurar Golpe |
 | Esquiva / Impulso no ar | Ctrl | B | Esquivar |
 | Golpes Q E R, especial G | Q E R G | X Y R1 L1 | botões |
 | Pular / voar (2 toques) | Espaço | A | Pular |
@@ -783,8 +805,8 @@ Pasta `game/` espelha o lugar: `.server.luau` = Script, `.client.luau` = LocalSc
 - **`ReplicatedStorage/Shared`**: `Config` (dados), `Combat`, `City`, `Character`, `Lobby`, `Ui`, `Vfx`, `Util` (Net, RateLimiter, Maid, Format, DataValidator), `Types`.
 - **`ServerScriptService/Main`** inicia: Profile, Lobby, Shop, Dummy, Combat, Character, Lighting, Traffic, News, Destruction, Rescue, Pedestrian, Bot, Match, Drive, Lift, Emote, Robux, Debug. `CombatService` fala com os outros por *hooks* (evita `require` circular).
 - **`ServerScriptService/Rules`** (puro, testável): MatchRules, TeamDraft, VariantPicker, ProfileSchema, ProfileStore, AdminRules, BotRules.
-- **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles) e `Services/Bots` (BotBrain).
-- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Graphics, Flight, HeroFx, Channel, Car (que inicia Heavy), Drive, Lift, Combat, Cape, Emote, Edit, CityHud, Night, Traffic, StreetProp, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
+- **`ServerScriptService/Services`**, `Services/Abilities` (LaserKit, MagnetKit, Projectiles, ColoradoKit, VariantKit, UnbreakableKit, WebManKit, WebLine, AirBrawl) e `Services/Bots` (BotBrain).
+- **`StarterPlayerScripts/ClientMain`** inicia: Hud, Shop, Settings, Quality, Entrance, Draw, Train, Result, Tips, Spectate, Touch, Movement, Graphics, Flight, HeroFx, Channel, Web, Car (que inicia Heavy), Drive, Lift, Combat, Cape, Emote, Edit, CityHud, Night, Traffic, StreetProp, Pedestrian, Debris, BuildingFx, Sound, Debug (usa AnimationController).
 - **`ServerStorage`**: `Tests`, `DevTools` (construtores da cidade), `DEV_NOTES`, `GAME_DOC` (cópia deste arquivo), `Assets` (vazia).
 
 Maiores arquivos: CombatService (~1700 linhas), DestructionService (~1100), BotBrain (~940), MatchService (~915), CombatController (~875), HudController (~830), DriveController (~730).
@@ -806,15 +828,15 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roup
 | Match | C→S | Lobby (sair do resultado antes dos outros) |
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Reset |
 | PedEvent | S→C | All (quem chega ou partida nova), State (quem fugiu, caiu ou voltou), Extra (motorista expulso, civil do telhado) |
-| Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive |
-| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; variantes: Leg (movimento), Grabbed, VariantFx (Punch, Launch, Slam, Wreck, Burst, Dash, Catch, Parry, TakeOff, Mark, Rip); El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, HammerAim, HammerThrow, HammerBack, Slip, SurpriseFinal, SurpriseEnd; só para quem interessa: Rush, Trace (time dos heróis), Notice |
+| Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive, Web (Shoot ponto e mão, Tie corpo e mão, Off, Climb, Blow, Kick mira) |
+| CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; variantes: Leg (movimento), Grabbed, VariantFx (Punch, Launch, Slam, Wreck, Burst, Dash, Catch, Parry, TakeOff, Mark, Rip); El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, HammerAim, HammerThrow, HammerBack, Slip, SurpriseFinal, SurpriseEnd; Web-Man: Web (linha presa), WebOff, WebFx (line, wrap, splat, sense); só para quem interessa: Rush, Trace (time dos heróis), Notice |
 | Emote | C→S | Play (id), Stop |
 | ShopAction / ShopState | C→S / S→C | Sync, Buy, Equip / estado da loja |
 | SetSetting, ClientReady | C→S | ajuste, ou `tutorialDone`; pronto |
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
 **Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, Kind (Hero ou Variant, também no time neutro), BotWar, War ("Bot 1|Bot 2"), EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
-**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Grabbed, HasteUntil, Channel (também Riposte, Answer, Carry), AimDir, FrozenAt, FrozenUntil, FrozenHits, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear.
+**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Grabbed, HasteUntil, Channel (também Riposte, Answer, Carry), AimDir, FrozenAt, FrozenUntil, FrozenHits, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear; Web-Man: Web ("wall", "tie", "back"), WebOn, WebLeft, AnswerUntil; WrapUntil (qualquer um amarrado).
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step", "leap" ou "steal"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt, EntranceAt, TruceUntil.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
@@ -825,7 +847,7 @@ Horas em `Workspace:GetServerTimeNow()`.
 ## 25. Segurança
 
 O cliente só pede. O servidor confere fase, time, distância, ângulo, recarga, atordoamento e tipo de cada argumento (inclusive NaN).
-Limites (rajada, por segundo): combate 14/9, voo 6/2, mira 24/22, loja 6/3, ajustes 10/5, pronto 2/.5, debug 12/5.
+Limites (rajada, por segundo): combate 14/9, teia 12/8, voo 6/2, mira 24/22, loja 6/3, ajustes 10/5, pronto 2/.5, debug 12/5.
 **Auditoria de 23/12** (só leitura do código): todos os remotes têm limite e conferem tipo; compra e gasto acontecem no mesmo passo, sem dar para comprar duas vezes; limitadores e corpos são soltos quando alguém sai; sem API antiga. Nenhum problema sério aberto. Risco aceito enquanto for beta: o menu de teste é de todos.
 Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor confere velocidade e distância.
 
@@ -833,8 +855,8 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 30 arquivos; todos passaram com a máscara (28/12/2026). `DriveSpec` pode falhar em "no volante" quando roda junto com muitos outros: repetir sozinho. `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 16, War 8, Wiring 7.
+`ServerStorage/Tests`, rodam no **modo edição**: 32 arquivos de teste; em 29/12, com o Web-Man, passaram todos menos um: `MaskSpec` "barata" deu 2,5 ms por máscara (limite 2) e o código dela não mudou desde que passou. Suspeita: o aparelho mais lento naquele dia; medir de novo com o Rustudio recém-aberto. `DriveSpec` pode falhar em "no volante" quando roda junto com muitos outros: repetir sozinho. `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 16, War 8, WebMan 18, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -842,7 +864,7 @@ Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32,
   só a ferramenta `delete_instances`. Rodar um grupo por vez e conferir a cena antes de salvar.
 - ⚠ `DebugSpec` leva ~32 s (bots lutam em tempo real). Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
 - **Testes sem o Rustudio, em menos de 1 s:** `python3 tools/sim/run.py AirSpec,VariantSpec --world` (mundo de mentira em `tools/sim/world.luau`; os que precisam dos rigs ou de `Source` falham lá, só por isso). `FightLab` é o laboratório de luta que os testes dividem.
-- **Teclas sem Play:** `tools/sim/run.py tools/sim/client.luau /dev/null --world` liga os controles de verdade num jogador falso e aperta soco, C, Ctrl, Espaço.
+- **Teclas sem Play:** `tools/sim/run.py tools/sim/client.luau /dev/null --world` liga os controles de verdade num jogador falso e aperta soco, C, Ctrl, Espaço. `tools/sim/webman.luau` faz o mesmo com o Web-Man numa rua com paredes: balanço em cadeia, prender na variante, costas, chute, pousar.
 - **Equilíbrio:** `python3 tools/sim/duels.py 16` põe os bots para lutar partidas inteiras (4 variantes contra 1, 2 e 3 heróis, ~75 s). `Tyrant=930` testa outra vida, `with Magnet` só as lutas dele, `show` conta os golpes. `FlareBeam.damage=3` testa outro número de um golpe; `solo` e `duo` escolhem as lutas. Limites: rua vazia, sem carro nem gente de verdade. ±12 pontos com 16 lutas.
 - **Sem o Rustudio:** `tools/sim/run.py` roda os módulos da cidade no `luau` de linha de comando com um motor de mentira (`shim.luau`); `scene.luau` monta a rua e `shot.js` a desenha. Serve para contas e para ver modelos; três testes de pedestres falham nele por limite dele. Ele também roda contas de um teste qualquer (o GraphicsSpec quase inteiro). A prova é sempre o Rustudio.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação e rede ficam para o teste manual. Os testes de bots movem o corpo à mão.
@@ -1031,12 +1053,13 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 66. **Unbreakable**, quarto herói (28/12), com rig e ficha dele, e "vai lutar tanto aéreo quanto terrestre como todos os personagens que voam". Quatro golpes com forma de chão e de ar, passiva com barra, combo próprio, 28 animações, bots, testes e página HTML. Foi direto para o jogo, como os outros heróis de ficha, com a página ao lado.
     No caminho: a pose de uma pegada cobria a do trecho seguinte (arrastar, carregar). `RigAnimator` agora solta a pose quando o golpe muda de `Channel` no meio; vale também para o Mascarado. Os bots não gastam mais golpe de chão em quem está alto demais (`reachUp`).
 67. **Máscara do Mascarado com física** (28/12: "extrai o modelo... usando exatamente aquele modelo... primeiro em html"). `tools/mask_model.py` tira o acessório "Shiesty Mark Variant" do rig para `models/mascara/` (glb, obj, textura; 384 cantos, 523 triângulos, sem redesenhar nada).
-68. **Unbreakable: parado, guarda e M1 refeitos** (29/12), primeiro na página, depois no jogo ("coloca todas essas suas atualizações no jogo").
-69. **Web-Man: página com 15 cenas, rosto pintado na cabeça e balanço de teia jogável** (29/12), esperando ele ver. Detalhes na seção 6.
-70. **Web-Man: postura revisada** (29/12): parado em pé, pernas presas no quadril, tronco reto nos golpes; `prumo.js` e `tools/pose_check.mjs`. Só na página. Detalhes na seção 6.
     `docs/animacoes/mascara.js` é só código, separado da animação, como a capa: rede de 9 x 7 pontos presa no nariz; faixa e olhos firmes. Bate no rosto (cilindro com queixo chanfrado), no peito e nas mãos; nunca cobre os olhos. Parada, é idêntica ao original.
     No jogo no mesmo dia ("pode enviar e coloca no jogo"). Antes do envio vi que o modelo é de outro criador e refiz uma parecida; ele perguntou "é o mesmo modelo?" e avisou que **tem permissão do criador**: a refeita foi descartada e entrou a original. Lição: quando ele pede "exatamente aquele modelo" e há dúvida de autoria, **perguntar antes** de refazer.
     ⚠ Aprendido: peito e braços têm de andar junto com a cabeça **dentro** de cada quadro (sem isso o pano treme correndo). A capa do Ímã tinha o mesmo defeito: arrumado em `CapeSim.step` (`cape.was`).
+68. **Unbreakable: parado, guarda e M1 refeitos** (29/12), primeiro na página, depois no jogo ("coloca todas essas suas atualizações no jogo").
+69. **Web-Man: página com 15 cenas, rosto pintado na cabeça e balanço de teia jogável** (29/12), esperando ele ver. Detalhes na seção 6.
+70. **Web-Man: postura revisada** (29/12): parado em pé, pernas presas no quadril, tronco reto nos golpes; `prumo.js` e `tools/pose_check.mjs`. Detalhes na seção 6.
+71. **Web-Man no jogo** (29/12): servidor, balanço, linha na variante, quatro golpes, passiva, bots, HUD, celular, sons, menu de teste, 18 testes e simulação das teclas. Três envios com o ok dele. O enrolar de teia foi refeito depois da foto: parecia ripa solta em volta do corpo, agora encosta nos braços.
 
 `git log` tem um commit por etapa.
 
@@ -1048,6 +1071,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes_antes_webman2.rbxl`: com os golpes novos do Unbreakable, antes do Web-Man no jogo.
 - `HeroisVsVariantes_antes_webman_jogo.rbxl`: antes dos golpes novos do Unbreakable e do Web-Man no jogo.
 - `HeroisVsVariantes_antes_webman.rbxl`: com o rig do Web-Man no workspace, antes do herói.
 - `HeroisVsVariantes_antes_limpeza.rbxl`: com a luta nova e 102 sobras de teste na cena.
