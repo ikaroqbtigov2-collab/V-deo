@@ -129,11 +129,7 @@ menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (ent
 
 - **Máscara de pano do Mascarado** (28/12): **no jogo**, conferida no modo edição; falta ele ver em jogo. É o modelo exato que ele escolheu (acessório "Shiesty Mark Variant", de Skat3rWolfLight; **ele disse ter a permissão do criador**), só com os triângulos cortados e 45 ossos: malha `80382683161847` (enviada com o sim dele), textura original `75314902422443`. `Shared/Combat/MaskSim` = a rede de 9 × 7 pontos (vento, rosto, peito, mãos; nunca cobre os olhos); `MaskController` = liga aos ossos no cliente, depois das poses e cenas. Etiqueta `ClothMask`. Segue o ajuste "Capas" (em Simples fica parada) e "Gráficos" (1, 2 ou 5 máscaras; 45, 80 ou 130 studs). Na loja fica parada.
 
-**⏳ Gente da rua com vida e curvas do trânsito** (29/12): código pronto no repositório, provado só no simulador; a página está com ele. **Ainda não está no lugar do Rustudio.** A seção 13 descreve o que está no lugar hoje. Quando ele aprovar: cópia de segurança, `tools/push.py` com os módulos mudados mais os novos `City/PedPaths` e `Rules/PedMind`, freshen, CitySpec, e reescrever as seções 13, 24 e 26.
-- Cada pessoa tem coragem, bondade e passo próprios (`PedMind.trait`): leva susto, corre, escolhe esconderijo (carro, banca, árvore, esquina), rodeia o esconderijo quando a variante anda, espia, volta. Uns filmam, outros socorrem.
-- Golpe quebra ossos (`PedRules.BONES`: braços, pernas, costela, cabeça) em vez de matar sempre. Perna quebrada: manca ou se arrasta e fica sentada. Braço: anda segurando.
-- **Para a mecânica futura dele:** `PedestrianService.hurt()` (lista dos feridos com lugar e ossos), `injury(id)`, `onHurt(fn)`, `heal(id)`.
-- Heróis continuam sem ferir pedestres; sem sangue.
+**Gente da rua com vida própria e curvas do trânsito** (29/12, seção 13): no jogo, conferido no modo edição; **falta ele jogar**. Heróis continuam sem ferir pedestres; sem sangue. Ele planeja uma mecânica com os feridos.
 
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
@@ -549,10 +545,11 @@ Poste, semáforo, ponto de ônibus, banca, banco, lixeira, hidrante, placa, árv
 
 ## 13. Trânsito, pedestres, resgate, notícias
 
-**Trânsito:** 12 rotas fechadas com 41 veículos: 19 carros, 5 táxis, 6 vans, 6 caminhões, 5 ônibus (`mix` de cada rota em `CityLayout.Routes`). A posição vem do relógio do servidor (`TrafficRules`), então não gasta rede. O cliente só desenha a até 700 studs.
+**Trânsito:** 12 rotas fechadas com 50 veículos: 24 carros, 7 táxis, 5 vans, 8 caminhões, 6 ônibus (`mix` de cada rota em `CityLayout.Routes`). A posição vem do relógio do servidor (`TrafficRules`), então não gasta rede. O cliente só desenha a até 700 studs.
 Semáforo de 28 s: norte-sul verde 0 a 12, leste-oeste 14 a 26. Ao ser pego ou batido, o servidor troca por um carro físico (`take`), no máximo 12, por 25 s; quem está em uso não é reciclado.
 
-Curva: `TrafficRules.place` põe os dois eixos na faixa, então o veículo vira andando. ⚠ Duas rotas na mesma faixa param no mesmo sinal, uma dentro da outra: por isso Commerce, WestSide e EastCross mudaram; ao mexer numa rota, rodar o `CitySpec`.
+**Curva** (29/12): a rota é uma linha com cantos redondos (raio 10 à direita, 21 à esquerda). `PACE` diz quanto cada tipo acelera, freia e a que velocidade faz curva; ônibus e caminhão abrem antes de virar à direita (`SWING`). `TrafficRules.place` põe os dois eixos na faixa;
+`TrafficRules.pace` dá velocidade e freio, e o `TrafficController` usa isso para virar as rodas, inclinar a carroceria, baixar a frente e acender o freio. ⚠ Duas rotas na mesma faixa param no mesmo sinal, uma dentro da outra: por isso Commerce, WestSide e EastCross mudaram; ao mexer numa rota, rodar o `CitySpec`.
 
 **Van, caminhão e ônibus:** o servidor só tem o casco invisível (`VehicleKit`); `HeavyController` desenha, leve de longe e detalhado de perto (van 596, caminhão 704, ônibus 884 blocos), com rodas que giram e viram, faróis, luz de freio e luz de dentro à noite.
 O detalhado segue os ajustes de carro (`carDetail`, `carDistance` × 1,35); no máximo 3 vans, 2 caminhões e 2 ônibus detalhados de uma vez (1 de cada no celular). Podem ser erguidos, jogados, **dirigidos e roubados** (seção 10).
@@ -569,14 +566,19 @@ cliente desenha os que estão a até 320 studs (200 no celular), um pouco por qu
 trânsito (roubo, erguer, batida, explosão), o carro leva `DriverAt` e `TakenAt`, e o `PedestrianService` faz a mesma pessoa descer, reclamar e correr até a calçada; variante pode matá-la.
 
 **Pedestres:** 28 por quarteirão, **os mesmos na tela de todos**. Dez pessoas (`PedModel`, da página `pedestre.js`) em quatro conjuntos de cores.
-- **Onde estão** (`PedRules`, puro): cada um tem uma volta própria, com paradas (olhar o celular, esperar) e travessia só no vermelho dos carros; a posição sai do relógio do servidor, sem rede, como no trânsito.
-  Quem anda num sentido vai mais perto do prédio, para não atravessar quem vem.
-- **O que acontece com eles** (`PedestrianService`, servidor): fuga e queda. Vai para todos pelo remote `PedEvent`; quem entra no meio recebe tudo de uma vez. Partida nova = rua inteira.
+- **Onde estão** (`PedRules`, puro): cada um tem uma volta própria, com paradas (celular, vitrine, olhar, conversar), duplas de amigos e travessia só no vermelho dos carros, nunca na faixa onde carros entram virando; a posição sai do relógio do servidor, sem rede, como no trânsito.
+- **Cabeça própria** (`Rules/PedMind`, puro; servidor): só quem percebe perigo ou está ferido tem um plano (no máximo 130 na cidade, uma ideia a cada 0,5 s). `trait`: coragem, bondade, se filma, passo e reflexo, sempre os mesmos para a mesma pessoa.
+  Medo a menos de 74 studs de uma variante ou de um barulho de luta: susto, corrida, esconderijo (`City/PedPaths`: carro parado, banca, ponto, árvore, lixeira, banco, esquina). Se a variante anda, rodeia o esconderijo agachado. Depois de 4 a 13 s de calma espia, olha e volta. Os corajosos olham ou filmam de longe (58 a 125).
+- **Ossos:** vida 80 a 125. Soco vale ~42, golpe em área 74, carro arremessado 100 (`harm` em `PedHits`, ±25%). Quem sobrevive cai com ossos quebrados (`PedRules.BONES`: LeftArm 1, RightArm 2, LeftLeg 4, RightLeg 8, Ribs 16, Head 32).
+  Cabeça: desmaia mais tempo. Perna: manca ou se arrasta até a parede e fica sentada. Braço ou costela: levanta e segue com o osso quebrado. Alguém bondoso a até 55 studs vem, ajoelha e liga. O ferido que ninguém vê some depois de 150 s. Queda de mais de 12 studs mata.
+  A queda desvia de banco, banca, carro, parede e de outro ferido (`PedestrianService.landing`).
+- **Para a mecânica futura do dono:** `PedestrianService.hurt()` (lista `{id, pos, bones, health, walks, since}`), `injury(id)`, `onHurt(fn)`, `heal(id)` (levanta curado). Nada no jogo usa ainda.
+- **Rede:** só vai o plano de quem mudou, em `buffer` (`PedRules.pack`), pelo `PedEvent`; cada máquina desenha igual. Quem entra no meio recebe tudo de uma vez. Partida nova = rua inteira.
 - **Desenho** (`PedestrianController`): os 90 mais próximos no PC e 36 no celular (o celular vê menos gente, nunca gente diferente). De perto (48 studs), até 14 (5 no celular) com 60 a 75 peças; os outros com 13 a 18.
   Os distantes, parados ou fora da vista se mexem em menos quadros.
 - **Movimento** (`PedKit`): andar, correr, parado, celular e queda da página; o pé que apoia não escorrega. Troca de movimento em 0,24 s.
 - **Variantes podem matá-los; heróis nunca.** `PedHits` transforma os efeitos de golpe (CombatFx) em áreas: soco, golpe em área, investida, puxão, tiro
-  onde chega, carro arremessado; voar baixo a mais de 55 ou atropelar a mais de 18 também. A vítima é atirada, cai e some em ~3 s; depois de 45 s, sem jogador a 110 studs, outra pessoa toma o lugar. Sem sangue e sem créditos.
+  onde chega, carro arremessado; voar baixo a mais de 55 ou atropelar a mais de 18 também. Quem morre cai e some em ~3 s; depois de 45 s, sem jogador a 110 studs, outra pessoa toma o lugar. Sem sangue e sem créditos.
 
 **Resgate:** civil preso num telhado a cada 45 a 75 s, no máximo 2, some em 60 s. Herói segura o botão 1 s a até 10 studs: **+10 créditos**.
 Ele fica em cima da laje, acenando com os dois braços. **Variante pode matá-lo** (mesmos golpes dos pedestres): é atirado, cai até a rua se passar da borda, o botão some e ninguém ganha nada.
@@ -839,7 +841,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roup
 | MatchEvent | S→C | Phase, Draft, Roulette (id), Entrance (at, list), Result, Profile |
 | Match | C→S | Lobby (sair do resultado antes dos outros) |
 | CityEvent | S→C | Breaks, Fire, FireOut, Collapse, Uproot, Reset |
-| PedEvent | S→C | All (quem chega ou partida nova), State (quem fugiu, caiu ou voltou), Extra (motorista expulso, civil do telhado) |
+| PedEvent | S→C | All (quem chega ou partida nova), State (`buffer` com os planos de quem mudou: `PedRules.pack`), Extra (motorista expulso, civil do telhado) |
 | Combat | C→S | M1, Block, Dash, Ability, Release, Aim, Fly, Grab, Drive, Web (Shoot ponto e mão, Tie corpo e mão, Off, Climb, Blow, Kick mira) |
 | CombatFx | S→C | Swing, Hit, Ability, Dash, Impulse, Fly, Knock, Impact, Shot, ShotEnd, Blast, Overheat, Pose, Metal, Mount, CarThrow, Skyfall, SkyfallHit, CarBump, CarKick, CarExit, CarBack, CarBroken, LiftOffer, LiftAsk, LiftOn, LiftExit; variantes: Leg (movimento), Grabbed, VariantFx (Punch, Launch, Slam, Wreck, Burst, Dash, Catch, Parry, TakeOff, Mark, Rip); El Colorado: Hammer, Horn, Freeze, Thaw, Sense, SurpriseRun, HammerTap, HammerAim, HammerThrow, HammerBack, Slip, SurpriseFinal, SurpriseEnd; Web-Man: Web (linha presa), WebOff, WebFx (line, wrap, splat, sense); só para quem interessa: Rush, Trace (time dos heróis), Notice |
 | Emote | C→S | Play (id), Stop |
@@ -868,7 +870,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 ## 26. Testes
 
 `ServerStorage/Tests`, rodam no **modo edição**: 32 arquivos de teste; em 29/12, com o Web-Man, passaram todos menos um: `MaskSpec` "barata" deu 2,5 ms por máscara (limite 2) e o código dela não mudou desde que passou. Suspeita: o aparelho mais lento naquele dia; medir de novo com o Rustudio recém-aberto. `DriveSpec` pode falhar em "no volante" quando roda junto com muitos outros: repetir sozinho. `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Air 18, Cape 9, City 25, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 16, War 8, WebMan 22, Wiring 7.
+Air 18, Cape 9, City 27, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 16, War 8, WebMan 22, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -927,7 +929,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Carona no voo (distâncias, tempos, saltos) | `Config/LiftConfig`; gestos: `ui/mockups/carro/carona.js` → `tools/lift_pose_export.js` |
 | Destruição, fogo, trânsito, pedestres (quantos, falas), luz | `Config/CityConfig` |
 | Onde ficam os carros vazios | `City/TrafficRules.parked` |
-| O que derruba pedestre | `City/PedHits`; a queda: `PedKit.hit` |
+| O que derruba pedestre e com que força | `City/PedHits` (`harm`); a queda: `PedKit.hit` |
+| Medo, coragem, vida e falas dos pedestres | `Config/CityConfig` (`Pedestrians.Mind`, `Hurt`, `Lines`); decisões: `Rules/PedMind` |
 | Aparência dos pedestres | `ui/mockups/carro/pedestre.js` → `tools/ped_export.js` (cores extras no próprio exportador) |
 | Por onde andam, paradas, fuga | `City/PedRules` |
 | Prêmios, créditos do menu de teste | `Config/EconomyConfig` |
@@ -981,6 +984,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Alguém de fora com número ímpar | sorteio só com par | `teamSizes` |
 
 - Os montadores de interface pararam porque uma faxina tirou `Theme.lipSequence`: quem usa `Ui/Theme` também são os `builders/`, procurar lá antes de apagar.
+- Pedestre parava no meio da rua: as paradas da volta podiam cair na travessia. Agora nunca caem nela.
 - **Simulador:** `tostring(Vector3)` não dava texto (corrigido em `tools/sim/shim.luau`); código que usa o vetor como chave parecia não achar nada.
 
 ---
@@ -1077,7 +1081,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 73. **Web-Man mais resistente e sentido útil** (29/12): "tá morrendo mto rápido em um 1v1 e o sentido tá meio inútil". Vida 640 → 680, reflexo automático, aviso antes do golpe, janela da esquiva .32 → .45 s. Os bots dele reagiam em .05 s e escondiam o problema na simulação.
 74. **Duas capas do jogo em 3D** (29/12): "Cria umas 2 capas para o jogo em 3D faz bem bonito". Feitas no Blender, fora do Rustudio (`capas/`, seção 32).
 75. **Capas, segunda versão** (29/12): "Deixa menos slop, não esta ruim, eu gostei de como está". Título com o nome que ele deu ao jogo: **"Heros Unbound"** (escrito assim por ele). Mesma ideia, cenas refeitas (`capas/*_v2.py`, seção 32).
-76. **Gente da rua com vida própria** (29/12): "quero que eles tenham uma ia própria", "se escondam quando estiver com medo", "sobreviver mas com alguns ossos quebrados", "quero que os carros façam as curvas". Página "Gente da rua" criada (seção 32); entra no jogo quando ele aprovar.
+76. **Gente da rua com vida própria** (29/12): "quero que eles tenham uma ia própria", "se escondam quando estiver com medo", "sobreviver mas com alguns ossos quebrados", "quero que os carros façam as curvas". Página "Gente da rua" criada (seção 32); depois "Pode colocar no jogo": feito.
 
 `git log` tem um commit por etapa.
 
@@ -1093,6 +1097,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes_antes_gente_viva.rbxl`: antes da gente da rua com vida própria e das curvas do trânsito.
 - `HeroisVsVariantes_antes_webman2.rbxl`: com os golpes novos do Unbreakable, antes do Web-Man no jogo.
 - `HeroisVsVariantes_antes_webman_jogo.rbxl`: antes dos golpes novos do Unbreakable e do Web-Man no jogo.
 - `HeroisVsVariantes_antes_webman.rbxl`: com o rig do Web-Man no workspace, antes do herói.

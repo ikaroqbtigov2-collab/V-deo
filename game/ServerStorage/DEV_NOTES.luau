@@ -174,8 +174,9 @@ CITY (Slice 2)
   - StreetPropController covers the plain StreetProp / CargoBox props with PropModel near the camera (PropRules reads them,
     StreetConfig says how far); the plain ones stay for collisions and breaking. TrafficRules.place = both axles on the lane.
   - PedHits (pure) turns a variant's CombatFx events into zones that strike pedestrians; heroes never do.
-  - Pedestrians: PedRules (pure) places everybody by the server clock; PedestrianService decides who flees and who
-    falls and sends it (PedEvent); PedestrianController draws the closest ones (90 PC / 36 mobile). Figures: PedKit +
+  - Pedestrians: PedRules (pure) places everybody by the server clock; PedMind (pure, server) thinks for whoever is
+    afraid or hurt (hide, peek, broken bones, help); PedestrianService runs it and sends the plans (PedEvent, a buffer);
+    hurt()/injury()/onHurt()/heal() are there for the owner's next mechanic; PedestrianController draws the closest ones (90 PC / 36 mobile). Figures: PedKit +
     PedModel (tools/ped_export.js). Civilians in danger are server NPCs on rooftops (RescueService), prompt only for
     heroes, reward SavePedestrian; a variant's attack takes them off (RescueService.strike).
   - Lighting: LightingService draws Day/Sunset/Night at "Match"; NightController lights windows and lamps.

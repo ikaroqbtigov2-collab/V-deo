@@ -267,7 +267,7 @@ return function(t: any)
 		local camera = Workspace.CurrentCamera :: Camera
 		local was, how = camera.CFrame, camera.CameraType
 		camera.CameraType = Enum.CameraType.Scriptable
-		camera.CFrame = CFrame.new(0, 12, 0)
+		camera.CFrame = CFrame.new(108, 12, 108) -- on the sidewalk
 		local at = camera.CFrame.Position
 		local ok, err = pcall(function()
 			local function around(far: number): (number, number)
