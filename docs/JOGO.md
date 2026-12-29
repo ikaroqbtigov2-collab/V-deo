@@ -110,6 +110,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Botões do carro (celular) | Longe do direcional, longe dos ataques e **fora de onde o polegar arrasta a câmera** (metade direita da tela). Só na beira de cima |
 | Times | Variante é forte: com 3 pessoas, 1 variante contra 2. 1 contra 4 não dá |
 | Entrada das variantes | Como a página dupla de quadrinhos que ele mandou: muitas voando em formação para a câmera, uma enorme embaixo à esquerda com a mão estendida, rasgos verde-amarelos no céu, drones. **Ao vivo no motor, nunca vídeo**. Na partida, **só as variantes de quem está no time**, uma vez cada; a multidão repetida é só do menu de teste |
+| Capas | Gostou da primeira versão, mas pediu para tirar a "cara de IA": sem letra cromada com degradê, contraluz azul e laranja em todo mundo, clarão com raios, faísca espalhada igual confete, fumaça ou chama repetida, cubo genérico, pose espelhada. No lugar: título que faz parte do cenário, um sol só, peças reais do jogo, cada um na sua pose |
 | Fotos | Ao trocar os heróis, disse que não precisava "printar" eles |
 
 ---
@@ -1068,6 +1069,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 72. **Web-Man: curva na queda e riscos do sentido** (29/12, depois de ele jogar): "não está conseguindo fazer curva no ar quando está caindo". Causa: acima de 62 studs/s o empurrão do direcional era zerado se ele apontasse um pouco para a frente. Agora a velocidade gira em vez de somar.
 73. **Web-Man mais resistente e sentido útil** (29/12): "tá morrendo mto rápido em um 1v1 e o sentido tá meio inútil". Vida 640 → 680, reflexo automático, aviso antes do golpe, janela da esquiva .32 → .45 s. Os bots dele reagiam em .05 s e escondiam o problema na simulação.
 74. **Duas capas do jogo em 3D** (29/12): "Cria umas 2 capas para o jogo em 3D faz bem bonito". Feitas no Blender, fora do Rustudio (`capas/`, seção 32).
+75. **Capas, segunda versão** (29/12): "Deixa menos slop, não esta ruim, eu gostei de como está". Mesma ideia, cenas refeitas (`capas/*_v2.py`, seção 32).
 
 `git log` tem um commit por etapa.
 
@@ -1076,6 +1078,8 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 ## 32. Arquivos salvos e páginas
 
 **Capas do jogo** (`capas/`): duas imagens 1920×1080, cada uma com e sem título. `capa1_choque` (de dia, Unbreakable contra Prisioneiro entre os prédios) e `capa2_por_do_sol` (os cinco heróis na cidade destruída, as quatro variantes no céu). Blender 5.2 pelo pip (`bpy`), Cycles, com a cidade de `trailer/data`, os rigs de `models/rigs` e os ângulos de pose dos clipes do jogo. `kit.py` = peças, personagens, efeitos; `capa1.py` e `capa2.py` = cenas (posição na tela, pose, luz); `titulo.py` = letras 3D; `grade.py` = névoa, brilho e cor; `fechar.py` = junta tudo. Refazer: `HDRI=capas/material python capas/capa1.py <pasta>/c1 1920 80`, `titulo.py <pasta>/t_stack.png 1100 48 capas/material/barlow.ttf stack` (na 2, `t_line.png 1700 ... line`) e `fechar.py <pasta> 1`. Prévia: largura 960, 14 amostras, meio minuto. Céus do Poly Haven (CC0), letra Barlow Condensed (OFL). Sem o Mystic Bê (é skin de ADM).
+
+**Capas, segunda versão** (a que vale): `capa1_choque_v2` e `capa2_por_do_sol_v2`, com e sem título. Cenas em `capa1_v2.py` e `capa2_v2.py`, cor em `fechar_v2.py`. As letras são objetos da cena (letreiro num telhado; letras em pé na avenida), em Roboto Condensed como a interface, creme e vermelho de variante. Ônibus, van, banca, poste e hidrante vêm dos modelos do jogo: `node capas/rua_export.mjs` gera `capas/material/rua.json`. Poeira em volume (`kit.dust`). Refazer: `HDRI=capas/material python capas/capa1_v2.py <pasta>/n1 1920 56`, o mesmo com `<pasta>/k1 ... clean` para a parte sem título, e `fechar_v2.py <pasta> 1`. Prévia: 960 e 10 amostras, meio minuto.
 
 **Trailer de teste** (`trailer/`): vídeo feito fora do Rustudio, com a cidade (cópia em `trailer/data`) e os rigs exportados (`models/rigs`). `herois_vs_variantes_trailer.mp4`, 61 s, 1280×720, 24 quadros. Um corte só: rua, céu com as variantes, luta; depois a despedida do Charlie e do Mystic Bê e a cidade em chamas. `scene1.js` e `scene2.js` são as duas tomadas, `render.js` gera os quadros, `sound.py` o som, `CREDITOS.md` os autores dos sons (precisam ser citados se o vídeo for postado). Não muda nada no jogo.
 

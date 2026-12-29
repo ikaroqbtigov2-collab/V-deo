@@ -285,3 +285,47 @@ def web(a, b, mat, r=.05, seed=1, sag=0):
         cu = bpy.data.curves.new('web', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r*(1 if s == 0 else .5); sp = cu.splines.new('POLY'); sp.points.add(n)
         for i in range(n + 1): t = i/n; k = r*1.5*(s > 0); p = a + d*t + u*k*math.cos(t*60 + s*3.1) + w*k*math.sin(t*60 + s*3.1) - Vector((0, sag*4*t*(1 - t), 0)); sp.points[i].co = (*G(p), 1)
         o = bpy.data.objects.new('web', cu); cu.materials.append(mat); bpy.context.scene.collection.objects.link(o)
+
+# --- second version: the street's real models, letters that stand in the scene, dust with volume -----------------------------------
+def street(name, paint='8a8f94', lit=False):
+    p = np.array([int(paint[i:i+2], 16)/255 for i in (0, 2, 4)]); R = np.array(json.load(open(f'{ROOT}/capas/material/rua.json'))[name], float); k = R[:, 10] < 0; R[k, 10:13] = np.clip(p*-R[k, 10:11], 0, 1)
+    g = R[:, 15] == 9; R[g, 10:13] = (.07, .09, .10); R[g, 15] = 5; l = R[:, 15] == 10; R[l, 15] = 3 if lit else 0; return R
+def rod_row(a, b, t, c, mat=5, t2=None):                               # a bar from a to b, a row for blocks()
+    a, b = Vector(a), Vector(b); d = b - a; q = d.to_track_quat('Z', 'Y'); m = (a + b)/2; return [*m, q.x, q.y, q.z, q.w, t, t2 or t, d.length, *c, 0, 0, mat]
+def box(x0, x1, y0, y1, z0, z1, c, mat=0): return [(x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2, 0, 0, 0, 1, x1 - x0, y1 - y0, z1 - z0, *c, 0, 0, mat]
+def facing(pos, look):                                                 # a place whose +z looks to 'look', standing upright
+    z = Vector(look); z.y = 0; z.normalize(); x = Vector((0, 1, 0)).cross(z); m = Matrix((x, (0, 1, 0), z)).transposed().to_4x4(); m.translation = Vector(pos); return m
+def enamel(name, color, wear=.5):                                      # painted sheet metal: flat colour, dirt in the noise, chips down to the iron
+    m, n, b = material(name, Roughness=.42); p = n('TexCoord').node.outputs['Object']; a = n('TexNoise', Vector=p, Scale=1.1, Detail=8., Roughness=.65); f = n('TexNoise', Vector=p, Scale=7., Detail=6., Roughness=.75)
+    c = n.mix(1., (*color, 1), n.ramp(a, (.32, (.74, .72, .68)), (.62, (1, 1, 1))), 'MULTIPLY'); chip = n.ramp(n.math('ADD', n.math('MULTIPLY', f, .75), n.math('MULTIPLY', a, .25)), (.655 - .03*wear, (0, 0, 0)), (.665 - .03*wear, (1, 1, 1)))
+    n.l.new(n.mix(chip, c, (.055, .034, .024, 1)), b.inputs['Base Color']); n.l.new(n.ramp(a, (.3, (.62, .62, .62)), (.7, (.36, .36, .36))), b.inputs['Roughness']); n.l.new(n('Bump', Strength=.25, Distance=.02, Height=chip, Invert=True) if False else n('Bump', Strength=.3, Distance=.015, Height=f), b.inputs['Normal']); return m
+def letters(text, height, face, side, at, deep=.3, align='CENTER', loose=0, seed=1, track=1.04):
+    """Solid letters, one object each: 'at' is the place of the foot of the word, +z towards who reads. loose: how badly they are fixed (degrees)"""
+    s = bpy.context.scene; F = bpy.data.fonts.load(f'{ROOT}/capas/material/roboto_condensed.ttf', check_existing=True); q = random.Random(seed); c = bpy.data.curves.new(text, 'FONT'); c.body = text; c.font = F; c.size = height/.711; c.align_x = align; c.space_character = track; c.extrude = deep/2; c.bevel_depth = .012*height; c.bevel_resolution = 1
+    o = bpy.data.objects.new(text, c); s.collection.objects.link(o); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+    n = len(me.vertices); up = list(range(n))
+    def find(i):
+        while up[i] != i: up[i] = up[up[i]]; i = up[i]
+        return i
+    for e in me.edges: up[find(e.vertices[0])] = find(e.vertices[1])
+    V = np.array([v.co for v in me.vertices]); root = np.array([find(i) for i in range(n)]); spans = []
+    for r in set(root):
+        k = root == r; a, b = V[k, 0].min(), V[k, 0].max(); hit = [x for x in spans if x[0] < b - .02 and a + .02 < x[1]]
+        for x in hit: spans.remove(x); a, b, k = min(a, x[0]), max(b, x[1]), k | x[2]
+        spans.append((a, b, k))
+    out = []
+    for a, b, k in sorted(spans, key=lambda x: x[0]):
+        ids = np.flatnonzero(k); new = {int(v): i for i, v in enumerate(ids)}; mid = (a + b)/2; mesh = bpy.data.meshes.new(text); polys = [p for p in me.polygons if k[p.vertices[0]]]
+        mesh.from_pydata([(V[v][0] - mid, V[v][1], V[v][2]) for v in ids], [], [[new[v] for v in p.vertices] for p in polys]); mesh.materials.append(face); mesh.materials.append(side)
+        for p, src in zip(mesh.polygons, polys): p.material_index = 0 if src.normal.z > .9 else 1; p.use_smooth = False
+        o = bpy.data.objects.new(text, mesh); s.collection.objects.link(o); o['letter'] = True; o.matrix_world = C @ at @ mv(mid, 0, 0) @ rz(q.uniform(-loose, loose)) @ ry(q.uniform(-loose, loose)*1.5); out.append((o, mid, b - a))
+    return out
+def dust(at, size, color, thick, seed=0, scale=1.6, edge=.45, glow=None):  # a cloud with volume: at = its middle, size = its half sizes, in game space
+    bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.object; o.location = G(at); o.scale = (size[0], size[2], size[1]); m = bpy.data.materials.new('dust'); m.use_nodes = True; n = N(m); n.n.clear(); p = n('TexCoord').node.outputs['Object']
+    v = n('VectorMath', _op='ADD', i0=p, i1=(seed*7.3, seed*3.1, seed*1.7)); w = n('TexNoise', 1, Vector=v, Scale=scale*.8, Detail=2.); v = n('VectorMath', _op='ADD', i0=v, i1=n('VectorMath', _op='SCALE', i0=w, Scale=.35)); f = n('TexNoise', Vector=v, Scale=scale, Detail=7., Roughness=.58)
+    r = n('VectorMath', 1, 'LENGTH', i0=p); d = n.math('SUBTRACT', n.math('ADD', n.math('MULTIPLY', f, 1.9), -.42), n.math('MULTIPLY', n.math('POWER', r, 1.6), 1.0)); d = n.math('MULTIPLY', n.math('MINIMUM', n.math('MAXIMUM', d, 0.), edge), thick/edge)
+    x = n('VolumePrincipled', Color=(*color, 1), Density=d, Anisotropy=.25); k = n.n.new('ShaderNodeOutputMaterial'); n.l.new(x, k.inputs[1]); o.data.materials.append(m); o['card'] = True; return o
+def clean(top):                                                         # the same picture without the title; only its lower part (0..top) is drawn again
+    r = bpy.context.scene.render; r.use_border, r.use_crop_to_border = True, False; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = 0, 1, 0, top
+    for o in bpy.data.objects:
+        if o.get('letter') or o.get('title'): o.hide_render = True
