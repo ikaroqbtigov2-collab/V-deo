@@ -3,6 +3,7 @@
 // a second. On the street the hands and the soles are placed (passo.js); in a flip the legs hang from the chest (`tuck`).
 import { off, over, mirror, clip as put } from './briga_clips.js';
 import { walked, fist } from './passo.js';
+import { plumb } from './prumo.js';
 export const CLIPS = {};
 const clip = (id, o, keys) => put(id, { leads: {}, ...o }, keys, CLIPS);
 const R = (p, lift) => T => fist(T, 1, p, lift), L = (p, lift) => T => fist(T, -1, p, lift);
@@ -16,30 +17,29 @@ export const AIR = {
 	T: { lean: 22, twist: -26 }, H: { nod: -14, turn: 22 }, RA: { raise: 96, swing: 34, spread: 26, forward: -.1 }, LA: { raise: 104, swing: 12, spread: 4, forward: .35 },
 	RL: off(-20, -34, 9, { up: .25 }), LL: off(-6, 52, 9, { up: .75 }),
 };
-const FEET = { R: { x: .95, z: .95, yaw: 40 }, L: { x: -.72, z: -.95, yaw: 4 } };
-export const GUARD = { T: { lean: 24, twist: -36, tilt: 3, up: -.62, forward: .05 }, H: { nod: -17, turn: 31, tilt: -3 }, RA: { raise: 128, swing: 46, spread: 0, forward: .1, up: -.1 }, LA: { raise: 74, swing: 20, spread: 2, forward: .42, up: -.2 } };
+const FEET = { R: { x: .74, z: .88, yaw: 28 }, L: { x: -.6, z: -.66, yaw: 4 } };
+export const GUARD = { T: { lean: 17, twist: -30, tilt: 0, up: -.42, forward: .04 }, H: { nod: -11, turn: 28, tilt: 0 }, RA: { raise: 126, swing: 44, spread: 0, forward: .12, up: -.1 }, LA: { raise: 82, swing: 24, spread: 0, forward: .4, up: -.18 } };
 
 // Standing ---------------------------------------------------------------------------------------------------------------
-// Down on his haunches with one leg out and the fingers on the street; then up, checks the wrist, and down again.
+// On both feet, loose, never quite still: the weight goes from one leg to the other, he looks down the street, tries the wrist
+// that shoots, rolls the shoulders. The soles stay where they are; it is the hips that travel over them.
 {
-	const len = 480;
-	const low = k => ({ T: { lean: 40, twist: 12 + 3 * k, tilt: -4, up: -1.24, forward: .1, right: -.06 }, H: { nod: -30, turn: -10 + 24 * k, tilt: 5 * k }, RA: { raise: 46, swing: 4, spread: 30 + 4 * k, forward: .12, up: -.25, right: .05 }, LA: L([-.42, -2.78, -1.35]) });
-	const loose = k => ({ T: { lean: 7, twist: -18 + 4 * k, tilt: 2.4 * k, up: -.2, right: .07 * k }, H: { nod: -7, turn: 16 - 4 * k, tilt: -2 * k }, RA: { raise: 12, swing: 14, spread: 15 }, LA: { raise: 22, swing: 12, spread: 13, forward: .06 } });
-	const wrist = mix(loose(1), { T: { lean: 12, twist: -8, up: -.24 }, H: { nod: -24, turn: -4, tilt: 6 }, RA: R([.32, .3, -1.42]), LA: L([-.1, .2, -1.72]) });
-	const lowFeet = { R: { x: 1.95, z: -.1, yaw: 52 }, L: { x: -.72, z: -.05, yaw: 18 } }, highFeet = { R: { x: .78, z: .5, yaw: 26 }, L: { x: -.6, z: -.35, yaw: 8 } };
-	CLIPS.web_parado = walked({ len, loop: true, at: each(len, 8), late: { H: 6, LA: 2, RA: 3 }, more(f, p) {
-		const b = lag => wave(f, len, 4, lag); // breath
-		p.T.up += .05 * b(0); p.T.lean -= 2 * b(0); p.H.nod += 1.5 * b(8); p.RA.up = (p.RA.up ?? 0) + .04 * b(8);
+	const len = 420, S = { R: { x: .64, z: .3, yaw: 20 }, L: { x: -.58, z: -.24, yaw: 6 } };
+	const on = (w, more) => mix({ T: { lean: 6, twist: -14 + 4 * w, tilt: 0, up: -.11, right: .06 * w, forward: .02 }, H: { nod: -4, turn: 13 - 4 * w, tilt: 0 }, RA: { raise: 14, swing: 14, spread: 9 - 2 * w, up: -.03 }, LA: { raise: 14, swing: 10, spread: 8 + 2 * w, forward: .03, up: -.03 } }, more ?? {});
+	const wrist = on(.6, { T: { lean: 10, twist: -10 }, H: { nod: -24, turn: 2 }, RA: { raise: 84, swing: 40, spread: 0, forward: .1, up: -.12 }, LA: { raise: 72, swing: 52, spread: 0, forward: .3, up: -.28 } });
+	CLIPS.web_parado = walked({ len, loop: true, at: each(len, 7), late: { H: 5, LA: 4, RA: 6 }, more(f, p) {
+		const b = lag => wave(f, len, 5, lag); // breath
+		p.T.up += .035 * b(0); p.T.lean -= 1.6 * b(0); p.H.nod += 1.2 * b(8); p.RA.up += .045 * b(6); p.LA.up += .045 * b(6);
 	} }, [
-		[0, low(0)], [44, low(1)], [74, low(1)], [112, low(-1)], [146, low(-.8)], [176, mix(low(0), { T: { up: -1.32, lean: 44 } })],
-		[212, loose(-1)], [246, loose(1)], [276, wrist], [292, mix(wrist, { RA: R([.36, .36, -1.4]), H: { nod: -26, turn: -6, tilt: 8 } })], [316, mix(wrist, { T: { twist: -12 }, RA: R([.42, .42, -1.42]), LA: L([-.42, .1, -1.62]), H: { nod: -16, turn: 4, tilt: 0 } })],
-		[348, loose(-1)], [388, mix(loose(1), { H: { turn: 34, nod: -4 } })], [416, mix(loose(0), { T: { up: -.4, lean: 18 } })], [len, low(0)]],
-	{ R: [[0, lowFeet.R], [176, lowFeet.R], [188, { ...highFeet.R, y: .35, x: 1.35, z: .2, yaw: 38 }], [202, highFeet.R], [414, highFeet.R], [430, { x: 1.4, z: .15, y: .3, yaw: 40 }], [444, lowFeet.R], [len, lowFeet.R]], L: [[0, lowFeet.L], [178, lowFeet.L], [204, lowFeet.L], [214, { x: -.66, z: -.2, y: .22, yaw: 12 }], [224, highFeet.L], [396, highFeet.L], [406, { x: -.68, z: -.2, y: .2, yaw: 12 }], [416, lowFeet.L], [len, lowFeet.L]] });
+		[0, on(-1)], [44, on(-1, { H: { turn: 30 } })], [84, on(1, { H: { turn: 26 } })], [126, on(1, { H: { turn: -22 } })], [158, on(.6, { H: { turn: -12, nod: -8 } })],
+		[186, wrist], [204, mix(wrist, { RA: { raise: 90, swing: 44 }, H: { nod: -27 } })], [222, mix(wrist, { RA: { raise: 82, swing: 36, spread: 4 } })], [240, mix(wrist, { RA: { raise: 92, swing: 30 }, LA: { raise: 40, swing: 24, up: -.1, forward: .1 }, H: { nod: -12 } })],
+		[272, on(.2)], [304, on(-.6, { T: { lean: 2 }, H: { nod: 5, turn: 8 }, RA: { raise: -6, spread: 14, up: .1, swing: 0 }, LA: { raise: 0, spread: 14, up: .1, swing: 0 } })], [336, on(-1, { T: { lean: 8 }, RA: { raise: 18 }, LA: { raise: 18 } })], [len, on(-1)]],
+	{ R: [[0, S.R], [len, S.R]], L: [[0, S.L], [len, S.L]] });
 }
 // The guard: on the balls of the feet, a small bounce, the front hand always feeling for something.
 {
-	const len = 80, p = (a, b) => mix(GUARD, { T: { twist: -36 + 4 * a, right: .08 * b, tilt: 3 + 2 * b, forward: .05 + .06 * a }, H: { turn: 31 - 4 * a }, LA: { raise: 74 + 9 * b, up: -.2 - .06 * a, forward: .42 + .07 * a, swing: 20 - 6 * b }, RA: { raise: 128 - 5 * b, up: -.1 + .05 * a } });
-	CLIPS.web_guarda = walked({ len, loop: true, at: each(len, 5), late: { H: 3, LA: 5, RA: 3 }, more(f, q) { const b = wave(f, len, 2); q.T.up += .1 * b; q.T.lean -= 2.5 * b; q.RA.up += .04 * b; } },
+	const len = 80, p = (a, b) => mix(GUARD, { T: { twist: -30 + 3 * a, right: .06 * b, forward: .04 + .05 * a }, H: { turn: 28 - 3 * a }, LA: { raise: 82 + 6 * b, up: -.18 - .05 * a, forward: .4 + .06 * a, swing: 24 - 5 * b }, RA: { raise: 126 - 4 * b, up: -.1 + .04 * a } });
+	CLIPS.web_guarda = walked({ len, loop: true, at: each(len, 5), late: { H: 3, LA: 5, RA: 3 }, more(f, q) { const b = wave(f, len, 2); q.T.up += .08 * b; q.T.lean -= 2.5 * b; q.RA.up += .04 * b; } },
 		[[0, p(0, 1)], [20, p(1, 0)], [40, p(0, -1)], [60, p(-1, 0)], [len, p(0, 1)]], { R: [[0, FEET.R], [len, FEET.R]], L: [[0, FEET.L], [len, FEET.L]] });
 	clip('web_ar_guarda', { len: 60, loop: true }, [[0, AIR], [30, over(AIR, { T: { lean: 18, twist: -20 }, RA: { raise: 104, spread: 32 }, LA: { raise: 96 }, RL: { raise: -28, up: .3 }, LL: { raise: 46, up: .7 } })], [60, AIR]]);
 }
@@ -51,14 +51,14 @@ const strike = (id, hit, len, keys, feet, late = { H: -1 }, home = GUARD, at = F
 const CHIN = { raise: 134, swing: 48, spread: 0, forward: .22, up: -.15 }, BACK = { raise: 40, swing: 26, spread: 16, forward: -.35, up: -.1 };
 {
 	const jab = { T: { lean: 24, twist: -14, tilt: 2, up: -.7, forward: -.12 }, H: { nod: -17, turn: 10 }, RA: { ...CHIN }, LA: { raise: 92, swing: 42, spread: 0, forward: -.1, up: -.1 } };
-	const jabbed = { T: { lean: 18, twist: -66, tilt: -3, up: -.5, forward: .86 }, H: { nod: -11, turn: 58, tilt: 3 }, RA: { ...CHIN, forward: .05 }, LA: L([-.1, .95, -3.4]) };
+	const jabbed = { T: { lean: 16, twist: -62, tilt: 0, up: -.42, forward: .62 }, H: { nod: -11, turn: 58, tilt: 3 }, RA: { ...CHIN, forward: .05 }, LA: L([-.1, .95, -3.4]) };
 	const cross = { T: { lean: 24, twist: -60, tilt: 4, up: -.66, forward: .1 }, H: { nod: -16, turn: 52 }, RA: { raise: 88, swing: 26, spread: 6, forward: -.45, up: -.05 }, LA: { raise: 116, swing: 24, spread: 0, forward: .3, up: -.1 } };
 	strike('web_jab', 8, 42, [[0, jab], [4, mix(jab, { T: { twist: -8, forward: -.16, up: -.74 } })], [8, jabbed], [11, mix(jabbed, { T: { twist: -70, forward: .92 }, LA: L([.05, .92, -3.42]) })], [19, cross]],
-		{ R: [[0, { x: .95, z: .85, yaw: 40 }], [8, { x: .95, z: 1.25, yaw: 46, tip: 8 }], [13, { x: .92, z: 1.1, yaw: 44, y: .1 }], [19, { x: .85, z: .85, yaw: 40 }]], L: [[0, { x: -.72, z: -.35, y: .22, yaw: 4 }], [7, { x: -.66, z: -1.15, yaw: 2 }], [19, { x: -.66, z: -.7, yaw: 4 }]] });
-	const crossed = { T: { lean: 27, twist: 58, tilt: -5, up: -.72, forward: .95 }, H: { nod: -18, turn: -50, tilt: 4 }, RA: R([.05, .85, -3.55]), LA: { ...CHIN, forward: .05 } };
+		{ R: [[0, { x: .95, z: .85, yaw: 40 }], [8, { x: .8, z: .85, yaw: 40, tip: 6 }], [13, { x: .8, z: .85, yaw: 40 }], [19, { x: .85, z: .85, yaw: 40 }]], L: [[0, { x: -.72, z: -.35, y: .22, yaw: 4 }], [7, { x: -.66, z: -1.15, yaw: 2 }], [19, { x: -.66, z: -.7, yaw: 4 }]] });
+	const crossed = { T: { lean: 21, twist: 52, tilt: 0, up: -.5, forward: .66 }, H: { nod: -18, turn: -50, tilt: 4 }, RA: R([.05, .85, -3.55]), LA: { ...CHIN, forward: .05 } };
 	const wound = { T: { lean: 22, twist: 104, tilt: 4, up: -.62, forward: .3 }, H: { nod: -12, turn: -72 }, RA: { raise: 78, swing: 62, spread: 0, forward: .25, up: -.1 }, LA: { raise: 70, swing: 44, spread: 0, forward: .1, up: -.05 } };
 	strike('web_cruzado', 8, 44, [[0, cross], [4, mix(cross, { T: { twist: -66, forward: .02 } })], [8, crossed], [11, mix(crossed, { T: { twist: 68, forward: 1 }, RA: R([-.25, .72, -3.45]) })], [19, wound]],
-		{ R: [[0, { x: .85, z: .85, yaw: 40 }], [8, { x: .72, z: .75, yaw: -8, tip: 10 }], [13, { x: .55, z: .1, y: .25, yaw: -20 }], [19, { x: .5, z: -.7, yaw: -34 }]], L: [[0, { x: -.66, z: -.7, yaw: 4 }], [8, { x: -.66, z: -.7, yaw: -6 }], [19, { x: -.7, z: .75, yaw: -20 }]] });
+		{ R: [[0, { x: .8, z: .85, yaw: 36 }], [8, { x: .7, z: .5, yaw: 0, tip: 8 }], [13, { x: .62, z: .1, y: .2, yaw: -16 }], [19, { x: .56, z: -.5, yaw: -30 }]], L: [[0, { x: -.66, z: -.7, yaw: 4 }], [8, { x: -.66, z: -.7, yaw: -6 }], [19, { x: -.7, z: .75, yaw: -20 }]] });
 	// goes on turning the way the cross took him: back to them, and the left heel comes round
 	const facing = { T: { lean: 30, twist: 176, tilt: 10, up: -.55, forward: .35 }, H: { nod: -10, turn: 58 }, RA: { raise: 80, swing: 58, forward: .2 }, LA: { raise: 76, swing: 50, forward: .1 } };
 	const heel = { T: { lean: 46, twist: 262, tilt: 26, up: -.34, forward: .62 }, H: { nod: -18, turn: 62, tilt: -12 }, RA: { raise: 40, swing: 10, spread: 62, forward: 0 }, LA: { raise: 24, swing: 0, spread: 46, forward: -.1 } };
@@ -147,7 +147,7 @@ const CHIN = { raise: 134, swing: 48, spread: 0, forward: .22, up: -.15 }, BACK 
 	const G = { ...GUARD, RL: off(-34, -28, 9, { ground: 1 }), LL: off(-8, 30, 6, { ground: 1 }) };
 	const aim = { T: { lean: 18, twist: -4, up: -.7, forward: -.2 }, H: { nod: -10, turn: 2 }, RA: { raise: 104, swing: 26, forward: -.3, up: -.1 }, LA: { raise: 104, swing: 26, forward: -.3, up: -.1 }, RL: off(-22, -30, 10, { ground: 1 }), LL: off(-6, 30, 8, { ground: 1 }) };
 	const shot = { T: { lean: 20, twist: 6, up: -.7, forward: .45 }, H: { nod: -12, turn: -4 }, RA: { raise: 112, swing: 8, forward: .5 }, LA: { raise: 108, swing: 10, forward: .5 }, RL: off(-18, -38, 10, { ground: 1 }), LL: off(-6, 32, 8, { ground: 1 }) };
-	const yank = { T: { lean: -20, twist: 34, tilt: -6, up: -1, forward: -.55 }, H: { nod: 8, turn: -28 }, RA: { raise: 34, swing: 34, spread: 0, forward: -.3, up: -.1 }, LA: { raise: 50, swing: 44, spread: 0, forward: .1, up: -.2 }, RL: off(-10, -14, 12, { ground: 1 }), LL: off(-2, 50, 10, { ground: 1 }) };
+	const yank = { T: { lean: -18, twist: 30, tilt: 0, up: -.72, forward: -.55 }, H: { nod: 8, turn: -28 }, RA: { raise: 34, swing: 34, spread: 0, forward: -.3, up: -.1 }, LA: { raise: 50, swing: 44, spread: 0, forward: .1, up: -.2 }, RL: off(-10, -14, 12, { ground: 1 }), LL: off(-2, 36, 9, { ground: 1 }) };
 	const loose = p => over(p, { T: { up: 0 }, RL: { ground: 0, up: .2 }, LL: { ground: 0, up: .6 } });
 	clip('web_duas', { hit: 9, len: 50, hold: 27, leads: { H: -1 } }, [[0, G], [5, aim], [9, shot], [15, over(shot, { T: { forward: .5, lean: 24 } })], [22, yank], [27, over(yank, { T: { lean: -25, twist: 42, up: -1.06 } })], [50, G]]);
 	clip('web_duas_ar', { hit: 9, len: 50, hold: 27, leads: { H: -1 } }, [[0, AIR], [5, loose(aim)], [9, loose(shot)], [15, loose(over(shot, { T: { forward: .5, lean: 26 } }))], [22, loose(over(yank, { T: { lean: 6 } }))], [27, loose(over(yank, { T: { lean: 2, twist: 42 } }))], [50, AIR]]);
@@ -179,8 +179,8 @@ const CHIN = { raise: 134, swing: 48, spread: 0, forward: .22, up: -.15 }, BACK 
 	const heel = { T: { lean: 30, twist: 12, up: 0, forward: .8 }, H: { nod: -22, turn: -10 }, RA: { raise: -30, spread: 44 }, LA: { raise: -20, spread: 48 }, RL: tuck(78, 3, -.45), LL: tuck(-26, 8, .1) };
 	clip('web_calcanhar', { hit: 8, len: 44, hold: 12, leads: { H: -1 } }, [[0, { T: { lean: 12, up: .1 }, H: { nod: -14 }, RA: { raise: 82, swing: 20, forward: .3 }, LA: { raise: 82, swing: 20, forward: .3 }, RL: tuck(130, 5, .6), LL: tuck(30, 6, .3) }], [4, { T: { lean: -14, up: .2, forward: .1 }, H: { nod: 0 }, RA: { raise: 40, spread: 50 }, LA: { raise: 40, spread: 50 }, RL: tuck(158, 4, .2), LL: tuck(6, 8, .1) }], [8, heel], [12, over(heel, { T: { lean: 42, forward: .9 }, RL: { raise: 56 } })], [26, over(G, { T: { up: -1.1, lean: 36, twist: -30 } })], [44, G]]);
 	const wind = over(G, { T: { lean: 22, twist: -70, tilt: 6, up: -.95, forward: -.1 }, H: { nod: -14, turn: 62 }, RA: { raise: 70, swing: 6, spread: 14, forward: -.6 }, LA: { raise: 100, swing: 10, forward: .4 }, RL: { twist: -40, raise: -30, spread: 12 }, LL: { raise: 34 } });
-	const burst = { T: { lean: 34, twist: 70, tilt: -8, up: -.8, forward: 1.2 }, H: { nod: -24, turn: -62 }, RA: { raise: 104, swing: 50, spread: 0, forward: .95, up: .1 }, LA: { raise: -30, spread: 30, forward: -.2 }, RL: off(30, -56, 8, { ground: 1 }), LL: off(10, 46, 8, { ground: 1 }) };
-	clip('web_soco_longe', { hit: 11, len: 58, hold: 18, leads: { T: 1, H: -1 } }, [[0, over(G, { T: { up: -1 } })], [6, wind], [8, over(wind, { T: { twist: -76, up: -1 } })], [11, burst], [18, over(burst, { T: { twist: 84, forward: 1.3, lean: 38 } })], [58, G]]);
+	const burst = { T: { lean: 28, twist: 58, tilt: 0, up: -.58, forward: 1.1 }, H: { nod: -24, turn: -62 }, RA: { raise: 104, swing: 50, spread: 0, forward: .95, up: .1 }, LA: { raise: -30, spread: 30, forward: -.2 }, RL: off(20, -42, 8, { ground: 1 }), LL: off(8, 34, 8, { ground: 1 }) };
+	clip('web_soco_longe', { hit: 11, len: 58, hold: 18, leads: { T: 1, H: -1 } }, [[0, over(G, { T: { up: -1 } })], [6, wind], [8, over(wind, { T: { twist: -76, up: -1 } })], [11, burst], [18, over(burst, { T: { twist: 68, forward: 1.2, lean: 31 } })], [58, G]]);
 
 	// Teia sem fim ---------------------------------------------------------------------------------------------------------
 	const sling = { T: { lean: 22, twist: 46, tilt: -4, up: -.75, forward: .4 }, H: { nod: -14, turn: -40 }, RA: { raise: 108, swing: 34, forward: .8 }, LA: { raise: 60, swing: 30, spread: 8, forward: -.35 }, RL: off(6, -34, 11, { ground: 1 }), LL: off(6, 30, 11, { ground: 1 }) };
@@ -188,18 +188,18 @@ const CHIN = { raise: 134, swing: 48, spread: 0, forward: .22, up: -.15 }, BACK 
 	const planted = [off(-8, -34, 12, { ground: 1 }), off(4, 32, 12, { ground: 1 })], hung = [off(-14, -40, 9, { up: .25 }), off(-4, 46, 9, { up: .75 })];
 	for (const [id, legs] of [['web_rajada', planted], ['web_rajada_ar', hung]]) { const a = both(over(sling, legs === hung ? { T: { up: 0 } } : {}), legs), b = both(mirror(a), legs); clip(id, { len: 20, loop: true }, [[0, a], [3, over(a, { T: { twist: 52 } })], [10, b], [13, over(b, { T: { twist: -52 } })], [20, a]]); }
 	// everything at once, over the shoulder
-	const gather = { T: { lean: 30, twist: -20, up: -.95, forward: .3 }, H: { nod: -18, turn: 14 }, RA: { raise: 98, swing: 12, forward: .8 }, LA: { raise: 100, swing: 16, forward: .8 }, RL: off(-18, -40, 10, { ground: 1 }), LL: off(-6, 36, 9, { ground: 1 }) };
-	const heave = { T: { lean: -26, twist: 60, tilt: -10, up: -1.05, forward: -.6 }, H: { nod: 8, turn: -50 }, RA: { raise: 40, swing: 50, spread: 0, forward: -.2 }, LA: { raise: 80, swing: 70, spread: 0, forward: .2 }, RL: off(14, -8, 14, { ground: 1 }), LL: off(6, 54, 10, { ground: 1 }) };
-	clip('web_puxao', { hit: 14, len: 46, hold: 20, leads: { T: 1, H: -1 } }, [[0, gather], [8, over(gather, { T: { lean: 38, forward: .42, up: -1.05 } })], [14, heave], [20, over(heave, { T: { lean: -32, twist: 72 } })], [46, G]]);
+	const gather = { T: { lean: 28, twist: -16, up: -.72, forward: .3 }, H: { nod: -18, turn: 14 }, RA: { raise: 98, swing: 12, forward: .8 }, LA: { raise: 100, swing: 16, forward: .8 }, RL: off(-18, -40, 10, { ground: 1 }), LL: off(-6, 36, 9, { ground: 1 }) };
+	const heave = { T: { lean: -20, twist: 52, tilt: 0, up: -.72, forward: -.5 }, H: { nod: 8, turn: -50 }, RA: { raise: 40, swing: 50, spread: 0, forward: -.2 }, LA: { raise: 80, swing: 70, spread: 0, forward: .2 }, RL: off(14, -14, 10, { ground: 1 }), LL: off(6, 36, 9, { ground: 1 }) };
+	clip('web_puxao', { hit: 14, len: 46, hold: 20, leads: { T: 1, H: -1 } }, [[0, gather], [8, over(gather, { T: { lean: 34, forward: .42, up: -.8 } })], [14, heave], [20, over(heave, { T: { lean: -25, twist: 62 } })], [46, G]]);
 	clip('web_puxao_ar', { hit: 14, len: 46, hold: 20, leads: { T: 1, H: -1 } }, [[0, loose(gather)], [8, loose(over(gather, { T: { lean: 38, forward: .42 } }))], [14, loose(over(heave, { T: { lean: 0 } }))], [20, loose(over(heave, { T: { lean: -6, twist: 72 } }))], [46, AIR]]);
 	// tying them up: the hands go round each other in front of the chest while he goes round them
 	const reel = (a, legs, up) => { const c = Math.cos(a), s = Math.sin(a); return { T: { lean: 20, twist: 8 * c, tilt: 4 * s, up, forward: .1 }, H: { nod: -14, turn: -6 * c }, RA: { raise: 98 + 20 * s, swing: 14 + 10 * c, forward: .45 + .28 * c, up: .05 + .1 * s }, LA: { raise: 98 - 20 * s, swing: 14 - 10 * c, forward: .45 - .28 * c, up: .05 - .1 * s }, RL: legs[0], LL: legs[1] }; };
 	for (const [id, legs, up] of [['web_enrola', planted, -.75], ['web_enrola_ar', hung, 0]]) clip(id, { len: 16, loop: true }, each(16, 2).map(f => [f, reel(f / 16 * 2 * pi, legs, up)]));
 	// from as high as the line threw him, with the fist behind the ear
 	const over1 = { T: { lean: -34, twist: -52, tilt: 8, up: .3, forward: -.2 }, H: { nod: -8, turn: 44 }, RA: { raise: 168, swing: 10, spread: 16, forward: -.4, up: .4 }, LA: { raise: 104, swing: 4, forward: .5 }, RL: tuck(-40, 6, .1), LL: tuck(70, 6, .6) };
-	const slam = { T: { lean: 60, twist: 44, up: -.3, forward: .8 }, H: { nod: -34, turn: -34 }, RA: { raise: 74, swing: 12, forward: .95, up: -.4 }, LA: { raise: -40, spread: 34, forward: -.3 }, RL: off(16, -54, 8, { up: .15 }), LL: off(6, 40, 9, { up: .75 }) };
-	const knelt = { T: { lean: 58, twist: 40, tilt: -4, up: -1.55, forward: .6 }, H: { nod: -40, turn: -30 }, RA: { raise: 58, swing: 8, forward: .5, up: -.75 }, LA: { raise: -66, spread: 44, forward: -.1 }, RL: off(24, -66, 12, { ground: 1 }), LL: off(10, 66, 12, { ground: 1 }) };
-	clip('web_martelo', { hit: 20, len: 122, hold: 62, leads: { T: 1, H: -2 } }, [[0, over(round, { T: { lean: -10 }, H: { nod: -10 }, RL: { raise: 60 }, LL: { raise: 90 } })], [10, over1], [15, over(over1, { T: { lean: -40, twist: -58 } })], [20, slam], [25, knelt], [62, over(knelt, { T: { lean: 54, up: -1.48 }, H: { nod: -48 } })], [90, over(G, { T: { lean: 34, up: -1.1, twist: 10 }, H: { turn: -8, nod: -26 } })], [122, G]]);
+	const slam = { T: { lean: 54, twist: 22, up: -.3, forward: .8 }, H: { nod: -34, turn: -34 }, RA: { raise: 74, swing: 26, forward: .95, up: -.4 }, LA: { raise: -40, spread: 34, forward: -.3 }, RL: off(16, -54, 8, { up: .15 }), LL: off(6, 40, 9, { up: .75 }) };
+	const knelt = { T: { lean: 50, twist: 30, tilt: 0, up: -1.12, forward: .5 }, H: { nod: -40, turn: -30 }, RA: { raise: 50, swing: 8, forward: .55, up: -.9 }, LA: { raise: -50, spread: 40, forward: -.1 }, RL: off(14, -50, 9, { ground: 1 }), LL: off(6, 44, 9, { ground: 1 }) };
+	clip('web_martelo', { hit: 20, len: 122, hold: 62, leads: { T: 1, H: -2 } }, [[0, over(round, { T: { lean: -10 }, H: { nod: -10 }, RL: { raise: 60 }, LL: { raise: 90 } })], [10, over1], [15, over(over1, { T: { lean: -40, twist: -58 } })], [20, slam], [25, knelt], [62, over(knelt, { T: { lean: 46, up: -1.05 }, H: { nod: -44 } })], [90, over(G, { T: { lean: 34, up: -.8, twist: 4 }, H: { turn: -4, nod: -26 } })], [122, G]]);
 	// hangs under his own line, once round with them on the end of it, and lets go downwards
 	const whirl = { T: { lean: -18, twist: -40, tilt: 6, up: .1 }, H: { nod: -4, turn: 30 }, RA: { raise: 176, swing: 6, up: .55, forward: -.1 }, LA: { raise: 168, swing: 10, up: .5 }, RL: off(-14, -50, 7, { up: .2 }), LL: off(-4, 26, 8, { up: .6 }) };
 	const hurl = { T: { lean: 70, twist: 30, up: -.2, forward: .75 }, H: { nod: -42, turn: -18 }, RA: { raise: 62, swing: 8, forward: .95, up: -.35 }, LA: { raise: 56, swing: 12, forward: .85, up: -.35 }, RL: off(8, 34, 8, { up: .6 }), LL: off(4, -34, 8, { up: .15 }) };
@@ -230,8 +230,8 @@ const CHIN = { raise: 134, swing: 48, spread: 0, forward: .22, up: -.15 }, BACK 
 	const pull = (a, b) => ({ T: { lean: 8, twist: 14 * a, up: .1 }, H: { nod: 14, turn: -8 * a }, RA: { raise: 176, swing: 6, up: .6 - .5 * b, forward: .05 + .25 * b }, LA: { raise: 176, swing: 6, up: .1 + .5 * b, forward: .3 - .25 * b }, RL: off(4, 30, 7, { up: .4 }), LL: off(4, 54, 8, { up: .6 }) });
 	clip('web_recolhe', { len: 24, loop: true }, [[0, pull(1, 0)], [12, pull(-1, 1)], [24, pull(1, 0)]]);
 	// three points on the street
-	const three = { T: { lean: 44, twist: 14, tilt: -4, up: -1.4, forward: .1 }, H: { nod: -34, turn: -10 }, RA: { raise: -50, spread: 40 }, LA: L([-.5, -2.8, -1.4]) };
-	CLIPS.web_pouso = walked({ len: 46, hit: 0, hold: 14, at: each(46, 2), late: { H: 2 } }, [[0, mix(three, { T: { up: -.9, lean: 30 } })], [5, three], [14, mix(three, { T: { up: -1.34 } })], [46, GUARD]], { R: [[0, { x: 1.9, z: .2, yaw: 50 }], [18, { x: 1.9, z: .2, yaw: 50 }], [30, { x: 1.4, z: .6, y: .3, yaw: 44 }], [40, FEET.R], [46, FEET.R]], L: [[0, { x: -.7, z: 0, yaw: 14 }], [20, { x: -.7, z: 0, yaw: 14 }], [32, { x: -.7, z: -.5, y: .2, yaw: 8 }], [40, FEET.L], [46, FEET.L]] });
+	const three = { T: { lean: 40, twist: 10, tilt: 0, up: -1.02, forward: .14 }, H: { nod: -34, turn: -10 }, RA: { raise: -50, spread: 40 }, LA: L([-.5, -2.8, -1.4]) };
+	CLIPS.web_pouso = walked({ len: 46, hit: 0, hold: 14, at: each(46, 2), late: { H: 2 } }, [[0, mix(three, { T: { up: -.7, lean: 28 } })], [5, three], [14, mix(three, { T: { up: -.97 } })], [46, GUARD]], { R: [[0, { x: .95, z: .95, yaw: 30 }], [18, { x: .95, z: .95, yaw: 30 }], [30, { x: .85, z: .92, y: .2, yaw: 29 }], [40, FEET.R], [46, FEET.R]], L: [[0, { x: -.7, z: 0, yaw: 14 }], [20, { x: -.7, z: 0, yaw: 14 }], [32, { x: -.7, z: -.5, y: .2, yaw: 8 }], [40, FEET.L], [46, FEET.L]] });
 	const run = { T: { lean: 22, up: -.2 }, H: { nod: -14 }, RA: { raise: 40, swing: 20 }, LA: { raise: 40, swing: 20 } };
 	clip('web_rola', { len: 34, hold: 26 }, [[0, { T: { lean: 40, up: -1 }, H: { nod: -20 }, RA: { raise: 100, swing: 10, forward: .3 }, LA: { raise: 100, swing: 10, forward: .3 }, RL: tuck(40, 6, .3), LL: tuck(80, 6, .6) }], [9, { T: { lean: 140, up: -1.55 }, H: { nod: -50 }, RA: { raise: 96, swing: 20, forward: .3 }, LA: { raise: 96, swing: 20, forward: .3 }, RL: tuck(112, 6, .8), LL: tuck(106, 6, .8) }], [20, { T: { lean: 288, up: -1.5 }, H: { nod: -40 }, RA: { raise: 84, swing: 20, forward: .3 }, LA: { raise: 84, swing: 20, forward: .3 }, RL: tuck(110, 6, .8), LL: tuck(94, 6, .7) }], [34, { ...run, T: { lean: 386, up: -.3 }, RL: off(0, -30, 6, { ground: 1 }), LL: off(0, 40, 6, { ground: 1 }) }]]);
 }
@@ -255,6 +255,12 @@ const CHIN = { raise: 134, swing: 48, spread: 0, forward: .22, up: -.15 }, BACK 
 	// tied up: arms against the sides, legs together, only the shoulders still fight
 	const tied = k => ({ T: { lean: 8 + 4 * k, twist: 9 * k, tilt: 4 * k }, H: { nod: -4, turn: -10 * k, tilt: -5 * k }, RA: { raise: 6, swing: 8, spread: -3, right: -.12 }, LA: { raise: 6, swing: 8, spread: -3, right: .12 }, RL: off(0, 2, -1, { up: 0 }), LL: off(0, 6, -1, { up: .05 }) });
 	clip('web_amarrado', { len: 36, loop: true }, [[0, tied(0)], [9, tied(1)], [18, tied(0)], [27, tied(-1)], [36, tied(0)]]);
+}
+
+// Every one of them in plumb (prumo.js). A kick leans away from its leg on purpose, so it is only half straightened.
+{
+	const air = /_ar|balanco|atira|solta|queda|mergulho|recolhe|agarrado|preso|voadora|sobre|lado|roda|amarrado|arremessa/, kicks = /giro|quebra|mao|chutes|web_longe|calcanhar|voadora|preso_lado|ar_lado|roda|lado$/, floats = /balanco|roda|amarrado|agarrado|queda|mergulho|recolhe/;
+	for (const id in CLIPS) { const c = CLIPS[id]; if (floats.test(id)) continue; CLIPS[id] = plumb({ ...c, street: !air.test(id) }, { straight: kicks.test(id) ? .35 : .8, legs: air.test(id) ? 0 : 1, frames: c.loop ? each(c.len, 6) : [...each(Math.min(c.len, (c.hit ?? 8) + 12), 1), ...each(c.len, 3).filter(f => f > (c.hit ?? 8) + 13)] }); }
 }
 
 // the same with the line in the left hand

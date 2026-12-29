@@ -49,11 +49,11 @@ export function scenes(all) {
 
 	out.parado = () => {
 		const d = new Fight(all, { z: -4 });
-		d.play('h', -480, 'web_parado', 0, 0); d.play('g', -60, 'guarda', 0, 0); d.put('h', 0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }); d.put('g', 0, { x: 0, y: 0, z: -40, yaw: 180, pitch: 0 });
-		d.mark(0, 'Agachado', 'Uma perna esticada, os dedos no asfalto. A cabeça procura, o corpo respira.');
-		d.mark(196, 'Lançador', 'Levanta, testa o lançador no pulso e abaixa de novo. O ciclo fecha sem emenda.');
-		d.play('h', 480, 'web_guarda', 0, 14); d.mark(480, 'Guarda', 'Baixo e de lado, na ponta dos pés. A mão da frente nunca para.');
-		return d.end(800, { camera: [[0, 205, 6, .74, 0], [240, 160, 5, .74, 0], [480, 200, 5, .74, 0], [800, 150, 6, .74, 0]] });
+		d.play('h', -420, 'web_parado', 0, 0); d.play('g', -60, 'guarda', 0, 0); d.put('h', 0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }); d.put('g', 0, { x: 0, y: 0, z: -40, yaw: 180, pitch: 0 });
+		d.mark(0, 'Parado', 'Em pé e solto. O peso passa de uma perna para a outra e a cabeça olha a rua.');
+		d.mark(166, 'Lançador', 'Testa o lançador no pulso, gira os ombros e volta. O ciclo fecha sem emenda.');
+		d.play('h', 420, 'web_guarda', 0, 18); d.mark(420, 'Guarda', 'De lado, um pé na frente e outro atrás. A mão da frente nunca para.');
+		return d.end(740, { camera: [[0, 205, 6, .74, 0], [210, 160, 5, .74, 0], [420, 200, 5, .74, 0], [740, 150, 6, .74, 0]] });
 	};
 
 	out.combo = () => {
