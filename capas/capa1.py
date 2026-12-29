@@ -32,7 +32,7 @@ sparks(hit, 80, 7.5, [hot, warm_, white], 9, .026, start=.6); lamp(hit + F.way(0
 stone = [(.42, .42, .41), (.33, .34, .35), (.5, .48, .44), (.28, .29, .31)]; bk = hit - F.way(0, 0, 1)*7
 blocks(rubble(bk, 120, 15, (.08, 1.15), 11, stone, 2), paint, 'bits'); blocks(rubble(F.at(.3, -.55, 8.5), 9, 4.5, (.1, .42), 5, stone, 1.5), paint, 'near')
 gl = rubble(bk, 190, 15, (.08, .62), 21, [(.5, .68, .78), (.38, .55, .66)], 1.6); gl[:, 9] = .03; gm, n, b = material('shard', Roughness=.05, Metallic=.0); b.inputs['Base Color'].default_value = (.55, .78, .9, 1); b.inputs['Alpha'].default_value = .55; b.inputs['Coat Weight'].default_value = 1; blocks(gl, [gm]*6, 'glass')
-hand = wm.at('LA', .5, -1.6, 0); w_, n, b = material('web', Roughness=.6); b.inputs['Base Color'].default_value = (.9, .92, .95, 1); top = F.at(-.80, 1.7, 12); web(hand, top, w_, .04); web(wm.at('LA', .5, -1.9, 0), hand - (top - hand)*.10, w_, .03, 3)
+hand = wm.at('LA', -.5, -1.75, 0); w_, n, b = material('web', Roughness=.6); b.inputs['Base Color'].default_value = (.9, .92, .95, 1); top = F.at(-.80, 1.7, 12); web(hand, top, w_, .04); web(wm.at('LA', -.5, -2.05, 0), hand - (top - hand)*.10, w_, .03, 3)
 smoke = card_mat('smoke', 'smoke', (.86, .85, .84), .8); q = random.Random(2)
 for i in range(15): a = q.uniform(-.5, 3.64); r = 1 + 3.4*q.random(); card(hit + F.way(math.cos(a), math.sin(a)*.8, 0)*r - F.way(0, 0, 1)*(6 + i*.35), 4 + 4*q.random(), smoke, q.random()*6.28, .6)
 # rims: cold from behind on the heroes' side, warm on the variants'; a soft light from the lens on the nearest

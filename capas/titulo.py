@@ -18,7 +18,7 @@ def word(t, x, y, size, mat, align='CENTER', edge=steel):
 blue, redm = face('blue', (.13, .42, .86), (.018, .085, .27)), face('redm', (.86, .10, .075), (.25, .012, .016))
 def wide(o): return min(v.co.x for v in o.data.vertices), max(v.co.x for v in o.data.vertices)
 if how == 'stack':
-    low = word('VARIANTES', 0, -.10, 1.5, redm); a, b_ = wide(low); L = [low, word('HERÓIS', a, 1.02, 1.6, blue, 'LEFT'), word('VS', b_ - .02, 1.02, 1.3, brass, 'RIGHT', edge=brass)]
+    low = word('VARIANTES', 0, -.10, 1.5, redm); a, b_ = wide(low); L = [low, word('HERÓIS', a, 1.02, 1.74, blue, 'LEFT'), word('VS', b_ - .02, 1.02, 1.42, brass, 'RIGHT', edge=brass)]
 else: L = [word('HERÓIS', -.42, 0, 1.2, blue, 'RIGHT'), word('VS', 0, .08, .8, brass, edge=brass), word('VARIANTES', .42, 0, 1.2, redm, 'LEFT')]
 bpy.context.view_layer.update(); P = [o.matrix_world @ v.co for o in L for v in o.data.vertices]; x0, x1, y0, y1 = min(p.x for p in P), max(p.x for p in P), min(p.y for p in P), max(p.y for p in P); print('box', x1 - x0, y1 - y0)
 c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); s.collection.objects.link(o); s.camera = o; asp = s.render.resolution_y/W; w = max((x1 - x0)*1.06, (y1 - y0)*1.16/asp); c.angle = 24*D; dist = w/2/math.tan(12*D); mid = Vector(((x0 + x1)/2, (y0 + y1)/2, 0)); o.location = mid + Vector((0, -dist*.10, dist)); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (mid - o.location).to_track_quat('-Z', 'Y')
