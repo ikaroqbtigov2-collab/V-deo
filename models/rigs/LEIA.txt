@@ -1,4 +1,4 @@
-Rigs do Heróis vs Variantes para animar por fora (Blender e outros programas que leem .glb).
+Rigs do Heroes Unbound para animar por fora (Blender e outros programas que leem .glb).
 
 No Blender: Arquivo > Importar > glTF 2.0. Selecione o esqueleto, entre no modo Pose e anime.
 - Anime só estes ossos: Torso, Head, Right Arm, Left Arm, Right Leg, Left Leg. Pode girar e mover.

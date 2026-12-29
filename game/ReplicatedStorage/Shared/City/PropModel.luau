@@ -1769,12 +1769,12 @@ return {
 ]] },
 		}, texts = {
 			{ size = Vector2.new(5.6, 1.1), at = Vector3.new(-3.965, 6.6, 4.4), turn = 1.571, text = "Atlântico", color = "cfcbbd" },
-			{ size = Vector2.new(3.4, .5), at = Vector3.new(-3.965, 7.4, -5.6), turn = 1.571, text = "HVVU 204 118 3", color = "cfcbbd" },
+			{ size = Vector2.new(3.4, .5), at = Vector3.new(-3.965, 7.4, -5.6), turn = 1.571, text = "HUBU 204 118 3", color = "cfcbbd" },
 			{ size = Vector2.new(1.6, .36), at = Vector3.new(-3.965, 6.95, -6.5), turn = 1.571, text = "22G1", color = "cfcbbd" },
 			{ size = Vector2.new(5.6, 1.1), at = Vector3.new(3.965, 6.6, -4.4), turn = -1.571, text = "Atlântico", color = "cfcbbd" },
-			{ size = Vector2.new(3.4, .5), at = Vector3.new(3.965, 7.4, 5.6), turn = -1.571, text = "HVVU 204 118 3", color = "cfcbbd" },
+			{ size = Vector2.new(3.4, .5), at = Vector3.new(3.965, 7.4, 5.6), turn = -1.571, text = "HUBU 204 118 3", color = "cfcbbd" },
 			{ size = Vector2.new(1.6, .36), at = Vector3.new(3.965, 6.95, 6.5), turn = -1.571, text = "22G1", color = "cfcbbd" },
-			{ size = Vector2.new(1.5, .3), at = Vector3.new(1.65, 7.2, -9.99), turn = 0, text = "HVVU 204 118 3", color = "cfcbbd" },
+			{ size = Vector2.new(1.5, .3), at = Vector3.new(1.65, 7.2, -9.99), turn = 0, text = "HUBU 204 118 3", color = "cfcbbd" },
 			{ size = Vector2.new(1, .28), at = Vector3.new(1.65, 6.85, -9.99), turn = 0, text = "22G1", color = "cfcbbd" },
 		} },
 		far = { groups = {

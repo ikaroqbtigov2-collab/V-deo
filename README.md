@@ -1,4 +1,4 @@
-# Heróis vs Variantes
+# Heroes Unbound
 
 Roblox game built in Rustudio. The `game/` folder mirrors the place (Rojo-style names):
 

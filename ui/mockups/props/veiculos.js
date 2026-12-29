@@ -2,7 +2,7 @@
 import { C, P, kit, skins, split, wheel, well, turn } from './bloco.js';
 
 const tail = (K, x0, x1, y0, y1, z, c, name) => K.lamp(Math.abs(x1 - x0), y1 - y0, .12, (x0 + x1)/2, (y0 + y1)/2, z, c, name);
-const plate = (K, x, y, z, back) => { K.b(x - .85, x + .85, y - .25, y + .25, z - .03, z + .03, C.trim); K.text(1.6, .42, x, y, z + (back ? .04 : -.04), back ? Math.PI : 0, 'HVV 2B26', '#1d2024', { bg:'#cfccc2' }); };
+const plate = (K, x, y, z, back) => { K.b(x - .85, x + .85, y - .25, y + .25, z - .03, z + .03, C.trim); K.text(1.6, .42, x, y, z + (back ? .04 : -.04), back ? Math.PI : 0, 'HUB 2B26', '#1d2024', { bg:'#cfccc2' }); };
 const wiper = (K, x, y, z, dx, dy, dz) => { K.at(.2, .16, .2, x, y, z, C.rubber); K.bar([x, y, z], [x + dx*.6, y + dy*.7, z + dz*.7], .07, C.steelDark, { m:'M' }); K.bar([x + dx*.2, y + dy*.35, z + dz*.35 - .02], [x + dx, y + dy, z + dz - .02], .06, C.rubber); };
 const strap = (K, x0, x1, y, z, t = .03) => K.b(x0, x1, y - t, y + t, z - .02, z + .02, C.dark);
 

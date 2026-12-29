@@ -1,5 +1,5 @@
 --[[
-DEV_NOTES — Heróis vs Variantes
+DEV_NOTES — Heroes Unbound (old name: Heróis vs Variantes)
 Read this first when a session restarts. Source of truth: git repo (folder game/ mirrors the place).
 
 The up-to-date reference is docs/JOGO.md (copy in the place: ServerStorage.GAME_DOC). This file is the diary:
@@ -253,7 +253,7 @@ FIGHT (Slice 3)
 
 RUSTUDIO NOTES
   - Web build on Android through the relay; the tab must stay in the foreground. A reload resets the window
-    to an empty Baseplate: reopen /sdcard/Download/HeroisVsVariantes.rbxl, or re-push from the repo
+    to an empty Baseplate: reopen /sdcard/Download/HeroesUnbound.rbxl, or re-push from the repo
     (tools/push.py, then builders/lobby.luau, builders/characters.luau, builders/hud.luau, builders/menus.luau,
     builders/adminmenu.luau
     via run_luau).

@@ -1,6 +1,7 @@
-# Heróis vs Variantes: tudo sobre o jogo
+# Heroes Unbound: tudo sobre o jogo
 
-**O nome do jogo é "Heroes Unbound"** (dito por ele em 29/12). "Heróis vs Variantes" é o nome antigo do projeto: continua neste documento e nos arquivos até ele mandar trocar.
+**O nome é "Heroes Unbound"** (29/12). O antigo era "Heróis vs Variantes": sobrou só nas cópias velhas, nas páginas antigas e no nome interno do save (`HvV_Profiles_v1`; trocar esse apaga o progresso de quem já jogou, fica para o lançamento).
+No jogo o nome aparece no painel do lobby (`Lobby.Board`); as placas dos veículos grandes e do contêiner usam HUB.
 
 Memória do projeto, para consultar em vez de reler a conversa. Estado de **29/12/2026**.
 Conferido no código e no lugar aberto no Rustudio.
@@ -1099,7 +1100,8 @@ Trocar só o título: `capa1_v2.py <pasta>/t1 1920 56 title` desenha a faixa de 
 **Trailer de teste** (`trailer/`): vídeo feito fora do Rustudio, com a cidade (cópia em `trailer/data`) e os rigs exportados (`models/rigs`). `herois_vs_variantes_trailer.mp4`, 61 s, 1280×720, 24 quadros. Um corte só: rua, céu com as variantes, luta; depois a despedida do Charlie e do Mystic Bê e a cidade em chamas. `scene1.js` e `scene2.js` são as duas tomadas, `render.js` gera os quadros, `sound.py` o som, `CREDITOS.md` os autores dos sons (precisam ser citados se o vídeo for postado). Não muda nada no jogo.
 
 No celular dele, em `/sdcard/Download/`:
-- `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroesUnbound.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes.rbxl`: a mesma versão, com o nome antigo (antes da troca de nome).
 - `HeroisVsVariantes_antes_gente_viva.rbxl`: antes da gente da rua com vida própria e das curvas do trânsito.
 - `HeroisVsVariantes_antes_webman2.rbxl`: com os golpes novos do Unbreakable, antes do Web-Man no jogo.
 - `HeroisVsVariantes_antes_webman_jogo.rbxl`: antes dos golpes novos do Unbreakable e do Web-Man no jogo.

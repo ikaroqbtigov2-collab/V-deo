@@ -1,4 +1,4 @@
-# Heróis vs Variantes
+# Heroes Unbound
 
 - `docs/JOGO.md` is the memory of this project: rules, the owner's taste, every system, numbers, past bugs. Read sections 2, 3 and 4 at
   the start of a session, then only the section the task needs (index at the top). Do not reread the conversation for it.

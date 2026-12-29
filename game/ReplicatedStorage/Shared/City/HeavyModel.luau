@@ -621,8 +621,8 @@ return {
 .16 .364 .364 .675 0 0 4b4f53/o
 ]] },
 		}, texts = {
-			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 1.72, -8.2), turn = 0, text = "HVV 2B26", color = "1d2024", back = "cfccc2" },
-			{ size = Vector2.new(1.6, .42), at = Vector3.new(-1.2, 2.55, 7.98), turn = 3.142, text = "HVV 2B26", color = "1d2024", back = "cfccc2" },
+			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 1.72, -8.2), turn = 0, text = "HUB 2B26", color = "1d2024", back = "cfccc2" },
+			{ size = Vector2.new(1.6, .42), at = Vector3.new(-1.2, 2.55, 7.98), turn = 3.142, text = "HUB 2B26", color = "1d2024", back = "cfccc2" },
 			{ size = Vector2.new(4.2, 1.1), at = Vector3.new(3.735, 5.6, 5.05), turn = -1.571, text = "Norte Cargas", color = "auto" },
 			{ size = Vector2.new(6.2, 1.3), at = Vector3.new(-3.735, 5.6, 2.85), turn = 1.571, text = "Norte Cargas", color = "auto" },
 		} },
@@ -1390,7 +1390,7 @@ return {
 ]] },
 		}, texts = {
 			{ size = Vector2.new(2.4, .42), at = Vector3.new(0, 4.24, -11.02), turn = 0, text = "VERGA 916", color = "c9c7bf" },
-			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 1.6, -11.28), turn = 0, text = "HVV 2B26", color = "1d2024", back = "cfccc2" },
+			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 1.6, -11.28), turn = 0, text = "HUB 2B26", color = "1d2024", back = "cfccc2" },
 			{ size = Vector2.new(1.3, .4), at = Vector3.new(-2.8, 1.1, 8.62), turn = 3.142, text = "VERGA", color = "9a988f" },
 			{ size = Vector2.new(1.3, .4), at = Vector3.new(2.8, 1.1, 8.62), turn = 3.142, text = "VERGA", color = "9a988f" },
 			{ size = Vector2.new(9.5, 2), at = Vector3.new(-3.97, 7.3, 2.9), turn = 1.571, text = "Norte Cargas", color = "2f3b46" },
@@ -1399,7 +1399,7 @@ return {
 			{ size = Vector2.new(6, .6), at = Vector3.new(3.97, 5.7, 2.9), turn = -1.571, text = "Mudanças e entregas", color = "5b5f62" },
 			{ size = Vector2.new(3.8, .8), at = Vector3.new(0, 7.7, 10.76), turn = 3.142, text = "Norte Cargas", color = "2f3b46" },
 			{ size = Vector2.new(1.7, .45), at = Vector3.new(2.2, 4.4, 10.76), turn = 3.142, text = "Carga 4 t", color = "5b5f62" },
-			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 2.24, 10.74), turn = 3.142, text = "HVV 2B26", color = "1d2024", back = "cfccc2" },
+			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 2.24, 10.74), turn = 3.142, text = "HUB 2B26", color = "1d2024", back = "cfccc2" },
 		} },
 		far = { groups = {
 			{ name = "body", at = Vector3.new(0, 0, 0), blocks = [[
@@ -2355,10 +2355,10 @@ return {
 		}, texts = {
 			{ size = Vector2.new(6.2, .66), at = Vector3.new(0, 9.02, -15.32), turn = 0, text = "132  Porto", color = "d9a950", led = true },
 			{ size = Vector2.new(1.2, .36), at = Vector3.new(-2.9, 3.33, -16), turn = 0, text = "4127", color = "2b2f33" },
-			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 1.55, -16.28), turn = 0, text = "HVV 2B26", color = "1d2024", back = "cfccc2" },
+			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 1.55, -16.28), turn = 0, text = "HUB 2B26", color = "1d2024", back = "cfccc2" },
 			{ size = Vector2.new(2.6, .62), at = Vector3.new(0, 8.35, 16), turn = 3.142, text = "132", color = "d9a950", back = "1a1f22", led = true },
 			{ size = Vector2.new(1.2, .36), at = Vector3.new(2.9, 3.33, 16), turn = 3.142, text = "4127", color = "2b2f33" },
-			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 4.4, 16.1), turn = 3.142, text = "HVV 2B26", color = "1d2024", back = "cfccc2" },
+			{ size = Vector2.new(1.6, .42), at = Vector3.new(0, 4.4, 16.1), turn = 3.142, text = "HUB 2B26", color = "1d2024", back = "cfccc2" },
 		} },
 		far = { groups = {
 			{ name = "body", at = Vector3.new(0, 0, 0), blocks = [[
