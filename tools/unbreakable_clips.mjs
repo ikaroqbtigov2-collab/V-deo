@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clips-'));
 fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
-for (const f of ['briga_clips.js', 'unbreakable_clips.js']) fs.copyFileSync(path.join(root, 'docs/animacoes', f), path.join(dir, f));
+for (const f of ['briga_clips.js', 'passo.js', 'unbreakable_m1.js', 'unbreakable_clips.js']) fs.copyFileSync(path.join(root, 'docs/animacoes', f), path.join(dir, f));
 const { CLIPS } = await import(pathToFileURL(path.join(dir, 'unbreakable_clips.js')).href);
 
 const num = v => String(+v.toFixed(3)).replace(/^(-?)\./, '$10.');

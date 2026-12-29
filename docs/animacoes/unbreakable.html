@@ -18,6 +18,8 @@
 @media(max-width:760px){#top{right:12px;width:auto}#top #note{min-height:2.6em}}
 @media(max-height:520px){#top{max-width:34vw}#top #note{font-size:13px}#bar #views{display:none}#bar #row{grid-column:1/-1;grid-row:1}#bar #time{grid-column:1;grid-row:2}#bar #opts{grid-column:2;grid-row:2}#bar #parts{display:none}}
 @media(min-width:1000px){#bar #row,#bar #parts{grid-column:1/-1}}
+#ver[hidden]{display:none}
+@media(min-width:1000px){#bar #parts{grid-column:1}#bar #ver{grid-column:2;grid-row:2;justify-self:end}}
 </style>
 </head>
 <body data-fights="./unbreakable.js">
@@ -33,6 +35,7 @@
 <div class="line" id="parts" role="group" aria-label="Momentos da luta"></div>
 <div id="time"><button id="play">Pausar</button><input id="scrub" type="range" min="0" max="100" step="1" value="0" aria-label="Quadro da luta"><span id="clock"></span></div>
 <div class="line" id="views" role="group" aria-label="Câmera"><button data-view="cena">Cena</button><button data-view="jogo">Como no jogo</button><button data-view="perto">De perto</button></div>
+<div class="line" id="ver" role="group" aria-label="Versão"><button data-ver="antes">Antes</button><button data-ver="agora">Agora</button></div>
 <div class="line" id="opts" role="group" aria-label="Velocidade"><button data-speed="1">Normal</button><button data-speed="0.5">Metade</button><button data-speed="0.2">Bem lento</button></div>
 </div>
 <script type="module" src="briga_cena.js"></script>

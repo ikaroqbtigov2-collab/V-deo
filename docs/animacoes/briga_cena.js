@@ -7,7 +7,7 @@ import { CLIPS } from './briga_clips.js';
 import { effects } from './colorado_props.js';
 import { street } from './rua.js';
 // which fights: the page says (<body data-fights>), the variants' if it does not
-const { LIST, scenes, EXTRA = {} } = await import(document.body.dataset.fights ?? './briga.js');
+const { LIST, scenes, EXTRA = {}, OLD: PAST } = await import(document.body.dataset.fights ?? './briga.js');
 
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = s => { const k = clamp(s, 0, 1); return k * k * (3 - 2 * k); };
@@ -82,7 +82,7 @@ const kinds = ({ dust, sparks, flash, shine, chips, W, lerp, HAZE, cam }) => ({
 // Who is there -----------------------------------------------------------------------------------------------------------
 const st = { side: 'chao', move: '', f: 0, play: !reduce, speed: 1, view: 'cena', hold: 0 };
 const made = {}, rigs = {};
-let all, now, him, foe, fx, shown = -1, asked = 0;
+let all, was, now, him, foe, fx, shown = -1, asked = 0;
 const cast = name => (rigs[name] ??= loadRig(`elenco/${name}.glb`).then(r => { const b = body(r); b.group.visible = false; scene.add(b.group); return b; }));
 const blocksOf = p => { const out = {}; for (const k of PARTS) out[NAME[k]] = p[k]; return out; };
 const chest = (w, f) => { const p = w.place(f); return V(p.x, p.y + 3, p.z); };
@@ -158,7 +158,9 @@ async function choose(id) {
 	if (ask !== asked) return;
 	if (him) him.group.visible = foe.group.visible = false;
 	him = a; foe = b; him.group.visible = foe.group.visible = true;
-	now = made[id] ??= scenes(all)[id]();
+	const old = st.old && o.old;
+	now = made[id + (old ? ' old' : '')] ??= scenes(old ? was : all)[id]();
+	if ($('ver')) $('ver').hidden = !o.old;
 	st.f = 0; st.hold = 0; st.jump = true; shown = -1;
 	$('scrub').max = now.len;
 	$('title').textContent = o.title;
@@ -177,6 +179,7 @@ document.addEventListener('click', e => {
 	if (d.part) st.f = now.marks[d.part][0], st.jump = true, st.hold = 0;
 	if (d.view) view(d.view);
 	if (d.speed) speed(+d.speed);
+	if (d.ver) { const f = st.f; st.old = d.ver === 'antes'; mark('[data-ver]', e => (e.dataset.ver === 'antes') === st.old); choose(st.move).then(() => { st.f = Math.min(f, now.len); }); }
 	if (b.id === 'play') play(!st.play);
 });
 $('scrub').oninput = () => { st.f = +$('scrub').value; st.jump = true; play(false); };
@@ -242,6 +245,7 @@ function size() {
 
 try {
 	all = { ...await fetch('briga_base.json').then(r => r.json()), ...OLD, ...CLIPS, ...EXTRA };
+	if (PAST) { was = { ...all }; for (const k in PAST) was[k] = PAST[k] ?? all.guarda; mark('[data-ver]', e => e.dataset.ver === 'agora'); } // how it was before, one button away
 	fx = await effects(scene, kinds);
 	view('cena'); speed(1); play(!reduce);
 	await choose(LIST[0].id);

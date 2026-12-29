@@ -2,8 +2,10 @@
 // the ones of UnbreakableKit, and whoever he holds goes the way the game takes them (unbreakable_paths.js).
 import { Duel } from './briga.js';
 import { CLIPS } from './unbreakable_clips.js';
+import { BEFORE } from './unbreakable_antes.js';
 import { PATHS } from './unbreakable_paths.js';
 export const EXTRA = CLIPS;
+export const OLD = { ...BEFORE, unb_guarda: null }; // the button "Antes"; null: the guard everybody has (guarda)
 
 const D = Math.PI / 180, FLAT = -2.5, FIST = 3.2;
 const ahead = yaw => [-Math.sin(yaw * D), -Math.cos(yaw * D)];
@@ -45,7 +47,8 @@ class Fight extends Duel {
 }
 
 export const LIST = [
-	{ id: 'combo', side: 'chao', name: 'Combo', title: 'Unbreakable: combo', cast: ['Unbreakable', 'Prisioneiro'] },
+	{ id: 'parado', side: 'chao', name: 'Parado', title: 'Unbreakable parado', cast: ['Unbreakable', 'Prisioneiro'], old: true },
+	{ id: 'combo', side: 'chao', name: 'Combo', title: 'Unbreakable: combo', cast: ['Unbreakable', 'Prisioneiro'], old: true },
 	{ id: 'orbita', side: 'chao', name: 'Quebra-órbita', title: 'Q: Quebra-órbita', cast: ['Unbreakable', 'Mascarado'] },
 	{ id: 'persegue', side: 'chao', name: 'Perseguição', title: 'E: Perseguição implacável', cast: ['Unbreakable', 'Invasor'] },
 	{ id: 'devolve', side: 'chao', name: 'Devolução', title: 'R: Devolução expressa', cast: ['Unbreakable', 'Mascarado'] },
@@ -65,18 +68,28 @@ export function scenes(all) {
 		d.put('h', 0, d.him(from)); d.put('g', 0, d.foe());
 		return d;
 	};
+	const past = all.unb_soco1 === BEFORE.unb_soco1; // the button "Antes"
+	out.parado = () => {
+		const d = new Fight(all, { z: -4 });
+		d.play('h', -540, 'unb_parado', 0, 0); d.play('g', -60, 'guarda', 0, 0); d.put('h', 0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }); d.put('g', 0, { x: 0, y: 0, z: -40, yaw: 180, pitch: 0 });
+		d.mark(0, 'Parado', past ? 'Como estava: quase sem se mexer.' : 'Peso numa perna, depois na outra. A respiração começa no peito e passa para os ombros e as mãos.');
+		if (!past) d.mark(186, 'Estala o pescoço', 'Sobe o ombro direito, joga para trás e estala o pescoço.');
+		if (!past) d.mark(312, 'Punho na palma', 'Não sabe esperar. Depois volta e o ciclo recomeça sem emenda.');
+		d.play('h', 540, 'unb_guarda', 0, 14); d.mark(540, 'Guarda', past ? 'Como estava: a guarda igual para todos os personagens.' : 'Depois de lutar fica assim por alguns segundos: um punho armado na costela, a outra mão na frente.');
+		return d.done(924, { camera: [[0, 200, 5, .72, 0], [300, 160, 5, .72, 0], [540, 200, 5, .72, 0], [924, 160, 5, .72, 0]] });
+	};
 	const rest = (d, f, fade = 20) => d.play('h', f, 'unb_parado', 0, fade);
 
 	out.combo = () => {
 		const d = meet({ z: -4 }, 17), t = 44;
-		d.mark(0, 'Combo', 'Só dele: por cima, gancho, ombro e um soco com os dois pés fora do chão. 7 / 7 / 7 / 12, como os outros.');
+		d.mark(0, 'Combo', past ? 'Como estava. Mesmo dano e mesmo tempo.' : 'Por cima, gancho, ombro e soco voando. O fim de cada golpe já é a carga do próximo, e ele anda para a frente em cada um. Dano e tempo não mudaram.');
 		d.strike(t, 'unb_soco1', { fade: 9, push: 1.4, size: 1.1 });
 		d.strike(t + 19, 'unb_gancho', { react: 'girar', side: .7, gap: 3.3, push: 1.2, size: 1.1 });
 		d.strike(t + 38, 'unb_ombro', { react: 'dobrar', high: 2.8, gap: 3, push: 1.8, size: 1.3 });
 		d.strike(t + 64, 'unb_voador', { react: null, push: 0, gap: 3.6, size: 1.9, still: .1 });
 		d.mark(t + 56, 'Final', 'Joga longe. Cada golpe que entra enche a barra de impulso.');
 		d.trails.push([t + 65, t + 88]); d.fall(t + 64, 16, 27, 1.6, 66);
-		rest(d, t + 118);
+		d.play('h', t + 64 + 56, 'unb_guarda', 0, 14);
 		return d.done(t + 168, { camera: [[0, 74, 6, 1], [t + 50, 60, 6, .95], [t + 100, 56, 7, 1], [t + 168, 62, 8, 1.05]] });
 	};
 
