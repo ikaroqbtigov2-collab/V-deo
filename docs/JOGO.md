@@ -1087,6 +1087,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 76. **Gente da rua com vida própria** (29/12): "quero que eles tenham uma ia própria", "se escondam quando estiver com medo", "sobreviver mas com alguns ossos quebrados", "quero que os carros façam as curvas". Página "Gente da rua" criada (seção 32); depois "Pode colocar no jogo": feito.
 
 `git log` tem um commit por etapa.
+77. **Roupa do Web-Man em alta resolução** (29/12): desenhei texturas novas, ele achou "meio paia" e mandou esquecer. Nada foi para o jogo; fica a roupa atual. Não oferecer de novo.
 
 ---
 
