@@ -206,8 +206,8 @@ export function jointsAt(c, frame) {
 	}
 	return compose(e);
 }
-const mix = (a, b, w) => Object.fromEntries(PARTS.map(k => [k, J(a[k].p.clone().lerp(b[k].p, w), a[k].q.clone().slerp(b[k].q, w))]));
-const ease = s => { const k = Math.min(1, Math.max(0, s)); return k * k * (3 - 2 * k); };
+export const mix = (a, b, w) => Object.fromEntries(PARTS.map(k => [k, J(a[k].p.clone().lerp(b[k].p, w), a[k].q.clone().slerp(b[k].q, w))]));
+export const ease = s => { const k = Math.min(1, Math.max(0, s)); return k * k * (3 - 2 * k); };
 const centre = k => at(PIVOT[k].map(v => -v));
 // joints + where the root is -> the six blocks, as matrices in the world
 export function blocks(j, root) {

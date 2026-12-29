@@ -3,11 +3,11 @@
 // Vectors are [x, y, z], y up, studs and seconds. The body is a point at the middle of the chest, feet 3 under it.
 export const WEB = {
 	gravity: 118, // in the air (the city's own 196 throws him about too fast to steer)
-	range: 135, near: 12, // how far a web reaches, and the least it is worth
+	range: 135, near: 12, other: 18, // how far a web reaches, and the least it is worth
 	steer: 46, // studs/s² the stick gives along the swing: enough to turn it, not to climb it
 	reel: 44, pay: 40, tidy: 26, // studs/s: pulling the line in, letting it out, taking up what hangs loose
 	clear: 8, lift: 64, // the lowest point of a swing stays this far over the street; the line shortens this fast to manage it
-	middle: .72, // how much of the sideways distance to a wall the turning point gives up, so a swing goes along the street and not into it
+	middle: .92, // how much of the sideways distance to a wall the turning point gives up, so a swing goes along the street and not into it
 	pause: .16, // s between one web and the next
 	top: 165, drag: .035, hop: 26, keep: 1.04, // letting go with a jump: a little up, a little more speed
 	run: 34, jump: 58, air: 44, airTop: 62, fall: 140, // on foot, and falling without a web
@@ -52,7 +52,7 @@ export function anchor(world, p, aim, heading, side = 1, w = WEB) {
 	const yaw = Math.atan2(heading[0], heading[1]);
 	for (const up of [64, 54, 44, 34, 24]) for (const turn of [6, 16, 28, 42, 60]) for (const k of [side, -side]) {
 		const c = Math.cos(up * RAD), a = yaw + turn * k * RAD;
-		look(ray(world, from, [Math.sin(a) * c, Math.sin(up * RAD), Math.cos(a) * c], w.range), k === side ? 9 : 0);
+		look(ray(world, from, [Math.sin(a) * c, Math.sin(up * RAD), Math.cos(a) * c], w.range), k === side ? w.other : 0);
 	}
 	return best;
 }
@@ -131,14 +131,14 @@ export function step(b, go, world, dt, w = WEB) {
 	if (l) {
 		l.age += dt;
 		if (l.who) { l.at = l.stuck = [...l.who.p]; l.left -= dt; }
-		const r = add(b.p, l.at, -1), far = size(r), n = unit(r), before = l.long, drift = l.who ? l.who.v : [0, 0, 0];
+		const r = add(b.p, l.at, -1), far = size(r), n = unit(r), before = l.long, drift = l.who ? l.who.v : [0, 0, 0], lift = Math.max(w.lift, -b.v[1] * .9); // falling fast, the line takes him in faster
 		if (go.reel) l.long -= w.reel * dt; else if (go.pay) l.long += w.pay * dt;
 		else if (far < l.long - .5) l.long = Math.max(far, l.long - w.tidy * dt);
 		const low = l.at[1] - (world.floor ?? 0) - 3 - w.clear;
-		if (!l.who && l.long > low && low > w.near) l.long = Math.max(low, l.long - w.lift * dt);
+		if (!l.who && l.long > low && low > w.near) l.long = Math.max(low, l.long - lift * dt);
 		l.long = clamp(l.long, l.who ? 3.4 : w.near * .7, w.range);
 		if (far >= l.long) { // taut: only the part of the speed along the line is touched, so the swing keeps what it has
-			const out = dot(add(b.v, drift, -1), n), most = Math.max((l.long - before) / dt, -w.lift) + (l.long - far) * 9;
+			const out = dot(add(b.v, drift, -1), n), most = Math.max((l.long - before) / dt, -lift) + (l.long - far) * 9;
 			if (out > most) { b.v = add(b.v, n, most - out); l.pull = Math.min(1, (out - most) / dt / 320); }
 			if (l.who) b.v = add(drift, add(b.v, drift, -1).map(x => x * Math.exp(-dt * (go.reel ? 1.6 : .35)))); // close in he does not whirl round them for ever
 		} else l.pull = 0;

@@ -1,6 +1,6 @@
 # Heróis vs Variantes: tudo sobre o jogo
 
-Memória do projeto, para consultar em vez de reler a conversa. Estado de **28/12/2026** (Unbreakable, o quarto herói).
+Memória do projeto, para consultar em vez de reler a conversa. Estado de **29/12/2026** (Web-Man na página; no jogo, ainda não).
 Conferido no código e no lugar aberto no Rustudio.
 
 **Como usar:** ache a seção no índice (ou `grep -n "palavra" docs/JOGO.md`) e leia só ela.
@@ -123,6 +123,8 @@ menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (ent
 **Luta no chão e no céu** (28/12, seções 7 e 8): combo próprio de cada variante, habilidades que mudam com o pé no chão, combo do ar com três finais, perseguir, recompor, troca de golpes, aparar e salto de briga. Tudo no jogo, conferido no modo edição; **falta ele jogar**.
 
 **Unbreakable** (28/12, seção 6): herói novo, o único que voa sozinho. No jogo, conferido no modo edição; **falta ele jogar**.
+
+**Web-Man** (29/12, seção 6): herói novo, **só na página** (golpes e balanço jogável). O jogo não tem nada dele ainda: espera o ok do dono.
 
 - **Máscara de pano do Mascarado** (28/12): **no jogo**, conferida no modo edição; falta ele ver em jogo. É o modelo exato que ele escolheu (acessório "Shiesty Mark Variant", de Skat3rWolfLight; **ele disse ter a permissão do criador**), só com os triângulos cortados e 45 ossos: malha `80382683161847` (enviada com o sim dele), textura original `75314902422443`. `Shared/Combat/MaskSim` = a rede de 9 × 7 pontos (vento, rosto, peito, mãos; nunca cobre os olhos); `MaskController` = liga aos ossos no cliente, depois das poses e cenas. Etiqueta `ClothMask`. Segue o ajuste "Capas" (em Simples fica parada) e "Gráficos" (1, 2 ou 5 máscaras; 45, 80 ou 130 studs). Na loja fica parada.
 
@@ -263,6 +265,15 @@ Código: `Abilities/UnbreakableKit` (usa as ferramentas do `VariantKit`), contas
 - "Perseguição Viltrumita" virou "Perseguição implacável" (nome de outra obra). ⚠ O rig (cabelo e máscara do Invincible) e o jeito lembram Invincible: risco de direito autoral se publicar assim.
 
 ---
+
+### Web-Man (`webman`): só na página, ainda fora do jogo
+Pedido de 29/12 com ficha dele e o rig em `workspace["Web-Man"]` (intocado). Lutador, acrobata e perseguidor: combos, ar, esquiva e teia. Três sistemas separados que se misturam: **luta** (forte mesmo sem teia), **movimento** (balanço) e **ligação com o inimigo** (pendurar na variante). Regras dele: física de pêndulo de verdade, "não automática"; soltar conserva a velocidade; o inimigo preso continua voando e atacando e pode arrebentar a linha; nada de segurar para sempre; sem invulnerabilidade.
+Não usar "Homem-Aranha" nem "Spider" no texto do jogo. É visivelmente parecido com o herói famoso: risco avisado.
+- **Rosto:** o dono achou que o rosto "ainda está meio destacado da cabeça". A máscara solta saiu e a arte dela foi pintada na malha redonda da cabeça, em volta toda (`tools/web_head_texture.py`, saída `art/fx/web_head.png`, 1024 px). No jogo isso pede **dois envios** (a imagem e a malha da cabeça com o novo desdobramento), com o ok dele.
+- **Página** (`docs/animacoes/webman.html`): 15 cenas (`webman.js`), 60 clipes (`webman_clips.js`), teia desenhada (`teia_desenho.js`: fios foscos, enrolar o corpo, aviso do sentido, sem anel) e o botão **Balançar**, que abre o modo jogável (`teia_jogo.js`, cidade sem fim em `teia_cidade.js`).
+- **Golpes:** M1 no chão jab, cruzado, giro e mortal (contato 8/8/8/14); pesado que quebra guarda; Q Dança aracnídea; E Chicote de teia; R Emboscada aracnídea; G Teia sem fim!; cada um com forma de chão e de ar. Passiva: Sentido aracnídeo (aviso, desvio na hora certa e contra-ataque).
+- **Teia** (`teia.js`, contas puras, para levar ao jogo; números em `WEB`): gravidade 118, alcance 135, intervalo de 0,16 s entre teias, a linha na variante dura 6,5 s sem força (arrebenta em uns 4,5 s com ela puxando), nas costas dela 4,2 s, recolher 44 studs/s, alongar 40. `node tools/teia_check.mjs` confere período, energia, soltar, 20 balanços de 20 s (média 84 studs/s, até 186), paredes e a variante.
+- **Controles da página:** WASD, mouse, Espaço (pular; no ar, segurar a teia), F recolhe, C alonga, clique bate. Celular: direcional, Teia (arrastar gira a câmera), Bater, Recolher e Alongar.
 
 ## 7. Variantes
 
@@ -1019,6 +1030,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
     No caminho: a pose de uma pegada cobria a do trecho seguinte (arrastar, carregar). `RigAnimator` agora solta a pose quando o golpe muda de `Channel` no meio; vale também para o Mascarado. Os bots não gastam mais golpe de chão em quem está alto demais (`reachUp`).
 67. **Máscara do Mascarado com física** (28/12: "extrai o modelo... usando exatamente aquele modelo... primeiro em html"). `tools/mask_model.py` tira o acessório "Shiesty Mark Variant" do rig para `models/mascara/` (glb, obj, textura; 384 cantos, 523 triângulos, sem redesenhar nada).
 68. **Unbreakable: parado e M1 refeitos na página** (29/12), esperando ele ver. Detalhes na seção 6.
+69. **Web-Man: página com 15 cenas, rosto pintado na cabeça e balanço de teia jogável** (29/12), esperando ele ver. Detalhes na seção 6.
     `docs/animacoes/mascara.js` é só código, separado da animação, como a capa: rede de 9 x 7 pontos presa no nariz; faixa e olhos firmes. Bate no rosto (cilindro com queixo chanfrado), no peito e nas mãos; nunca cobre os olhos. Parada, é idêntica ao original.
     No jogo no mesmo dia ("pode enviar e coloca no jogo"). Antes do envio vi que o modelo é de outro criador e refiz uma parecida; ele perguntou "é o mesmo modelo?" e avisou que **tem permissão do criador**: a refeita foi descartada e entrou a original. Lição: quando ele pede "exatamente aquele modelo" e há dúvida de autoria, **perguntar antes** de refazer.
     ⚠ Aprendido: peito e braços têm de andar junto com a cabeça **dentro** de cada quadro (sem isso o pano treme correndo). A capa do Ímã tinha o mesmo defeito: arrumado em `CapeSim.step` (`cape.was`).
@@ -1033,6 +1045,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes_antes_webman.rbxl`: com o rig do Web-Man no workspace, antes do herói.
 - `HeroisVsVariantes_antes_limpeza.rbxl`: com a luta nova e 102 sobras de teste na cena.
 - `HeroisVsVariantes_antes_unbreakable.rbxl`: com o rig do Unbreakable ainda no workspace, antes do herói.
 - `HeroisVsVariantes_antes_briga.rbxl`: antes da luta no chão e no céu.
@@ -1081,6 +1094,7 @@ capa ao vento https://claude.ai/artifact/JUmuKceEDSa82Vn9HhF6oU (`docs/animacoes
 gráficos avançados https://claude.ai/artifact/BZJc6dHL6MEdZmWiU7mG7K (`docs/animacoes/graficos.html`; `tools/pagina_graficos.sh <pasta>` junta os arquivos),
 El Colorado, três golpes https://claude.ai/artifact/UVpQaZEHQvy2o6F6Sg1mbs (`docs/animacoes/colorado.html`; `tools/pagina_colorado.sh <pasta>` junta os arquivos),
 máscara do Mascarado https://claude.ai/artifact/5wedfUzU52gLbTUwFswHbG (`docs/animacoes/mascara.html`; `tools/pagina_mascara.sh <pasta>` junta os arquivos),
+Web-Man, golpes e balanço https://claude.ai/artifact/LDWNXQn6T9vymriRZiDyT3 (`docs/animacoes/webman.html`; `tools/pagina_briga.sh <pasta> webman` junta os arquivos),
 Unbreakable, golpes no chão e no ar https://claude.ai/artifact/C11YqNrZ2f4dqobKHCPBkP (`docs/animacoes/unbreakable.html`; cenas em `unbreakable.js`; `tools/pagina_briga.sh <pasta> unbreakable` junta os arquivos),
 luta no chão e no céu https://claude.ai/artifact/UY3T1ZYnStDr3xsJFDfLsr (`docs/animacoes/briga.html`; golpes em `briga_clips.js`, no formato de `Clips`; `tools/pagina_briga.sh <pasta>` junta os arquivos),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),

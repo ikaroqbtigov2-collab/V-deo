@@ -33,6 +33,14 @@ export function foot(T, side, { x, z, y = 0, yaw = 6, tip = 0, share = .55 }) {
 	const sole = [x, -3 + y - low, z], j = add(sole, go(r, [-.5 * side, -2, 0]), -1), m = middle(T); // the joint is on the outside of the leg
 	return { twist, raise, spread, root: 1, hips: 0, right: j[0] - m[0] - side, up: j[1] - m[1] + 1, forward: -(j[2] - m[2]), far };
 }
+// The same leg can be written in more than one way (a turn more, or the other side of the pole): the one next to the key before,
+// or a foot that goes over the hip would send the leg the long way round between two keys.
+function follow(e, last) {
+	if (!last) return e;
+	const near = (a, b) => a + 360 * Math.round((b - a) / 360), ways = [[e.raise, e.spread, e.twist], [e.raise + 180, 180 - e.spread, e.twist + 180]].map(([r, s, t]) => [near(r, last.raise ?? 0), near(s, last.spread ?? 0), near(t, last.twist ?? 0)]);
+	const off = ([r, s, t]) => Math.abs(r - (last.raise ?? 0)) + Math.abs(s - (last.spread ?? 0)) + Math.abs(t - (last.twist ?? 0)), [raise, spread, twist] = off(ways[1]) < off(ways[0]) - 1 ? ways[1] : ways[0];
+	return { ...e, raise, spread, twist };
+}
 function line(fs, vs, loop, len) {
 	const n = fs.length, m = vs.map((_, i) => {
 		if (!loop && (i === 0 || i === n - 1)) return 0;
@@ -59,7 +67,7 @@ export function walked({ len, hit = null, hold = null, loop = false, late = {}, 
 		const p = {}, of = (r, g) => Object.fromEntries(Object.entries(r).map(([n, v]) => [n, v(g)]));
 		for (const k of PARTS) p[k] = of(roads[k], f - (late[k] ?? 0));
 		more?.(f, p);
-		for (const k of ['RL', 'LL']) { const { far, ...e } = foot(p.T, k === 'RL' ? 1 : -1, of(soles[k], f)); p[k] = e; }
+		for (const k of ['RL', 'LL']) { const { far, ...e } = foot(p.T, k === 'RL' ? 1 : -1, of(soles[k], f)); p[k] = follow(e, out.at(-1)?.p[k]); }
 		for (const k in p) for (const n in p[k]) { p[k][n] = +p[k][n].toFixed(n === 'forward' || n === 'up' || n === 'right' ? 3 : 1); if (p[k][n] === 0 && n !== 'hips') delete p[k][n]; }
 		out.push({ f, p });
 	}

@@ -256,7 +256,7 @@ try {
 	let last = performance.now();
 	const loop = t => { const dt = Math.min((t - last) / 1000, .1); last = t; if (!window.HOLD) frame(dt); requestAnimationFrame(loop); };
 	requestAnimationFrame(loop);
-	window.PAGE = { st, choose, view, frame, get now() { return now; }, turn(y, p, z) { turnBy = y; tiltBy = p; zoom = z; }, camera }; // for the checks
+	window.PAGE = { st, choose, view, frame, get now() { return now; }, turn(y, p, z) { turnBy = y; tiltBy = p; zoom = z; }, camera, renderer, kinds, size, all, fx, foe: () => foe }; // for the checks
 	for (const o of LIST) for (const n of o.cast) await cast(n); // the others while the first one plays
 } catch (e) {
 	console.error(e);

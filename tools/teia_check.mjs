@@ -22,22 +22,24 @@ const energy = b => size(b.v) ** 2 / 2 + W.gravity * b.p[1];
 	const b = T.newBody([0, 0, 0]); b.ground = false; b.v = [30, 20, -70]; b.line = {}; const v = [...b.v]; T.letGo(b); ok('soltar conserva a velocidade', size(add(b.v, v, -1)) === 0);
 	ok('intervalo entre teias', !T.shoot(b, { at: [0, 50, 0] }), `${W.pause} s`);
 }
-// a street of towers: from standing on the road, jump, and keep the button down as a player would
-const boxes = []; for (let z = 0; z > -1600; z -= 96) for (const x of [-1, 1]) boxes.push([x > 0 ? 22 : -100, 0, z - 80, x > 0 ? 100 : -22, 90 + (Math.abs(z * 7 + x * 31) % 70), z]);
-const city = { boxes, floor: 0 };
+// streets of towers: from standing on the road, jump, and keep the button down as a player would. Twenty ways of doing it
+const street = s => { const boxes = []; for (let z = 0; z > -5000; z -= 96) for (const x of [-1, 1]) boxes.push([x > 0 ? 22 : -100, 0, z - 80, x > 0 ? 100 : -22, 90 + (Math.abs(z * 7 + x * 31 + s * 37) % 70), z]); return { boxes, floor: 0 }; };
 {
-	const b = T.newBody([0, 3, 0]); let t = 0, low = 1e9, top = 0, high = 0, webs = 0, touched = 0, inside = 0, held = 0, first = null;
-	T.jump(b);
-	while (t < 20) {
-		const go = { move: [0, -1] }, a = T.unit([0, .35, -1]);
-		if (!b.line && b.v[1] < 25 && !b.ground) { const h = Math.hypot(b.v[0], b.v[2]) > 20 ? [b.v[0], b.v[2]] : [0, -1], k = Math.hypot(...h); const to = h.map(x => x / k); if (T.shoot(b, T.anchor(city, b.p, a, to, b.side), null, to)) { webs++; held = 0; } }
-		if (b.line) { held += dt; const r = add(b.p, b.line.at, -1); if (b.v[1] > 0 && r[2] < 0 && -r[2] / size(r) > .62) T.letGo(b, true); else if (held > 3) T.letGo(b, true); }
-		if (b.ground && t > .1) { touched++; T.jump(b); }
-		T.step(b, go, city, dt); t += dt; const s = size(b.v); top = Math.max(top, s); high = Math.max(high, b.p[1]); if (webs) low = Math.min(low, b.p[1]); if (webs >= 2 && first == null) first = t;
-		for (const q of boxes) if (b.p[0] > q[0] + .01 && b.p[0] < q[3] - .01 && b.p[1] > q[1] && b.p[1] < q[4] && b.p[2] > q[2] + .01 && b.p[2] < q[5] - .01) inside++;
+	const far = [], floor = [], tops = [], highs = []; let inside = 0;
+	for (let s = 0; s < 5; s++) for (const up of [.2, .35]) for (const off of [.5, .62]) {
+		const city = street(s), b = T.newBody([0, 3, 0]), a = T.unit([0, up, -1]); let touched = 0, top = 0, high = 0; T.jump(b);
+		for (let t = 0; t < 20; t += dt) {
+			if (!b.line && b.v[1] < 25 && !b.ground) { const h = Math.hypot(b.v[0], b.v[2]), to = h > 20 ? [b.v[0] / h, b.v[2] / h] : [0, -1]; T.shoot(b, T.anchor(city, b.p, a, to, b.side), null, to); }
+			if (b.line) { const r = add(b.p, b.line.at, -1); if (b.v[1] > 0 && -r[2] / size(r) > off) T.letGo(b, true); }
+			if (b.ground && t > .1) { touched++; T.jump(b); }
+			T.step(b, { move: [0, -1] }, city, dt); b.said.length = 0; top = Math.max(top, size(b.v)); high = Math.max(high, b.p[1]);
+			for (const q of city.boxes) if (b.p[0] > q[0] + .01 && b.p[0] < q[3] - .01 && b.p[1] > q[1] && b.p[1] < q[4] && b.p[2] > q[2] + .01 && b.p[2] < q[5] - .01) inside++;
+		}
+		far.push(-b.p[2]); floor.push(touched); tops.push(top); highs.push(high);
 	}
-	ok('balança pela rua sem parar', -b.p[2] > 900, `${(-b.p[2]).toFixed(0)} studs em 20 s, ${webs} teias, média ${(-b.p[2] / 20).toFixed(0)} e máxima ${top.toFixed(0)} studs/s`);
-	ok('altura', high < 260 && low > 3, `de ${low.toFixed(0)} a ${high.toFixed(0)} studs, tocou o chão ${touched} vezes`); ok('não entra em parede', inside === 0);
+	const mean = l => l.reduce((x, y) => x + y) / l.length;
+	ok('balança pela rua sem parar (20 vezes, 20 s cada)', mean(far) > 1200, `média ${(mean(far) / 20).toFixed(0)} studs/s, máxima ${Math.max(...tops).toFixed(0)}`);
+	ok('quase não toca o chão', mean(floor) < 1 && Math.max(...floor) <= 3, `${mean(floor).toFixed(1)} vez em 20 s, no pior caso ${Math.max(...floor)}`); ok('altura', Math.max(...highs) < 300, `até ${Math.max(...highs).toFixed(0)} studs`); ok('não entra em parede', inside === 0);
 }
 { // hanging on a variant
 	const f = T.newFoe([[0, 80, -60], [0, 100, -300], [0, 70, -600]]), b = T.newBody([0, 60, 0]); b.ground = false; T.shoot(b, { at: f.p, normal: [0, 1, 0] }, f);

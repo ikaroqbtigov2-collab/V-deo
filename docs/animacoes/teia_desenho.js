@@ -37,7 +37,7 @@ export function webs(scene) {
 				for (let i = 0; i <= N; i++) {
 					const t = i / N, belly = Math.sin(Math.PI * t), p = V().lerpVectors(start, end, t), ang = ph + t * turns * 6.283, w = .055 + .06 * belly;
 					p.addScaledVector(u, Math.cos(ang) * w + Math.sin(t * 9 - age * 40) * whip * belly).addScaledVector(v, Math.sin(ang) * w + Math.cos(t * 7 - age * 33 + 1) * whip * belly);
-					p.y -= belly * (slack * L * .16 + gone * 5 * (1 - t));
+					p.y -= belly * (slack * L * .16 + gone * Math.min(5, L * .35) * (1 - t));
 					pts.push(p);
 				}
 				thread(pts, wide * (k ? .8 : 1));
@@ -73,10 +73,10 @@ export function webs(scene) {
 		sense(head, age) {
 			if (age < 0 || age > .42) return;
 			const u = V().subVectors(eye, head).setY(0).normalize(), side = V(u.z, 0, -u.x), k = Math.min(1, age / .07), left = 1 - clamp((age - .2) / .22, 0, 1);
-			for (let i = 0; i < 6; i++) {
-				const ang = (i - 2.5) * .42, pts = [], tall = [.62, .85, 1, .94, .8, .6][i] * k, jit = Math.floor(age * 24);
-				for (let j = 0; j <= 6; j++) { const t = j / 6, far = 1.0 + (t * left + (1 - left)) * tall * .95, w = Math.sin(j * 2.1 + i * 1.7 + jit * 2.4) * .085; pts.push(V().copy(head).addScaledVector(side, Math.sin(ang) * far + Math.cos(ang) * w).add(V(0, Math.cos(ang) * far - Math.sin(ang) * w, 0))); }
-				if (left > .02) thread(pts, .085 * left + .02, [.93, .92, .88], [.62, .62, .6]);
+			for (let i = 0; i < 7; i++) { // long loose waves close to the skull, each with its own length; they shorten where they stand
+				const ang = (i - 3) * .4, pts = [], tall = [.34, .5, .62, .7, .6, .52, .36][i] * k * left, near = .82 + .05 * Math.abs(i - 3);
+				for (let j = 0; j <= 12; j++) { const t = j / 12, far = near + t * tall, w = Math.sin(t * 7.5 + i * 2.2 - age * 30) * .06 * Math.sin(Math.PI * Math.min(1, t * 1.4 + .1)); pts.push(V().copy(head).addScaledVector(side, Math.sin(ang) * far + Math.cos(ang) * w).add(V(0, Math.cos(ang) * far - Math.sin(ang) * w, 0))); }
+				if (left > .22) thread(pts, .06, [.93, .92, .88], [.62, .62, .6]);
 			}
 		},
 	};
