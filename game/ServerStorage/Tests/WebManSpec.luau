@@ -93,6 +93,32 @@ return function(t: any)
 		t.ok(hang({ move = Vector3.xAxis }).p.X > 5, "vai para o lado")
 	end)
 
+	t.test("caindo sem teia: faz curva para onde aponta sem perder a velocidade; puxar para trás freia", function()
+		local function fall(move: Vector3, seconds: number, speed: number): any
+			local b = Rules.body(Vector3.new(0, 300, 0))
+			b.v = Vector3.new(0, 0, speed)
+			for _ = 1, math.floor(seconds * 60) do
+				Rules.advance(b, { move = move }, 0, 1 / 60)
+			end
+			return b
+		end
+		local function heading(b: any): number
+			return math.deg(math.atan2(b.v.X, b.v.Z))
+		end
+		for _, speed in { 40, 90, 150 } do
+			for _, deg in { -90, -45, 25, 45, 90 } do -- forward and a little to the side counts too
+				local a = math.rad(deg)
+				local b = fall(Vector3.new(math.sin(a), 0, math.cos(a)), 0.6, speed)
+				t.ok(math.abs(heading(b) - deg) < 4, `{speed}: pediu {deg}, foi {heading(b)}`)
+				t.ok((b.v * Vector3.new(1, 0, 1)).Magnitude > speed * 0.95 - 3, `{speed}: não perde o embalo`)
+			end
+		end
+		t.ok(math.abs(heading(fall(Vector3.zero, 0.6, 90))) < 1e-3, "sem mexer, segue reto")
+		local back = fall(-Vector3.zAxis, 0.35, 120)
+		t.ok((back.v * Vector3.new(1, 0, 1)).Magnitude < 100, "para trás, freia")
+		t.ok(math.abs(heading(fall(-Vector3.zAxis, 1.6, 120))) > 170, "e vira de vez")
+	end)
+
 	t.test("a teia procura ponto alto à frente; sem nada perto não prende em lugar nenhum", function()
 		local function wall(from: Vector3, dir: Vector3, far: number): any
 			if dir.X <= 0.01 then
@@ -509,6 +535,44 @@ return function(t: any)
 		end
 		if not ok then
 			error(err, 0)
+		end
+	end)
+
+	t.test("riscos do sentido: cantos retos, desenhados a poucos quadros por segundo", function()
+		local WebVfx, VfxKit = require(Shared.Vfx.WebVfx) :: any, require(Shared.Vfx.VfxKit) :: any
+		local sense = WebVfx.newSense(false)
+		local folder = VfxKit.folder():FindFirstChild("Sense")
+		local ok, why = pcall(function()
+			local function shape(age: number): { Vector3 }
+				t.ok(sense.set(Vector3.new(0, 50, 0), Vector3.new(0, 52, 12), nil, age), "ainda aparece")
+				local out = {}
+				for _, d in (folder :: Instance):GetDescendants() do
+					if d:IsA("Attachment") then
+						table.insert(out, d.WorldPosition)
+					end
+				end
+				return out
+			end
+			local function moved(a: { Vector3 }, b: { Vector3 }): number
+				local most = 0
+				for i, p in a do
+					most = math.max(most, (p - b[i]).Magnitude)
+				end
+				return most
+			end
+			local f = 1 / WebVfx.SENSE_FPS
+			t.ok(moved(shape(f * 1.1), shape(f * 1.9)) < 1e-4, "parado entre dois desenhos")
+			t.ok(moved(shape(f * 1.9), shape(f * 2.1)) > 0.05, "treme de um desenho para o outro")
+			for _, d in (folder :: Instance):GetDescendants() do
+				if d:IsA("Beam") then
+					t.eq(d.CurveSize0, 0, "sem curva")
+				end
+			end
+			t.eq(sense.set(Vector3.new(0, 50, 0), Vector3.new(0, 52, 12), nil, WebVfx.SENSE + 0.01), false, "some")
+		end)
+		sense.destroy()
+		if not ok then
+			error(why, 0)
 		end
 	end)
 

@@ -47,6 +47,8 @@ local remote: RemoteEvent
 
 local body = WebRules.body(Vector3.zero)
 local swinging = false -- from the first web until he stands again
+local bank = Vector3.zero -- how far he leans into a curve with no line
+local BANK = 0.42
 local held, heldAt = false, 0 -- the jump button
 local reel, pay = false, false
 local onBody: Model? = nil -- whose body the line holds
@@ -155,6 +157,7 @@ local function startSwing(humanoid: Humanoid, root: BasePart)
 	end
 	swinging = true
 	attitude = root.CFrame.Rotation
+	bank = Vector3.zero
 	local camera = Workspace.CurrentCamera
 	if camera then
 		baseFov = baseFov or camera.FieldOfView
@@ -469,13 +472,17 @@ function WebController.step(dt: number)
 		end
 	end
 	local move = moving(humanoid)
+	local was = body.v * FLAT
 	WebRules.advance(body, { move = move, reel = reel, pay = pay }, floor, dt)
 	body.p = p
 	fell = -body.v.Y
 	root.AssemblyLinearVelocity = body.v + UP * Workspace.Gravity * dt
 	local flat = body.v * FLAT
 	local face = if flat.Magnitude > 9 then flat.Unit elseif move.Magnitude > 0.2 then move.Unit else attitude.LookVector * FLAT
-	local up = if l then UP:Lerp((l.at - p).Unit, 0.62).Unit else UP
+	local side = if flat.Magnitude > 20 then (flat - was) / math.max(dt, 1 / 240) else Vector3.zero -- he leans into the curve
+	side = if l or side.Magnitude < 1e-3 then Vector3.zero else (side - flat * (side:Dot(flat) / flat:Dot(flat)))
+	bank = bank:Lerp(side / math.max(side.Magnitude, 1) * math.min(side.Magnitude / 300, 1) * BANK, 1 - math.exp(-dt * 7))
+	local up = if l then UP:Lerp((l.at - p).Unit, 0.62).Unit else (UP + bank).Unit
 	MovementController.yield(0.1)
 	humanoid.AutoRotate = false
 	orient(root, face, up, dt, 11)

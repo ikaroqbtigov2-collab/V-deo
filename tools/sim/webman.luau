@@ -96,6 +96,18 @@ for i = 1, 6 do
 end
 check(z - root.Position.Z > 250, `percorreu {math.floor(z - root.Position.Z)} studs em 9.6 s, mais baixo {math.floor(low)}, teias {count("Shoot")}, soltou {count("Off")}`)
 check(math.abs(root.Position.X) < 38, "não atravessou a parede")
+-- let go at speed, falling, and the stick a little to the side: he curves, whichever way the camera looks
+if up then up() up = nil end
+local put, by = root.CFrame, me.Humanoid.MoveDirection
+root.CFrame = CFrame.new(0, 150, 1500) step(0.3) up = nil me:SetAttribute("Web", nil)
+if Web.swinging() then
+	root.AssemblyLinearVelocity = Vector3.new(0, 0, -100)
+	me.Humanoid.MoveDirection = Vector3.new(0.7071, 0, -0.7071) step(0.15) local lean = root.CFrame.UpVector step(0.5)
+	local v = root.AssemblyLinearVelocity
+	check(math.abs(math.deg(math.atan2(v.X, -v.Z)) - 45) < 6, `curva caindo: {math.floor(math.deg(math.atan2(v.X, -v.Z)))} graus, velocidade {math.floor((v * Vector3.new(1, 0, 1)).Magnitude)}`)
+	check(lean.X > 0.05, `inclina para dentro da curva ({math.floor(lean.X * 100) / 100})`)
+else check(false, "devia estar caindo do balanço") end
+root.CFrame, me.Humanoid.MoveDirection = put, by
 -- onto a variant
 if up then up() up = nil end step(0.3)
 root.CFrame = CFrame.new(0, 80, -500) root.AssemblyLinearVelocity = Vector3.new() other.CFrame = CFrame.new(0, 95, -550) foe:SetAttribute("Flying", true) sent = {}

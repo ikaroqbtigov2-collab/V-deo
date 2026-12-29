@@ -15,6 +15,7 @@ WebRules.WEB = {
 	pause = 0.16, -- s between one web and the next
 	top = 165, drag = 0.035, hop = 26, keep = 1.04, -- letting go: a little up, a little more speed
 	air = 44, airTop = 62, fall = 140, -- without a web
+	turn = 2.9, brake = 95, -- rad/s his way bends towards the stick with no line (the speed stays), studs/s² pulling back takes off
 	cone = 13, -- degrees round the aim in which the web goes for a body instead of a wall
 	least = 9, -- a point must be this much higher than he is
 }
@@ -133,6 +134,20 @@ function WebRules.letGo(b: Body, hop: boolean?)
 	end
 end
 
+-- Falling with no line he curves: the way he goes turns to where the stick points, whatever the speed. Pulled right back, he slows down too.
+function WebRules.bend(v: Vector3, to: Vector3, how: number, dt: number): Vector3
+	local speed = math.sqrt(v.X * v.X + v.Z * v.Z)
+	if speed < 1 then
+		return v
+	end
+	local off = math.atan2(v.Z * to.X - v.X * to.Z, v.X * to.X + v.Z * to.Z)
+	local back = math.clamp((math.abs(off) - 1.7) / 1.1, 0, 1)
+	local now = math.max(speed - W.brake * back * how * dt, math.min(speed, 12))
+	local a = math.sign(off) * math.min(math.abs(off), W.turn * how * dt)
+	local c, s, k = math.cos(a), math.sin(a), now / speed
+	return Vector3.new((v.X * c + v.Z * s) * k, v.Y, (v.Z * c - v.X * s) * k)
+end
+
 -- One small step (WebRules.advance cuts a frame into these). floor = the height of the street under him.
 function WebRules.step(b: Body, go: Go, floor: number, dt: number)
 	b.rest = math.max(0, b.rest - dt)
@@ -142,8 +157,11 @@ function WebRules.step(b: Body, go: Go, floor: number, dt: number)
 		local r = b.p - l.at
 		local n = if r.Magnitude > 1e-3 then r.Unit else -Vector3.yAxis
 		push = (push - n * push:Dot(n)) * W.steer
-	else -- no faster than a run and a half by himself, but nothing he brought with him is taken away
+	else -- no faster than a run and a half by himself, but nothing he brought with him is taken away: it only bends
 		local d = push.Magnitude
+		if d > 0.1 then
+			b.v = WebRules.bend(b.v, push, math.min(d, 1), dt)
+		end
 		local along = if d > 0 then b.v:Dot(push) / d else 0
 		push *= if along < W.airTop then W.air else 0
 	end

@@ -4,7 +4,7 @@
 --   newLine   from a hand to where it sticks: flies out, hangs loose, falls away when let go
 --   splat     what it leaves on a wall: threads that run out over the surface
 --   newWrap   bands round a body, one after another
---   newSense  a few short shaky strokes over a head
+--   newSense  a few short jagged strokes over a head, drawn at a low frame rate
 
 local Quality = require(script.Parent.Parent:WaitForChild("Util"):WaitForChild("Quality"))
 local VfxKit = require(script.Parent:WaitForChild("VfxKit"))
@@ -233,43 +233,63 @@ end
 
 export type Sense = { set: (head: Vector3, eye: Vector3, from: Vector3?, age: number) -> boolean, destroy: () -> () }
 
-local TALL = { 0.34, 0.5, 0.62, 0.7, 0.6, 0.52, 0.36 }
-WebVfx.SENSE = 0.42 -- seconds
+local TALL = { 0.72, 0.86, 1, 1.12, 0.98, 0.88, 0.7 }
+local KINKS = 4 -- straight bits in a stroke: the corners stay sharp
+WebVfx.SENSE = 0.5 -- seconds
+WebVfx.SENSE_FPS = 13 -- drawn anew this often and held in between, like a hand-drawn film
 -- `from` = who is about to hit: the strokes lean to that side, and the two nearest are longer.
 function WebVfx.newSense(strong: boolean?): Sense
 	count += 1
 	local holder = VfxKit.holder("Sense")
 	holder.CFrame = CFrame.identity
-	local strokes: { { a: Attachment, b: Attachment, beam: Beam } } = {}
+	local strokes: { { beams: { Beam }, ends: { Attachment } } } = {}
 	for i = 1, 7 do
-		local a, b = VfxKit.attach(holder), VfxKit.attach(holder)
-		local beam = thread(holder, a, b, 0.1, BRIGHT, 8)
-		beam.LightInfluence = 0.2 -- it has to be seen at night too
-		beam.Width1 = 0.05
-		strokes[i] = { a = a, b = b, beam = beam }
+		local s = { beams = {}, ends = {} } :: any
+		for k = 1, KINKS do
+			local a, b = VfxKit.attach(holder), VfxKit.attach(holder)
+			local beam = thread(holder, a, b, 0.095 - (k - 1) * 0.013, BRIGHT, 1)
+			beam.LightInfluence = 0.2 -- it has to be seen at night too
+			beam.Width1 = 0.095 - k * 0.013
+			beam.CurveSize0, beam.CurveSize1 = 0, 0
+			s.beams[k] = beam
+			table.insert(s.ends, a)
+			table.insert(s.ends, b)
+		end
+		strokes[i] = s
 	end
+	local seed = math.random(1, 9999)
 	local dead = false
 	return {
 		set = function(head: Vector3, eye: Vector3, from: Vector3?, age: number): boolean
 			if age > WebVfx.SENSE then
 				return false
 			end
+			local drawing = math.floor(age * WebVfx.SENSE_FPS)
+			local rng = Random.new(seed + drawing * 31)
+			local held = drawing / WebVfx.SENSE_FPS
 			local flat = (eye - head) * Vector3.new(1, 0, 1)
 			local toEye = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
 			local side = Vector3.new(toEye.Z, 0, -toEye.X)
 			local lean = if from then math.clamp((from - head):Dot(side) / 8, -1, 1) else 0
-			local k = math.min(1, age / 0.07) * (1 - math.clamp((age - 0.2) / 0.22, 0, 1))
+			local k = (if drawing == 0 then 0.6 else 1) * (1 - math.clamp((held - 0.28) / 0.24, 0, 1) * 0.75)
 			for i, s in strokes do
-				local ang = (i - 4) * 0.4 + lean * 0.7
-				local tall = TALL[i] * k * (if strong then 1.7 else 1.2) * (1 + 0.6 * math.max(0, (i - 4) / 3 * lean))
+				local ang = (i - 4) * 0.43 + lean * 0.4 + rng:NextNumber(-0.06, 0.06)
+				local tall = TALL[i] * k * (if strong then 1.6 else 1.15) * (1 + 0.6 * math.max(0, (i - 4) / 3 * lean)) * rng:NextNumber(0.85, 1.15)
 				local out = side * math.sin(ang) + UP * math.cos(ang)
 				local across = side * math.cos(ang) - UP * math.sin(ang)
-				local near = 0.9 + 0.05 * math.abs(i - 4)
-				local wave = math.sin(i * 2.2 - age * 30)
-				s.beam.Enabled = k > 0.15
-				put(s.a, head + out * near, out + across * wave * 1.1)
-				put(s.b, head + out * (near + tall), out + across * wave * 1.1)
-				s.beam.CurveSize0, s.beam.CurveSize1 = tall * 0.55, tall * 0.55
+				local near = 0.95 + 0.06 * math.abs(i - 4) + rng:NextNumber(-0.05, 0.05)
+				local wide = math.min(tall * 0.13, 0.16)
+				local turn = if (i + drawing) % 2 == 0 then 1 else -1 -- the zigzag flips from one drawing to the next
+				local last = head + out * near + across * (-turn * wide * 0.5)
+				for n = 1, KINKS do
+					local swing = if n == KINKS then 0.15 else rng:NextNumber(0.75, 1.15)
+					local at = head + out * (near + tall * (n / KINKS + (if n < KINKS then rng:NextNumber(-0.05, 0.05) else 0))) + across * (turn * wide * swing)
+					local way = (at - last).Unit
+					put(s.ends[n * 2 - 1], last - way * 0.025, way)
+					put(s.ends[n * 2], at + way * 0.025, way) -- a little over: no notch at the corner
+					last = at
+					turn = -turn
+				end
 			end
 			return true
 		end,
