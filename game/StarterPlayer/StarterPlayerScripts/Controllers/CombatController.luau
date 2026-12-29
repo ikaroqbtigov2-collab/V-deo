@@ -48,6 +48,7 @@ local VariantVfx = require(Shared:WaitForChild("Vfx"):WaitForChild("VariantVfx")
 local LiftController = require(script.Parent:WaitForChild("LiftController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 local TouchController = require(script.Parent:WaitForChild("TouchController"))
+local WebController = require(script.Parent:WaitForChild("WebController"))
 
 local M1 = CombatConfig.M1
 local DASH = CombatConfig.Dash
@@ -68,6 +69,8 @@ local reachFor: { part: BasePart, gap: number, speed: number, untilT: number }? 
 local struckAt = -math.huge -- the last blow that held us in the air
 local ending: { mode: string, at: number, dived: boolean }? = nil -- the last combo we ended up there
 local punchDown = false -- the button is still held
+local punchAt = -math.huge -- since then
+local HOLD = 0.3 -- held this long on the street it is the blow no guard holds (who has one)
 local held: { point: Vector3, face: Vector3, untilT: number, air: boolean }? = nil
 local marker: BillboardGui? = nil
 local ragdollUntil = 0
@@ -125,6 +128,7 @@ local function push(vel: Vector3, seconds: number, keepY: boolean)
 		FlightController.override(vel, seconds)
 		return
 	end
+	WebController.rest(seconds)
 	drive = { vel = vel, untilT = os.clock() + seconds, keepY = keepY }
 end
 
@@ -455,7 +459,7 @@ local function passThrough(character: Model, root: BasePart)
 	end
 end
 
-local function doM1()
+local function doM1(breaks: boolean?)
 	local character, humanoid, root = me()
 	if seated() then
 		return
@@ -476,12 +480,28 @@ local function doM1()
 		doGrab() -- with a car in the hands the punch throws it
 		return
 	end
+	if WebController.attack() then
+		return
+	end
 	local sky = upThere(character, root)
 	local id = character:GetAttribute("CharacterId")
 	local style = BrawlData.style(id, sky)
 	local now = os.clock()
+	if breaks and (sky or style.ends == nil or style.ends["break"] == nil or now < predicted.nextSwingAt or humanoid.FloorMaterial == Enum.Material.Air) then
+		return
+	end
 	local step = CombatRules.m1(predicted, now, nil, style)
 	if step == nil then
+		return
+	end
+	if breaks then
+		punchAt = math.huge -- once for each time it is held
+		local own = BrawlData.blow(style, M1.steps, "break")
+		predicted.combo, predicted.nextSwingAt, predicted.swingUntil = M1.steps, now + own.wait, now + own.contact + 0.1
+		RigAnimator.play(character, own.clip, own.contact, 0)
+		SoundKit.play("SwingHeavy", root.Position)
+		push(flat(root.CFrame.LookVector) * 16, own.contact, true)
+		remote:FireServer("M1", targetsInFront(character, root, M1.range), "break", false)
 		return
 	end
 	local flying = FlightController.isFlying()
@@ -518,6 +538,7 @@ local function doM1()
 			FlightController.follow(targetRoot, blow.gap, speed, seconds + 0.06)
 		elseif sky or travel > 0.5 then
 			reachFor = { part = targetRoot, gap = blow.gap, speed = speed, untilT = now + seconds + 0.06 }
+			WebController.rest(seconds + 0.1)
 		end
 		predicted.nextSwingAt += before
 		RigAnimator.play(character, clip, seconds, 0)
@@ -583,6 +604,10 @@ local function leapTarget(character: Model, humanoid: Humanoid, root: BasePart):
 end
 
 local function jumpDown()
+	WebController.press()
+	if WebController.tied() then
+		return
+	end
 	local character, humanoid, root = me()
 	if character == nil or humanoid == nil or root == nil or myStunned(character) or predicted.blocking then
 		return
@@ -598,6 +623,10 @@ local function setBlock(on: boolean)
 	if character == nil or (on and seated()) then
 		return
 	end
+	WebController.reel(on)
+	if on and WebController.tied() then
+		return -- on a web the same button pulls the line in
+	end
 	if on and (myStunned(character) or os.clock() < predicted.swingUntil) then
 		return
 	end
@@ -608,6 +637,9 @@ end
 local function doDash()
 	local character, humanoid, root = me()
 	if seated() then
+		return
+	elseif WebController.tied() then
+		WebController.pay(true) -- and this one lets it out
 		return
 	end
 	if character == nil or humanoid == nil or root == nil then
@@ -1024,7 +1056,7 @@ local function onHeartbeat(dt: number)
 		local own = character:GetAttribute("Channel")
 		if go then
 			root.AssemblyLinearVelocity = LegRules.approach(root.Position, go.part.Position, go.gap, go.speed) + Vector3.new(0, Workspace.Gravity * dt, 0)
-		elseif hanging and own == nil and drive == nil and not character:GetAttribute("Grabbed") and humanoid.FloorMaterial == Enum.Material.Air and (character:GetAttribute("KnockUntil") or 0) < serverNow() then
+		elseif hanging and own == nil and not WebController.tied() and drive == nil and not character:GetAttribute("Grabbed") and humanoid.FloorMaterial == Enum.Material.Air and (character:GetAttribute("KnockUntil") or 0) < serverNow() then
 			local move = moveVector(humanoid)
 			local v = root.AssemblyLinearVelocity:Lerp(Vector3.new(move.X, 0, move.Z) * 14, 1 - math.exp(-dt * 12))
 			root.AssemblyLinearVelocity = v + Vector3.new(0, Workspace.Gravity * dt, 0)
@@ -1032,6 +1064,9 @@ local function onHeartbeat(dt: number)
 	end
 	if character then
 		stepDive(character, t)
+		if punchDown and t - punchAt >= HOLD then
+			doM1(true)
+		end
 	end
 	if t - lastMarker > 0.08 then
 		lastMarker = t
@@ -1088,14 +1123,14 @@ local function onInputBegan(input: InputObject, processed: boolean)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		if not TouchController.isActive() then
-			punchDown = true
+			punchDown, punchAt = true, os.clock()
 			doM1()
 		end
 		return
 	end
 	local key = input.KeyCode
 	if key == Enum.KeyCode.ButtonR2 then
-		punchDown = true
+		punchDown, punchAt = true, os.clock()
 		doM1()
 	elseif key == Enum.KeyCode.Space or key == Enum.KeyCode.ButtonA then
 		jumpDown()
@@ -1118,6 +1153,8 @@ local function onInputEnded(input: InputObject)
 		punchDown = false
 	elseif key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonL2 then
 		setBlock(false)
+	elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.RightControl or key == Enum.KeyCode.ButtonB then
+		WebController.pay(false)
 	elseif KEY_ABILITY[key] then
 		ChannelController.release(KEY_ABILITY[key])
 	end
@@ -1127,14 +1164,23 @@ local function onTouchAction(name: string, down: boolean)
 	if name == "M1" then
 		punchDown = down
 		if down then
+			punchAt = os.clock()
 			doM1()
 		end
-	elseif name == "Jump" and down then
-		jumpDown()
+	elseif name == "Jump" then
+		if down then
+			jumpDown()
+		else
+			WebController.release()
+		end
 	elseif name == "Block" then
 		setBlock(down)
-	elseif name == "Dash" and down then
-		doDash()
+	elseif name == "Dash" then
+		if down then
+			doDash()
+		else
+			WebController.pay(false)
+		end
 	elseif name == "Grab" and down then
 		doGrab()
 	elseif name == "Drive" and down then

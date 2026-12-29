@@ -6,6 +6,8 @@
 --   reading     several blows from the same fighter in a row: that fighter hurts less while it goes on
 --   momentum    blows landed fill a bar; full, the next strong move breaks a guard and shoves whoever is around. A strong
 --               move that catches nobody takes part of it, and so does time without landing one. Never more damage
+--   sense       feels a blow meant for him a moment before (WebLine.warn). A dash at that moment is a perfect dodge: that blow
+--               does nothing, he is quicker for a while and may answer at once. Never by itself, never from what hits an area
 
 local Passives = {}
 
@@ -16,6 +18,8 @@ Passives.ADRENALINE = { step = 0.04, max = 7, seconds = 4 } -- up to +28%
 Passives.SIEGE = { power = 1.4, radius = 1.2 }
 Passives.PREDATOR = { speed = 1.25, flight = 1.15, seconds = 3 }
 Passives.READING = { blows = 4, seconds = 5, taken = 0.7 } -- 30% less
+
+Passives.SENSE = { window = 0.32, again = 2.4, speed = 1.25, seconds = 2.5, answer = 1.1 } -- window: s between the dash and the blow; answer: s to press the punch
 
 Passives.MOMENTUM = { blow = 0.125, miss = 0.35, rest = 3.5, drain = 0.18, knock = 1.2, shove = 9 } -- drain: a second, after `rest`
 

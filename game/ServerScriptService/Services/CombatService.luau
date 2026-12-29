@@ -30,7 +30,7 @@
 -- (DestructionService.sweep); a thrown victim that breaks a wall takes Smash.slamDamage once.
 --
 -- Abilities that last (a held laser, a car in the air) are channels: one at a time per combatant, opened
--- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit, UnbreakableKit) through the `kit` table below. A stun,
+-- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit, UnbreakableKit, WebManKit; WebLine = Web-Man's webs) through the `kit` table below. A stun,
 -- death or the end of the match closes them.
 --
 -- Passives (`passive` in VariantData and HeroData, Passives): hit() asks them on the way out, on the way in and when a blow landed;
@@ -41,7 +41,8 @@
 -- `thaw` takes the sum in one go and credits everyone. Leaving, dying or the end of the match drops the list.
 --
 -- Character attributes it keeps: Channel (kind of the open channel), AimDir, Carrying, StunUntil, KnockUntil, Blocking, Flying, ShieldUntil, HasteUntil, Grabbed (Grab),
--- FrozenAt + FrozenUntil + FrozenHits (paralysed: since, until, hits kept), Momentum (0..1, Unbreakable's bar), BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
+-- FrozenAt + FrozenUntil + FrozenHits (paralysed: since, until, hits kept), Momentum (0..1, Unbreakable's bar), Web ("wall" | "tie" | "back") + WebOn (whose body) + WebLeft (0..1 of that line), WrapUntil
+-- (tied up), AnswerUntil (a perfect dodge can be answered), BuffUntil, FadeUntil + Fade, BlindUntil (server time). Player attributes: Cooldown_Q/E/R, Charge.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,6 +65,7 @@ local Carve = require(Shared:WaitForChild("City"):WaitForChild("Carve"))
 local VehicleKit = require(Shared:WaitForChild("City"):WaitForChild("VehicleKit"))
 local LiftRules = require(Combat:WaitForChild("LiftRules"))
 local Passives = require(Combat:WaitForChild("Passives"))
+local WebRules = require(Combat:WaitForChild("WebRules"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local VariantData = require(Shared:WaitForChild("Config"):WaitForChild("VariantData"))
 
@@ -75,6 +77,8 @@ local MagnetKit = require(Abilities:WaitForChild("MagnetKit"))
 local ColoradoKit = require(Abilities:WaitForChild("ColoradoKit"))
 local VariantKit = require(Abilities:WaitForChild("VariantKit"))
 local UnbreakableKit = require(Abilities:WaitForChild("UnbreakableKit"))
+local WebManKit = require(Abilities:WaitForChild("WebManKit"))
+local WebLine = require(Abilities:WaitForChild("WebLine"))
 local Projectiles = require(Abilities:WaitForChild("Projectiles"))
 
 local M1 = CombatConfig.M1
@@ -118,6 +122,8 @@ export type Combatant = {
 	frozen: FreezeRules.Hold?, -- paralysed: the damage kept meanwhile
 	evade: ((a: any, o: any) -> boolean)?, -- true: that blow does nothing (ColoradoKit's antennae)
 	evadedAt: number?, -- and when it last did (bots answer)
+	sensedAt: number?, -- when it last felt a blow coming (WebLine)
+	web: WebLine.Notes?, -- who swings on webs
 	freezeReady: number, -- when it may be paralysed again
 	wasAnchored: boolean?, -- before the paralysis (training dummies)
 	team: string, -- "Hero" | "Variant" | "Lobby" | "Dummy"
@@ -158,6 +164,7 @@ local fx: RemoteEvent
 local combatLimiter = RateLimiter.new(CombatConfig.Rates.combat[1], CombatConfig.Rates.combat[2])
 local flyLimiter = RateLimiter.new(CombatConfig.Rates.fly[1], CombatConfig.Rates.fly[2])
 local aimLimiter = RateLimiter.new(CombatConfig.Rates.aim[1], CombatConfig.Rates.aim[2])
+local webLimiter = RateLimiter.new(CombatConfig.Rates.web[1], CombatConfig.Rates.web[2])
 -- phase(), reportHit(a, v), impact(pos, r, power, player), sweep(from, to, r, power, player),
 -- grabCar(pos, range) -> Model?, keepCar(model), news(pos), and DriveService's (enterCar, leaveCar...) and
 -- LiftService's (liftKey, acceptLift, askLift, leaveLift, endLift), pickBuildings(pos, range, count) -> { any },
@@ -283,6 +290,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 		aim = root.CFrame.LookVector,
 		channel = nil,
 		brawl = AirBrawl.new(),
+		web = if own and own.webs then WebLine.new() else nil,
 		heat = if laser then HeatRules.new() else nil,
 		connections = {},
 	}
@@ -291,7 +299,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	character:SetAttribute("Carrying", nil)
 	character:SetAttribute("Driving", nil)
 	character:SetAttribute("Channel", nil)
-	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "FrozenBy", "HasteUntil", "Grabbed", "GrabPath", "GrabPose", "DodgeUntil", "Clinging" } do
+	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "FrozenBy", "HasteUntil", "Grabbed", "GrabPath", "GrabPose", "DodgeUntil", "Clinging", "Web", "WebOn", "WebLeft", "WrapUntil", "AnswerUntil" } do
 		character:SetAttribute(name, nil)
 	end
 	AirBrawl.forget(c)
@@ -644,16 +652,20 @@ export type HitOpts = {
 	laid: boolean?,
 }
 
+-- Quicker on the feet (and in flight) for a while.
+local function haste(c: Combatant, mult: number, seconds: number)
+	c.state.speedMult, c.state.speedMultUntil = mult, now() + seconds
+	c.character:SetAttribute("HasteUntil", now() + seconds) -- FlightController, BotService
+	refreshSpeed(c)
+	task.delay(seconds + 0.02, refreshSpeed, c)
+end
+
 -- What a clean blow does to the passives of the two.
 local function learn(a: Combatant, v: Combatant, t: number)
 	Passives.landed(a.passive, a.memo, t)
 	publishMomentum(a)
 	if a.passive == "predator" then
-		local rule = Passives.PREDATOR
-		a.state.speedMult, a.state.speedMultUntil = rule.speed, t + rule.seconds
-		a.character:SetAttribute("HasteUntil", t + rule.seconds) -- FlightController, BotService
-		refreshSpeed(a)
-		task.delay(rule.seconds + 0.02, refreshSpeed, a)
+		haste(a, Passives.PREDATOR.speed, Passives.PREDATOR.seconds)
 	end
 	if Passives.struck(v.passive, v.memo, a, t) and v.player then
 		fx:FireClient(v.player, "Notice", { text = `Você leu os golpes de {(a.seat and a.seat:GetAttribute("CharacterName")) or a.humanoid.DisplayName}` })
@@ -669,7 +681,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		fx:FireAllClients("Hit", { victim = v.character, attacker = a.character, pos = v.root.Position, dodged = true })
 		return false
 	end
-	if v.evade and v.evade(a, o) then
+	if (v.evade and v.evade(a, o)) or (v.passive == "sense" and WebLine.dodge(kit, v, a, o)) then
 		fx:FireAllClients("Hit", { victim = v.character, attacker = a.character, pos = v.root.Position, dodged = true })
 		return false
 	end
@@ -717,6 +729,9 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 		end
 		if v.channel and v.channel.fragile then
 			closeChannel(v, "hurt")
+		end
+		if v.web then
+			WebLine.hurt(kit, v, if r.blocked then nil else o.knock, r.stun)
 		end
 	end
 	if not o.tick and not r.blocked then
@@ -839,6 +854,12 @@ local function onM1(c: Combatant, candidates: any, asked: any, airborne: any)
 	if AirBrawl.late(kit, c) then
 		return
 	end
+	if c.web then
+		if WebLine.answer(kit, c) then
+			return
+		end
+		WebLine.release(kit, c, "off")
+	end
 	local sky = AirBrawl.up(kit, c)
 	local style = BrawlData.style(c.id, sky)
 	local step = CombatRules.m1(c.state, t, M1.timingSlack, style)
@@ -850,12 +871,21 @@ local function onM1(c: Combatant, candidates: any, asked: any, airborne: any)
 	if mode == "knock" then
 		mode = style.final
 	end
+	local breaks = asked == "break" and not sky and style.ends ~= nil and style.ends["break"] ~= nil
+	if breaks then -- the blow no guard holds: it ends the combo wherever it was
+		step, mode, finisher = M1.steps, "break", true
+		local own = BrawlData.blow(style, step, mode)
+		c.state.combo = M1.steps
+		c.state.swingUntil, c.state.nextSwingAt = t + own.contact + 0.1, t + own.wait
+	end
 	local b = BrawlData.blow(style, step, mode)
 	refreshSpeed(c)
 	later(c.state.swingUntil - t, function()
 		refreshSpeed(c)
 	end)
 	fx:FireAllClients("Swing", { who = c.character, step = step, mode = mode, style = style.id })
+	WebLine.warn(kit, c, 13, 0.3)
+	WebLine.strain(kit, c, WebRules.TIE.blow)
 	local lands = math.max(b.contact - 0.06, 0.05) -- a moment early: the request took some time to get here
 	if sky then
 		AirBrawl.swings(kit, c, lands)
@@ -917,7 +947,7 @@ local function onM1(c: Combatant, candidates: any, asked: any, airborne: any)
 				knock = knock,
 				hold = hold,
 				air = air and not finisher,
-				guardCost = 1,
+				guardCost = if breaks then 100 else 1,
 				heavy = finisher,
 				ragdoll = finisher and (mode == "knock" or mode == "far"),
 				melee = true,
@@ -930,7 +960,7 @@ local function onM1(c: Combatant, candidates: any, asked: any, airborne: any)
 				down = if floored then "front" else nil,
 			}) then
 				met = met or v
-				if finisher and not v.state.blocking and knock then
+				if finisher and not v.state.blocking and knock and mode ~= "break" then
 					drawFinal(c, v, at, mode, if knock.Magnitude > 1 then knock else look)
 				end
 			end
@@ -1361,6 +1391,7 @@ kit = {
 	canDamage = CombatService.canDamage,
 	area = areaHit,
 	slow = slow,
+	haste = haste,
 	freeze = freeze,
 	shove = shove,
 	later = later,
@@ -1471,7 +1502,7 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	end
 	c.aim = validUnit(aimArg) or c.aim
 	spec = VariantKit.form(kit, c, spec) -- some of the variants' change with the feet on the ground
-	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind] or UnbreakableKit.run[spec.kind]
+	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind] or UnbreakableKit.run[spec.kind] or WebManKit.run[spec.kind]
 	if c.driving and not AbilityKit.atWheel(spec.kind) then
 		return
 	elseif c.lifted and (t < c.liftReady or not AbilityKit.onLift(spec.kind)) then
@@ -1498,6 +1529,10 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	end
 	local aim = validUnit(aimArg) or c.root.CFrame.LookVector
 	c.aim = aim
+	if c.web then
+		WebLine.release(kit, c, "off")
+	end
+	WebLine.warn(kit, c, math.max(spec.range or 0, (spec.radius or 0) + 4, 14) + 6, 0.8)
 	if spec.kind == "dash" and spec.dir == "forward" then
 		aim = flat(aim)
 	end
@@ -1559,6 +1594,10 @@ local function onDash(c: Combatant, dir: any)
 	if (c.channel and not c.channel.free) or AirBrawl.dash(kit, c, dir) then
 		return
 	end
+	if CombatRules.canAct(c.state, now()) and now() >= (if c.character:GetAttribute("Flying") and (dir == "F" or dir == "B") then c.impulseReadyAt - 0.1 else c.state.dashReadyAt) then
+		WebLine.dashed(kit, c)
+		WebLine.strain(kit, c, WebRules.TIE.tug)
+	end
 	local t = now()
 	local s = c.state
 	if c.character:GetAttribute("Flying") and (dir == "F" or dir == "B") then
@@ -1608,7 +1647,7 @@ local function onCombat(player: Player, action: any, a: any, b: any, d: any)
 	if type(action) ~= "string" then
 		return
 	end
-	local limiter = if action == "Fly" then flyLimiter elseif action == "Aim" then aimLimiter else combatLimiter
+	local limiter = if action == "Fly" then flyLimiter elseif action == "Aim" then aimLimiter elseif action == "Web" then webLimiter else combatLimiter
 	if not limiter:allow(player) then
 		return
 	end
@@ -1619,7 +1658,7 @@ local function onCombat(player: Player, action: any, a: any, b: any, d: any)
 	CombatService.act(c.character, action, a, b, d)
 end
 
-local WALKING = { M1 = true, Leap = true, Block = true, Dash = true, Fly = true } -- not at the wheel, nor on someone's car
+local WALKING = { M1 = true, Web = true, Leap = true, Block = true, Dash = true, Fly = true } -- not at the wheel, nor on someone's car
 
 -- Runs one action for a registered character, after the remote's checks (also used by tests and by
 -- BotService). Arguments are still validated by each handler.
@@ -1637,6 +1676,8 @@ function CombatService.act(character: Model, action: string, a: any, b: any, d: 
 		onBlock(c, a)
 	elseif action == "Dash" then
 		onDash(c, a)
+	elseif action == "Web" then
+		WebLine.act(kit, c, a, b, d)
 	elseif action == "Leap" then
 		AirBrawl.leap(kit, c, a)
 	elseif action == "Ability" then
@@ -2108,6 +2149,7 @@ function CombatService.resetAll()
 		c.evade = nil
 		c.character:SetAttribute("DodgeUntil", nil)
 		c.character:SetAttribute("Clinging", nil)
+		WebLine.reset(kit, c)
 		if c.carrying then
 			releaseCar(c, nil)
 		end
@@ -2156,6 +2198,7 @@ function CombatService.stepAbilities(dt: number)
 	LaserKit.step(kit, dt)
 	MagnetKit.step(kit, dt)
 	ColoradoKit.step(kit, dt)
+	WebLine.step(kit, dt)
 end
 
 -- What the service needs before anyone is registered. Tests pass their own `events` (with FireAllClients
@@ -2189,6 +2232,7 @@ function CombatService.start()
 		combatLimiter:forget(player)
 		flyLimiter:forget(player)
 		aimLimiter:forget(player)
+		webLimiter:forget(player)
 		local c = byPlayer[player]
 		if c then
 			unregister(c.character)

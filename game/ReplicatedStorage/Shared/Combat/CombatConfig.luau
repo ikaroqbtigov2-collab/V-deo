@@ -178,6 +178,7 @@ local CombatConfig = {
 		combat = { 14, 9 },
 		fly = { 6, 2 },
 		aim = { 24, 22 },
+		web = { 12, 8 },
 	},
 
 	HitStop = 0.06, -- local freeze of the poses on a confirmed hit

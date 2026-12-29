@@ -68,6 +68,10 @@ SoundData.List = {
 	Block = def({ label = "Defesa", ids = { 9113566123, 9113572566 }, volume = 0.42, pitch = { 0.8, 0.9 }, near = 14, far = 120 }), -- Boxing Hits, lower: a guard, not a face
 	GuardBreak = def({ label = "Guarda quebrada", ids = { 9118617344 }, volume = 0.55, near = 16, far = 160, with = "HitWeight" }),
 	Dodge = def({ label = "Golpe desviado", ids = { 9120708843 }, volume = 0.3, pitch = { 1.3, 1.45 }, near = 12, far = 90 }),
+	WebShot = def({ label = "Teia disparada", ids = { 9113612888, 9113612424 }, volume = 0.36, pitch = { 1.05, 1.25 }, near = 14, far = 150, gap = 0.05, voices = 3 }), -- Buggy Whip Quick Swish Crack
+	WebWrap = def({ label = "Teia enrolando", ids = { 9113836270, 9113836369 }, volume = 0.3, pitch = { 0.9, 1.05 }, near = 12, far = 110 }), -- Cloth Rip Zippy
+	Sense = def({ label = "Sentido aracnídeo", ids = { 9117320784 }, volume = 0.34, pitch = { 1.5, 1.6 }, gap = 0.3 }), -- Piano Sting Slowed Vibrato
+	SensePerfect = def({ label = "Esquiva perfeita", ids = { 9119853894 }, volume = 0.4, pitch = { 1.1, 1.2 } }), -- Synth Whip Crack Whoosh
 	Slam = def({ label = "Golpe em área", ids = { 9116479357, 9116476848 }, volume = 0.6, pitch = { 0.9, 1.05 }, near = 26, far = 320 }), -- Massive Footstep Impact
 	Blast = def({ label = "Explosão", ids = { 9114362774, 9117982449 }, volume = 0.55, pitch = { 0.9, 1.05 }, near = 30, far = 420, gap = 0.08, voices = 2 }),
 

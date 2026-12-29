@@ -84,7 +84,7 @@ env.CFrame = {
 		if d then local m = math.sqrt(a * a + b * b + c * c + d * d) return cf(vec(x, y, z), quat(a / m, b / m, c / m, d / m)) end
 		return cf(vec(x, y, z), I)
 	end,
-	identity = cf(vec(), I), Angles = angles, lookAt = look,
+	identity = cf(vec(), I), Angles = angles, lookAt = look, lookAlong = function(p, d, up) return look(p, p + d, up) end,
 	fromOrientation = function(x, y, z) return cf(vec(), rm(rm(axisAngle(vec(0, 1, 0), y), axisAngle(vec(1, 0, 0), x)), axisAngle(vec(0, 0, 1), z))) end,
 	fromMatrix = function(p, x, y, z) z = z or x:Cross(y).Unit return cf(p, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z }) end,
 	fromAxisAngle = function(a, t) return cf(vec(), axisAngle(a.Unit, t)) end,

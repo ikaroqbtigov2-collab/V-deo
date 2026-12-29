@@ -72,7 +72,7 @@ return function(t: any)
 			t.eq(Profiles.wearable(p.equippedSkins, false)[skin.owner], nil, `{skin.id}: sai de quem deixou de ser ADM`)
 			t.eq(Profiles.wearable(p.equippedSkins, true)[skin.owner], skin.id, `{skin.id}: fica no ADM`)
 		end
-		t.eq(n, 8, "uma por personagem")
+		t.eq(n, 9, "uma por personagem")
 		local p = profile(0)
 		ShopService.unlockAll(p)
 		t.eq(p.ownedSkins.MysticBe_Flare, nil, "pegar tudo não dá a skin do ADM")

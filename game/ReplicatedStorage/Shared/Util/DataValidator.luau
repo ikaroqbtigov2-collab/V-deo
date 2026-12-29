@@ -13,6 +13,7 @@ local VALID_KINDS = {
 	hammer = true, horn = true, antennae = true, surprise = true, -- ColoradoKit
 	flurry = true, riposte = true, skybreak = true, supremacy = true, wreck = true, debris = true, meteorfall = true, ruin = true, -- VariantKit
 	orbit = true, pursuit = true, express = true, relentless = true, -- UnbreakableKit
+	webdance = true, webwhip = true, ambush = true, webstorm = true, -- WebManKit
 	swoop = true, zigzag = true, snatch = true, hunt = true, feint = true, quake = true, intercept = true, dominion = true,
 }
 

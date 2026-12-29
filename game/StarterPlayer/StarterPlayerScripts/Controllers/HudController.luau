@@ -438,10 +438,20 @@ local function refreshSlots()
 	local body = player.Character
 	local heat = body and body:GetAttribute("Heat")
 	local momentum = body and body:GetAttribute("Momentum")
-	heatRow.Visible = (type(heat) == "number" or type(momentum) == "number") and player:GetAttribute("InMatch") == true
+	local line = body and body:GetAttribute("WebLeft") -- how much the line on somebody still holds
+	heatRow.Visible = (type(heat) == "number" or type(momentum) == "number" or type(line) == "number") and player:GetAttribute("InMatch") == true
 	local heatMark = find("HeatMark") :: Frame
 	heatMark.Visible = type(heat) == "number"
-	if heatRow.Visible and type(heat) ~= "number" then
+	if heatRow.Visible and type(line) == "number" then
+		local bar, name, share = find("HeatFill") :: Frame, find("HeatLabel") :: TextLabel, find("HeatText") :: TextLabel
+		local worn = line <= 0.3
+		bar.Size = UDim2.fromScale(math.clamp(line, 0, 1), 1)
+		bar.BackgroundColor3 = if worn then T.variantText else T.hero
+		name.Text = if (body :: Model):GetAttribute("Web") == "back" then "Agarrado nele" else "Linha"
+		name.TextColor3 = if worn then C.redText else C.text
+		share.TextColor3 = C.text
+		share.Text = `{math.floor(line * 100 + 0.5)}%`
+	elseif heatRow.Visible and type(heat) ~= "number" then
 		local full = (momentum :: number) >= 0.999
 		local bar, name, share = find("HeatFill") :: Frame, find("HeatLabel") :: TextLabel, find("HeatText") :: TextLabel
 		bar.Size = UDim2.fromScale(math.clamp(momentum :: number, 0, 1), 1)

@@ -91,7 +91,10 @@ type Rig = {
 	lurch: { slow: Vector3, x: number, z: number }, -- see lurched
 	react: { id: string, at: number, mirror: boolean }?, -- how it takes the last blow (react)
 	deadAt: number?, -- beaten: the last move, then nothing more
+	hang: Hang?, -- on a web (setHang)
 }
+-- A clip for somebody who hangs from something, at `frame` (nil: it runs), and the point the arm of `hand` (1 right, -1 left) reaches for.
+export type Hang = { id: string?, frame: number?, at: Vector3?, hand: number?, weight: number? }
 
 local FPS = 60
 local MAX_WIND_RATE = 1.5 -- a wind-up plays at most this much faster than authored; then it starts later
@@ -99,8 +102,8 @@ local WALK_STRIDE, RUN_STRIDE = 5.2, 16.2 -- studs per cycle, measured on the cl
 local HIP_TURN = math.rad(55)
 
 -- seconds of cross-fade into each layer
-local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, frozen = 0.05, down = 0.07, exit = 0.2, walkOff = 0.34, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, base = 0.3 }
-local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, hover = 0.35, cruise = 0.32, boost = 0.22 }
+local FADE = { emote = 0.3, unemote = 0.4, drive = 0.28, frozen = 0.05, down = 0.07, exit = 0.2, walkOff = 0.34, lift = 0.22, offer = 0.3, leap = 0.12, stun = 0.06, thrown = 0.12, carry = 0.2, block = 0.14, channel = 0.14, hang = 0.17, base = 0.3 }
+local BASE_FADE = { ground = 0.24, fight = 0.24, jump = 0.1, fall = 0.28, over = 0.2, hover = 0.35, cruise = 0.32, boost = 0.22 }
 
 local rigs: { [Model]: Rig } = {}
 local serial = 0
@@ -297,6 +300,14 @@ function RigAnimator.setLocalFlying(model: Model, on: boolean?)
 	local rig = rigs[model]
 	if rig then
 		rig.localFlying = on
+	end
+end
+
+-- Who swings: called every frame by WebController for everybody it can see (nil: hangs from nothing).
+function RigAnimator.setHang(model: Model, hang: Hang?)
+	local rig = rigs[model]
+	if rig then
+		rig.hang = hang
 	end
 end
 
@@ -511,6 +522,30 @@ local function aimHead(rig: Rig, p: Pose, on: boolean, dt: number): Pose
 	return { T = p.T, H = CFrame.new(p.H.Position) * rig.head * p.H.Rotation, RA = p.RA, LA = p.LA, RL = p.RL, LL = p.LL }
 end
 
+-- The arm that holds the line points along it, a little out of its socket, whatever the rest of the body does.
+local PULL = 0.25
+local function armOnLine(rig: Rig, p: Pose, on: boolean): Pose
+	local h = rig.hang
+	if not on or h == nil or h.at == nil then
+		return p
+	end
+	local part = if h.hand == -1 then "LA" else "RA"
+	local arm: CFrame = (p :: any)[part]
+	local to = p.T:PointToObjectSpace(rig.root.CFrame:PointToObjectSpace(h.at)) - arm.Position
+	if to.Magnitude < 1 then
+		return p
+	end
+	local dir = to.Unit
+	local down = -arm.UpVector
+	local axis = down:Cross(dir)
+	local turn = if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(down:Dot(dir), -1, 1))) else CFrame.identity
+	local w = math.clamp(h.weight or 1, 0, 1)
+	local goal = CFrame.new(arm.Position + dir * PULL * w) * CFrame.identity:Lerp(turn, w) * arm.Rotation
+	local out: any = table.clone(p :: any)
+	out[part] = goal
+	return out
+end
+
 local function ensureTrail(rig: Rig): Trail?
 	if rig.trail and rig.trail.Parent then
 		return rig.trail
@@ -627,6 +662,12 @@ end
 
 local function airPose(rig: Rig, state: string, vel: Vector3, dt: number, t: number): Pose
 	local clock = (t + rig.seed) * FPS
+	local own = rig.style.air
+	if own and (state == "fall" or state == "over") then -- without wings he is at home up there
+		return ClipPlayer.sample(if state == "over" then own.fight elseif vel.Y < -62 then own.dive else own.fall, clock)
+	elseif state == "over" then
+		state = "hover"
+	end
 	if state == "boost" then
 		return ClipPlayer.sample("impulso", clock)
 	elseif state == "cruise" then
@@ -761,6 +802,8 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		local was = rig.base == "cruise" or rig.base == "boost"
 		local cruising = speed > (if was then 13 else 18) and along > (if was then 0.5 else 0.65)
 		base = if not cruising then "hover" elseif speed > (if rig.base == "boost" then 112 else 124) then "boost" else "cruise"
+	elseif rig.style.air and (model:GetAttribute("HangUntil") or 0) > st then
+		base = "over" -- the punches up there
 	elseif math.abs(vel.Y) > 7 then
 		base = if vel.Y > 0 then "jump" else "fall"
 	elseif t < rig.stanceUntil and rig.speed < (if rig.base == "fight" then 23 else 20) then
@@ -839,6 +882,9 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	elseif lifted then
 		top, fade, full = "lift", FADE.lift, true
 		upper = matePose(rig, dt, st, t)
+	elseif (model:GetAttribute("WrapUntil") or 0) > st then -- tied up in webs
+		top, fade, full = "wrapped", FADE.stun, true
+		upper = ClipPlayer.sample("web_amarrado", (t + rig.seed) * FPS)
 	elseif action and (not stunned or (Poses.THROUGH_STUN :: any)[action.id]) then
 		top, fade, full = `action{action.serial}`, if action.contact < 0.05 then 0.17 else math.clamp(action.contact, 0.1, 0.18), action.full
 		upper = ClipPlayer.sample(action.id, RigAnimator.frameAt(action, t - action.t0))
@@ -870,6 +916,10 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 				fade = FADE.offer
 			end
 		end
+	elseif rig.hang and rig.hang.id then
+		local h = rig.hang :: any
+		top, fade, full = `hang{h.id}`, FADE.hang, true
+		upper = ClipPlayer.sample(h.id, h.frame or (t + rig.seed) * FPS)
 	elseif exit and not exit.leap then
 		top, fade, full = "exit", FADE.exit, true
 		upper = seatOf(rig).exit(math.max(st - exit.at, 0), exit.side, seatFrom(rig, exit.chassis))
@@ -926,6 +976,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		pose = faded
 	end
 	rig.out = pose
+	pose = armOnLine(rig, pose, not frozen and not knocked and model:GetAttribute("Grabbed") == nil)
 	pose = aimHead(rig, pose, channel ~= nil and Poses.HEAD_AIMS[channel] == true and not stunned and not knocked, dt)
 	settleSize(rig, dt)
 	write(rig, pose)

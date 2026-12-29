@@ -38,6 +38,7 @@ local KINDS = { bolts = true, beam = true, thrust = true, metalThrow = true, met
 	flurry = true, riposte = true, skybreak = true, supremacy = true, wreck = true, debris = true, meteorfall = true, ruin = true,
 	swoop = true, zigzag = true, snatch = true, hunt = true, feint = true, quake = true, intercept = true, dominion = true,
 	orbit = true, pursuit = true, express = true, relentless = true,
+	webdance = true, webwhip = true, ambush = true, webstorm = true,
 	hoist = true, charge = true, sweep = true, haul = true, capture = true, -- the forms for the street (AbilityKit.grounded)
 }
 local FACES_AIM = { Volley = true, Beam = true, Solar = true, Hold = true, Ball = true, Skyfall = true, Horn = true, Debris = true, Wreck = true, Riposte = true }

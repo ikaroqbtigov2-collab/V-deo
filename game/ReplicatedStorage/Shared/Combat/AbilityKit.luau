@@ -177,6 +177,28 @@ local BASE: { [string]: Spec } = {
 		breakRadius = 12, destroy = 65, outro = 0.6, refund = 0.4, maxTime = 7, speedMult = 0.2, pose = "RelentlessStart",
 		street = { low = true },
 	},
+	-- WebManKit. The webs reach `range`; slip = seconds the step to the side goes past a blow; spin = seconds of a turn on the line
+	webdance = {
+		windup = 0.083, contact = 0.083, range = 24, speed = 115, keep = 9.5, damage = 5, finalDamage = 10, stun = 1.05, knock = 62, lift = 14, outro = 0.2, missOutro = 0.45, missCooldown = 5,
+		maxTime = 2.6, speedMult = 0.4, pose = "WebTwoAir",
+		-- round the fist, two punches, the leg, the knee: they stay near enough for the punches that follow
+		street = { windup = 0.267, contact = 0.267, range = 18, speed = 84, slip = 0.3, knock = 30, lift = 8, pose = "WebStep" },
+	},
+	webwhip = {
+		windup = 0.15, contact = 0.15, range = 46, speed = 130, pull = 0.55, spin = 0.55, keep = 11, damage = 5, finalDamage = 13, stun = 1.15, knock = 112, lift = 8, outro = 0.3, missOutro = 0.5,
+		missCooldown = 6, maxTime = 3.6, speedMult = 0.25, pose = "WebPairAir",
+		street = { range = 38, finalDamage = 13, knock = 98, lift = 20, pose = "WebPair" },
+	},
+	ambush = {
+		windup = 0.117, contact = 0.117, range = 46, speed = 160, anchor = 60, keep = 9.5, damage = 6, finalDamage = 12, stun = 1.15, knock = 118, lift = 6, outro = 0.3, missOutro = 0.5,
+		missCooldown = 7, maxTime = 3, speedMult = 0.3, pose = "WebSide",
+		street = { range = 40, speed = 125, over = 10.6, damage = 10, finalDamage = 12, knock = 92, lift = 14, pose = "WebUp" },
+	},
+	webstorm = {
+		windup = 0.2, contact = 0.2, range = 60, speed = 140, webs = 6, keep = 12, damage = 7, finalDamage = 38, stun = 1.3, wrap = 0.5, radius = 12, breakRadius = 11, destroy = 60, drop = 165,
+		outro = 0.6, refund = 0.4, maxTime = 9, speedMult = 0.1, pose = "WebShootR",
+		street = { wrap = 0.97 },
+	},
 	hunt = {
 		windup = 0.3, contact = 0.3, range = 85, speed = 215, runMax = 0.75, passes = 5, past = 15, width = 7.5, each = 0.22, damage = 7.5, keep = 12, finalDamage = 27,
 		stun = 1.4, knock = 165, outro = 0.35, refund = 0.4, maxTime = 6, speedMult = 0.2, pose = "Gather",
@@ -240,6 +262,11 @@ local OVERRIDES: { [string]: Spec } = {
 	UnbreakablePursuit = { cooldown = 9 },
 	UnbreakableExpress = { cooldown = 12 },
 	UnbreakableRelentless = { damage = 9, radius = 14, range = 70, stun = 1.3 },
+	-- Web-Man (the same)
+	WebManDance = { cooldown = 7 },
+	WebManWhip = { cooldown = 10 },
+	WebManAmbush = { cooldown = 11 },
+	WebManEndless = { damage = 7, radius = 12, range = 60, stun = 1.3 },
 	-- The variants (kinds of VariantKit; numbers as they are, without the special's scale)
 	-- Calvo
 	TyrantFlurry = { cooldown = 7 },

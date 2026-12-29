@@ -30,7 +30,7 @@ local wanted = false -- to be shown as soon as there is a match to show them in
 local current: (() -> ())? = nil
 
 -- What is said, for this kind of control and this character (pure; tested).
-function TipsController.list(touch: boolean, drives: boolean, flies: boolean?): { Tip }
+function TipsController.list(touch: boolean, drives: boolean, flies: boolean?, webs: boolean?): { Tip }
 	local out: { Tip } = {
 		if touch
 			then { title = "Andar e olhar", text = "O dedo esquerdo anda. O direito, em qualquer lugar vazio, vira a câmera.", on = { "StickBase" } }
@@ -44,6 +44,11 @@ function TipsController.list(touch: boolean, drives: boolean, flies: boolean?): 
 		table.insert(out, if touch
 			then { title = "Carros", text = "Chegue na porta de um carro, van, caminhão ou ônibus. O botão de entrar aparece aqui.", on = { "DriveGroup" } }
 			else { title = "Carros", text = "Chegue na porta de um carro, van, caminhão ou ônibus e aperte T para dirigir.", on = {} })
+	end
+	if webs then
+		table.insert(out, if touch
+			then { title = "Teias", text = "No ar, segure Pular para se pendurar e solte para ir embora no embalo. Mirando em quem voa, a teia prende nele.", on = { "TouchJump" } }
+			else { title = "Teias", text = "No ar, segure Espaço para se pendurar e solte para ir embora no embalo. F recolhe, C alonga. Mirando em quem voa, prende nele.", on = {} })
 	end
 	if flies then
 		table.insert(out, if touch
@@ -128,7 +133,7 @@ function TipsController.play()
 	TipsController.stop()
 	local touch = player:GetAttribute("TouchControls") == true
 	local hero = HeroData[player:GetAttribute("CharacterId") or ""]
-	local tips = TipsController.list(touch, if hero then hero.car ~= nil else Teams.of(player) ~= "Variant", if hero then hero.flies else Teams.of(player) == "Variant")
+	local tips = TipsController.list(touch, if hero then hero.car ~= nil else Teams.of(player) ~= "Variant", if hero then hero.flies else Teams.of(player) == "Variant", hero ~= nil and hero.webs == true)
 	local gui = Kit.screen("Tips", 12)
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"

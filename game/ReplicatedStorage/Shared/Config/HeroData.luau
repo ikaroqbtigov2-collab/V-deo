@@ -86,6 +86,27 @@ local HeroData: { [string]: Types.HeroDef } = {
 		},
 		palette = { primary = rgb(22, 24, 30), secondary = rgb(30, 150, 205), accent = rgb(236, 206, 176), effect = rgb(96, 176, 214) },
 	},
+	WebMan = {
+		id = "WebMan",
+		name = "Web-Man",
+		flies = false,
+		webs = true, -- WebLine, WebController
+		travel = "Balança em teias",
+		car = "drive",
+		price = 0,
+		health = 640,
+		order = 5,
+		rig = "WebMan",
+		description = "Balança pelos prédios, se prende nas variantes que voam e emenda golpes rápidos. Aguenta pouco: errar um salto custa caro.",
+		passive = { id = "sense", name = "Sentido aracnídeo", text = "Avisa quando vão bater em você. Esquive na hora certa para escapar, correr mais e puxar quem atacou com o próximo soco." },
+		abilities = {
+			Q = { id = "WebManDance", name = "Dança aracnídea", kind = "webdance", text = "Passo para o lado, dois socos, rasteira e joelhada. No ar, avança, bate por baixo e chuta para longe." },
+			E = { id = "WebManWhip", name = "Chicote de teia", kind = "webwhip", text = "Duas teias puxam o alvo para uma joelhada, uma volta no fio e um chute. Se ele for pesado demais, quem vai é você." },
+			R = { id = "WebManAmbush", name = "Emboscada aracnídea", kind = "ambush", text = "Prende uma teia por perto, passa por cima e bate pelas costas. Sem lugar para prender, ele vai no salto." },
+			G = { id = "WebManEndless", name = "Teia sem fim!", kind = "webstorm", text = "Teia atrás de teia, golpes por todos os lados, o alvo amarrado e um soco que afunda a rua." },
+		},
+		palette = { primary = rgb(150, 24, 32), secondary = rgb(28, 46, 98), accent = rgb(226, 222, 210), effect = rgb(206, 204, 194) },
+	},
 }
 
 return HeroData

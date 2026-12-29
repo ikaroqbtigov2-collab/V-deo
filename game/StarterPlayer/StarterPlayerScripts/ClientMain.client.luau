@@ -4,7 +4,7 @@
 -- which variant), TrainController (lobby train + boarding shot), ResultController (end of a match), TipsController (first match), SpectateController, the fight
 -- (TouchController = phone controls, MovementController = running + shift lock, GraphicsController = "Configurações gráficas avançadas", FlightController,
 -- HeroFxController = hero ability effects, ChannelController = the own held abilities,
--- CarController = the cars on screen, DriveController = the own car, LiftController = riding along,
+-- CarController = the cars on screen, DriveController = the own car, LiftController = riding along, WebController = the swing on webs and what webs look like,
 -- CombatController = input + poses, CapeController + MaskController = cloth in the wind, after the poses, EmoteController = the wheel + its music, EditController = the emote with a camera and sets of its own), then the
 -- city: CityHudController (news + minimap), NightController, TrafficController, StreetPropController (lamps, benches, trees up close),
 -- PedestrianController, DebrisController, BuildingFxController (smoke, fire, collapse).
@@ -41,6 +41,7 @@ for _, name in {
 	"CarController",
 	"DriveController",
 	"LiftController",
+	"WebController",
 	"CombatController",
 	"CapeController",
 	"MaskController",

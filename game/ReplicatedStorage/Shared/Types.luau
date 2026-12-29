@@ -29,6 +29,7 @@ export type HeroDef = {
 	health: number,
 	order: number,
 	description: string,
+	webs: boolean?, -- swings on webs (WebLine, WebController)
 	car: string?, -- "drive" gets into cars; otherwise it picks them up
 	abilities: { [Slot]: AbilityDef },
 	palette: Palette,

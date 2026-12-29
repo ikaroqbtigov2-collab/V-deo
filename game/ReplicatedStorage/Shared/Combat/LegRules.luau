@@ -4,6 +4,7 @@
 --   target  goes to somebody and stays `standoff` studs in front of them
 --   to      goes to a point and stops there
 --   dir     goes that way at full speed; steer = the way of the aim, changing with it
+--   orbit   (with target) goes round them on a line: `orbit` studs out, `turn` radians a second, `rise` studs over them
 
 export type Leg = {
 	target: Model?,
@@ -17,6 +18,9 @@ export type Leg = {
 	land: boolean?, -- back on the feet when it ends
 	look: Model?, -- keeps facing somebody, wherever the leg goes
 	through: boolean?, -- even while stunned: the server has just let the body go (AirBrawl)
+	orbit: number?, -- goes round the target this far out
+	turn: number?, -- rad/s, + to its right
+	rise: number?,
 	keep: number?, -- share of the speed left when it ends (0.2)
 }
 
@@ -39,7 +43,12 @@ end
 
 -- The velocity for this frame. `target` = where the leg's target is now; `aim` for the steered ones.
 function LegRules.velocity(pos: Vector3, leg: Leg, target: Vector3?, aim: Vector3?, height: number?): Vector3
-	if leg.target and target then
+	if leg.target and target and leg.orbit then
+		local out = Vector3.new(pos.X - target.X, 0, pos.Z - target.Z)
+		local n = if out.Magnitude > 0.3 then out.Unit else Vector3.zAxis
+		local round = Vector3.yAxis:Cross(n) * leg.orbit * (leg.turn or 6)
+		return capped(round + n * (leg.orbit - out.Magnitude) * GAIN + Vector3.new(0, (target.Y + (leg.rise or 0) - pos.Y) * GAIN * 0.6, 0), leg.speed)
+	elseif leg.target and target then
 		local back = pos - target
 		local side = Vector3.new(back.X, back.Y * 0.35, back.Z)
 		local to = target + (if side.Magnitude > 0.3 then side.Unit else Vector3.zAxis) * (leg.standoff or LegRules.STANDOFF)

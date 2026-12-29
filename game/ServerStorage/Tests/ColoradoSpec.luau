@@ -553,7 +553,9 @@ return function(t: any)
 		for id, style in Poses.STYLE do
 			t.ok(HeroData[id] ~= nil, id)
 			for _, name in style :: any do
-				t.ok(type(name) == "boolean" or ClipPlayer.exists(name), name)
+				for _, own in if type(name) == "table" then name else { name } do
+					t.ok(type(own) == "boolean" or ClipPlayer.exists(own), tostring(own))
+				end
 			end
 			t.eq(ClipPlayer.info(style.walk).len, ClipPlayer.info("andar").len, "mesmo passo")
 			t.eq(ClipPlayer.info(style.run).len, ClipPlayer.info("correr").len, "mesma corrida")

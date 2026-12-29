@@ -131,6 +131,46 @@ Poses.ABILITY = {
 	RelentlessSpinAir = "unb_rodopio_ar",
 	RelentlessBehind = "unb_costas",
 	RelentlessFinish = "unb_final",
+	WebStep = "web_passo",
+	WebTwo = "web_dois",
+	WebHand = "web_mao",
+	WebKnee = "web_joelho",
+	WebTwoAir = "web_ar_dois",
+	WebUnder = "web_ar_passa",
+	WebRise = "web_ar_sobe",
+	WebShove = "web_ar_empurra",
+	WebPair = "web_duas",
+	WebPairAir = "web_duas_ar",
+	WebFar = "web_longe",
+	WebKicks = "web_ar_chutes",
+	WebFlyHit = "web_voadora_bate",
+	WebKneel = "web_joelhada",
+	WebUp = "web_cima",
+	WebSide = "web_lado",
+	WebOver = "web_sobre",
+	WebHeel = "web_calcanhar",
+	WebFarPunch = "web_soco_longe",
+	WebKneeAir = "web_ar_joelho",
+	WebKickAir = "web_ar_lado",
+	WebPunchAir = "web_ar_soco",
+	WebSpin = "web_giro",
+	WebPull = "web_puxao",
+	WebPullAir = "web_puxao_ar",
+	WebHammer = "web_martelo",
+	WebHurl = "web_arremessa",
+	WebDodge = "web_esquiva",
+	WebAnswer = "web_contra",
+	WebShootR = "web_atira",
+	WebShootL = "web_atira_e",
+	WebLetR = "web_solta",
+	WebLetL = "web_solta_e",
+	WebLand = "web_pouso",
+	WebRoll = "web_rola",
+	WebHang1 = "web_preso_soco",
+	WebHang2 = "web_preso_soco",
+	WebHang3 = "web_preso_lado",
+	WebHang4 = "web_preso_puxa",
+	WebHang5 = "web_preso_mortal",
 }
 function Poses.ability(name: string): string
 	return Poses.ABILITY[name] or "apontar"
@@ -156,6 +196,13 @@ Poses.CHANNEL = {
 	Curve = "unb_curva",
 	Climb = "unb_subida",
 	Plunge = "unb_mergulho",
+	WebCircle = "web_roda",
+	WebFly = "web_voadora",
+	WebVolley = "web_rajada",
+	WebVolleyAir = "web_rajada_ar",
+	WebWrap = "web_enrola",
+	WebWrapAir = "web_enrola_ar",
+	WebDive = "web_mergulho",
 }
 -- In these the head follows the character attribute "AimDir".
 Poses.HEAD_AIMS = { Volley = true, Beam = true, Solar = true, Hold = true }
@@ -250,8 +297,12 @@ Poses.FULL_BODY = {
 	unb_mergulho = true,
 	unb_final = true,
 }
+-- Web-Man's: every one of them moves the whole body
+for _, id in { "web_jab", "web_cruzado", "web_giro", "web_mortal", "web_ar_soco", "web_ar_lado", "web_ar_passa", "web_ar_sobe", "web_quebra", "web_ar_desce", "web_passo", "web_dois", "web_mao", "web_joelho", "web_ar_joelho", "web_ar_dois", "web_ar_empurra", "web_duas", "web_duas_ar", "web_roda", "web_longe", "web_ar_chutes", "web_voadora", "web_voadora_bate", "web_joelhada", "web_cima", "web_lado", "web_sobre", "web_calcanhar", "web_soco_longe", "web_rajada", "web_rajada_ar", "web_puxao", "web_puxao_ar", "web_enrola", "web_enrola_ar", "web_martelo", "web_arremessa", "web_esquiva", "web_contra", "web_balanco", "web_atira", "web_solta", "web_queda", "web_mergulho", "web_recolhe", "web_pouso", "web_rola", "web_agarrado", "web_preso_soco", "web_preso_lado", "web_preso_puxa", "web_preso_mortal", "web_amarrado", "web_balanco_e", "web_atira_e", "web_solta_e" } do
+	Poses.FULL_BODY[id] = true
+end
 
-for _, style in { BrawlData.Ground.Tyrant, BrawlData.Ground.Butcher, BrawlData.Ground.Comet, BrawlData.Ground.Ember, BrawlData.Ground.Unbreakable, BrawlData.Air, BrawlData.AirClumsy } do
+for _, style in { BrawlData.Ground.Tyrant, BrawlData.Ground.Butcher, BrawlData.Ground.Comet, BrawlData.Ground.Ember, BrawlData.Ground.Unbreakable, BrawlData.Ground.WebMan, BrawlData.Air, BrawlData.AirWeb, BrawlData.AirClumsy } do
 	for _, b in style.steps do
 		Poses.FULL_BODY[b.clip] = true
 	end
@@ -262,13 +313,17 @@ end
 
 -- Characters who stand, walk, run and take a hit their own way (by the character attribute CharacterId). The clips have
 -- the length and the stride of the usual ones.
-export type Style = { idle: string, walk: string, run: string, hit: string, hardHit: string, thrown: string, win: string?, defeat: string?, clumsy: boolean?, guard: string? } -- guard: fists up
+export type Style = { idle: string, walk: string, run: string, hit: string, hardHit: string, thrown: string, win: string?, defeat: string?, clumsy: boolean?, guard: string?, air: { rise: string, fall: string, dive: string, fight: string }? } -- guard: fists up; air: without wings, over the street
 Poses.STYLE = {
 	Colorado = {
 		idle = "colorado_parado", walk = "colorado_andar", run = "colorado_correr", hit = "colorado_golpeado", hardHit = "colorado_golpe_forte",
 		thrown = "colorado_nocaute", win = "colorado_vitoria", defeat = "colorado_derrota", clumsy = true,
 	},
 	Unbreakable = { idle = "unb_parado", guard = "unb_guarda", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute", win = "unb_vitoria" },
+	WebMan = {
+		idle = "web_parado", guard = "web_guarda", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute",
+		air = { rise = "pulo", fall = "web_queda", dive = "web_mergulho", fight = "web_ar_guarda" },
+	},
 } :: { [string]: Style }
 Poses.USUAL = { idle = "parado", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute" } :: Style
 function Poses.style(character: any): Style

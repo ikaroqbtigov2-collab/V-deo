@@ -438,6 +438,61 @@ local function leap(bot: Bot, c: Combatant, target: Combatant, t: number, clear:
 	return c.channel ~= nil
 end
 
+-- Web-Man: the flying kick, at who is up there or far off. True: on its way.
+local function webKick(bot: Bot, c: Combatant, target: Combatant, t: number, clear: boolean): boolean
+	if c.web == nil or not clear or t < bot.punchAt or t < c.web.kickAt or c.channel then
+		return false
+	end
+	local offset = target.root.Position - c.root.Position
+	local dist = offset.Magnitude
+	if dist < 12 or dist > 70 or not (offset.Y > 7 or dist > 26) then
+		return false
+	end
+	local mind = bot.mind :: Mind
+	if t < mind.leapAt then
+		return false
+	end
+	mind.leapAt = t + rng:NextNumber(0.8, 2)
+	if rng:NextNumber() > 0.6 then
+		return false
+	end
+	CombatService.act(c.character, "Web", "Kick", offset.Unit)
+	if c.channel == nil then
+		return false
+	end
+	bot.punchAt = t + rng:NextNumber(1, 1.6)
+	return true
+end
+
+-- What his head feels coming (WebLine.warn), and the web right after a dodge that was just in time.
+local function sense(bot: Bot, c: Combatant, t: number)
+	if c.web == nil then
+		return
+	end
+	local mind = bot.mind :: Mind
+	local st = Workspace:GetServerTimeNow()
+	if c.web.answer and c.channel == nil and rng:NextNumber() < 0.12 then
+		CombatService.act(c.character, "M1")
+	end
+	if c.sensedAt == nil or c.channel or t < mind.dodgeAt then
+		return
+	end
+	local since = st - c.sensedAt
+	if since < 0.05 then
+		return
+	end
+	c.sensedAt = nil
+	if since < 0.25 and rng:NextNumber() < 0.4 then
+		local side = if rng:NextNumber() < 0.5 then 1 else -1
+		local was = c.state.dashReadyAt
+		CombatService.act(c.character, "Dash", if side > 0 then "R" else "L")
+		if c.state.dashReadyAt ~= was then
+			mind.dodgeAt = t + rng:NextNumber(1.3, 3)
+			bot.drive = { vel = c.root.CFrame.RightVector * side * DASH.sideSpeed, untilT = t + DASH.duration }
+		end
+	end
+end
+
 local function attack(bot: Bot, c: Combatant, target: Combatant, t: number, clear: boolean, band: { [Instance]: Bot })
 	local mind = bot.mind :: Mind
 	local pos, at = c.root.Position, target.root.Position
@@ -468,7 +523,7 @@ local function attack(bot: Bot, c: Combatant, target: Combatant, t: number, clea
 		end
 		return
 	end
-	if leap(bot, c, target, t, clear) then
+	if webKick(bot, c, target, t, clear) or leap(bot, c, target, t, clear) then
 		return
 	end
 	local inAir = target.humanoid.FloorMaterial == Enum.Material.Air or flying(target)
@@ -983,6 +1038,7 @@ function BotBrain.fight(bot: Bot, c: Combatant, t: number, band: { [Instance]: B
 		c.evadedAt = nil
 		bot.punchAt = math.min(bot.punchAt, t + 0.2)
 	end
+	sense(bot, c, t)
 	dodge(bot, c, t)
 
 	-- what it is in the middle of

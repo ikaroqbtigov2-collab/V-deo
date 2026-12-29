@@ -153,6 +153,20 @@ function TouchController.setFlightMode(on: boolean)
 	dash.BackgroundTransparency = if on then 0.08 else 0.2
 end
 
+-- On a web Bloquear pulls the line in and Esquivar lets it out.
+function TouchController.setWebMode(on: boolean)
+	if gui == nil then
+		return
+	end
+	for name, words in { TouchBlock = { "Recolher", "Bloquear" }, TouchDash = { "Alongar", "Esquivar" }, TouchJump = { "Soltar", "Pular" } } do
+		local button = find(name) :: GuiButton?
+		local title = button and button:FindFirstChild("Title") :: TextLabel?
+		if title and not atWheel and not lifted then
+			title.Text = if on then words[1] else words[2]
+		end
+	end
+end
+
 -- The touch controls are laid out for a 390 px tall screen; the stick, hint and pad together are about 600 px wide.
 function TouchController.scaleFor(size: Vector2): number
 	return math.clamp(math.min(size.Y / 390, size.X / 600), 0.6, 1.5)

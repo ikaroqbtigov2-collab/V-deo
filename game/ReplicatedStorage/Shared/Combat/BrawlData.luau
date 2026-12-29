@@ -110,6 +110,19 @@ BrawlData.Ground = {
 			blow("unb_voador", 14, 1.179, { gap = 3.6, push = 0, damage = 12, stun = 0.9, react = "dobrar", size = 1.9 }),
 		},
 	},
+	-- Web-Man: jab, cross, a spinning kick, and a somersault that ends with both heels
+	WebMan = {
+		id = "WebMan",
+		final = "far",
+		steps = {
+			blow("web_jab", 8, 0.317, { gap = 3.5, push = 1.4, damage = 7, react = "recuar", size = 0.9 }),
+			blow("web_cruzado", 8, 0.317, { gap = 3.6, push = 1.4, damage = 7, react = "girar" }),
+			blow("web_giro", 8, 0.317, { gap = 3.5, push = 1.6, damage = 7, react = "girar", side = -1, size = 1.3 }),
+			blow("web_mortal", 14, 1.179, { gap = 4.1, push = 0, damage = 12, stun = 0.9, react = "dobrar", size = 1.8 }),
+		},
+		-- the punch held down: once round and in with the sole. It costs the turn, and no guard holds it
+		ends = { ["break"] = blow("web_quebra", 18, 1.4, { gap = 3.8, push = 0, damage = 13, stun = 1, react = "recuar", size = 1.9 }) },
+	},
 } :: { [string]: Style }
 
 -- In the air everybody fights like this; each blow carries both a few studs on.
@@ -143,11 +156,30 @@ BrawlData.AirClumsy = {
 	},
 } :: Style
 
+-- Web-Man up there: a punch, a side kick, under them, and both heels from below, which send them up.
+BrawlData.AirWeb = {
+	id = "AirWeb",
+	sky = true,
+	final = "up",
+	steps = {
+		blow("web_ar_soco", 8, 0.317, { gap = 3.6, push = 2.4, rise = 0.6, damage = 7, stun = 0.62, react = "ar_recuar" }),
+		blow("web_ar_lado", 8, 0.333, { gap = 3.9, push = 2, rise = 0.6, damage = 7, stun = 0.62, react = "ar_dobrar", size = 1.2 }),
+		blow("web_ar_passa", 8, 0.35, { gap = 2.6, push = 0.6, rise = 2.4, damage = 7, stun = 0.68, react = "ar_girar" }),
+		blow("web_ar_sobe", 14, 1.13, { gap = 3.1, push = 0, damage = 12, stun = 0.9, react = "ar_recuar", size = 1.9 }),
+	},
+	ends = {
+		up = blow("web_ar_sobe", 14, 1.13, { gap = 3.1, push = 0, damage = 12, stun = 0.9, react = "ar_recuar", size = 1.9 }),
+		front = blow("web_ar_empurra", 11, 1.13, { gap = 3.4, push = 0, damage = 12, stun = 0.9, react = "ar_dobrar", size = 1.8 }),
+		down = blow("web_ar_desce", 16, 1.13, { gap = 3, push = 0, damage = 12, stun = 0.9, react = "ar_dobrar", size = 1.9 }),
+	},
+} :: Style
+
 -- Low, high, hard: what each final gives the victim, studs/s along the blow and up.
 BrawlData.KNOCK = {
 	far = { along = 88, up = 26 },
 	bury = { along = 0, up = 0, down = true },
 	drop = { along = 0, up = 0, down = true },
+	["break"] = { along = 34, up = 0, stands = true },
 	push = { along = 58, up = 0, stands = true },
 	front = { along = 96, up = 8 },
 	up = { along = 14, up = 92 },
@@ -156,7 +188,7 @@ BrawlData.KNOCK = {
 
 function BrawlData.style(id: any, sky: boolean?): Style
 	if sky then
-		return if id == "Colorado" then BrawlData.AirClumsy else BrawlData.Air
+		return if id == "Colorado" then BrawlData.AirClumsy elseif id == "WebMan" then BrawlData.AirWeb else BrawlData.Air
 	end
 	return if type(id) == "string" then BrawlData.Ground[id] or BrawlData.Usual else BrawlData.Usual
 end
@@ -166,6 +198,8 @@ function BrawlData.byId(id: any): Style
 		return BrawlData.Air
 	elseif id == "AirClumsy" then
 		return BrawlData.AirClumsy
+	elseif id == "AirWeb" then
+		return BrawlData.AirWeb
 	end
 	return BrawlData.style(id, false)
 end
