@@ -24,8 +24,9 @@ export function hand(T, side, e) {
 	return add(go(chest(T), add(j, go(r, [.5 * side, -1.5, 0]))), middle(T));
 }
 // The leg whose sole is at { x, z }, `y` over the street, toes turned `yaw` out: straight from the hip to the foot, lowest corner down.
-export function foot(T, side, { x, z, y = 0, yaw = 6, tip = 0 }) {
-	const hip = add(go(chest(T, .55), [.5 * side, -1, 0]), middle(T)), aim = unit(add([x, -3 + y, z], hip, -1)), far = size(add([x, -3 + y, z], hip, -1));
+// `share`: how much of the chest's turn the hips take (1 in a spin).
+export function foot(T, side, { x, z, y = 0, yaw = 6, tip = 0, share = .55 }) {
+	const hip = add(go(chest(T, share), [.5 * side, -1, 0]), middle(T)), aim = unit(add([x, -3 + y, z], hip, -1)), far = size(add([x, -3 + y, z], hip, -1));
 	const raise = Math.atan2(-aim[2], -aim[1]) / D + tip, spread = Math.asin(Math.max(-1, Math.min(1, aim[0]))) * side / D, twist = -yaw;
 	const r = mul(mul(X(raise), Z(spread * side)), Y(twist * side));
 	const low = Math.min(...[[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]].map(([a, b]) => go(r, [a, 0, b])[1])); // of the sole's corners, from its middle
@@ -52,7 +53,7 @@ function line(fs, vs, loop, len) {
 export function walked({ len, hit = null, hold = null, loop = false, late = {}, at, more }, body, feet) {
 	const ends = list => loop && list.at(-1)[0] === len ? list.slice(0, -1) : list, keys = ends(body).map(([f, p]) => [f, { ...p, RA: typeof p.RA === 'function' ? p.RA(p.T) : p.RA, LA: typeof p.LA === 'function' ? p.LA(p.T) : p.LA }]);
 	const read = (list, of, names) => Object.fromEntries(names.map(n => [n, line(list.map(k => k[0]), list.map(k => of(k)[n] ?? 0), loop, len)]));
-	const roads = Object.fromEntries(PARTS.map(k => [k, read(keys, q => q[1][k] ?? {}, NAMES)])), soles = { RL: read(ends(feet.R), q => q[1], ['x', 'z', 'y', 'yaw', 'tip']), LL: read(ends(feet.L), q => q[1], ['x', 'z', 'y', 'yaw', 'tip']) };
+	const roads = Object.fromEntries(PARTS.map(k => [k, read(keys, q => q[1][k] ?? {}, NAMES)])), soles = { RL: read(ends(feet.R), q => ({ share: .55, ...q[1] }), ['x', 'z', 'y', 'yaw', 'tip', 'share']), LL: read(ends(feet.L), q => ({ share: .55, ...q[1] }), ['x', 'z', 'y', 'yaw', 'tip', 'share']) };
 	const out = [], frames = at ?? Array.from({ length: Math.ceil(len / 3) + 1 }, (_, i) => Math.min(i * 3, len));
 	for (const f of frames) {
 		const p = {}, of = (r, g) => Object.fromEntries(Object.entries(r).map(([n, v]) => [n, v(g)]));

@@ -7,7 +7,7 @@ import { CLIPS } from './briga_clips.js';
 import { effects } from './colorado_props.js';
 import { street } from './rua.js';
 // which fights: the page says (<body data-fights>), the variants' if it does not
-const { LIST, scenes, EXTRA = {}, OLD: PAST } = await import(document.body.dataset.fights ?? './briga.js');
+const { LIST, scenes, EXTRA = {}, OLD: PAST, attach, MODES } = await import(document.body.dataset.fights ?? './briga.js');
 
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = s => { const k = clamp(s, 0, 1); return k * k * (3 - 2 * k); };
@@ -30,6 +30,7 @@ sun.shadow.normalBias = .04;
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 });
 scene.add(sun, sun.target);
 street(scene);
+const more = attach?.(scene); // what a page draws besides the bodies
 
 // What stays broken: a hole in a wall, a dent in the road ------------------------------------------------------------------
 const rand = seed => { let s = seed * 48271 % 2147483647 || 1; for (let i = 0; i < 3; i++) s = s * 16807 % 2147483647; return (a = 0, b = 1) => a + (s = s * 16807 % 2147483647) / 2147483647 * (b - a); };
@@ -229,7 +230,7 @@ function frame(dt) {
 			if (st.f >= now.len) st.f = 0, st.jump = true;
 		}
 	}
-	put(st.f); look(dt); air(st.f); words();
+	put(st.f); look(dt); air(st.f); more?.(now, st.f, him, foe, camera); words();
 	renderer.render(scene, camera);
 }
 function size() {
