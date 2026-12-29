@@ -259,8 +259,8 @@ Código: `Abilities/UnbreakableKit` (usa as ferramentas do `VariantKit`), contas
 - **Devolução:** os .23 s de braços abertos são frágeis (qualquer golpe corta); bloquear não adianta.
 - **Passiva Sangue quente** (`Passives` "momentum", `Passives.MOMENTUM`): barra Impulso (atributo `Momentum`, na linha do calor dos olhos no HUD). +12,5% por acerto; apanhar não enche; errar Q, E ou R tira 35%; 3,5 s sem acertar esfria 18% por segundo. Cheia, o próximo golpe forte vence o bloqueio, joga 20% mais longe e empurra quem está perto. **Nunca dá dano a mais nem protege.**
 - **Combo do chão:** por cima, gancho, ombro e soco voando, 7 / 7 / 7 / 12, final longe. No ar, o combo de todos.
-- Animações: 28 clipes em `Combat/UnbreakableClips`, **gerado** por `node tools/unbreakable_clips.mjs` de `docs/animacoes/unbreakable_clips.js`. O mesmo comando leva os caminhos de quem é segurado (`GrabPaths`: scrape, yank, spin, spin_down, clinch, hurl, collar) para a página.
-- **Parado e M1 novos, só na página por enquanto** (29/12: "melhore as animações do Unbreakable como a de parado e as do M1"; o jogo ainda tem os antigos). `docs/animacoes/unbreakable_m1.js`: `unb_parado` (9 s: troca a perna de apoio, estala o pescoço, punho na palma), `unb_guarda` (guarda dele, 96 quadros), `unb_soco1`, `unb_gancho`, `unb_ombro`, `unb_voador`. Contato continua em 8/8/8/14; o quadro 19 de cada golpe é a carga do próximo. `passo.js` calcula braço e perna a partir de onde o punho e a sola ficam. Os antigos estão em `unbreakable_antes.js` (botão "Antes"). Para o jogo falta: gerar os clipes, campo `guard` em `Poses.STYLE` e usá-lo no lugar de `"guarda"` no `RigAnimator`, lista do `AnimationData`, testes. O combo do ar continua o de todos.
+- Animações: 29 clipes em `Combat/UnbreakableClips`, **gerado** por `node tools/unbreakable_clips.mjs` de `docs/animacoes/unbreakable_clips.js`. O mesmo comando leva os caminhos de quem é segurado (`GrabPaths`: scrape, yank, spin, spin_down, clinch, hurl, collar) para a página.
+- **Parado, guarda e M1 dele** (29/12, no jogo; conferidos no modo edição): `docs/animacoes/unbreakable_m1.js`: `unb_parado` (9 s: troca a perna de apoio, estala o pescoço, punho na palma), `unb_guarda` (campo `guard` de `Poses.STYLE`; quem não tem usa a `guarda` de todos), `unb_soco1`, `unb_gancho`, `unb_ombro`, `unb_voador`. Contato em 8/8/8/14; o quadro 19 de cada golpe é a carga do próximo. `passo.js` calcula braço e perna a partir de onde o punho e a sola ficam. Os antigos estão em `unbreakable_antes.js` (só na página). O combo do ar continua o de todos.
 - **Equilíbrio** (simulação, 10 lutas cada): sozinho perde quase sempre (Calvo, Mascarado e Invasor ganham 85 a 100%, sobrando metade da vida; Prisioneiro cerca de 35 a 65%, metade das lutas sem fim em 150 s). Com o Fulgor, a variante ganha 0 a 5%; com outro herói, 8 a 45%; em trio, 0%.
 - "Perseguição Viltrumita" virou "Perseguição implacável" (nome de outra obra). ⚠ O rig (cabelo e máscara do Invincible) e o jeito lembram Invincible: risco de direito autoral se publicar assim.
 
@@ -1031,7 +1031,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 66. **Unbreakable**, quarto herói (28/12), com rig e ficha dele, e "vai lutar tanto aéreo quanto terrestre como todos os personagens que voam". Quatro golpes com forma de chão e de ar, passiva com barra, combo próprio, 28 animações, bots, testes e página HTML. Foi direto para o jogo, como os outros heróis de ficha, com a página ao lado.
     No caminho: a pose de uma pegada cobria a do trecho seguinte (arrastar, carregar). `RigAnimator` agora solta a pose quando o golpe muda de `Channel` no meio; vale também para o Mascarado. Os bots não gastam mais golpe de chão em quem está alto demais (`reachUp`).
 67. **Máscara do Mascarado com física** (28/12: "extrai o modelo... usando exatamente aquele modelo... primeiro em html"). `tools/mask_model.py` tira o acessório "Shiesty Mark Variant" do rig para `models/mascara/` (glb, obj, textura; 384 cantos, 523 triângulos, sem redesenhar nada).
-68. **Unbreakable: parado e M1 refeitos na página** (29/12), esperando ele ver. Detalhes na seção 6.
+68. **Unbreakable: parado, guarda e M1 refeitos** (29/12), primeiro na página, depois no jogo ("coloca todas essas suas atualizações no jogo").
 69. **Web-Man: página com 15 cenas, rosto pintado na cabeça e balanço de teia jogável** (29/12), esperando ele ver. Detalhes na seção 6.
 70. **Web-Man: postura revisada** (29/12): parado em pé, pernas presas no quadril, tronco reto nos golpes; `prumo.js` e `tools/pose_check.mjs`. Só na página. Detalhes na seção 6.
     `docs/animacoes/mascara.js` é só código, separado da animação, como a capa: rede de 9 x 7 pontos presa no nariz; faixa e olhos firmes. Bate no rosto (cilindro com queixo chanfrado), no peito e nas mãos; nunca cobre os olhos. Parada, é idêntica ao original.
@@ -1048,6 +1048,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroisVsVariantes.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroisVsVariantes_antes_webman_jogo.rbxl`: antes dos golpes novos do Unbreakable e do Web-Man no jogo.
 - `HeroisVsVariantes_antes_webman.rbxl`: com o rig do Web-Man no workspace, antes do herói.
 - `HeroisVsVariantes_antes_limpeza.rbxl`: com a luta nova e 102 sobras de teste na cena.
 - `HeroisVsVariantes_antes_unbreakable.rbxl`: com o rig do Unbreakable ainda no workspace, antes do herói.

@@ -141,6 +141,7 @@ local Groups: { Group } = {
 			clip("Colorado: vitória", "colorado_vitoria"),
 			clip("Colorado: derrota", "colorado_derrota"),
 			clip("Unbreakable: parado", "unb_parado"),
+			clip("Unbreakable: guarda", "unb_guarda"),
 			clip("Unbreakable: soco por cima", "unb_soco1"),
 			clip("Unbreakable: gancho de esquerda", "unb_gancho"),
 			clip("Unbreakable: ombro", "unb_ombro"),

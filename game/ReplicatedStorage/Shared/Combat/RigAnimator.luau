@@ -608,7 +608,7 @@ local function groundPose(rig: Rig, fight: boolean, vel: Vector3, dt: number, t:
 	end
 	local clock = (t + rig.seed) * FPS
 	local style = rig.style
-	local idle = ClipPlayer.sample(if fight then "guarda" else style.idle, clock)
+	local idle = ClipPlayer.sample(if fight then style.guard or "guarda" else style.idle, clock)
 	local share = smooth(rig.speed / 7)
 	if share <= 0.001 then
 		return idle

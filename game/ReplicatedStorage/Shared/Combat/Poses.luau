@@ -262,13 +262,13 @@ end
 
 -- Characters who stand, walk, run and take a hit their own way (by the character attribute CharacterId). The clips have
 -- the length and the stride of the usual ones.
-export type Style = { idle: string, walk: string, run: string, hit: string, hardHit: string, thrown: string, win: string?, defeat: string?, clumsy: boolean? }
+export type Style = { idle: string, walk: string, run: string, hit: string, hardHit: string, thrown: string, win: string?, defeat: string?, clumsy: boolean?, guard: string? } -- guard: fists up
 Poses.STYLE = {
 	Colorado = {
 		idle = "colorado_parado", walk = "colorado_andar", run = "colorado_correr", hit = "colorado_golpeado", hardHit = "colorado_golpe_forte",
 		thrown = "colorado_nocaute", win = "colorado_vitoria", defeat = "colorado_derrota", clumsy = true,
 	},
-	Unbreakable = { idle = "unb_parado", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute", win = "unb_vitoria" },
+	Unbreakable = { idle = "unb_parado", guard = "unb_guarda", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute", win = "unb_vitoria" },
 } :: { [string]: Style }
 Poses.USUAL = { idle = "parado", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute" } :: Style
 function Poses.style(character: any): Style
