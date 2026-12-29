@@ -4,7 +4,8 @@
 --   a wall     only a point to hang from: checked and shown to everybody
 --   a body     TIE: it goes on flying and fighting; every dash of theirs, every punch and every blow on him wears the line
 --   their back within TIE.close he holds on: five blows of his own (HANG), nobody is stopped by them, and then he jumps off
--- Sense (Passives.SENSE): warn() tells him a blow is coming; dodge() turns a dash at that moment into a perfect one.
+-- Sense (Passives.SENSE): warn() and feel() tell him what is coming; dodge() is asked on every blow: a dash just before it is a
+--   perfect one, and with the reflex ready the blow misses by itself. SenseAt (attribute) = when the reflex is ready again.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -13,6 +14,7 @@ local Combat = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat")
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local Passives = require(Combat:WaitForChild("Passives"))
 local WebRules = require(Combat:WaitForChild("WebRules"))
+local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 local KitTools = require(script.Parent:WaitForChild("KitTools"))
 local Tools = require(script.Parent:WaitForChild("VariantKit")).tools
 
@@ -33,12 +35,14 @@ export type Notes = {
 	blowAt: number,
 	dashedAt: number,
 	senseAt: number, -- the next perfect dodge
+	reflexAt: number, -- the next blow that misses by itself
+	feltAt: number,
 	warnAt: number,
-	answer: { on: any, untilT: number }?,
+	answer: { on: any, untilT: number, full: boolean }?, -- full: a perfect dodge; after the reflex it hits less hard,
 }
 
 function WebLine.new(): Notes
-	return { line = nil, ready = 0, letAt = -math.huge, kickAt = 0, cycle = 0, blowAt = 0, dashedAt = -math.huge, senseAt = 0, warnAt = 0, answer = nil }
+	return { line = nil, ready = 0, letAt = -math.huge, kickAt = 0, cycle = 0, blowAt = 0, dashedAt = -math.huge, senseAt = 0, reflexAt = 0, feltAt = 0, warnAt = 0, answer = nil }
 end
 
 -- A web of a move, drawn by everybody: from his hand to a point or a body.
@@ -314,31 +318,84 @@ function WebLine.warn(ctx: any, a: any, range: number, cone: number)
 	end
 end
 
+-- Before any blow: somebody charges at him from afar, or something thrown is on its way.
+local function feel(ctx: any, c: any, t: number)
+	local w = c.web
+	if t < w.feltAt or t < w.warnAt then
+		return
+	end
+	w.feltAt = t + 0.08
+	local pos = c.root.Position
+	local from = Projectiles.toward(pos, SENSE.ahead, SENSE.wide, function(owner: any): boolean
+		return ctx.canDamage(owner, c)
+	end)
+	if from == nil then
+		for _, a in ctx.all() do
+			if ctx.canDamage(a, c) and standing(a) then
+				local d = pos - a.root.Position
+				local far = d.Magnitude
+				local v = a.root.AssemblyLinearVelocity
+				local closing = if far > 1 then v:Dot(d / far) else 0
+				if far > 12 and closing > SENSE.closing and closing > v.Magnitude * 0.93 and far / closing <= SENSE.ahead then
+					from = a
+					break
+				end
+			end
+		end
+	end
+	if from then
+		w.warnAt = t + 0.45
+		w.feltAt = t + 1.4
+		ctx.fx("WebFx", { who = c.character, kind = "sense", from = from.character })
+	end
+end
+
 function WebLine.dashed(ctx: any, c: any)
 	if c.web then
 		c.web.dashedAt = ctx.now()
 	end
 end
 
--- True: the blow `o` of `a` met a dash made for it. Only what is aimed at him by hand; what fills an area still lands.
+-- True: the blow `o` of `a` misses him. Only what is aimed at him by hand; what fills an area still lands.
 function WebLine.dodge(ctx: any, c: any, a: any, o: any): boolean
 	local w, t = c.web, ctx.now()
-	if c.passive ~= "sense" or w == nil or not o.melee or t < w.senseAt or t - w.dashedAt > SENSE.window or CombatRules.stunned(c.state, t) then
+	if c.passive ~= "sense" or w == nil or not o.melee or c.frozen or c.character:GetAttribute("Grabbed") then
 		return false
 	end
+	local perfect = t >= w.senseAt and t - w.dashedAt <= SENSE.window and not CombatRules.stunned(c.state, t)
+	if not perfect then
+		local down = (c.character:GetAttribute("KnockUntil") or 0) > t
+		local special = a.channel and a.channel.slot == "G"
+		if t < w.reflexAt or down or special or o.guardCost >= 100 or c.channel or c.state.blocking or c.driving or c.lifted then
+			return false
+		end
+	end
 	w.senseAt = t + SENSE.again
-	w.answer = { on = a, untilT = t + SENSE.answer }
+	w.reflexAt = if perfect then w.reflexAt - SENSE.perfect else t + SENSE.reflex
+	w.answer = { on = a, untilT = t + SENSE.answer, full = perfect }
 	c.evadedAt = t
-	c.state.iframeUntil = math.max(c.state.iframeUntil, t + 0.25)
+	c.state.iframeUntil = math.max(c.state.iframeUntil, t + (if perfect then 0.25 else SENSE.safe))
 	c.state.busyUntil = math.min(c.state.busyUntil, t)
-	ctx.haste(c, SENSE.speed, SENSE.seconds)
+	if not perfect then -- out of whatever held him, a long step to the side of the fist
+		c.state.stunUntil = math.min(c.state.stunUntil, t)
+		c.character:SetAttribute("StunUntil", c.state.stunUntil)
+		if w.line == nil then
+			local way = towards(a, c)
+			local side = Vector3.new(-way.Z, 0, way.X)
+			side = if side.Magnitude > 0.1 then side.Unit else c.root.CFrame.RightVector
+			local move = c.root.AssemblyLinearVelocity
+			local k = if math.abs(move:Dot(side)) > 6 then math.sign(move:Dot(side)) elseif w.cycle % 2 == 0 then 1 else -1
+			ctx.leg(c, { dir = (side * k + Vector3.new(way.X, 0, way.Z) * 0.45).Unit, speed = SENSE.slip, seconds = SENSE.slipSeconds, look = a.character, through = true, keep = 0.25 })
+		end
+	end
+	ctx.haste(c, SENSE.speed, if perfect then SENSE.seconds else SENSE.brief)
 	c.character:SetAttribute("AnswerUntil", t + SENSE.answer)
 	pose(ctx, c, "WebDodge", 0.15, 0.1)
 	ctx.fx("WebFx", { who = c.character, kind = "sense", from = a.character, perfect = true })
 	return true
 end
 
--- The punch pressed right after a perfect dodge: a web to the face, and the knee.
+-- The punch pressed right after a dodge of the sense: a web to the face, and the knee.
 local ANSWER_SPEC = { id = "WebAnswer", slot = "M1", speedMult = 0.3, maxTime = 1.6 }
 function WebLine.answer(ctx: any, c: any): boolean
 	local w, t = c.web, ctx.now()
@@ -358,7 +415,7 @@ function WebLine.answer(ctx: any, c: any): boolean
 		ctx.leg(c, { target = v.character, speed = 30, seconds = 0.4, standoff = 6 })
 		s.wait(0.133)
 		local at = v.root.Position
-		if not standing(v) or not strike(ctx, c, ANSWER_SPEC, v, { damage = 4, stun = 0.8, hold = c.root.Position + towards(c, v) * 3.2, air = Tools.flying(v), guard = 1, react = "golpeado" }) then
+		if not standing(v) or not strike(ctx, c, ANSWER_SPEC, v, { damage = if ready.full then 4 else 3, stun = if ready.full then 0.8 else 0.5, hold = c.root.Position + towards(c, v) * 3.2, air = Tools.flying(v), guard = 1, react = "golpeado" }) then
 			s.wait(0.2)
 			return
 		end
@@ -372,7 +429,7 @@ function WebLine.answer(ctx: any, c: any): boolean
 		if standing(v) and apart(c, v) <= 9 then
 			local dir = towards(c, v)
 			at = v.root.Position
-			if strike(ctx, c, ANSWER_SPEC, v, { damage = 10, stun = 0.9, knock = dir * 66 + UP * 16, heavy = true, guard = 1 }) then
+			if strike(ctx, c, ANSWER_SPEC, v, { damage = if ready.full then 10 else 6, stun = if ready.full then 0.9 else 0.6, knock = dir * 66 + UP * 16, heavy = true, guard = 1 }) then
 				show(ctx, c, "Launch", at, dir, 0.9)
 			end
 		end
@@ -388,6 +445,14 @@ function WebLine.step(ctx: any, dt: number)
 	for _, c in ctx.all() do
 		local w = c.web
 		local l = w and w.line
+		if w and c.passive == "sense" then
+			if c.character:GetAttribute("SenseAt") ~= w.reflexAt then
+				c.character:SetAttribute("SenseAt", w.reflexAt)
+			end
+			if ctx.inMatch() and not c.driving then
+				feel(ctx, c, ctx.now())
+			end
+		end
 		if l == nil then
 			continue
 		elseif l.kind == "wall" then

@@ -106,6 +106,9 @@ if Web.swinging() then
 	local v = root.AssemblyLinearVelocity
 	check(math.abs(math.deg(math.atan2(v.X, -v.Z)) - 45) < 6, `curva caindo: {math.floor(math.deg(math.atan2(v.X, -v.Z)))} graus, velocidade {math.floor((v * Vector3.new(1, 0, 1)).Magnitude)}`)
 	check(lean.X > 0.05, `inclina para dentro da curva ({math.floor(lean.X * 100) / 100})`)
+	-- the reflex, falling: the server's step aside is not undone by the swing
+	fx("Leg", { dir = Vector3.new(-1, 0, 0), speed = 58, seconds = 0.17, through = true, keep = 0.25 }) step(0.1)
+	check(root.AssemblyLinearVelocity.X < -40, `reflexo caindo: sai para o lado ({math.floor(root.AssemblyLinearVelocity.X)})`) step(0.4)
 else check(false, "devia estar caindo do balanço") end
 root.CFrame, me.Humanoid.MoveDirection = put, by
 -- onto a variant

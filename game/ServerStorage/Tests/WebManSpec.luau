@@ -36,6 +36,7 @@ return function(t: any)
 		local high = Vector3.new(0, if sky then 60 else 0, 0)
 		local c = l.body(ID, high, false, true)
 		c.b.air = sky
+		c.web.reflexAt = math.huge -- the reflex has a test of its own
 		return c, l.body(who or "Tyrant", high + Vector3.new(0, 0, -apart), sky)
 	end
 	local function fx(l: any, kind: string, sub: string?): { any }
@@ -396,6 +397,71 @@ return function(t: any)
 			l.S.hit(v, c, { amount = 20, stun = 0, guardCost = 1, melee = true, source = "teste" })
 			t.ok(l.hurt(c) > 0, "cedo demais")
 		end)
+	end)
+
+	t.test("reflexo: escapa sozinho do primeiro golpe, até preso num combo, abre espaço e recarrega; área, especial e agarrão passam", function()
+		local blow = { amount = 20, stun = 0.4, guardCost = 1, melee = true, source = "teste" }
+		local function ready(l: any): (any, any)
+			local c, v = pair(l, false, 4)
+			c.web.reflexAt = 0
+			return c, v
+		end
+		lab(function(l)
+			local c, v = ready(l)
+			c.state.stunUntil = l.clock + 0.5 -- held by the blow before
+			l.S.hit(v, c, blow)
+			t.eq(l.hurt(c), 0, "passou")
+			t.ok((c.character:GetAttribute("StunUntil") or 0) <= l.clock, "solto do combo")
+			t.eq(#fx(l, "WebFx", "sense"), 1, "mostrou")
+			t.ok(c.b.leg ~= nil and (c.b.leg.dir :: Vector3).Magnitude > 0.9, "sai de perto")
+			l.S.act(c.character, "M1")
+			l.run(1.2)
+			local gave = l.hurt(v)
+			t.ok(gave >= 8 and gave < 13, `contra-ataque mais fraco que o da esquiva: {gave}`)
+			l.S.hit(v, c, blow)
+			t.ok(l.hurt(c) > 0, "o seguinte acerta")
+			t.ok(math.abs((c.character:GetAttribute("SenseAt") or 0) - l.clock - SENSE.reflex) < 1.5, "a barra conta o tempo")
+		end)
+		local cases: { [string]: any } = {
+			["área"] = function(_: any, _: any, o: any)
+				o.melee = nil
+			end,
+			["golpe certo"] = function(_: any, _: any, o: any)
+				o.guardCost = 100
+			end,
+			["especial"] = function(_: any, v: any)
+				v.channel = { slot = "G", spec = {} }
+			end,
+			["agarrado"] = function(c: any)
+				c.character:SetAttribute("Grabbed", "x")
+			end,
+		}
+		for what, change in cases do
+			lab(function(l)
+				local c, v = ready(l)
+				local o = table.clone(blow) :: any
+				change(c, v, o)
+				l.S.hit(v, c, o)
+				t.ok(l.hurt(c) > 0, `{what}: acerta`)
+				t.eq(c.web.reflexAt, 0, `{what}: não gasta`)
+				v.channel = nil
+				c.character:SetAttribute("Grabbed", nil)
+			end)
+		end
+	end)
+
+	t.test("sentido: avisa cedo quem vem correndo para cima dele, e só quem vem para ele", function()
+		for _, case in { { way = Vector3.new(0, 0, 80), told = 1 }, { way = Vector3.new(80, 0, 0), told = 0 }, { way = Vector3.new(0, 0, -80), told = 0 }, { way = Vector3.new(0, 0, 20), told = 0 } } do
+			lab(function(l)
+				local c, v = pair(l, true, 45)
+				for _ = 1, 3 do
+					v.root.AssemblyLinearVelocity = case.way
+					l.S.stepAbilities(1 / 30)
+				end
+				t.eq(#fx(l, "WebFx", "sense"), case.told, `vindo a {case.way}`)
+				t.eq(l.hurt(c), 0, "só avisa")
+			end)
+		end
 	end)
 
 	t.test("combo dele no chão e no ar, e o golpe que quebra a guarda", function()

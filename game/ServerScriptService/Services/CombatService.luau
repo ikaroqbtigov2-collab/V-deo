@@ -884,7 +884,9 @@ local function onM1(c: Combatant, candidates: any, asked: any, airborne: any)
 		refreshSpeed(c)
 	end)
 	fx:FireAllClients("Swing", { who = c.character, step = step, mode = mode, style = style.id })
-	WebLine.warn(kit, c, 13, 0.3)
+	if step == 1 then -- the rest of a combo he feels in his ribs
+		WebLine.warn(kit, c, 13, 0.3)
+	end
 	WebLine.strain(kit, c, WebRules.TIE.blow)
 	local lands = math.max(b.contact - 0.06, 0.05) -- a moment early: the request took some time to get here
 	if sky then

@@ -105,6 +105,19 @@ function Projectiles.where(id: number): (Vector3?, Vector3?)
 	return nil, nil
 end
 
+-- Who sent the shot that reaches `pos` within `seconds`, passing no farther than `wide` (WebLine: what his head feels).
+function Projectiles.toward(pos: Vector3, seconds: number, wide: number, foe: (owner: any) -> boolean): any?
+	for _, shot in shots do
+		local v = shot.vel
+		local d = pos - shot.pos
+		local at = if v.Magnitude > 1 then d:Dot(v) / v:Dot(v) else -1
+		if at > 0 and at <= seconds and at * v.Magnitude <= shot.left + wide and (d - v * at).Magnitude <= wide + shot.size / 2 and foe(shot.owner) then
+			return shot.owner
+		end
+	end
+	return nil
+end
+
 function Projectiles.count(): number
 	local n = 0
 	for _ in shots do

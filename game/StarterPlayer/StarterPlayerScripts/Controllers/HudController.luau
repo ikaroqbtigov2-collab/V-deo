@@ -26,6 +26,7 @@ local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local AbilityKit = require(Shared:WaitForChild("Combat"):WaitForChild("AbilityKit"))
 local Teams = require(Shared:WaitForChild("Combat"):WaitForChild("Teams"))
 local CombatConfig = require(Shared:WaitForChild("Combat"):WaitForChild("CombatConfig"))
+local Passives = require(Shared:WaitForChild("Combat"):WaitForChild("Passives"))
 local Theme = require(Shared:WaitForChild("Ui"):WaitForChild("Theme"))
 local Motion = require(Shared:WaitForChild("Ui"):WaitForChild("Motion"))
 
@@ -439,7 +440,8 @@ local function refreshSlots()
 	local heat = body and body:GetAttribute("Heat")
 	local momentum = body and body:GetAttribute("Momentum")
 	local line = body and body:GetAttribute("WebLeft") -- how much the line on somebody still holds
-	heatRow.Visible = (type(heat) == "number" or type(momentum) == "number" or type(line) == "number") and player:GetAttribute("InMatch") == true
+	local senseAt = body and body:GetAttribute("SenseAt") -- Web-Man: when the next blow misses him by itself
+	heatRow.Visible = (type(heat) == "number" or type(momentum) == "number" or type(line) == "number" or type(senseAt) == "number") and player:GetAttribute("InMatch") == true
 	local heatMark = find("HeatMark") :: Frame
 	heatMark.Visible = type(heat) == "number"
 	if heatRow.Visible and type(line) == "number" then
@@ -451,6 +453,15 @@ local function refreshSlots()
 		name.TextColor3 = if worn then C.redText else C.text
 		share.TextColor3 = C.text
 		share.Text = `{math.floor(line * 100 + 0.5)}%`
+	elseif heatRow.Visible and type(senseAt) == "number" then
+		local left = math.max(senseAt - t, 0)
+		local bar, name, share = find("HeatFill") :: Frame, find("HeatLabel") :: TextLabel, find("HeatText") :: TextLabel
+		bar.Size = UDim2.fromScale(1 - math.clamp(left / Passives.SENSE.reflex, 0, 1), 1)
+		bar.BackgroundColor3 = if left <= 0 then C.text else T.hero
+		name.Text = if left <= 0 then "Reflexo pronto" else "Reflexo"
+		name.TextColor3 = C.text
+		share.TextColor3 = C.text
+		share.Text = if left <= 0 then "" else `{math.ceil(left)} s`
 	elseif heatRow.Visible and type(heat) ~= "number" then
 		local full = (momentum :: number) >= 0.999
 		local bar, name, share = find("HeatFill") :: Frame, find("HeatLabel") :: TextLabel, find("HeatText") :: TextLabel

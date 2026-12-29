@@ -52,7 +52,7 @@ return function(t: any)
 
 	t.test("preços e vidas batem com a tabela", function()
 		local expected = {
-			Flare = { 0, 640 }, Magnet = { 0, 700 }, Colorado = { 0, 660 }, Unbreakable = { 0, 760 }, WebMan = { 0, 640 },
+			Flare = { 0, 640 }, Magnet = { 0, 700 }, Colorado = { 0, 660 }, Unbreakable = { 0, 760 }, WebMan = { 0, 680 },
 		}
 		for id, pair in expected do
 			t.eq(heroes[id].price, pair[1], `preço {id}`)

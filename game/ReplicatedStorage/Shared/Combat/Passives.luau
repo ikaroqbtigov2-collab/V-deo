@@ -6,8 +6,10 @@
 --   reading     several blows from the same fighter in a row: that fighter hurts less while it goes on
 --   momentum    blows landed fill a bar; full, the next strong move breaks a guard and shoves whoever is around. A strong
 --               move that catches nobody takes part of it, and so does time without landing one. Never more damage
---   sense       feels a blow meant for him a moment before (WebLine.warn). A dash at that moment is a perfect dodge: that blow
---               does nothing, he is quicker for a while and may answer at once. Never by itself, never from what hits an area
+--   sense       feels a blow meant for him, a charge or a thrown thing before it comes (WebLine). Reflex: every `reflex` seconds
+--               the first blow by hand misses him by itself, even in the middle of a combo. A dash just before a blow is
+--               a perfect dodge: the same, and `perfect` seconds off the wait. After both he may answer at once, harder
+--               after the dodge. Never from what hits an area, a grip he is already in, or (the reflex) a special
 
 local Passives = {}
 
@@ -19,7 +21,13 @@ Passives.SIEGE = { power = 1.4, radius = 1.2 }
 Passives.PREDATOR = { speed = 1.25, flight = 1.15, seconds = 3 }
 Passives.READING = { blows = 4, seconds = 5, taken = 0.7 } -- 30% less
 
-Passives.SENSE = { window = 0.32, again = 2.4, speed = 1.25, seconds = 2.5, answer = 1.1 } -- window: s between the dash and the blow; answer: s to press the punch
+Passives.SENSE = {
+	window = 0.45, again = 2.4, -- s between the dash and the blow; from one perfect dodge to the next
+	reflex = 10, perfect = 4, -- s: the wait of the reflex, and what a perfect dodge takes off it
+	speed = 1.25, seconds = 2.5, brief = 1.2, answer = 1.3, -- quicker for so long (brief: after the reflex); s to press the punch
+	safe = 0.4, slip = 58, slipSeconds = 0.17, -- the reflex: s nothing touches him, and the step aside that takes him out of the combo
+	ahead = 0.75, closing = 45, wide = 9, -- a charge or a shot is felt so many s before; studs/s of whoever charges; how near a shot must pass
+}
 
 Passives.MOMENTUM = { blow = 0.125, miss = 0.35, rest = 3.5, drain = 0.18, knock = 1.2, shove = 9 } -- drain: a second, after `rest`
 

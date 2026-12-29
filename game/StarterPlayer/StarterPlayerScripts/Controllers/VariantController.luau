@@ -25,6 +25,7 @@ local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
 local ChannelController = require(script.Parent:WaitForChild("ChannelController"))
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
+local WebController = require(script.Parent:WaitForChild("WebController"))
 
 local player = Players.LocalPlayer
 local VariantController = {}
@@ -248,6 +249,8 @@ function VariantController.onFx(kind: string, p: any)
 	end
 	local who: Model? = if typeof(p.who) == "Instance" and p.who:IsA("Model") then p.who else nil
 	if kind == "Leg" then
+		local seconds = if type(p) == "table" then tonumber(p.seconds) else nil
+		WebController.rest(if seconds then math.clamp(seconds, 0, 4) + 0.05 else 0) -- the swing does not pull against it; none: over early
 		begin(p)
 	elseif kind == "Knock" and typeof(p.vel) == "Vector3" then
 		moving, facing = nil, nil

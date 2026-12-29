@@ -471,18 +471,18 @@ local function sense(bot: Bot, c: Combatant, t: number)
 	end
 	local mind = bot.mind :: Mind
 	local st = Workspace:GetServerTimeNow()
-	if c.web.answer and c.channel == nil and rng:NextNumber() < 0.12 then
+	if c.web.answer and c.channel == nil and rng:NextNumber() < 0.03 then -- he does not always see the chance
 		CombatService.act(c.character, "M1")
 	end
 	if c.sensedAt == nil or c.channel or t < mind.dodgeAt then
 		return
 	end
 	local since = st - c.sensedAt
-	if since < 0.05 then
+	if since < 0.2 then -- nobody is quicker than that
 		return
 	end
 	c.sensedAt = nil
-	if since < 0.25 and rng:NextNumber() < 0.4 then
+	if since < 0.4 and rng:NextNumber() < 0.4 then
 		local side = if rng:NextNumber() < 0.5 then 1 else -1
 		local was = c.state.dashReadyAt
 		CombatService.act(c.character, "Dash", if side > 0 then "R" else "L")

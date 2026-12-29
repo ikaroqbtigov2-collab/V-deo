@@ -18,6 +18,9 @@ local S, Bots, Brain = require(SSS.Services.CombatService), require(SSS.Services
 local V, H = require(RS.Shared.Config.VariantData), require(RS.Shared.Config.HeroData)
 local fx, health = {}, {}
 do -- other numbers for some abilities, before anybody is dressed
+	-- "Sense.reflex=9": a number of the passive (Passives.SENSE)
+	local Passives = require(RS.Shared.Combat.Passives)
+	for path, v in JOB.tweak or {} do local k = string.match(path, "^Sense%.(%w+)") if k then assert(Passives.SENSE[k] ~= nil, path) Passives.SENSE[k] = v end end
 	local Kit = require(RS.Shared.Combat.AbilityKit) local get = Kit.get
 	Kit.get = function(ability, slot)
 		local spec = get(ability, slot)
