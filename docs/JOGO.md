@@ -1067,12 +1067,15 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 71. **Web-Man no jogo** (29/12): servidor, balanço, linha na variante, quatro golpes, passiva, bots, HUD, celular, sons, menu de teste, 18 testes e simulação das teclas. Três envios com o ok dele. O enrolar de teia foi refeito depois da foto: parecia ripa solta em volta do corpo, agora encosta nos braços.
 72. **Web-Man: curva na queda e riscos do sentido** (29/12, depois de ele jogar): "não está conseguindo fazer curva no ar quando está caindo". Causa: acima de 62 studs/s o empurrão do direcional era zerado se ele apontasse um pouco para a frente. Agora a velocidade gira em vez de somar.
 73. **Web-Man mais resistente e sentido útil** (29/12): "tá morrendo mto rápido em um 1v1 e o sentido tá meio inútil". Vida 640 → 680, reflexo automático, aviso antes do golpe, janela da esquiva .32 → .45 s. Os bots dele reagiam em .05 s e escondiam o problema na simulação.
+74. **Duas capas do jogo em 3D** (29/12): "Cria umas 2 capas para o jogo em 3D faz bem bonito". Feitas no Blender, fora do Rustudio (`capas/`, seção 32).
 
 `git log` tem um commit por etapa.
 
 ---
 
 ## 32. Arquivos salvos e páginas
+
+**Capas do jogo** (`capas/`): duas imagens 1920×1080, cada uma com e sem título. `capa1_choque` (de dia, Unbreakable contra Prisioneiro entre os prédios) e `capa2_por_do_sol` (os cinco heróis na cidade destruída, as quatro variantes no céu). Blender 5.2 pelo pip (`bpy`), Cycles, com a cidade de `trailer/data`, os rigs de `models/rigs` e os ângulos de pose dos clipes do jogo. `kit.py` = peças, personagens, efeitos; `capa1.py` e `capa2.py` = cenas (posição na tela, pose, luz); `titulo.py` = letras 3D; `grade.py` = névoa, brilho e cor; `fechar.py` = junta tudo. Refazer: `HDRI=capas/material python capas/capa1.py <pasta>/c1 1920 80`, `titulo.py <pasta>/t_stack.png 1100 48 capas/material/barlow.ttf stack` (na 2, `t_line.png 1700 ... line`) e `fechar.py <pasta> 1`. Prévia: largura 960, 14 amostras, meio minuto. Céus do Poly Haven (CC0), letra Barlow Condensed (OFL). Sem o Mystic Bê (é skin de ADM).
 
 **Trailer de teste** (`trailer/`): vídeo feito fora do Rustudio, com a cidade (cópia em `trailer/data`) e os rigs exportados (`models/rigs`). `herois_vs_variantes_trailer.mp4`, 61 s, 1280×720, 24 quadros. Um corte só: rua, céu com as variantes, luta; depois a despedida do Charlie e do Mystic Bê e a cidade em chamas. `scene1.js` e `scene2.js` são as duas tomadas, `render.js` gera os quadros, `sound.py` o som, `CREDITOS.md` os autores dos sons (precisam ser citados se o vídeo for postado). Não muda nada no jogo.
 
