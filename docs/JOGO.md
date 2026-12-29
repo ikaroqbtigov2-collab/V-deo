@@ -129,6 +129,12 @@ menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (ent
 
 - **Máscara de pano do Mascarado** (28/12): **no jogo**, conferida no modo edição; falta ele ver em jogo. É o modelo exato que ele escolheu (acessório "Shiesty Mark Variant", de Skat3rWolfLight; **ele disse ter a permissão do criador**), só com os triângulos cortados e 45 ossos: malha `80382683161847` (enviada com o sim dele), textura original `75314902422443`. `Shared/Combat/MaskSim` = a rede de 9 × 7 pontos (vento, rosto, peito, mãos; nunca cobre os olhos); `MaskController` = liga aos ossos no cliente, depois das poses e cenas. Etiqueta `ClothMask`. Segue o ajuste "Capas" (em Simples fica parada) e "Gráficos" (1, 2 ou 5 máscaras; 45, 80 ou 130 studs). Na loja fica parada.
 
+**⏳ Gente da rua com vida e curvas do trânsito** (29/12): código pronto no repositório, provado só no simulador; a página está com ele. **Ainda não está no lugar do Rustudio.** A seção 13 descreve o que está no lugar hoje. Quando ele aprovar: cópia de segurança, `tools/push.py` com os módulos mudados mais os novos `City/PedPaths` e `Rules/PedMind`, freshen, CitySpec, e reescrever as seções 13, 24 e 26.
+- Cada pessoa tem coragem, bondade e passo próprios (`PedMind.trait`): leva susto, corre, escolhe esconderijo (carro, banca, árvore, esquina), rodeia o esconderijo quando a variante anda, espia, volta. Uns filmam, outros socorrem.
+- Golpe quebra ossos (`PedRules.BONES`: braços, pernas, costela, cabeça) em vez de matar sempre. Perna quebrada: manca ou se arrasta e fica sentada. Braço: anda segurando.
+- **Para a mecânica futura dele:** `PedestrianService.hurt()` (lista dos feridos com lugar e ossos), `injury(id)`, `onHurt(fn)`, `heal(id)`.
+- Heróis continuam sem ferir pedestres; sem sangue.
+
 **Nunca visto por mim em jogo:** tudo que depende de Play (sensação, rede, física real, celular). O que se sabe do jogo rodando
 vem dos relatos do dono. **Ainda sem retorno dele:** carro raspando sem arremessar (`a8477c7`), detalhe dos carros
 e cabeça redonda (`bff35b6`), partidas com número ímpar (`dd342e8`), emotes e roleta, funções novas do menu de teste, todos dirigindo, botões do carro no celular, personagens 3D da loja,
@@ -975,6 +981,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 | Alguém de fora com número ímpar | sorteio só com par | `teamSizes` |
 
 - Os montadores de interface pararam porque uma faxina tirou `Theme.lipSequence`: quem usa `Ui/Theme` também são os `builders/`, procurar lá antes de apagar.
+- **Simulador:** `tostring(Vector3)` não dava texto (corrigido em `tools/sim/shim.luau`); código que usa o vetor como chave parecia não achar nada.
 
 ---
 
@@ -1070,6 +1077,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 73. **Web-Man mais resistente e sentido útil** (29/12): "tá morrendo mto rápido em um 1v1 e o sentido tá meio inútil". Vida 640 → 680, reflexo automático, aviso antes do golpe, janela da esquiva .32 → .45 s. Os bots dele reagiam em .05 s e escondiam o problema na simulação.
 74. **Duas capas do jogo em 3D** (29/12): "Cria umas 2 capas para o jogo em 3D faz bem bonito". Feitas no Blender, fora do Rustudio (`capas/`, seção 32).
 75. **Capas, segunda versão** (29/12): "Deixa menos slop, não esta ruim, eu gostei de como está". Título com o nome que ele deu ao jogo: **"Heros Unbound"** (escrito assim por ele). Mesma ideia, cenas refeitas (`capas/*_v2.py`, seção 32).
+76. **Gente da rua com vida própria** (29/12): "quero que eles tenham uma ia própria", "se escondam quando estiver com medo", "sobreviver mas com alguns ossos quebrados", "quero que os carros façam as curvas". Página "Gente da rua" criada (seção 32); entra no jogo quando ele aprovar.
 
 `git log` tem um commit por etapa.
 
@@ -1137,6 +1145,7 @@ gráficos avançados https://claude.ai/artifact/BZJc6dHL6MEdZmWiU7mG7K (`docs/an
 El Colorado, três golpes https://claude.ai/artifact/UVpQaZEHQvy2o6F6Sg1mbs (`docs/animacoes/colorado.html`; `tools/pagina_colorado.sh <pasta>` junta os arquivos),
 máscara do Mascarado https://claude.ai/artifact/5wedfUzU52gLbTUwFswHbG (`docs/animacoes/mascara.html`; `tools/pagina_mascara.sh <pasta>` junta os arquivos),
 Web-Man, golpes e balanço https://claude.ai/artifact/LDWNXQn6T9vymriRZiDyT3 (`docs/animacoes/webman.html`; `tools/pagina_briga.sh <pasta> webman` junta os arquivos),
+Gente da rua https://claude.ai/artifact/A3BkvqekhWUNLJzzYpUKgc (`docs/animacoes/gente.html`, `gente.js`; `tools/gente/pagina.sh` grava as cenas com o código do jogo no simulador e junta os arquivos),
 Unbreakable, golpes no chão e no ar https://claude.ai/artifact/C11YqNrZ2f4dqobKHCPBkP (`docs/animacoes/unbreakable.html`; cenas em `unbreakable.js`; `tools/pagina_briga.sh <pasta> unbreakable` junta os arquivos),
 luta no chão e no céu https://claude.ai/artifact/UY3T1ZYnStDr3xsJFDfLsr (`docs/animacoes/briga.html`; golpes em `briga_clips.js`, no formato de `Clips`; `tools/pagina_briga.sh <pasta>` junta os arquivos),
 carona no voo https://claude.ai/artifact/Xt7sMbpknwu4WHSmeV3DSj (`ui/mockups/carro/carona.html`),
