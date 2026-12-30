@@ -76,7 +76,7 @@ export function build(all, who, [id, , kind = 'solo', o = {}]) {
 		o.list.forEach(([m, k = {}], i) => {
 			const last = i === n - 1;
 			d.strike(t, m, { react: o.air ? 'ar_recuar' : 'recuar', push: 1.4, fade: i ? 5 : 9, ...k, ...(last && { react: null, push: 0 }) });
-			if (!last) t += o.every?.[i] ?? (i === n - 2 ? 26 : 19);
+			if (!last) t += o.every?.[i] ?? (i === n - 2 ? 25 : 19);
 		});
 		const m = o.list[n - 1][0], at = d.foe(); if (o.down) floored(t, at); else thrown(t, at, o.air ? [0, 14, -3] : [0, 0, -17]);
 		const l = t + all[m].len - all[m].hit; back(l - 4);

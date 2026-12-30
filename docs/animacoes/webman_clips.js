@@ -1,7 +1,7 @@
 // Web-Man's moves: never square on, never in one place. Low, side-on, folded like a spring, and most of what he does leaves the
 // floor. Made with golpe.js: a load, four frames, a pose that is held, and home. Standing, the guard and the combo on the street are
 // in webman_m1.js. In a flip everything is said from the chest (`flip`), so it turns as one piece.
-import { move, but, breath, under, other, air } from './golpe.js';
+import { move, chain, but, breath, under, other, air } from './golpe.js';
 import { trunk } from './passo.js';
 import { mirror } from './briga_clips.js';
 import { CLIPS as M1, GUARD, jab, jab2, cross, cross2 } from './webman_m1.js';
@@ -25,21 +25,21 @@ const side = (up, sole, stand) => ({ T: { yaw: 86, into: -36, up, forward: .75 }
 const chamber = (up, stand) => ({ T: { yaw: 58, into: -8, up, forward: .15 }, H: [0, -2, 0], RA: [[.55, up + .35, -1.75], [1.15, up - .35, .0]], LA: [[-1.25, up + .5, -.7], [-1.05, up - .1, 1.15]], R: { x: .3, z: -1.35, y: 1.9 + up, yaw: 20, knee: 1.05 }, L: stand });
 {
 	const L = { x: -.45, z: .15, y: 1.05, yaw: 20, knee: .75 };
-	clip('web_ar_soco', { hit: 8, len: 40, hold: 18 }, [[0, AIR], [4, fly({ ...cross, ...but(cross, {}), T: { yaw: -66, into: 2, up: -.4 }, RA: [[1.4, .55, .25], [.6, .35, 2.05]], LA: [[-.25, .5, -2.1], [-.85, -.1, -.45]] })], [8, fly(cross)], [18, fly(cross2)], [40, AIR]]);
-	clip('web_ar_lado', { hit: 8, len: 42, hold: 18 }, [[0, fly(cross2)], [4, chamber(.05, L)], [8, side(.05, 2.95, L)], [18, but(side(.05, 2.95, L), { T: { into: -4, forward: .08 }, R: { z: -.1 } })], [30, but(chamber(0, L), { T: { yaw: -30 }, R: { y: -.7, z: .5 } })], [42, AIR]]);
 	// folds up and goes through under them; the hands catch a leg on the way
 	const reach = { RA: { c: [[.95, 2.95, -.55], [1.4, 1.08, -.05]] }, LA: { c: [[-.95, 2.95, -.55], [-1.4, 1.08, -.05]] } };
-	clip('web_ar_passa', { hit: 8, len: 46, hold: 12, late: {}, fast: 34 }, [[0, flip(22, -.1, 0, TUCK, [[.46, -2.4, .2], .3], HUG)], [4, flip(52, -.3, .2, [[.46, -2.4, .3], .2], TUCK, { RA: { c: [[.95, 2.0, -1.55], [1.45, .35, -.5]] }, LA: { c: [[-.95, 2.0, -1.55], [-1.45, .35, -.5]] } }, -30)], [8, flip(86, -.5, .5, [[.5, -2.95, .35], 0], [[.45, -2.55, -.5], .3], reach, -40)], [12, flip(112, -.5, .5, [[.5, -2.95, .45], 0], [[.45, -2.4, -.6], .4], reach, -30)],
-		[20, flip(206, -.2, .1, TUCK, TUCK, HUG, 24)], [30, flip(312, .05, 0, TUCK, [[.46, -2.2, -.6], .5], HUG, 10)], [46, turns(AIR, 1)]]);
-	// from under them, upside down, both heels straight up through the chin
-	const heels = k => flip(-172 - k, .75, .3, [[.4, -2.85, .05], 0], [[.4, -2.7, -.25], .1], { RA: { c: [[1.75, 1.95, .35], [1.3, .15, .6]] }, LA: { c: [[-1.75, 1.95, .35], [-1.3, .15, .6]] } }, -16);
-	clip('web_ar_sobe', { hit: 14, len: 62, hold: 24, late: {}, fast: 40 }, [[0, flip(24, -.4, 0, TUCK, TUCK, HUG, -10)], [4, flip(30, -.6, 0, TUCK, TUCK, HUG, -14)], [10, flip(-92, .1, .2, TUCK, [[.46, -1.85, -.95], .8], WIDE, 6)], [14, heels(0)], [24, heels(9)], [36, flip(-286, .35, 0, TUCK, [[.46, -2.0, -.8], .7], HUG, 14)], [62, turns(AIR, -1)]]);
+	const heels = k => flip(188 + k, .75, .3, [[.4, -2.85, .05], 0], [[.4, -2.7, -.25], .1], { RA: { c: [[1.75, 1.95, .35], [1.3, .15, .6]] }, LA: { c: [[-1.75, 1.95, .35], [-1.3, .15, .6]] } }, -16);
+	// one movement: the right hand, a leg straight out, under them head first, and from there, upside down, both heels up through the chin
+	chain(CLIPS, [[0, AIR], [3, fly({ ...cross, T: { yaw: -54, into: 5, up: -.4, forward: .1 }, RA: [[1.35, .5, .1], [.85, .2, 1.95]], LA: [[-.4, .4, -2.05], [-.95, -.2, -.45]] })],
+		[8, fly(but(cross, { T: { yaw: -30, forward: -.1 }, RA: [[.05, .62, -3.3], [.55, .5, -1.4]], LA: [[-1.35, .55, -.7], [-1.05, .1, 1.15]] }))], [12, fly(cross2)], [21, but(chamber(.05, L), { T: { yaw: 14 } })], [27, side(.05, 2.95, L)], [31, but(side(.05, 2.95, L), { T: { yaw: 6, into: -4, forward: .1 }, R: { z: -.12 } })],
+		[38, flip(18, -.05, .1, TUCK, [[.46, -2.4, .2], .3], HUG)], [46, flip(82, -.5, .5, [[.5, -2.95, .35], 0], [[.45, -2.55, -.5], .3], reach, -40)], [51, flip(114, -.5, .5, [[.5, -2.95, .45], 0], [[.45, -2.4, -.6], .4], reach, -30)],
+		[62, flip(150, -.35, .25, TUCK, TUCK, HUG, -10)], [71, heels(0)], [76, heels(16)], [85, flip(252, .5, .1, [[.44, -2.3, -.6], .4], [[.46, -2.1, -.7], .5], WIDE, 6)], [97, flip(318, .2, 0, TUCK, [[.46, -2.0, -.8], .7], HUG, 14)], [119, turns(AIR, 1)]],
+		[{ id: 'web_ar_soco', at: 8, hit: 8, len: 40, hold: 18, home: AIR }, { id: 'web_ar_lado', at: 27, hit: 8, len: 42, hold: 18, home: AIR }, { id: 'web_ar_passa', at: 46, hit: 8, len: 46, hold: 12, home: turns(AIR, 1) }, { id: 'web_ar_sobe', at: 71, hit: 14, len: 62, hold: 24 }]);
 }
 
 // The heavy ones: once round and the sole goes through the guard; in the air the heel comes down from over the head.
 {
 	const L = { x: -.3, z: .2, yaw: 60, knee: .1, toes: .5 }, low = but(GUARD, { T: { up: -.35, yaw: -14 } });
-	clip('web_quebra', { hit: 18, len: 72, hold: 32, fast: 24, late: {}, spin: [[0, 0], [5, -12], [16, 360], [72, 360]] }, [[0, GUARD], [5, low], [10, { ...low, T: { yaw: -10, into: 6, up: -.5, forward: .15 }, R: { x: .42, z: .4, y: .5, yaw: 6, knee: .4 }, L: { x: -.35, z: 0, yaw: 6, knee: .2 } }], [14, chamber(-.35, L)], [18, side(-.22, 2.85, L)], [32, but(side(-.22, 2.85, L), { T: { into: -4, forward: .06 }, R: { z: -.08 } })], [46, but(GUARD, { T: { yaw: 50, up: -.15 }, R: { z: -1.3 } })], [72, GUARD]]);
+	clip('web_quebra', { hit: 18, len: 72, hold: 32, fast: 24, late: {}, spin: [[0, 0], [3, -8], [18, 352], [24, 364], [72, 360]] }, [[0, GUARD], [5, low], [10, { ...low, T: { yaw: -10, into: 6, up: -.5, forward: .15 }, R: { x: .42, z: .4, y: .5, yaw: 6, knee: .4 }, L: { x: -.35, z: 0, yaw: 6, knee: .2 } }], [14, chamber(-.35, L)], [18, side(-.22, 2.85, L)], [32, but(side(-.22, 2.85, L), { T: { into: -4, forward: .06 }, R: { z: -.08 } })], [46, but(GUARD, { T: { yaw: 50, up: -.15 }, R: { z: -1.3 } })], [72, GUARD]]);
 	const up = { T: { yaw: 16, into: -20, up: .15, forward: 0 }, H: [0, -10, 0], RA: [[2.05, .3, -.35], [1.35, .7, 1.5]], LA: [[-1.9, 1.05, -.75], [-1.4, .05, .85]], R: { x: .35, z: -1.35, y: 4.35, yaw: 2, knee: .1 }, L: { x: -.42, z: .55, y: .35, yaw: 6, knee: .1 } };
 	const down = { T: { yaw: 26, into: 26, up: .02, forward: .5 }, H: [0, -26, 0], RA: [[1.95, .25, .5], [1.2, .55, -1.25]], LA: [[-1.75, .85, -1.1], [-1.35, .4, .82]], R: { x: .3, z: -2.35, y: .75, yaw: 2 }, L: { x: -.42, z: 1.15, y: .85, yaw: 6, knee: .2 } };
 	clip('web_ar_desce', { hit: 16, len: 62, hold: 28 }, [[0, AIR], [6, { ...up, T: { yaw: 6, into: 4, up: .1 }, R: { x: .4, z: -1.35, y: 2.2, yaw: 3, knee: .8 } }], [11, up], [13, but(up, { T: { into: -4 }, R: { y: .1 } })], [16, down], [28, but(down, { T: { into: 4 }, R: { y: -.15, z: .15 } })], [62, AIR]]);
@@ -56,7 +56,7 @@ const chamber = (up, stand) => ({ T: { yaw: 58, into: -8, up, forward: .15 }, H:
 	// one hand on the street and the rest of him goes over it: the foot comes round at head height
 	const plant = { T: { yaw: 64, into: -46, up: -.95, forward: -.1 }, H: [0, 2, 10], LA: [[-.5, -2.95, 1.35], [-.75, -1.05, .75]], RA: [[.6, .1, -.65], [.95, .6, 1.25]], R: { x: .3, z: -1.35, y: 1.6, yaw: 20, knee: .9 }, L: { x: -.35, z: .1, yaw: 50, knee: .15 } };
 	const wheel = { T: { yaw: 88, into: -98, up: -.62, forward: .25 }, H: [0, 0, 30], LA: [[-.1, -2.98, 1.15], [-.05, -1.0, 1.05]], RA: [[1.1, .95, .15], [.25, 1.15, 1.9]], R: { x: .05, z: -3.05, y: 4.35, yaw: 84, toes: 1 }, L: { x: -.1, z: -1.65, y: 1.35, yaw: 60, knee: .8 } };
-	clip('web_mao', { hit: 12, len: 46, hold: 22 }, [[0, GUARD], [6, plant], [12, wheel], [22, but(wheel, { T: { into: -4 }, R: { y: .12 } })], [33, { ...plant, R: { x: .45, z: -.35, yaw: 14, knee: .35 }, T: { yaw: 40, into: 4, up: -1.0 }, LA: [[-1.2, -2.0, .1], [-1.35, -.55, 1.45]] }], [46, GUARD]]);
+	clip('web_mao', { soft: { H: 4.5 }, hit: 12, len: 46, hold: 22 }, [[0, GUARD], [6, plant], [12, wheel], [22, but(wheel, { T: { into: -4 }, R: { y: .12 } })], [33, { ...plant, R: { x: .45, z: -.35, yaw: 14, knee: .35 }, T: { yaw: 40, into: 4, up: -1.0 }, LA: [[-1.2, -2.0, .1], [-1.35, -.55, 1.45]] }], [46, GUARD]]);
 	// off the street with the knee in front
 	const crouch = but(GUARD, { T: { yaw: 6, into: 8, up: -.6 }, RA: [[1.5, -1.55, .55], [1.25, -.25, 2.05]], LA: [[-1.45, -1.75, .3], [-1.35, -.4, 1.75]] });
 	const knee = { T: { yaw: 26, into: -14, up: .85, forward: .85 }, H: [0, -12, 0], RA: [[1.35, .55, -1.35], [1.5, .35, .62]], LA: [[-.75, 1.55, -2.35], [-1.3, .85, -.58]], R: { x: .28, z: -1.75, y: 2.2, yaw: 2, knee: 1.5 }, L: { x: -.35, z: .7, y: .75, yaw: 8 } };

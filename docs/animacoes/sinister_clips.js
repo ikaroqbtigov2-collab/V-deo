@@ -1,7 +1,7 @@
 // Sinister's moves (moveset "Variante 1", made his own): he runs straight at somebody and drags them by the face, tears a guard
 // open, marks who is next and lands on them, and takes one up there to let them go. Made with golpe.js; the hands go where GrabPaths
 // puts whoever he holds.
-import { move, but, under, other, air } from './golpe.js';
+import { move, chain, but, under, other, air } from './golpe.js';
 import { CLIPS as M1, GUARD, throat, throat2 } from './sinister_m1.js';
 export const CLIPS = { ...M1 };
 const VLEN = 174, VHOLD = 140;
@@ -51,9 +51,9 @@ const SKY = air({ T: { yaw: -20, into: 8, up: 0 }, H: [0, -8, 0], RA: [[1.75, -.
 	const open = { T: { yaw: -58, into: -2, up: -.42, forward: .3 }, H: [0, -7, 0], RA: [[1.7, .4, .85], [.85, .5, 2.65]], LA: [[-.35, .75, -2.45], [-.9, .1, -.62]], L: { x: -.36, z: -.85, yaw: 5, knee: .3 }, R: { x: .42, z: 1.05, yaw: 22, knee: .06 } };
 	const fist = but(throat, { T: { yaw: 5, into: 6, up: -.22, forward: .28 }, RA: [[-.12, .62, -4.0], [.32, .42, -2.05]], R: { z: -.2, knee: .1 }, L: { z: .3 } }), held = but(fist, { T: { yaw: 5, into: 3, forward: .1 }, RA: [[-.28, .52, -4.05], [.24, .36, -2.12]] });
 	const all = (w, home, L, k) => {
-		clip('sin_quebra1' + L, { hit: 12, len: 46, hold: 18 }, [[0, home], [6, k(raise)], [8, k(but(raise, { T: { into: -3, yaw: -4 } }))], [12, k(fall)], [16, k(low)], [24, k(low)], [46, home]]);
-		clip('sin_quebra2' + L, { hit: 10, len: 46, hold: 16 }, [[0, k(low)], [5, k(other(raise))], [6, k(but(other(raise), { T: { into: -3 } }))], [10, k(other(fall))], [14, k(other(low))], [22, k(other(low))], [46, home]]);
-		clip('sin_quebra3' + L, { hit: 14, len: 74, hold: 36 }, [[0, k(other(low))], [7, k(open)], [10, k(but(open, { T: { yaw: -7, forward: -.1 } }))], [14, k(fist)], [26, k(held)], [36, k(held)], [74, home]]);
+		const l = other(raise), m = other(fall), n = other(low); // the arms come round and up again, they do not stop at the bottom
+		chain(CLIPS, [[0, home], [6, k(raise)], [12, k(fall)], [16, k(low)], [29, k(l)], [36, k(m)], [40, k(n)], [52, k(open)], [60, k(fist)], [65, k(but(held, { T: { yaw: 5, into: 2 } }))], [82, k(but(held, { T: { yaw: -6, into: -3, forward: -.15 } }))], [120, home]],
+			[{ id: 'sin_quebra1' + L, at: 12, hit: 12, len: 46, hold: 18, home }, { id: 'sin_quebra2' + L, at: 36, hit: 10, len: 46, hold: 16, home }, { id: 'sin_quebra3' + L, at: 60, hit: 14, len: 74, hold: 36 }]);
 	};
 	all(0, GUARD, '', p => p);
 	all(1, SKY, '_ar', p => air(p, p.T.yaw > 0 ? [.46, -2.3, -.4] : [.46, -2.9, .65], p.T.yaw > 0 ? [-.46, -2.9, .65] : [-.46, -2.3, -.4], .5, p.T.yaw > 0 ? [.5, .05] : [.05, .5]));

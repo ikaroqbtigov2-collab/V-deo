@@ -1,7 +1,8 @@
-// Fighting animation for six blocks, the way the good R6 packs do it (measured, not copied): there is no waist, so the feet turn
-// with the chest and the foot under the striking shoulder is the one ahead; a blow is a pose reached in four frames and HELD,
-// with the other fist thrown back behind the body; it starts from where the last one ended, and only then goes home.
-import { walked, arm, trunk, look, near, place } from './passo.js';
+// Fighting animation for six blocks. The keys are poses; the movement between them is fluxo.js. What makes it a blow and not a
+// robot: the chest starts it and the arm comes behind, it is fastest AT the target and goes through it, the feet stay where they
+// are and turn on the ball or take a step, and the end of one blow is the beginning of the next.
+import { arm, trunk, look, place } from './passo.js';
+import { row, flow, clip, through, homeward, mix, round as turned } from './fluxo.js';
 
 // A pose. T: { yaw, into, side, up, forward, right }; H: where he looks [yaw, chin up, ear down]; RA/LA: [fist, elbow] in the space of
 // the body (x right, y up, z back, street at -3), the same said from the chest as { c: [fist, elbow] }, or the plain angles; R/L: the soles { x, z, y, yaw, knee }.
@@ -27,19 +28,40 @@ export const other = p => { // left for right
 	const v = ([x, y, z]) => [-x, y, z], a = e => e.c ? { c: e.c.map(v) } : Array.isArray(e) ? e.map(v) : e, s = e => ({ ...e, x: -e.x });
 	return { T: { ...p.T, yaw: -(p.T.yaw ?? 0), side: -(p.T.side ?? 0), right: -(p.T.right ?? 0) }, H: (p.H ?? []).map((q, i) => i === 1 ? q : -q), RA: a(p.LA), LA: a(p.RA), R: s(p.L), L: s(p.R) };
 };
-// keys: [[frame, pose]]. The frames where everything moves get a key each, the rest one every three.
-export function move({ len, hit = null, hold = null, loop = false, late = {}, more, spin, fast = hit === null ? 0 : hit + 4, every = 3 }, keys) {
-	const list = keys.map(([f, q]) => [f, pose(q)]), at = [];
-	for (let i = 1; i < list.length; i++) for (const k of ['RA', 'LA']) list[i][1][k] = near(list[i][1][k], list[i - 1][1][k]);
+// keys: [[frame, pose]]. The keys say where he passes; fluxo.js says how he moves between them. A blow (hit) is not a pose he
+// stops in: he is at his fastest there, goes through it (`past`), and from then on he is already on his way somewhere else.
+const PAST = [.16, .14, .14, .1, .16, .1], MOST = [11, 7, 6, .1, .16, .1], ARM = .08, REACH = .2;
+function beyond(on, from) { // the pose a little further along the way he came
+	const d = on.map((v, i) => v - from[i]), low = Math.min(on[10] + on[3], on[16] + on[3]) < -2.1; // a hand on the street does not go through it
+	return on.map((v, i) => { if (i < 6) return low && i !== 0 ? v : v + Math.max(-MOST[i], Math.min(MOST[i], d[i] * PAST[i])); if (i < 9 || i > 20 || low) return v; return v + Math.max(-REACH, Math.min(REACH, d[i] * ARM)); });
+}
+export function move({ len, hit = null, hold = null, loop = false, late = {}, more, spin, fast = hit === null ? 0 : hit + 14, every = loop ? 3 : 2, soft, lag, still = false }, keys) {
+	const posed = keys.map(([f, q]) => [f, row(pose(q))]), list = posed.map(([f, r]) => [f, [...r]]), at = [];
+	const h = hit > 2 ? list.findIndex(k => k[0] === hit) : -1;
+	if (h > 0 && h < list.length - 1) {
+		const on = list[h][1], load = list[h - 1], next = list[h + 1], room = next[0] - hit;
+		if (hit - load[0] === 4 && load[0] - (list[h - 2]?.[0] ?? 0) > 2) load[0] -= 1; // a little more way to pick up speed
+		if (!still && room >= 7) { const far = beyond(on, load[1]); if (list[h + 2]) next[1] = mix(next[1], list[h + 2][1], .1); list.splice(h + 1, 0, [hit + Math.min(5, Math.round(room * .4)), far]); }
+	}
+	const wide = loop ? Math.min(7, len / 22) : 0, right = h > 0 && list[h][1][11] - list[h][1][4] < list[h][1][17] - list[h][1][4];
+	const parts = loop ? Object.fromEntries(['T', 'H', 'RA', 'LA', 'F'].map(k => [k, Math.max(1, wide)])) : { T: 1.4, H: 2.4, RA: 1.3, LA: 1.3, F: 1.1 }, lags = loop || spin ? late : h > 0 ? { H: 1.5, RA: right ? .6 : 2, LA: right ? 2 : .6, F: -.8 } : { H: 1.5, RA: 1.2, LA: 1.8 };
+	const road = flow(list, { loop, len, lag: { ...lags, ...lag }, soft: { ...parts, ...soft } }), fixed = loop ? [] : [posed[0], ...(h > 0 ? [posed.find(k => k[0] === hit)] : []), posed.at(-1)];
 	for (let f = 0; f < len; f += f < fast ? 1 : every) at.push(f);
 	at.push(len);
-	return walked({ len, hit, hold, loop, late, at, more, spin }, list, { R: list.map(([f, q]) => [f, q.R]), L: list.map(([f, q]) => [f, q.L]) });
+	return clip(fixed.length ? through(road, fixed) : road, { len, hit, hold, loop, frames: at, more, round: spin && turned(spin, len) });
 }
-// A blow of a combo. from = the pose the one before ended in, load, contact, held (a little further on) and home.
-export const blow = (id, out, { len = 48, hit = 8, from, load, on, held, home, back = {}, between = [] }) => {
-	const w = hit * .5;
-	out[id] = move({ len, hit, hold: hit + 10, late: { H: -1 } }, [[0, from], [Math.round(w), load], ...between, [hit, on], [hit + 11, held], [Math.round(hit + 11 + (len - hit - 11) * .45), but(home, back)], [len, home]]);
-};
+// A combo is ONE movement cut into its blows: where one goes through, the next is already being loaded. keys: [[frame, pose]] of the
+// whole of it; blows: [{ id, at: frame of the contact, hit: the same in the clip, len, home }]. The game starts the next clip at the
+// frame this one would go on with; whoever stops there goes home from wherever he is.
+export function chain(out, keys, blows, o = {}) {
+	const list = keys.map(([f, q]) => [f, row(pose(q))]), end = list.at(-1)[0], road = through(flow(list, { len: end, lag: { H: 1.5, RA: .5, LA: .5, F: -.5 }, soft: { T: 1.7, H: 2.4, RA: 1.4, LA: 1.4, F: 1.1 }, ...o }), [list[0], ...blows.map(b => list.find(k => k[0] === b.at)), list.at(-1)], 2.5);
+	blows.forEach((b, i) => {
+		const from = b.at - b.hit, n = blows[i + 1], cut = n && n.at - n.hit - from + 2, at = f => road(from + f), frames = [];
+		for (let f = 0; f <= b.len; f += f < b.hit + 14 ? 1 : 2) frames.push(f); if (frames.at(-1) !== b.len) frames.push(b.len);
+		out[b.id] = clip(n ? homeward(at, cut, row(pose(b.home)), b.len - cut) : at, { len: b.len, hit: b.hit, hold: b.hold ?? b.hit + 10, frames });
+	});
+	return road;
+}
 // How a loop breathes: n breaths, the chest first, then the shoulders.
 export const breath = (len, n, deep = 1) => (f, p) => {
 	const b = lag => (1 - Math.cos((f - lag) / len * Math.PI * 2 * n)) / 2;
