@@ -20,12 +20,23 @@ local RARITY_NAME: { [Types.Rarity]: string } = {
 }
 
 -- Skins with a body of their own, by whose they are: `rig` is the model's name in HeroRigs or VariantRigs.
-local RIGS: { [string]: { { id: string, name: string, theme: string, rarity: Types.Rarity, rig: string } } } = {
+local RIGS: { [string]: { { id: string, name: string, theme: string, rarity: Types.Rarity, rig: string, film: any? } } } = {
 	Flare = {
 		{ id = "FlarePim", name = "Pim", theme = "Baixinho e cabeçudo, com o uniforme e os lasers do Fulgor.", rarity = "Rare", rig = "PimFlare" },
 	},
 	Magnet = {
 		{ id = "MagnetCharlie", name = "Charlie", theme = "O capacete, a capa e os golpes do Ímã, com a cabeça do Charlie.", rarity = "Rare", rig = "MagnetCharlie" },
+	},
+	WebMan = {
+		{
+			id = "WebManMiles", name = "Miles", theme = "Capuz, jaqueta e tênis. Animado a 12 quadros por segundo, com borrões desenhados nos golpes.",
+			rarity = "Legendary", rig = "WebManMiles",
+			film = { -- colours of his own clothes: jacket sleeve down to the red cuff; trousers down to the shoe
+				rate = 12, ink = Color3.fromHex("07090c"),
+				arm = { Color3.fromHex("2b6572"), Color3.fromHex("1f4c59"), Color3.fromHex("12303b"), Color3.fromHex("a3161c") },
+				leg = { Color3.fromHex("2a2825"), Color3.fromHex("151416"), Color3.fromHex("b3161f"), Color3.fromHex("d9d6d2") },
+			},
+		},
 	},
 	Butcher = {
 		{ id = "ButcherPrisonBean", name = "Prison Bean Hair", theme = "O corpo e os golpes do Prisioneiro, careca, com um único fio de cabelo.", rarity = "Rare", rig = "PrisonBean" },
@@ -52,7 +63,7 @@ for _, group in { { kind = "Hero", data = HeroData }, { kind = "Variant", data =
 		for _, own in RIGS[def.id] or {} do
 			table.insert(list, {
 				id = own.id, owner = def.id, ownerKind = group.kind, name = own.name, theme = own.theme,
-				rarity = own.rarity, price = RARITY_PRICE[own.rarity], palette = def.palette, rig = own.rig,
+				rarity = own.rarity, price = RARITY_PRICE[own.rarity], palette = def.palette, rig = own.rig, film = own.film,
 			})
 		end
 		table.insert(list, {

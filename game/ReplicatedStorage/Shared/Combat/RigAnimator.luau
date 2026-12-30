@@ -17,8 +17,10 @@ local ClipPlayer = require(script.Parent.ClipPlayer)
 local DrivePose = require(script.Parent.DrivePose)
 local EmoteData = require(script.Parent.Parent.Config.EmoteData)
 local EmotePose = require(script.Parent.EmotePose)
+local FilmFrames = require(script.Parent.FilmFrames)
 local LiftPose = require(script.Parent.LiftPose)
 local Poses = require(script.Parent.Poses)
+local SkinData = require(script.Parent.Parent.Config.SkinData)
 
 local RigAnimator = {}
 
@@ -93,6 +95,8 @@ type Rig = {
 	react: { id: string, at: number, mirror: boolean }?, -- how it takes the last blow (react)
 	deadAt: number?, -- beaten: the last move, then nothing more
 	hang: Hang?, -- on a web (setHang)
+	film: FilmFrames.Film?, -- a skin drawn at 12 frames a second (SkinDef.film)
+	filmOf: string?, -- the skin that says so
 }
 -- A clip for somebody who hangs from something, at `frame` (nil: it runs), and the point the arm of `hand` (1 right, -1 left) reaches for.
 export type Hang = { id: string?, frame: number?, at: Vector3?, hand: number?, weight: number? }
@@ -210,6 +214,9 @@ function RigAnimator.untrack(model: Model)
 	local rig = rigs[model]
 	if rig and rig.trail then
 		rig.trail:Destroy()
+	end
+	if rig and rig.film then
+		FilmFrames.stop(rig.film)
 	end
 	rigs[model] = nil
 end
@@ -743,7 +750,8 @@ local function difference(shown: CFrame, goal: CFrame): CFrame
 end
 
 -- Layers whose pose is made around a car, a roof or a partner, not around the floor under the root.
-local PLACED = { down = true, drive = true, exit = true, lift = true, leap = true, land = true }
+local PLACED: { [string]: boolean } = { down = true, drive = true, exit = true, lift = true, leap = true, land = true }
+local CALM: { [string]: boolean } = { grabbed = true, wrapped = true, frozen = true, thrown = true, carry = true } -- layers that never smear (FilmFrames)
 local GRIP = { drive = 0.5, exit = 0.5, lift = 0.5, carry = 1.1 }
 
 -- A small body (BodyScale): where it shrinks to, and how far its arms may slide to hold what the others hold.
@@ -763,8 +771,53 @@ local function write(rig: Rig, p: Pose)
 	end
 end
 
+-- Puts the pose on screen. A skin with `film` shows only some of the instants (FilmFrames), except in the layers made around a car
+-- or another body, where the pose has to follow what it is made around.
+local eye = Vector3.zero -- the camera, for the drawings that turn to it
+local function show(rig: Rig, t: number, p: Pose, legs: number?)
+	local skin = rig.model:GetAttribute("Skin")
+	if skin ~= rig.filmOf then
+		rig.filmOf = skin
+		if rig.film then
+			FilmFrames.stop(rig.film)
+			rig.film = nil
+		end
+		local def = if type(skin) == "string" then SkinData.ById[skin] else nil
+		if def and def.film then
+			local limbs = {}
+			for _, part in { "RA", "LA", "RL", "LL" } do
+				limbs[part] = rig.motors[part].Part1 :: BasePart
+			end
+			rig.film = FilmFrames.new(def.film, rig.root, limbs)
+		end
+	end
+	local film = rig.film
+	if film == nil then
+		write(rig, p)
+		return
+	elseif PLACED[rig.top] then
+		FilmFrames.settle(film)
+		film.shown = nil
+		write(rig, p)
+		return
+	end
+	local a = rig.action
+	local blow = if a and not a.loop and a.contact >= 0.05 and rig.top == `action{a.serial}` then a else nil
+	local contact = if blow then blow.t0 + blow.contact else nil
+	local due = FilmFrames.due(film, t, if blow then blow.serial else nil, contact)
+	if due ~= "hold" then
+		local goal = if due == "strike" and blow then over(p, ClipPlayer.sample(blow.id, blow.hit), legs or 1) else p
+		write(rig, FilmFrames.draw(film, due, t, p, goal, contact, eye, CALM[rig.top], string.sub(rig.top, 1, 6) == "action"))
+	else
+		FilmFrames.follow(film)
+	end
+end
+
 local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	if t < rig.freezeUntil then
+		if rig.film then
+			FilmFrames.settle(rig.film)
+		end
 		return
 	end
 	local model = rig.model
@@ -991,7 +1044,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	pose = armOnLine(rig, pose, not frozen and not knocked and model:GetAttribute("Grabbed") == nil)
 	pose = aimHead(rig, pose, channel ~= nil and Poses.HEAD_AIMS[channel] == true and not stunned and not knocked, dt)
 	settleSize(rig, dt)
-	write(rig, pose)
+	show(rig, t, pose, rig.legs)
 
 	if flying and not driving and vel.Magnitude > 34 then
 		local trail = ensureTrail(rig)
@@ -1029,7 +1082,7 @@ beaten = function(rig: Rig, t: number): boolean
 		p[part] = CFrame.new(goal[part].Position + d.Position) * d.Rotation * goal[part].Rotation
 	end
 	rig.out = p
-	write(rig, p)
+	show(rig, t, p)
 	return true
 end
 
@@ -1048,6 +1101,7 @@ end
 function RigAnimator.step(dt: number, focus: Vector3, clock: number?, server: number?)
 	local t = clock or os.clock()
 	local st = server or serverNow()
+	eye = focus
 	for model, rig in rigs do
 		if model.Parent == nil or (rig.humanoid.Health <= 0 and not beaten(rig, t)) then
 			RigAnimator.untrack(model)

@@ -178,6 +178,8 @@ function RigPreview.poser(rig: Model, base: CFrame): Posed
 	if rootPart then
 		rootPart.CFrame = rootAt
 	end
+	local rate = rig:GetAttribute("Frames") -- a skin drawn at so many frames a second (FilmFrames)
+	local nextAt = 0
 	return {
 		rig = rig,
 		turn = function(yaw: number)
@@ -186,6 +188,13 @@ function RigPreview.poser(rig: Model, base: CFrame): Posed
 			end
 		end,
 		set = function(pose: ClipPlayer.Pose, seated: number?, grip: number?)
+			if type(rate) == "number" then
+				local now = os.clock()
+				if now < nextAt then
+					return
+				end
+				nextAt = now + 1 / rate
+			end
 			pose = ClipPlayer.fit(pose, scale, seated, grip)
 			for _, m in motors do -- the torso first (ClipPlayer.PARTS), then what hangs from it
 				local from, to = m.motor.Part0, m.motor.Part1

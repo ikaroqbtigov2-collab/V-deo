@@ -46,7 +46,7 @@ return function(t: any)
 				sold += 1
 			end
 		end
-		t.eq(sold, 13, "skins: uma Yourself por personagem, a Charlie do Ímã, a Pim do Fulgor e a Prison Bean Hair do Prisioneiro")
+		t.eq(sold, 14, "skins: uma Yourself por personagem, a Charlie do Ímã, a Pim do Fulgor, a Miles do Web-Man e a Prison Bean Hair do Prisioneiro")
 		t.eq(admin, 10, "Mystic Bê: uma por personagem, só do ADM")
 	end)
 

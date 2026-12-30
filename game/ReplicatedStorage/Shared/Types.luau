@@ -63,6 +63,7 @@ export type SkinDef = {
 	look: { string }?, -- extra costume pieces (CharacterBuilder.PIECES)
 	rig: string?, -- a whole body of its own
 	avatar: boolean?, -- the player's own Roblox avatar (CharacterBuilder.keepAvatar)
+	film: { rate: number, ink: Color3, arm: { Color3 }, leg: { Color3 } }?, -- drawn at `rate` frames a second, with smears in these colours (FilmFrames)
 	admin: boolean?, -- not for sale: only whoever is in AdminRules has it (ShopService, ProfileService)
 }
 

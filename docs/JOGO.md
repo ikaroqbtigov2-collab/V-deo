@@ -8,7 +8,7 @@ Conferido no código e no lugar aberto no Rustudio.
 
 **Como usar:** ache a seção no índice (ou `grep -n "palavra" docs/JOGO.md`) e leia só ela.
 **Quem manda:** o código vence este documento; este documento vence `DEV_NOTES`, que é um diário e tem trechos antigos
-(8 heróis, 16 skins, sorteio só com número par). Mudou algo no jogo? Atualize a seção aqui no mesmo commit.
+(8 heróis, 14 skins à venda, sorteio só com número par). Mudou algo no jogo? Atualize a seção aqui no mesmo commit.
 Itens marcados com ⚠ são lacunas ou armadilhas.
 
 ## Índice
@@ -104,6 +104,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 | Correr | Para frente corre, para os outros lados anda |
 | Animação | **Suave, nunca elástica.** Em R6 o braço lê como antebraço e a perna como canela |
 | Golpes em R6 | Achou "tão estranhas" as primeiras do Unbreakable, do Web-Man e do Sinister, e a primeira refação "dura, não parece algo bem feito": tudo se mexia junto, o golpe saía em 4 quadros, a pose **congelava 11** e os dois pés deslizavam. O que vale agora: o golpe é mais rápido **no** alvo e passa por ele, nada fica parado depois, o fim de um golpe já é a preparação do próximo, o peito puxa e o braço vem atrás, pés plantados que giram ou dão um passo. Limites medidos em combos de R6 bem avaliados: peito até ~20° por quadro (60 fps), membro até ~26°. **Olhar o movimento quadro a quadro e pelos números, nunca só poses soltas**. Depois achou "suaves demais": o movimento sem tranco, sozinho, fica sem peso. Falta de peso se cura com **contraste de tempo** (carga segurada, golpe em 3 quadros, trava curta no alvo), não com pose nova nem com pose congelada |
+| Miles (skin) | Animado a 12 quadros, com truques de desenho 2D como no vídeo que ele mandou. Quando os membros sumiam **sempre**, achou estranho ("faz que o membro apareça junto do smear"); depois pediu: **no soco o braço some e vira o borrão**, às vezes o membro **se multiplica** na passagem de uma pose para outra. Na corrida o membro fica, com o borrão atrás |
 | Prédios | Quebram **exatamente onde** encostou; mais rápido, buraco maior; fogo e desabamento; **sem lag** |
 | Carro | **Sensação boa de pilotar** (prioridade). Detalhado de perto, com ajuste nas configurações. Raspar não pode arremessar |
 | VFX e código | "Preze qualidade" nos dois |
@@ -144,7 +145,7 @@ time neutro, câmera Guerra bot, os 16 golpes novos das variantes e as passivas,
 roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 
 **Falta (fatia 4, só quando ele pedir):**
-- Outras skins além da Yourself, da Charlie, da Pim, da Prison Bean Hair e do Mystic Bê: precisam de rigs dele.
+- Outras skins além da Yourself, da Charlie, da Pim, da Miles, da Prison Bean Hair e do Mystic Bê: precisam de rigs dele.
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), o caminho das malhas (`CreateAssetAsync`) é para malha e imagem (não tentei com áudio) e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
 - **Gráficos avançados** (seção 14): no jogo, conferido no modo edição; falta ele ver em jogo, no celular principalmente.
@@ -681,7 +682,7 @@ Servidor (`ShopService.check`): recusa sem saldo, item já comprado, skin sem o 
 **Emotes** (`Config/EmoteData`): aba na loja e no inventário. Boneco parado na pose da dança; só dança ao tocar em "Ver a dança". "Pôr na roleta" usa o primeiro dos 8 lugares vazios, "Tirar da roleta" solta. Hoje há 3. Dois com nomes dados por ele: "BirdBrain" (id `HandOnChin`, não mudar: está salvo nos perfis; dança de @tigerterritory) e "Konton Boogie" (`KontonBoogie`; @hiroskar64 e @marilumique). O terceiro é "Edit" (`Edit`; edição de @world__103), nome escolhido por mim: trocar em `name`, nunca no id. `show = "edit"` liga a câmera e os cenários; `soundSpeed` é a velocidade da música. Grátis (preço 0 = de todo mundo e já vem na roleta; quem já jogava recebe o novo no primeiro lugar vazio, uma vez só). As danças têm autor (crédito na tela): não vender.
 Loja de graça e "Pegar tudo" são do menu de teste (seção 21).
 **Robux** (desligado): `RobuxConfig.Enabled = false`, 3 pacotes de créditos com ID 0. `RobuxService.apply` não entrega a mesma compra duas vezes (`purchaseIds` no perfil) e só confirma depois de salvar.
-Os 5 heróis são grátis; à venda, as 9 skins Yourself, a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
+Os 5 heróis são grátis; à venda, as 10 skins Yourself, a **Miles** do Web-Man (rig dele, em `HeroRigs.WebManMiles`, feito por `builders/miles.luau`; Lendária, 4000; animada a 12 quadros com borrões, seção 19; o original dele está guardado em `ServerStorage.OwnerRigs`), a **Charlie** do Ímã (rig dele "Magnet charlie", em `HeroRigs.MagnetCharlie`; Rara, 1500) e a **Pim** do Fulgor (rig dele "Pim Flare", em `HeroRigs.PimFlare`; Rara, 1500; ele pediu baixinha e cabeçuda: corpo 60%, cabeça 130%; os lasers saem dos olhos do Pim; corpos próprios ficam na tabela `RIGS` de `SkinData`) e a **Prison Bean Hair** do Prisioneiro (`ButcherPrisonBean`, Rara, 1500; rig `VariantRigs.PrisonBean`: o corpo do Prisioneiro com a cabeça que ele modelou, careca com um fio de cabelo, como item `PrisonBeanHair` preso no lugar da antiga; de 185 mil para 17 mil triângulos, 1 malha e 1 textura enviadas em 24/12 com o sim dele; arquivo em `models/prison_bean_hair.glb`; o risco no teto da van é a antena dela, não o cabelo). Nome de skin comprido no celular em pé esconde a etiqueta "Skin de".
 **Mystic Bê** (skin só dos ADMs, em todos os personagens (9): `MysticBe_<Id>`, tabela `ADMIN` de `SkinData`, `admin = true`, preço 0). Personagem criado por ele: um **rato com cabeça humana**, baixinho, **sem rabo** (ele corrigiu; não chamar de outra coisa). Quem está em `AdminRules.isAdmin` já tem, sem comprar: o dono e `hcccfbiifb` (`AdminRules.Names`). **Toda skin nova com `admin = true` já é dos dois**, sem mexer em mais nada; ninguém compra, a loja grátis e o "Pegar tudo" não dão, os outros nem veem na loja, e quem deixa de ser ADM para de vestir (`ProfileService.wearable`). No menu de teste, só os ADMs põem a skin em bots. Os outros jogadores veem o ADM com ela normalmente.
 Corpo: `HeroRigs.MysticBe`, 6 malhas (`BeeHead`, `BeeTorso`...) presas aos membros como `Costume`, com os blocos do R6 invisíveis (`CharacterBuilder.wear` copia a transparência do molde). Cortado do .glb dele por membro, de ~290 mil para 22 mil triângulos, cores em 2 texturas; arquivo pronto em `models/mystic_be.glb`. Malhas e texturas são assets da conta dele (enviados em 24/12 por `AssetService:CreateAssetAsync` no Rustudio, que funciona sem chave de API): ⚠ se o jogo for publicado em um **grupo**, dar permissão de uso ou reenviar (vale também para a Prison Bean Hair).
 **Skins:** preços Comum 600, Rara 1500, Especial 2500, Lendária 4000. Não mudam força. Cada skin nova precisa ser um rig inteiro.
@@ -757,6 +758,14 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - `node tools/anim_check.mjs` mede deslizamento dos membros, giro por quadro e o que atravessa o veículo.
 
 ---
+
+**Skin desenhada a 12 quadros** (`FilmFrames`, campo `film` da skin em `SkinData`; hoje só a Miles). A pose muda 12 vezes por segundo e o corpo anda liso; só a aparência, nenhuma regra lê isso.
+- Golpe: preparação → borrão (1/24 s antes do contato) → pose do acerto **no instante exato do contato**.
+- `streak`: golpe reto (soco, chute de frente). O membro que bate (o que termina mais à frente) some por um desenho e vira tiras rasgadas esticadas.
+- `multiples`: giro dentro de um golpe. Uma ou duas cópias do membro de verdade, com roupa, no caminho; só o membro que mais se move, senão embola.
+- `sweep`: corrida. O membro fica na tela e deixa pinceladas no arco (de trás, tiras: `ghost`). `fringe`: dentes curtos no desenho seguinte.
+- Tiras são `Beam` lisos nas cores da roupa, sem imagem; no máximo 230. Vermelho sozinho parecia sangue: o tênis mistura branco e preto (`trim`). Dentro do carro, no colo, preso ou congelado não borra.
+- Na loja ele respira nos mesmos 12 quadros (atributo `Frames` do rig, `RigPreview`). Teste: `FilmSpec`.
 
 ## 20. Efeitos visuais
 
@@ -979,7 +988,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 
 **Herói novo:** rig em `HeroRigs.<Id>` → entrada em `HeroData` (`rig`, `flies`, `car`, golpes, paleta) → números no `AbilityKit` → pose em `Poses` se preciso → `builders/adminmenu.luau` → DataSpec, CombatSpec, HeroKitSpec.
 **Variante nova:** o mesmo com `VariantRigs` e `VariantData`; as 4 da reserva só precisam do rig e de mudar de arquivo.
-**Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` (ou malhas próprias, como o Mystic Bê, seção 17) → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
+**Skin nova:** rig inteiro em `HeroRigs` ou `VariantRigs` (ou malhas próprias, como o Mystic Bê, seção 17) → entrada em `RIGS` de `SkinData` (dono, nome, texto, raridade, `rig`; com `film` ela é desenhada a 12 quadros, seção 19). ⚠ Acessório sem solda (`AccessoryWeld`, da peça para a cabeça ou o tronco) fica de fora ao vestir: soldar onde o dono o deixou; o CombatSpec confere. Aparece sozinha no botão Skins do personagem.
 **Mexer na máscara do Mascarado:** sensação em `MaskSim.FEEL` (manter igual a `docs/animacoes/mascara.js`); `builders/mask.luau` põe a peça no rig (pode rodar de novo). `tools/mask_mesh.py` gera a malha com ossos e o `MaskNet` juntos: mudar um pede **outro envio**, com o sim dele. A soma dos pesos de cada canto tem de dar exatamente 255, senão o pano estilhaça. Depois, MaskSpec.
 
 **Mexer na capa:** sensação (peso, freio do ar, firmeza) em `CapeSim.FEEL`; vento da cidade em `CapeController` (`BREEZE`, `HIGH_WIND`); cor e lugar em `builders/cape.luau` (rodar de novo troca a peça nos dois rigs). A forma é `tools/cape_mesh.py`: mudar a forma pede **outro envio**, com o sim dele: sem opção o gerador só faz rascunho em `models/`; com `--game` troca também o `CapeNet`, e aí o ID novo vai no builder no mesmo passo (os ossos ficam onde o `CapeNet` diz). Capa em outro personagem: mesma peça e mesmas etiquetas (`Costume`, `Cape`) no rig. Depois, CapeSpec.
@@ -1112,6 +1121,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 80. **Animações refeitas, 2ª vez** (30/12): "As animações ainda estão estranhas agora elas parecem duras não parece algo bem feito". Motor novo (`fluxo.js`) e combos encadeados. No combo do Unbreakable: peito de 46° para 17° por quadro, pico de aceleração das pontas de 1,61 para 0,44 (a referência da skill, nota 8 de 10, tem 17° e 0,67).
 81. **Sinister e as animações refeitas no jogo** (30/12): "Coloca tudo isso no jogo o mark sinistro as animações etc". Compactador de clipes, dois testes novos, bot que completa a caçada e números dele acertados. A capa com ossos espera o OK do envio.
 82. **Golpes com estalo** (30/12): "Eu só acho que as animações estão suaves demais". Mesmas poses, tempo com contraste (seção 19).
+83. **Skin Miles do Web-Man** (30/12): 12 quadros por segundo e borrões como no vídeo dele. Três versões no mesmo dia: membro sempre escondido (estranho), sempre visível, e a final: some no soco, se multiplica no giro, fica na corrida.
 
 ---
 
@@ -1126,6 +1136,7 @@ Trocar só o título: `capa1_v2.py <pasta>/t1 1920 56 title` desenha a faixa de 
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroesUnbound.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroesUnbound_antes_miles.rbxl`: com os golpes com estalo, antes da skin Miles (o Miles original ainda no Workspace).
 - `HeroesUnbound_antes_estalo.rbxl`: com o Sinister e as animações mais lisas, antes do estalo nos golpes.
 - `HeroesUnbound_antes_animacoes.rbxl`: antes das animações refeitas e do Sinister no jogo.
 - `HeroisVsVariantes.rbxl`: versão com o nome antigo (antes da troca de nome).
