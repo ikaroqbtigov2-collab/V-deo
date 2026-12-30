@@ -56,7 +56,7 @@ const slide = (k = 0) => ({ T: { yaw: 24 + k, into: 42, up: -1.0 - .02 * k, forw
 	const up = p => air(p, [.46, -2.9, .6], [-.44, -2.3, -.2], .5);
 	clip('unb_agarra_ar', { hit: 14, len: 52, hold: 24 }, [[0, AFLOAT], [7, up(wide)], [10, up(but(wide, { T: { into: -2 } }))], [14, up(shut)], [26, up(but(shut, { T: { into: 3 } }))], [52, AFLOAT]]);
 	// runs bent over him, one arm straight down on his chest, the other one working
-	const FR = { z: -1.2, y: 0, knee: .45 }, MI = { z: .35, y: 0, knee: .05 }, BK = { z: 1.75, y: .2, knee: 0 }, SW = { z: .3, y: 1.0, knee: .6 };
+	const FR = { z: -1.2, y: 0, knee: .45 }, MI = { z: .35, y: 0, knee: .05 }, BK = { z: 1.75, y: .2, knee: 0 }, SW = { z: .5, y: .68, knee: 0 };
 	const run = (r, l, k, d) => ({ T: { yaw: 12 + 5 * k, into: 46, up: -.92 - d, forward: .3 }, H: [0, -4, 0], RA: [[.5, -1.95, -3.0], [1.12, -.85, -1.45]], LA: [[-1.75, -1.1 + .15 * k, .35 - .75 * k], [-1.62, -.2, -1.4 - .5 * k]], R: { x: .42, yaw: 5, ...r }, L: { x: -.4, yaw: 5, ...l } });
 	const gait = [run(FR, BK, -1, .1), run(MI, SW, 0, 0), run(BK, FR, 1, .1), run(SW, MI, 0, 0)];
 	clip('unb_arrasta', { len: 24, loop: true, late: {}, every: 2 }, [[0, gait[0]], [6, gait[1]], [12, gait[2]], [18, gait[3]], [24, gait[0]]]);

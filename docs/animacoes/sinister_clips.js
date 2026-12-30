@@ -16,7 +16,7 @@ const SKY = air({ T: { yaw: -20, into: 8, up: 0 }, H: [0, -8, 0], RA: [[1.75, -.
 	const reach = { T: { yaw: 40, into: 38, up: -.72, forward: .8 }, H: [0, -8, 0], RA: [[.4, .62, -3.65], [.95, .02, -1.82]], LA: [[-1.85, -.6, .9], [-1.05, .1, -.75]], R: { x: .4, z: -1.35, y: .5, yaw: 4, knee: .55 }, L: { x: -.34, z: 2.0, y: .35, yaw: 8 } };
 	clip('sin_bote', { hit: 12, len: 40, hold: 20 }, [[0, GUARD], [7, crouch], [9, but(crouch, { T: { up: -.06 } })], [12, reach], [22, but(reach, { T: { into: 3, forward: .08 } })], [40, GUARD]]);
 	// the run: bent double, one open hand ahead of everything
-	const FR = { z: -1.25, y: 0, knee: .5 }, MI = { z: .4, y: 0, knee: .05 }, BK = { z: 1.9, y: .25, knee: 0 }, SW = { z: .3, y: 1.05, knee: .65 };
+	const FR = { z: -1.25, y: 0, knee: .5 }, MI = { z: .4, y: 0, knee: .05 }, BK = { z: 1.9, y: .25, knee: 0 }, SW = { z: .5, y: .66, knee: 0 };
 	const run = (r, l, k, d) => ({ T: { yaw: 26 + 4 * k, into: 48, up: -.85 - d, forward: .35 }, H: [0, -8, 0], RA: [[.45, .3, -3.45], [1.05, -.28, -1.62]], LA: [[-1.95, -.55 - .1 * k, .95 - .2 * k], [-1.32, -.2, -.95]], R: { x: .42, yaw: 5, ...r }, L: { x: -.4, yaw: 5, ...l } });
 	const gait = [run(FR, BK, -1, .1), run(MI, SW, 0, 0), run(BK, FR, 1, .1), run(SW, MI, 0, 0)], q = [0, 4.5, 9, 13.5, 18];
 	clip('sin_investida', { len: 18, loop: true, late: {}, every: 1.5 }, q.map((f, i) => [f, gait[i % 4]]));

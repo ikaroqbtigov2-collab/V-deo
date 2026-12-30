@@ -27,9 +27,9 @@ export const throat2 = but(throat, { T: { yaw: 5, forward: .08, up: .04 }, RA: [
 blow('sin_garganta', CLIPS, { len: 42, home: GUARD, from: GUARD, on: throat, held: throat2,
 	load: { T: { yaw: -56, into: -4, up: -.3, forward: -.12 }, H: [0, -6, 0], RA: [[1.95, .1, .65], [.95, .4, 2.35]], LA: [[-.5, .1, -2.05], [-1.02, .1, -.12]], R: { x: .52, z: .9, yaw: 24, knee: .19 }, L: { x: -.38, z: -.62, yaw: 6, knee: .15 } } });
 // 2: the left shin across the knee: the leg goes round low, the chest falls away from it.
-const shin = { T: { yaw: -58, into: -14, side: 4, up: -.3, forward: .2 }, H: [0, -8, 0], LA: [[-1.15, .15, .25], [-.42, .5, -1.58]], RA: [[1.6, .35, -.45], [1, .3, 1.45]], L: { x: .28, z: -2.55, y: 1.02, yaw: 60 }, R: { x: .3, z: .42, yaw: 38, knee: .06 } };
+const shin = { T: { yaw: -58, into: -14, side: 4, up: -.3, forward: .2 }, H: [0, -8, 0], LA: [[-1.85, -1.3, .1], [-1.05, .2, -.9]], RA: [[1.6, .35, -.45], [1, .3, 1.45]], L: { x: .28, z: -2.55, y: 1.02, yaw: 60 }, R: { x: .3, z: .42, yaw: 38, knee: .06 } };
 const shin2 = but(shin, { T: { yaw: -8, into: -2 }, L: { x: .4, z: .1, y: -.1 } });
-blow('sin_canela', CLIPS, { len: 44, home: GUARD, from: throat2, on: shin, held: shin2, between: [[6, { ...shin, T: { yaw: 0, into: -8, up: -.32, forward: .22 }, L: { x: -1.2, z: -.85, y: .9, yaw: 20 } }]],
+blow('sin_canela', CLIPS, { len: 44, home: GUARD, from: throat2, on: shin, held: shin2, between: [[6, { ...shin, T: { yaw: 0, into: -8, up: -.32, forward: .22 }, LA: [[-1.95, -1.2, -1.0], [-1.25, .5, -.3]], L: { x: -1.2, z: -.85, y: .9, yaw: 20 } }]],
 	load: { T: { yaw: 52, into: 6, up: -.36, forward: .3 }, H: [0, -7, 0], LA: [[-1.6, .25, -.1], [-1, .35, 1.8]], RA: [[-.1, .55, -2.3], [.55, .1, -.5]], R: { x: .34, z: -.2, yaw: 20, knee: .25 }, L: { x: -.55, z: 1.25, y: .3, yaw: 10 } } });
 // 3: the elbow, folded against the chest and driven in with the shoulder.
 const elbow = { T: { yaw: 80, into: 12, up: -.24, forward: .85 }, H: [0, -6, -4], RA: [[-.72, 1.05, -1.3], [.12, .78, -3.08]], LA: [[-1.55, -.2, .6], [-.55, .35, 1.98]], R: { x: .28, z: -1.02, yaw: 2, knee: .31 }, L: { x: -.24, z: 1.3, yaw: 20 } };
