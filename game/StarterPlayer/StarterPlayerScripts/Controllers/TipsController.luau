@@ -49,6 +49,9 @@ function TipsController.list(touch: boolean, drives: boolean, flies: boolean?, w
 		table.insert(out, if touch
 			then { title = "Teias", text = "No ar, segure Pular para se pendurar e solte para ir embora no embalo. Mirando em quem voa, a teia prende nele.", on = { "TouchJump" } }
 			else { title = "Teias", text = "No ar, segure Espaço para se pendurar e solte para ir embora no embalo. F recolhe, C alonga. Mirando em quem voa, prende nele.", on = {} })
+		table.insert(out, if touch
+			then { title = "Paredes", text = "Pule contra um prédio e empurre o direcional para ele: você gruda e escala. Saltar pula para fora, Soltar cai.", on = { "TouchJump" } }
+			else { title = "Paredes", text = "Pule contra um prédio andando para ele: você gruda e escala. W, A, S e D andam na parede, Espaço salta para fora, C solta.", on = {} })
 	end
 	if flies then
 		table.insert(out, if touch

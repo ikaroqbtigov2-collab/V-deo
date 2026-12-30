@@ -6,6 +6,8 @@
 -- Hold jump in the air = a web, and another one as soon as he may; let go = off, with what speed he had.
 -- Aimed at somebody up there it holds on to them. On a line: block (F / Bloquear) pulls it in, dash (C, Ctrl / Esquivar)
 -- lets it out; close to them he climbs on to their back. Punch: from their back his five blows, out of a swing the flying kick.
+-- On a wall (WallRules): in the air, pushing the stick against one, he sticks to it and climbs wherever the stick says, round
+-- corners and over the edge of the roof. Jump leaps off, dash lets go, the flying kick works from there. Not a move: no key, no cooldown.
 -- CombatController asks here first (press, release, attack, reel, pay). It never requires this module's callers.
 
 local Players = game:GetService("Players")
@@ -20,6 +22,7 @@ local CombatVfx = require(Combat:WaitForChild("CombatVfx"))
 local Poses = require(Combat:WaitForChild("Poses"))
 local RigAnimator = require(Combat:WaitForChild("RigAnimator"))
 local Teams = require(Combat:WaitForChild("Teams"))
+local WallRules = require(Combat:WaitForChild("WallRules"))
 local WebRules = require(Combat:WaitForChild("WebRules"))
 local HeroData = require(Shared:WaitForChild("Config"):WaitForChild("HeroData"))
 local Net = require(Shared:WaitForChild("Util"):WaitForChild("Net"))
@@ -63,6 +66,8 @@ local restUntil = 0 -- something else moves the body until then
 local attitude = CFrame.identity
 local baseFov: number? = nil
 local fell = 0 -- speed downwards, the last frame
+local wall: WallRules.Wall? = nil -- the one he climbs
+local wallAt = 0 -- when he may take hold of one again
 
 -- (No player in the editor, where the tests draw webs.)
 local function mine(): Model?
@@ -112,6 +117,24 @@ local function solid(): RaycastParams
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignore
 	return params
+end
+
+-- Only what stays where it is: a wall of the city, not a bus.
+local function wallRay(): WallRules.Ray
+	local params = solid()
+	for _, name in { "ClientTraffic", "ClientHeavy", "ClientCars" } do
+		local folder = Workspace:FindFirstChild(name)
+		if folder then
+			params:AddToFilter(folder)
+		end
+	end
+	return function(from: Vector3, dir: Vector3, far: number)
+		local hit = Workspace:Raycast(from, dir * far, params)
+		if hit == nil or not hit.Instance.Anchored then
+			return nil
+		end
+		return { at = hit.Position, normal = hit.Normal, far = hit.Distance }
+	end
 end
 
 local function rayWith(params: RaycastParams): WebRules.Ray
@@ -184,7 +207,7 @@ local function stopSwing(humanoid: Humanoid?, root: BasePart?)
 end
 
 local function tellTouch()
-	TouchController.setWebMode(body.line ~= nil or onBack)
+	TouchController.setWebMode(body.line ~= nil or onBack, wall ~= nil)
 end
 
 -- Lets go; hop = off the end of a swing by himself. told: the server already knows.
@@ -208,6 +231,24 @@ local function loose(hop: boolean, told: boolean?)
 	end
 	if not told then
 		remote:FireServer("Web", "Off")
+	end
+end
+
+-- Off the wall, with the speed `v`. told: the server took him off it.
+local function offWall(humanoid: Humanoid?, v: Vector3, told: boolean?)
+	if wall == nil then
+		return
+	end
+	wall = nil
+	wallAt = os.clock() + WallRules.WALL.again
+	body.v = v
+	letAt = os.clock()
+	if humanoid and not humanoid.PlatformStand and humanoid:GetState() == Enum.HumanoidStateType.Physics then
+		humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	end
+	tellTouch()
+	if not told then
+		remote:FireServer("Web", "Unstick")
 	end
 end
 
@@ -260,9 +301,9 @@ end
 
 -- Input (CombatController) ------------------------------------------------------------------------------------------------
 
--- On a line, or on somebody's back.
+-- On a line, on somebody's back or on a wall.
 function WebController.tied(): boolean
-	return body.line ~= nil or onBack
+	return body.line ~= nil or onBack or wall ~= nil
 end
 
 -- Up there on his own physics: nothing else should hold the body.
@@ -275,11 +316,17 @@ function WebController.rest(seconds: number)
 	restUntil = os.clock() + seconds
 end
 
-function WebController.press()
+-- True: the key was for the wall and for nothing else.
+function WebController.press(): boolean
 	held, heldAt = true, os.clock()
 	local character, humanoid, root = me()
 	if character == nil or humanoid == nil or root == nil or not can(character) then
-		return
+		return false
+	end
+	if wall then
+		offWall(humanoid, WallRules.leap(wall, moving(humanoid)))
+		RigAnimator.play(character, Poses.ability("WebLetR"), 0.05, 0.42)
+		return true
 	end
 	if onBack then -- off their back, away from them
 		local whose = rootOf(onBody)
@@ -293,6 +340,7 @@ function WebController.press()
 	elseif humanoid.FloorMaterial == Enum.Material.Air and not taken(character, humanoid) then
 		throwWeb(character, humanoid, root)
 	end
+	return false
 end
 
 function WebController.release()
@@ -327,9 +375,9 @@ function WebController.attack(): boolean
 		end
 		return true
 	end
-	local airborne = swinging and (body.line ~= nil or t - letAt < KICK.after)
+	local airborne = swinging and (body.line ~= nil or wall ~= nil or t - letAt < KICK.after)
 	if not airborne or taken(character, humanoid) then
-		return body.line ~= nil
+		return body.line ~= nil or wall ~= nil
 	end
 	if t >= kickAt then
 		local aim = looking()
@@ -343,7 +391,7 @@ function WebController.attack(): boolean
 			end
 		end
 	end
-	return body.line ~= nil
+	return body.line ~= nil or wall ~= nil -- both hands are on it
 end
 
 -- Every frame ---------------------------------------------------------------------------------------------------------------
@@ -362,6 +410,60 @@ local function land(character: Model, root: BasePart, hard: number, flat: number
 		RigAnimator.play(character, Poses.ability(if flat > 30 then "WebRoll" else "WebLand"), 0.02, if flat > 30 then 0.43 else 0.24)
 		VariantVfx.play("TakeOff", root.Position - UP * FEET, UP, math.clamp(hard / 130, 0.3, 0.9))
 		SoundKit.play("Land", root.Position)
+	end
+end
+
+-- Takes hold, if he pushes against a wall and there is one.
+local function stick(humanoid: Humanoid, root: BasePart): boolean
+	if os.clock() < wallAt or onBody or moving(humanoid).Magnitude < 0.3 then
+		return false
+	end
+	local v = if swinging then body.v else root.AssemblyLinearVelocity
+	local w = WallRules.meet(wallRay(), root.Position, v, moving(humanoid))
+	if w == nil then
+		return false
+	end
+	if body.line then
+		loose(false)
+	end
+	startSwing(humanoid, root)
+	humanoid:ChangeState(Enum.HumanoidStateType.Physics) -- nothing stands him upright while he hangs there
+	wall = w
+	remote:FireServer("Web", "Stick", w.n)
+	SoundKit.play("Land", root.Position)
+	tellTouch()
+	return true
+end
+
+local function climbWall(character: Model, humanoid: Humanoid, root: BasePart, dt: number)
+	local w = wall :: WallRules.Wall
+	MovementController.yield(0.1)
+	if pay then
+		offWall(humanoid, w.n * WallRules.WALL.drop)
+		return
+	end
+	local v, over = WallRules.step(w, wallRay(), root.Position, WallRules.want(w, moving(humanoid), looking()), dt)
+	body.p, body.v, fell = root.Position, v, 0
+	root.AssemblyLinearVelocity = v + UP * Workspace.Gravity * dt
+	humanoid.AutoRotate = false
+	attitude = attitude:Lerp(WallRules.turn(w), 1 - math.exp(-dt * 16))
+	root.CFrame = CFrame.new(root.Position) * attitude
+	root.AssemblyAngularVelocity = Vector3.zero
+	local bend = w.bend
+	if bend and bend.age == 0 and bend.over then
+		RigAnimator.play(character, Poses.ability("WebLedge"), 0.12, 0.3)
+	elseif bend and bend.age == 0 and bend.leap then -- round a marquee
+		RigAnimator.play(character, Poses.ability("WebLetL"), 0.12, bend.long)
+		SoundKit.play("WebShot", root.Position)
+	end
+	if over then
+		local n = w.n
+		offWall(humanoid, if over == "lost" then w.v else Vector3.zero)
+		if over ~= "lost" then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = CFrame.lookAt(root.Position, root.Position - n)
+			stopSwing(humanoid, root)
+		end
 	end
 end
 
@@ -386,6 +488,7 @@ function WebController.step(dt: number)
 	view(dt)
 	if character == nil or humanoid == nil or root == nil or not can(character) then
 		if swinging or body.line then
+			offWall(humanoid, Vector3.zero)
 			loose(false)
 			stopSwing(humanoid, root)
 		end
@@ -394,6 +497,7 @@ function WebController.step(dt: number)
 	local t = os.clock()
 	local busy = taken(character, humanoid)
 	if busy then
+		offWall(humanoid, root.AssemblyLinearVelocity)
 		if body.line and character:GetAttribute("Channel") ~= nil then
 			loose(false, true) -- the move took his hands
 		end
@@ -427,9 +531,16 @@ function WebController.step(dt: number)
 		return
 	end
 	local params = solid()
+	if wall then
+		climbWall(character, humanoid, root, dt)
+		return
+	end
 	local p = root.Position
 	local under = Workspace:Raycast(p, Vector3.new(0, -500, 0), params)
 	local floor = if under then under.Position.Y else p.Y - 500
+	if (swinging or humanoid.FloorMaterial == Enum.Material.Air) and p.Y - floor > STAND + 0.4 and stick(humanoid, root) then
+		return
+	end
 	if not swinging then
 		body.rest = math.max(0, body.rest - dt)
 		if held and humanoid.FloorMaterial == Enum.Material.Air and t - heldAt > 0.2 and root.AssemblyLinearVelocity.Y < 22 and p.Y - floor > STAND + 1 then
@@ -471,7 +582,7 @@ function WebController.step(dt: number)
 			end
 		end
 	end
-	local move = moving(humanoid)
+	local move = if t < wallAt then Vector3.zero else moving(humanoid) -- just off a wall: the stick that held him to it does not pull him back
 	local was = body.v * FLAT
 	WebRules.advance(body, { move = move, reel = reel, pay = pay }, floor, dt)
 	body.p = p
@@ -629,6 +740,8 @@ local function pose(who: Model, m: { shown: Shown?, back: boolean }, t: number)
 end
 
 local hung: { [Model]: boolean } = {}
+local walked: { [Model]: number } = setmetatable({} :: any, { __mode = "k" }) -- studs somebody else has climbed
+local posedAt = 0
 function WebController.pose(clock: number?)
 	local t = clock or os.clock()
 	for who, m in main do
@@ -649,7 +762,26 @@ function WebController.pose(clock: number?)
 		end
 	end
 	local character = mine()
-	if character and swinging and main[character] == nil then -- between two webs, at the top of the arc too
+	for who in RigAnimator.tracked() do -- on a wall: what the server says of the others, what is true of himself
+		local on = if who == character then wall ~= nil else typeof(who:GetAttribute("Wall")) == "Vector3"
+		if on then
+			local root = rootOf(who)
+			local speed = if root then root.AssemblyLinearVelocity.Magnitude else 0
+			local id, frame
+			if who == character and wall then
+				id, frame = WallRules.clip(wall.v.Magnitude, wall.walked)
+			else
+				walked[who] = (walked[who] or 0) + speed * math.clamp(t - posedAt, 0, 0.1)
+				id, frame = WallRules.clip(speed, walked[who])
+			end
+			RigAnimator.setHang(who, { id = id, frame = frame })
+			hung[who] = true
+		elseif walked[who] then
+			walked[who] = nil
+		end
+	end
+	posedAt = t
+	if character and swinging and wall == nil and main[character] == nil then -- between two webs, at the top of the arc too
 		RigAnimator.setHang(character, { id = if body.v.Y < -62 then "web_mergulho" else "web_queda" })
 		hung[character] = true
 	end
@@ -708,6 +840,7 @@ function WebController.start()
 		body = WebRules.body(Vector3.zero)
 		swinging, held, reel, pay, onBody, onBack = false, false, false, false, nil, false
 		readyAt, kickAt, fell = 0, 0, 0
+		wall, wallAt = nil, 0
 		tellTouch()
 	end)
 	RunService.Heartbeat:Connect(WebController.step)

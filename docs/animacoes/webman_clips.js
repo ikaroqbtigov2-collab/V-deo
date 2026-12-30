@@ -198,5 +198,22 @@ const both = (home, rest, id, k, keys, len, o) => { clip(id, { len, ...o }, keys
 	clip('web_amarrado', { len: 36, loop: true, late: { H: 3 } }, [[0, tied(0, 1)], [9, tied(1, 0)], [18, tied(0, -1)], [27, tied(-1, 0)], [36, tied(0, 1)]]);
 }
 
+// On a wall: "up" is where his head points and the wall is 1.55 in front of his chest (Combat/WallRules turns the whole body to the
+// way he goes). Hand over hand with the other leg, knees out, never both hands off; and still, looking back over the shoulder.
+{
+	const wall = (T, H, RA, LA, r, l, k) => air({ T: { up: 0, ...T }, H, RA, LA }, r, l, 0, k);
+	const high = [[1.2, 2.3, -1.12], [1.46, .72, -.3]], low = [[1.82, .3, -1.18], [1.56, -.5, .32]], left = e => e.map(([x, y, z]) => [-x, y, z]);
+	const go = wall({ yaw: -11, into: 3, side: -7, right: -.12 }, [0, 24, 0], high, left(low), [.62, -2.8, -.95], [-1.85, -1.55, -1.0], [.05, .55]);
+	const pass = wall({ yaw: 0, into: 7, side: 0, forward: .06 }, [0, 24, 0], [[1.62, 1.3, -1.02], [1.62, -.08, .22]], [[-1.72, 1.5, -.72], [-1.62, .1, .42]], [1.05, -2.35, -.8], [-1.35, -2.15, -.98], [.45, .5]);
+	clip('web_escala', { len: 32, loop: true, late: { H: 2 }, every: 1 }, [[0, go], [8, pass], [16, other(go)], [24, other(pass)], [32, go]]);
+	const still = k => wall({ yaw: 13, into: 1 + .6 * k, side: 5, up: -.18 + .02 * k }, [-58 - 1.2 * k, 6, 0], [[1.62, 1.35, -1.15], [1.6, -.05, -.02]], [[-1.2, 2.05, -1.12], [-1.48, .5, -.24]], [1.9, -1.6, -1.0], [-1.05, -2.45, -1.0], [.55, .35]);
+	clip('web_parede', { len: 72, loop: true, late: { H: 4 } }, [[0, still(0)], [36, still(5)], [72, still(0)]]);
+	// over the edge: both hands on it, pushes himself up, knees in, and he is standing there
+	const edge = wall({ yaw: 0, into: 4 }, [0, 26, 0], [[.95, 2.25, -1.2], [1.4, .65, -.4]], [[-.95, 2.25, -1.2], [-1.4, .65, -.4]], [.7, -2.6, -.9], [-1.1, -1.5, -1.0], [.1, .8]);
+	const push = wall({ yaw: 8, into: 34, forward: .25 }, [0, -8, 0], [[1.15, -1.0, -1.05], [1.6, .55, -.05]], [[-1.15, -1.0, -1.05], [-1.6, .55, -.05]], [.62, -2.7, .55], [-.6, -1.7, -.9], [.1, .95]);
+	const vault = wall({ yaw: -10, into: 26, forward: .1 }, [0, -4, 0], [[1.95, -.6, -.5], [1.62, .3, 1.05]], [[-1.2, -1.35, -1.0], [-1.55, .3, -.35]], [.58, -1.6, -1.05], [-.55, -1.9, -.6], [.95, .75]);
+	clip('web_beirada', { len: 44, hold: 22, late: {}, fast: 24 }, [[0, edge], [7, push], [14, vault], [22, but(GUARD, { T: { up: -.5, into: 10 } })], [44, GUARD]]);
+}
+
 // the same with the line in the left hand
 for (const id of ['web_balanco', 'web_atira', 'web_solta']) CLIPS[id + '_e'] = { ...CLIPS[id], keys: CLIPS[id].keys.map(k => ({ f: k.f, p: mirror(k.p) })) };

@@ -91,13 +91,13 @@ local HeroData: { [string]: Types.HeroDef } = {
 		name = "Web-Man",
 		flies = false,
 		webs = true, -- WebLine, WebController
-		travel = "Balança em teias",
+		travel = "Teias e paredes",
 		car = "drive",
 		price = 0,
 		health = 680,
 		order = 5,
 		rig = "WebMan",
-		description = "Balança pelos prédios, se prende nas variantes que voam e emenda golpes rápidos. Escapa do primeiro golpe por reflexo, mas não aguenta apanhar em sequência.",
+		description = "Balança pelos prédios, escala paredes, se prende nas variantes que voam e emenda golpes rápidos. Escapa do primeiro golpe por reflexo, mas não aguenta apanhar em sequência.",
 		passive = { id = "sense", name = "Sentido aracnídeo", text = "Sente quem vem para cima. A cada 10 s escapa sozinho de um golpe. Depois, ou na esquiva certa, soque e puxe quem atacou." },
 		abilities = {
 			Q = { id = "WebManDance", name = "Dança aracnídea", kind = "webdance", text = "Passo para o lado, dois socos, rasteira e joelhada. No ar, avança, bate por baixo e chuta para longe." },

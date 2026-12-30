@@ -184,6 +184,7 @@ Poses.ABILITY = {
 	WebLetL = "web_solta_e",
 	WebLand = "web_pouso",
 	WebRoll = "web_rola",
+	WebLedge = "web_beirada",
 	WebHang1 = "web_preso_soco",
 	WebHang2 = "web_preso_soco",
 	WebHang3 = "web_preso_lado",

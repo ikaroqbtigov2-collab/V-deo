@@ -3,6 +3,7 @@
 -- which web holds, for how long, and what the blows from it do. ctx = the kit API of CombatService. His notes: c.web.
 --   a wall     only a point to hang from: checked and shown to everybody
 --   a body     TIE: it goes on flying and fighting; every dash of theirs, every punch and every blow on him wears the line
+--   climbing   (WallRules) his client moves him; here only: is there a wall, so that everybody sees him on it (attribute Wall)
 --   their back within TIE.close he holds on: five blows of his own (HANG), nobody is stopped by them, and then he jumps off
 -- Sense (Passives.SENSE): warn() and feel() tell him what is coming; dodge() is asked on every blow: a dash just before it is a
 --   perfect one, and with the reflex ready the blow misses by itself. SenseAt (attribute) = when the reflex is ready again.
@@ -13,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Combat = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat")
 local CombatRules = require(Combat:WaitForChild("CombatRules"))
 local Passives = require(Combat:WaitForChild("Passives"))
+local WallRules = require(Combat:WaitForChild("WallRules"))
 local WebRules = require(Combat:WaitForChild("WebRules"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 local KitTools = require(script.Parent:WaitForChild("KitTools"))
@@ -38,11 +40,13 @@ export type Notes = {
 	reflexAt: number, -- the next blow that misses by itself
 	feltAt: number,
 	warnAt: number,
+	wall: Vector3?, -- the way out of the wall he climbs
+	wallAt: number, -- when it is looked at again
 	answer: { on: any, untilT: number, full: boolean }?, -- full: a perfect dodge; after the reflex it hits less hard,
 }
 
 function WebLine.new(): Notes
-	return { line = nil, ready = 0, letAt = -math.huge, kickAt = 0, cycle = 0, blowAt = 0, dashedAt = -math.huge, senseAt = 0, reflexAt = 0, feltAt = 0, warnAt = 0, answer = nil }
+	return { line = nil, ready = 0, letAt = -math.huge, kickAt = 0, cycle = 0, blowAt = 0, dashedAt = -math.huge, senseAt = 0, reflexAt = 0, feltAt = 0, warnAt = 0, wall = nil, wallAt = 0, answer = nil }
 end
 
 -- A web of a move, drawn by everybody: from his hand to a point or a body.
@@ -109,12 +113,45 @@ function WebLine.release(ctx: any, c: any, why: string?)
 	end
 end
 
+-- Is there something solid that way? (He may be going round a corner.)
+local function walled(ctx: any, c: any, n: Vector3): boolean
+	local params, from = KitTools.cityOnly(ctx), c.root.Position
+	for _, off in { Vector3.zero, UP * 2, -UP * 2, Vector3.new(-n.Z, 0, n.X) * 2, Vector3.new(n.Z, 0, -n.X) * 2 } do
+		local hit = Workspace:Raycast(from + off + n * 2, -n * 9, params)
+		if hit and hit.Instance.Anchored then
+			return true
+		end
+	end
+	return false
+end
+
+function WebLine.unstick(ctx: any, c: any)
+	local w = c.web
+	if w and w.wall then
+		w.wall = nil
+		w.letAt = ctx.now()
+		c.character:SetAttribute("Wall", nil)
+	end
+end
+
 local function able(ctx: any, c: any): boolean
 	return c.web ~= nil and ctx.inMatch() and c.channel == nil and not CombatRules.stunned(c.state, ctx.now()) and not (c.frozen or c.carrying or c.driving or c.lifted) and c.character:GetAttribute("Grabbed") == nil
 end
 
 local function finite(v: any): boolean
 	return typeof(v) == "Vector3" and v == v and v.Magnitude < 1e5
+end
+
+-- On a wall, where his client says there is one.
+local function stick(ctx: any, c: any, n: any)
+	if not able(ctx, c) or not finite(n) or n.Magnitude < 0.5 or math.abs(n.Unit.Y) > 0.5 or not walled(ctx, c, n.Unit) then
+		return
+	end
+	WebLine.release(ctx, c, "off")
+	c.web.wall, c.web.wallAt = n.Unit, ctx.now() + WallRules.WALL.check
+	c.state.blocking = false
+	c.character:SetAttribute("Blocking", false)
+	c.character:SetAttribute("Wall", n.Unit)
 end
 
 -- A web on something solid, where his client says it saw it.
@@ -221,7 +258,7 @@ function WebLine.kick(ctx: any, c: any, aim: any): boolean
 		c.aim = aim.Unit
 	end
 	local l = w.line
-	if l == nil and c.player and t - w.letAt > KICK.after then
+	if l == nil and w.wall == nil and c.player and t - w.letAt > KICK.after then
 		return false
 	end
 	local v = if l and l.kind == "tie" and apart(c, l.on) < KICK.range * 1.4 then l.on else choose(ctx, c, KICK.range, KICK.cone, nil)
@@ -229,6 +266,7 @@ function WebLine.kick(ctx: any, c: any, aim: any): boolean
 		return false
 	end
 	WebLine.release(ctx, c, "kick")
+	WebLine.unstick(ctx, c)
 	w.kickAt = t + KICK.again
 	local speed = WebRules.kickSpeed(c.root.AssemblyLinearVelocity.Magnitude)
 	KitTools.perform(ctx, c, KICK_SPEC, "WebFly", function(s)
@@ -256,12 +294,16 @@ function WebLine.kick(ctx: any, c: any, aim: any): boolean
 	return true
 end
 
--- The remote "Web": Shoot(at, hand) | Tie(model, hand) | Climb | Blow | Kick(aim) | Off
+-- The remote "Web": Stick(normal) | Unstick | Shoot(at, hand) | Tie(model, hand) | Climb | Blow | Kick(aim) | Off
 function WebLine.act(ctx: any, c: any, what: any, a: any, b: any)
 	if c.web == nil then
 		return
 	elseif what == "Off" then
 		WebLine.release(ctx, c, "off")
+	elseif what == "Unstick" then
+		WebLine.unstick(ctx, c)
+	elseif what == "Stick" then
+		stick(ctx, c, a)
 	elseif not able(ctx, c) then
 		return
 	elseif what == "Shoot" then
@@ -453,6 +495,12 @@ function WebLine.step(ctx: any, dt: number)
 				feel(ctx, c, ctx.now())
 			end
 		end
+		if w and w.wall and ctx.now() >= w.wallAt then
+			w.wallAt = ctx.now() + WallRules.WALL.check
+			if not able(ctx, c) or not (walled(ctx, c, w.wall) or walled(ctx, c, -c.root.CFrame.LookVector)) then
+				WebLine.unstick(ctx, c)
+			end
+		end
 		if l == nil then
 			continue
 		elseif l.kind == "wall" then
@@ -476,6 +524,7 @@ end
 function WebLine.reset(ctx: any, c: any)
 	if c.web then
 		WebLine.release(ctx, c, "off")
+		WebLine.unstick(ctx, c)
 		c.web = WebLine.new()
 		c.character:SetAttribute("AnswerUntil", nil)
 	end

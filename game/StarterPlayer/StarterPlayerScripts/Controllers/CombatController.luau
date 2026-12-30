@@ -604,8 +604,7 @@ local function leapTarget(character: Model, humanoid: Humanoid, root: BasePart):
 end
 
 local function jumpDown()
-	WebController.press()
-	if WebController.tied() then
+	if WebController.press() or WebController.tied() then
 		return
 	end
 	local character, humanoid, root = me()

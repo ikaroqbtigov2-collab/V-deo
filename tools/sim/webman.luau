@@ -71,7 +71,7 @@ local function check(ok, what) print((ok and "ok   " or "FAIL ") .. what) end
 
 
 -- a street: tall walls on both sides
-for _, x in { -40, 40 } do local w = Instance.new("Part") w.Size = Vector3.new(4, 160, 1600) w.Position = Vector3.new(x, 80, -600) w.Parent = workspace end
+for _, x in { -40, 40 } do local w = Instance.new("Part") w.Size = Vector3.new(4, 160, 1600) w.Position = Vector3.new(x, 80, -600) w.Anchored = true w.Parent = workspace end
 cam.CFrame = CFrame.lookAt(Vector3.new(0, 20, 14), Vector3.new(0, 30, -40))
 local function count(kind) local n = 0 for _, s in sent do if s[1] == "Combat" and s[2] == "Web" and s[3] == kind then n += 1 end end return n end
 -- on the street the key only jumps
@@ -134,5 +134,23 @@ step(0.3) up = press(Enum.KeyCode.Space) step(0.1) check(Web.tied(), "outra teia
 -- down on the street
 step(6, function() if not Web.swinging() then root.AssemblyLinearVelocity = Vector3.new() end end) me.Humanoid.FloorMaterial = Enum.Material.Plastic step(0.2) check(not Web.swinging(), `em pé na rua ({math.floor(root.Position.Y * 10) / 10})`) check(root.CFrame.UpVector.Y > 0.99, "de pé, sem torto")
 check(me.Humanoid.AutoRotate == true, "gira sozinho de novo") check(math.abs(cam.FieldOfView - 70) < 1, `câmera voltou ({cam.FieldOfView})`)
+-- climbing: jumps at the wall on his right with the stick into it; up, still, over the top; then the jump off and letting go
+do
+	local function state(on) me.Humanoid.FloorMaterial = if on then Enum.Material.Air else Enum.Material.Plastic end
+	local function at(x, y, v) state(true) root.CFrame = CFrame.new(x, y, -300) root.AssemblyLinearVelocity = v end
+	local into, count2 = Vector3.new(1, 0, 0), function(kind) return count(kind) end
+	me:SetAttribute("Web", nil) step(0.6) sent = {} me.Humanoid.MoveDirection = into cam.CFrame = CFrame.lookAt(Vector3.new(20, 20, -300), Vector3.new(38, 20, -300))
+	at(34, 8, Vector3.new(16, 40, 0)) step(0.1) check(count2("Stick") == 1 and Web.tied(), "pulou contra a parede: grudou")
+	local y = root.Position.Y step(1) check(root.Position.Y - y > 14, `sobe: {math.floor(root.Position.Y - y)} em 1 s`) check(math.abs(root.Position.X - 36.45) < 0.4, `na distância certa ({math.floor(root.Position.X * 100) / 100})`)
+	check(root.CFrame.LookVector.X > 0.98 and root.CFrame.UpVector.Y > 0.98, "de frente para a parede, cabeça para cima")
+	me.Humanoid.MoveDirection = Vector3.new() y = root.Position.Y step(1) check(math.abs(root.Position.Y - y) < 3, "sem direcional, parado") check(Web.tied(), "agarrado")
+	me.Humanoid.MoveDirection = Vector3.new(0, 0, 1) step(0.8) check(math.abs(root.CFrame.UpVector.Z) > 0.95, "de lado, a cabeça vai na frente")
+	me.Humanoid.MoveDirection = into y = root.Position.Y sent = {} local u = press(Enum.KeyCode.Space) step(0.12) check(not Web.tied() and root.AssemblyLinearVelocity.X < -20 and count2("Unstick") == 1, `Espaço salta para fora ({math.floor(root.AssemblyLinearVelocity.X)}, {math.floor(root.AssemblyLinearVelocity.Y)})`) u() step(0.6)
+	at(35, 60, Vector3.new(0, 0, 0)) step(0.6) check(Web.tied(), "grudou de novo") local c = press(Enum.KeyCode.C) step(0.05) check(not Web.tied(), "C solta") c() step(0.6)
+	at(35, 60, Vector3.new(0, 0, 0)) step(0.6) check(Web.tied(), "outra vez") me:SetAttribute("StunUntil", sg.clock + 0.5) step(0.1) check(not Web.tied(), "apanhou: cai da parede") me:SetAttribute("StunUntil", nil)
+	step(0.6) at(35, 146, Vector3.new(0, 0, 0)) step(0.2) for _ = 1, 200 do if not Web.swinging() then break end step(1 / 60) end check(not Web.tied() and math.abs(root.Position.Y - 163) < 0.7 and root.Position.X > 38, `em pé no telhado ({math.floor(root.Position.X)}, {math.floor(root.Position.Y * 10) / 10})`) check(root.CFrame.UpVector.Y > 0.99 and me.Humanoid.AutoRotate, "de pé e livre")
+	state(false) me.Humanoid.MoveDirection = into root.CFrame = CFrame.new(35, 3, -300) root.AssemblyLinearVelocity = Vector3.new() sent = {} step(0.5, function() root.CFrame = CFrame.new(35, 3, -300) end) check(count2("Stick") == 0, "andando na calçada contra a parede não gruda")
+	me.Humanoid.MoveDirection = Vector3.new()
+end
 -- held on the street: the blow no guard holds
 me.Humanoid.MoveDirection = Vector3.new() step(1.5) root.CFrame = CFrame.new(0, 3, -300) root.AssemblyLinearVelocity = Vector3.new() sent = {} other.CFrame = root.CFrame * CFrame.new(0, 0, -5) local m = press(nil, M) step(0.8, function() root.CFrame = CFrame.new(0, 3, -300) end) check(last("M1") and last("M1")[4] == "break", "segurar o soco: quebra a guarda (" .. tostring(last("M1") and last("M1")[4]) .. ")") m()

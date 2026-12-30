@@ -154,7 +154,7 @@ function TouchController.setFlightMode(on: boolean)
 end
 
 -- On a web Bloquear pulls the line in and Esquivar lets it out.
-function TouchController.setWebMode(on: boolean)
+function TouchController.setWebMode(on: boolean, wall: boolean?)
 	if gui == nil then
 		return
 	end
@@ -162,7 +162,7 @@ function TouchController.setWebMode(on: boolean)
 		local button = find(name) :: GuiButton?
 		local title = button and button:FindFirstChild("Title") :: TextLabel?
 		if title and not atWheel and not lifted then
-			title.Text = if on then words[1] else words[2]
+			title.Text = if wall and name ~= "TouchBlock" then (if name == "TouchDash" then "Soltar" else "Saltar") elseif on then words[1] else words[2]
 		end
 	end
 end

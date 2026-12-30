@@ -300,7 +300,7 @@ function CombatService.register(character: Model, info: RegisterInfo): Combatant
 	character:SetAttribute("Carrying", nil)
 	character:SetAttribute("Driving", nil)
 	character:SetAttribute("Channel", nil)
-	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "FrozenBy", "HasteUntil", "Grabbed", "GrabPath", "GrabPose", "DodgeUntil", "Clinging", "Web", "WebOn", "WebLeft", "WrapUntil", "AnswerUntil" } do
+	for _, name in { "Lifted", "LiftMode", "LiftEnd", "RideCar", "RideClear", "ExitAt", "FrozenAt", "FrozenUntil", "FrozenHits", "FrozenBy", "HasteUntil", "Grabbed", "GrabPath", "GrabPose", "DodgeUntil", "Clinging", "Web", "WebOn", "WebLeft", "Wall", "WrapUntil", "AnswerUntil" } do
 		character:SetAttribute(name, nil)
 	end
 	AirBrawl.forget(c)

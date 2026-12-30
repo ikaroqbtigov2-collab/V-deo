@@ -493,7 +493,7 @@ return function(t: any)
 	end)
 
 	t.test("animações: sem pulos, todas ligadas a alguma coisa", function()
-		local used = { web_balanco = true, web_balanco_e = true, web_recolhe = true, web_agarrado = true, web_amarrado = true }
+		local used = { web_balanco = true, web_balanco_e = true, web_recolhe = true, web_agarrado = true, web_amarrado = true, web_escala = true, web_parede = true }
 		local function mark(map: any)
 			for _, id in map do
 				if type(id) == "table" then
@@ -651,5 +651,160 @@ return function(t: any)
 		end
 		t.ok(utf8.len(def.passive.text) <= 120, `passiva com {utf8.len(def.passive.text)}`)
 		t.ok(string.find(hud, 'GetAttribute("WebLeft")', 1, true) ~= nil, "barra da linha")
+	end)
+
+	-- Climbing ---------------------------------------------------------------------------------------------------------
+	-- A little building of its own: a ledge half way up, a wing at one side (a corner that closes), a pole and a car beside it.
+	local Wall = t.fresh(Shared.Combat.WallRules)
+	local HOUSE = AT + Vector3.new(0, 0, 400)
+	local function house(run: (climb: (Vector3, Vector3, Vector3) -> any, box: any) -> ())
+		local folder = Instance.new("Folder")
+		folder.Name = "WallLab"
+		folder.Parent = Workspace
+		local function box(size: Vector3, at: Vector3): BasePart
+			local part = Instance.new("Part")
+			part.Anchored, part.Size, part.CFrame, part.Parent = true, size, CFrame.new(HOUSE + at), folder
+			return part
+		end
+		box(Vector3.new(200, 2, 200), Vector3.new(0, -1, 0)) -- the street
+		box(Vector3.new(40, 60, 20), Vector3.new(0, 30, -10)) -- its front is at z = 0
+		box(Vector3.new(42, 1.5, 22), Vector3.new(0, 30, -9.6)) -- the ledge
+		box(Vector3.new(20, 60, 30), Vector3.new(-30, 30, 5)) -- the wing
+		local only = RaycastParams.new()
+		only.FilterType = Enum.RaycastFilterType.Include
+		only.FilterDescendantsInstances = { folder }
+		local function ray(from: Vector3, dir: Vector3, far: number): any
+			local hit = Workspace:Raycast(from, dir * far, only)
+			return if hit then { at = hit.Position, normal = hit.Normal, far = hit.Distance } else nil
+		end
+		-- a body at `at` with speed v that pushes the stick towards `move` (from the page's camera, which looks at the wall)
+		local function climb(at: Vector3, v: Vector3, move: Vector3): any
+			local o = { p = HOUSE + at, w = Wall.meet(ray, HOUSE + at, v, move), how = nil, deep = math.huge, long = 0, track = {} }
+			function o.go(stick: Vector3, seconds: number, look: Vector3?)
+				for _ = 1, math.round(seconds * 60) do
+					if o.w == nil or o.how then
+						return
+					end
+					local vel, how = Wall.step(o.w, ray, o.p, Wall.want(o.w, stick, look or -Vector3.zAxis), 1 / 60)
+					o.p += vel / 60
+					o.how = how
+					o.long += 1 / 60
+					local hit = if o.w.bend then nil else ray(o.p + o.w.n * 3, -o.w.n, 9)
+					if hit then
+						o.deep = math.min(o.deep, hit.far - 3)
+					end
+				end
+			end
+			return o
+		end
+		local ok, err = pcall(run, climb, box)
+		folder:Destroy()
+		if not ok then
+			error(err, 0)
+		end
+	end
+	local function near(is: number, want: number, off: number, what: string)
+		t.ok(math.abs(is - want) <= off, `{what}: {math.floor(is * 100) / 100}, esperado {want}`)
+	end
+	local INTO, DOWN, RIGHT, LEFT = -Vector3.zAxis, Vector3.zAxis, Vector3.xAxis, -Vector3.xAxis
+
+	t.test("parede: gruda empurrando contra ela, sobe, passa o friso e fica em pé no telhado", function()
+		house(function(climb)
+			local c = climb(Vector3.new(5, 6, 2.5), Vector3.new(0, 10, -16), INTO)
+			t.ok(c.w ~= nil, "gruda")
+			c.go(INTO, 1)
+			local up = c.p.Y - HOUSE.Y - 6
+			t.ok(up > 15 and up < 26, `em 1 s subiu {math.floor(up)}`)
+			near(c.p.Z - HOUSE.Z, Wall.WALL.gap, 0.3, "peito na distância dos clipes")
+			local was = c.p
+			c.go(Vector3.zero, 1)
+			t.ok((c.p - was).Magnitude < 3 and c.how == nil, "sem direcional fica parado, sem cair")
+			c.go(INTO, 4)
+			t.eq(c.how, "top", "chega no telhado")
+			near(c.p.Y - HOUSE.Y, 63, 0.4, "em pé nele")
+			t.ok(c.p.Z < HOUSE.Z - 0.6, "do lado de dentro da beirada")
+			t.ok(c.deep > 0.55, `nunca entra na parede nem no friso ({c.deep})`)
+		end)
+	end)
+
+	t.test("parede: anda de lado, vira a quina de fora e a de dentro, e desce até a rua", function()
+		house(function(climb)
+			local c = climb(Vector3.new(12, 12, 2), Vector3.zero, INTO)
+			c.go(RIGHT, 1)
+			near(c.w.n:Dot(Vector3.xAxis), 1, 0.01, "virou a quina: está na lateral")
+			near(c.p.X - HOUSE.X, 20 + Wall.WALL.gap, 0.4, "colado nela")
+			t.eq(c.how, nil, "sem cair")
+			local d = climb(Vector3.new(-8, 12, 2), Vector3.zero, INTO)
+			d.go(LEFT, 1.2)
+			near(d.w.n:Dot(Vector3.xAxis), 1, 0.01, "canto de dentro: passou para a outra parede")
+			d.go(LEFT, 1) -- against it: now that is up
+			t.ok(d.p.Y - HOUSE.Y > 22, "e sobe por ela")
+			local e = climb(Vector3.new(5, 14, 2), Vector3.zero, INTO)
+			e.go(DOWN, 3)
+			t.eq(e.how, "street", "desceu até a rua")
+			t.ok(e.p.Y - HOUSE.Y > 2.4 and e.p.Y - HOUSE.Y < 3.6, "com os pés nela")
+			t.ok(math.abs(math.abs(e.w.head) - math.pi) < 0.2, "de cabeça para baixo na descida")
+		end)
+	end)
+
+	t.test("parede: poste, carro e muro baixo não; quem vem do balanço sobe no embalo", function()
+		house(function(climb, box)
+			box(Vector3.new(1, 40, 1), Vector3.new(40, 20, 30))
+			box(Vector3.new(8, 5, 16), Vector3.new(60, 2.5, 30))
+			t.eq(climb(Vector3.new(40, 10, 32), Vector3.zero, INTO).w, nil, "poste")
+			t.eq(climb(Vector3.new(60, 4, 40), Vector3.zero, INTO).w, nil, "carro")
+			t.eq(climb(Vector3.new(5, 10, 2), Vector3.zero, RIGHT).w, nil, "passando ao lado não gruda")
+			t.eq(climb(Vector3.new(5, 10, 2), Vector3.zero, Vector3.zero).w, nil, "sem empurrar não gruda")
+			t.eq(climb(Vector3.new(5, 10, 9), Vector3.zero, INTO).w, nil, "de longe não gruda")
+			local slow, fast = climb(Vector3.new(5, 8, 2), Vector3.zero, INTO), climb(Vector3.new(5, 8, 2), Vector3.new(0, 20, -90), INTO)
+			slow.go(INTO, 0.5)
+			fast.go(INTO, 0.5)
+			t.ok(fast.p.Y > slow.p.Y + 5, `embalo: {math.floor(fast.p.Y - HOUSE.Y)} contra {math.floor(slow.p.Y - HOUSE.Y)}`)
+			local v = Wall.leap(slow.w, RIGHT)
+			t.ok(v.Z > 25 and v.Y > 25 and v.X > 10, "o pulo sai para fora, para cima e para onde o direcional aponta")
+			-- the camera behind him or in front: "forward" is up either way, and turning it does not turn him round
+			local w = climb(Vector3.new(5, 8, 2), Vector3.zero, INTO).w
+			w.sign = nil
+			t.ok(Wall.want(w, INTO, INTO).Y > 0.9, "olhando para a parede, frente sobe")
+			t.ok(Wall.want(w, INTO, DOWN).Y > 0.9, "virar a câmera no meio não inverte")
+			Wall.want(w, Vector3.zero, INTO)
+			t.ok(Wall.want(w, DOWN, DOWN).Y > 0.9, "de costas para a parede, frente também sobe")
+		end)
+	end)
+
+	t.test("parede, no servidor: só onde existe uma, todos veem, e o chute voador sai dali", function()
+		lab(function(l)
+			local c, v = pair(l, true, 20)
+			local wall = Instance.new("Part")
+			wall.Anchored, wall.Size, wall.CFrame, wall.Parent = true, Vector3.new(30, 80, 2), CFrame.new(c.root.Position + Vector3.new(0, 0, 2.6)), l.folder
+			local function ask(who: any, what: string, a: any?)
+				l.S.act(who.character, "Web", what, a)
+			end
+			local function on(who: any): boolean
+				return typeof(who.character:GetAttribute("Wall")) == "Vector3"
+			end
+			ask(c, "Stick", Vector3.new(1, 0, 0))
+			t.ok(not on(c), "sem parede ali: não")
+			for _, bad in { 5, "x", Vector3.new(0, 1, 0), Vector3.new(0 / 0, 0, 0), Vector3.zero } :: { any } do
+				ask(c, "Stick", bad)
+				t.ok(not on(c), "valor inválido")
+			end
+			ask(c, "Stick", Vector3.new(0, 0, -1))
+			t.ok(on(c), "na parede")
+			ask(v, "Stick", Vector3.new(0, 0, -1))
+			t.ok(not on(v), "só ele escala")
+			ask(c, "Unstick")
+			t.ok(not on(c), "soltou")
+			ask(c, "Stick", Vector3.new(0, 0, -1))
+			ask(c, "Kick", -Vector3.zAxis)
+			t.ok(c.channel ~= nil and not on(c), "chute saindo da parede")
+			l.run(3)
+			c.root.CFrame = CFrame.new(wall.Position - Vector3.new(0, 0, 2.6))
+			ask(c, "Stick", Vector3.new(0, 0, -1))
+			t.ok(on(c), "de novo")
+			wall:Destroy() -- somebody went through the building
+			l.run(0.5)
+			t.ok(not on(c), "a parede quebrou: ele solta")
+		end)
 	end)
 end

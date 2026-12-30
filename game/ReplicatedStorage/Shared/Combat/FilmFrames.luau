@@ -22,7 +22,7 @@ export type Look = {
 	arm: { Color3 }, -- from the shoulder to the fist
 	leg: { Color3 }, -- from the hip to the shoe
 }
-type Stroke = { a: Attachment, b: Attachment, beam: Beam }
+type Stroke = { a: Attachment, b: Attachment, beam: Beam, curved: boolean?, color: Color3?, z: number? }
 export type Film = {
 	look: Look,
 	root: BasePart,
@@ -42,15 +42,15 @@ export type Film = {
 	rng: Random,
 }
 
-local SMEAR = 1 / 24 -- seconds a smear stays
+local SMEAR = 1 / 18 -- seconds a smear stays (1/24 was too weak in the game)
 local LIMBS = { "RA", "LA", "RL", "LL" }
-local REACH = 1.75 -- studs the end of a limb may go between two drawings before it smears
+local REACH = 1.6 -- studs the end of a limb may go between two drawings before it smears
 local WILD = 7 -- more than this is somebody being put in another place, not a movement
 local SHARE = 0.55 -- once one limb smears, the others that go at least this share of REACH smear with it
-local REST = 0.22 -- seconds before the body smears again on its own (a blow always may)
-local MOST = 230 -- strokes a body may own
+local REST = 0.18 -- seconds before the body smears again on its own (a blow always may)
+local MOST = 250 -- strokes a body may own
 local HAIR = 0.004 -- a drawing due within this is due now
-local INK = 0.035 -- studs the line shows on each side
+local INK = 0.045 -- studs the line shows on each side
 local LENGTH: { [string]: number } = { RA = 1.5, LA = 1.5, RL = 2, LL = 2 } -- from the joint to the end
 
 function FilmFrames.new(look: Look, root: BasePart, limbs: { [string]: BasePart }, seed: number?): Film
@@ -93,7 +93,7 @@ local function strip(f: Film, p: Vector3, q: Vector3, w0: number, w1: number, co
 		beam.Transparency = NumberSequence.new(0)
 		beam.Enabled = false
 		a.Parent, b.Parent, beam.Parent = f.root, f.root, f.root
-		s = { a = a, b = b, beam = beam }
+		s = { a = a, b = b, beam = beam, curved = nil, color = nil, z = nil }
 		f.strokes[f.used] = s
 	end
 	local go = q - p
@@ -109,10 +109,20 @@ local function strip(f: Film, p: Vector3, q: Vector3, w0: number, w1: number, co
 	s.a.CFrame, s.b.CFrame = facing(p, d0), facing(q, d1)
 	local beam = s.beam
 	beam.CurveSize0, beam.CurveSize1 = if v0 then d0.Magnitude / 3 else 0, if v1 then d1.Magnitude / 3 else 0
-	beam.Segments = if v0 then 8 else 1
 	beam.Width0, beam.Width1 = w0, w1
-	beam.Color = ColorSequence.new(color)
-	beam.ZOffset = z
+	local curved = v0 ~= nil -- (a drawing is up to 250 strips: what is already so is not written again)
+	if s.curved ~= curved then
+		s.curved = curved
+		beam.Segments = if curved then 8 else 1
+	end
+	if s.color ~= color then
+		s.color = color
+		beam.Color = ColorSequence.new(color)
+	end
+	if s.z ~= z then
+		s.z = z
+		beam.ZOffset = z
+	end
 	beam.Enabled = true
 end
 
@@ -151,13 +161,13 @@ local function streak(f: Film, limb: string, goal: CFrame, eye: Vector3, colors:
 	local side = axis:Cross(eye - on(goal, limb, long / 2))
 	side = if side.Magnitude > 0.05 then side.Unit else goal.RightVector
 	local start = on(goal, limb, 0)
-	local count = 8
+	local count = 9
 	for i = 1, count do
-		local across = ((i - 0.5) / count - 0.5) * 1.02
-		local w = rng:NextNumber(0.13, 0.21)
+		local across = ((i - 0.5) / count - 0.5) * 1.2
+		local w = rng:NextNumber(0.15, 0.23)
 		local short = 0.6 * math.abs(across) -- the outer strips are shorter
-		local back = -rng:NextNumber(0.2, 1.3) * (1 - short)
-		local front = long + rng:NextNumber(-0.5, 0.75) - short
+		local back = -rng:NextNumber(0.4, 1.8) * (1 - short)
+		local front = long + rng:NextNumber(-0.35, 1.15) - short
 		local seam = long * rng:NextNumber(0.12, 0.6)
 		local line = start + side * across
 		local function at(down: number): Vector3
@@ -263,7 +273,7 @@ local function sweep(f: Film, limb: string, from: CFrame, goal: CFrame, eye: Vec
 		ghost(f, limb, from, goal, eye, colors)
 		return
 	end
-	local count = 7
+	local count = 8
 	for i = if light then 4 else 1, count do -- light: only the outer half, with the copies
 		local x = (i - 0.5) / count
 		local down = long * (0.12 + 0.92 * x) + rng:NextNumber(-0.04, 0.04)
@@ -276,17 +286,17 @@ local function sweep(f: Film, limb: string, from: CFrame, goal: CFrame, eye: Vec
 			return (path(d) - path(c)) / (d - c)
 		end
 		local tone = shade(x)
-		local w = long * 0.98 / count * rng:NextNumber(1.05, 1.4) * (if tone == 4 then 0.55 else 1)
+		local w = long * 0.98 / count * rng:NextNumber(1.2, 1.6) * (if tone == 4 then 0.55 else 1)
 		local z = 0.01 * (i % 3)
 		local function piece(u: number, v: number, wa: number, wb: number)
 			local p, q, va, vb = path(u), path(v), way(u) * (v - u), way(v) * (v - u)
 			strip(f, p, q, wa + INK * 1.4, wb + INK * 1.4, f.look.ink, -0.1, va, vb)
 			strip(f, p, q, wa, wb, colors[tone], z, va, vb)
 		end
-		local u0 = rng:NextNumber(0, 0.28)
+		local u0 = rng:NextNumber(0, 0.16)
 		local um = u0 + (1 - u0) * rng:NextNumber(0.4, 0.6)
-		piece(u0, um, w * 0.08, w * 0.8)
-		piece(um, 1, w * 0.8, w)
+		piece(u0, um, w * 0.14, w * 0.85)
+		piece(um, 1, w * 0.85, w)
 		if i % 2 == 0 then -- a loose hair beside it
 			local v0 = rng:NextNumber(0.1, 0.4)
 			down += w * 0.6
@@ -306,10 +316,10 @@ local function fringe(f: Film, limb: string, from: CFrame, goal: CFrame, colors:
 		return
 	end
 	back = back.Unit
-	for i = 1, 6 do
-		local x = 0.28 + 0.12 * i
+	for i = 1, 7 do
+		local x = 0.26 + 0.11 * i
 		local at = on(goal, limb, long * x) + back * 0.42
-		local reach = rng:NextNumber(0.25, 0.75) * (0.5 + x * 0.5)
+		local reach = rng:NextNumber(0.4, 1.05) * (0.5 + x * 0.5)
 		strip(f, at, at + back * reach + axis * rng:NextNumber(-0.12, 0.12), rng:NextNumber(0.2, 0.32), 0, colors[shade(x)], 0.02)
 	end
 end
@@ -354,7 +364,7 @@ function FilmFrames.draw(f: Film, due: string, t: number, pose: Pose, goal: Pose
 		end
 		table.clear(f.from)
 		f.fringeEnd = if f.used > 0 then t + SMEAR else nil
-		f.nextAt = math.max(f.nextAt, t + SMEAR)
+		f.nextAt = math.max(f.nextAt, t + step - SMEAR)
 		return pose
 	end
 	if due == "strike" then
@@ -407,7 +417,7 @@ function FilmFrames.draw(f: Film, due: string, t: number, pose: Pose, goal: Pose
 	f.shown = shown
 	if next(f.from) then
 		f.smearEnd = if due == "strike" and contact then contact else t + SMEAR
-		f.nextAt = (f.smearEnd :: number) + (if due == "strike" then step else SMEAR)
+		f.nextAt = (f.smearEnd :: number) + (if due == "strike" then step else step - SMEAR)
 	else
 		f.nextAt = t + step
 	end

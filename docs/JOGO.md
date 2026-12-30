@@ -130,7 +130,7 @@ menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (ent
 
 **Unbreakable** (28/12, seção 6): herói novo, o único que voa sozinho. No jogo, conferido no modo edição; **falta ele jogar**.
 
-**Web-Man** (29/12, seção 6): quinto herói, balança em teias e luta pendurado nas variantes. No jogo, conferido no modo edição. Ele já jogou uma vez e pediu a curva na queda e os riscos pontudos (feitos; falta ele ver).
+**Web-Man** (29/12, seção 6): quinto herói, balança em teias e luta pendurado nas variantes. No jogo, conferido no modo edição. Ele já jogou uma vez e pediu a curva na queda e os riscos pontudos (feitos; falta ele ver). Desde 30/12 escala paredes (falta ele ver).
 
 - **Máscara de pano do Mascarado** (28/12): **no jogo**, conferida no modo edição; falta ele ver em jogo. É o modelo exato que ele escolheu (acessório "Shiesty Mark Variant", de Skat3rWolfLight; **ele disse ter a permissão do criador**), só com os triângulos cortados e 45 ossos: malha `80382683161847` (enviada com o sim dele), textura original `75314902422443`. `Shared/Combat/MaskSim` = a rede de 9 × 7 pontos (vento, rosto, peito, mãos; nunca cobre os olhos); `MaskController` = liga aos ossos no cliente, depois das poses e cenas. Etiqueta `ClothMask`. Segue o ajuste "Capas" (em Simples fica parada) e "Gráficos" (1, 2 ou 5 máscaras; 45, 80 ou 130 studs). Na loja fica parada.
 
@@ -289,6 +289,12 @@ Não usar "Homem-Aranha" nem "Spider" no texto do jogo. É visivelmente parecido
 | G (especial) | Teia sem fim! | 6 teias, golpes por todos os lados, alvo amarrado, soco que afunda a rua | igual | 73 / 76; sem alvo volta 40% |
 
 - **Balanço** (só no ar): segurar Espaço prende a teia na parede, soltar conserva a velocidade; F recolhe, C alonga. Sem parede no alcance (135) não há teia. A volta baixa fica a 8 studs da rua. Um golpe Q, E, R ou G solta a linha. **Caindo sem teia ele faz curva** para onde o direcional (ou a câmera, andando para a frente) aponta, em qualquer velocidade, sem perder o embalo (`WEB.turn` 2,9 rad/s; `WebRules.bend`), inclinando o corpo para dentro; puxar para trás freia (`WEB.brake`).
+- **Escalar parede** (30/12; "não faz como uma skill mais como uma habilidade": sem tecla própria, sem recarga, sem botão). `Combat/WallRules` (contas puras, números em `WALL`), `WebController` (`stick`, `climbWall`, `offWall`), servidor em `WebLine` (`Stick`/`Unstick`, atributo `Wall`).
+  - **Gruda** no ar (pulo, queda ou balanço) empurrando o direcional contra uma parede a até 3,3 studs; quem vem no balanço sobe no embalo. Andando na calçada contra a parede não gruda, para não atrapalhar a briga. Poste, árvore, carro e muro baixo não servem.
+  - **Direcional anda na parede** a 21 studs/s, cabeça para onde vai (desce de cabeça para baixo); "frente" é subir, com a câmera de qualquer lado. Parado, fica agarrado olhando por cima do ombro. Vira quina para fora e para dentro, cruza vãos da fachada, passa friso, contorna marquise num salto e na beirada sobe em pé no telhado; embaixo, desce em pé.
+  - **Espaço** salta para fora (36) e para cima (40); **C** ou Ctrl solta. Soco com inimigo na mira = chute voador. Apanhar, usar golpe ou a parede quebrar derruba ele. Bots não escalam.
+  - Clipes `web_escala` (o quadro vem da distância andada), `web_parede`, `web_beirada`. Peito a 1,55 da parede (`gap`): mudar um exige mudar o outro.
+  - Conferido com raios nos prédios de verdade: 108 escaladas sorteadas na rua, 108 no telhado, nenhuma queda. Primeira versão falhava em quina com deriva pequena, vão entre peças e beirada.
 - **Linha na variante:** mirar nela e apertar Espaço prende; soltar a tecla **não** solta. Dura 6,5 s sem força, menos se ela puxa ou bate; F recolhe até as costas (4,2 s lá). Nas costas: 5 golpes (5/5/7/8/12) e pula fora; Espaço solta. Ela continua voando e atacando. Espera 1,6 s para prender de novo.
 - **Chute voador:** soco durante o balanço, com inimigo à frente a até 75: 13, até +7 pela velocidade; espera 3,2 s.
 - **Soco segurado** (.3 s, no chão, parado de pé): quebra a guarda (`break`, 13).
@@ -298,7 +304,7 @@ Não usar "Homem-Aranha" nem "Spider" no texto do jogo. É visivelmente parecido
   3. **Esquiva na hora certa** (até .45 s antes do golpe): escapa, corre 25% mais por 2,5 s e tira 4 s da espera do reflexo; volta a valer em 2,4 s.
   Depois do reflexo ou da esquiva, por 1,3 s, o próximo soco puxa quem atacou (`AnswerUntil`): 14 de dano na esquiva, 9 no reflexo.
   ⚠ Por que era inútil: o aviso saía junto com o soco, que acerta em .13 s; ninguém reage nisso.
-- **Celular:** com ele no balanço, os botões viram Recolher, Alongar e Soltar (`TouchController.setWebMode`). HUD: linha "Linha" ou "Agarrado nele" mostra quanto falta (`WebLeft`).
+- **Celular:** com ele no balanço, os botões viram Recolher, Alongar e Soltar (na parede: Saltar e Soltar) (`TouchController.setWebMode`). HUD: linha "Linha" ou "Agarrado nele" mostra quanto falta (`WebLeft`).
 - **Bots** usam os quatro golpes, o chute, a esquiva e o contra-ataque, mas **não balançam** de prédio em prédio.
 - **Equilíbrio** (simulação, 32 lutas; rua vazia, sem balanço; bot com reação de .2 s, como gente): sozinho, a variante ganha: Mascarado e Invasor cerca de 79 e 60%, Calvo 48%, **Prisioneiro 23%** (metade sem fim: é lento para pegar ele). A luta dura uns 115 s (eram 85). Em dupla, 0 a 5% (Mascarado contra ele e Unbreakable, 30%). `Sense.reflex=12` no `duels.py` testa outro número da passiva. Se ele ficar forte demais, mexer primeiro no reflexo.
 - **Rosto:** o dono achou que o rosto "ainda está meio destacado da cabeça": a arte foi pintada na malha da cabeça, em volta toda (`tools/web_head_texture.py`, `art/fx/web_head.png`).
@@ -760,11 +766,11 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 ---
 
 **Skin desenhada a 12 quadros** (`FilmFrames`, campo `film` da skin em `SkinData`; hoje só a Miles). A pose muda 12 vezes por segundo e o corpo anda liso; só a aparência, nenhuma regra lê isso.
-- Golpe: preparação → borrão (1/24 s antes do contato) → pose do acerto **no instante exato do contato**.
+- Golpe: preparação → borrão (1/18 s antes do contato; era 1/24, ele achou "meio fraco" no jogo e pediu "uma intensificadinha leve": também mais largo, mais comprido e com contorno mais grosso) → pose do acerto **no instante exato do contato**.
 - `streak`: golpe reto (soco, chute de frente). O membro que bate (o que termina mais à frente) some por um desenho e vira tiras rasgadas esticadas.
 - `multiples`: giro dentro de um golpe. Uma ou duas cópias do membro de verdade, com roupa, no caminho; só o membro que mais se move, senão embola.
 - `sweep`: corrida. O membro fica na tela e deixa pinceladas no arco (de trás, tiras: `ghost`). `fringe`: dentes curtos no desenho seguinte.
-- Tiras são `Beam` lisos nas cores da roupa, sem imagem; no máximo 230. Vermelho sozinho parecia sangue: o tênis mistura branco e preto (`trim`). Dentro do carro, no colo, preso ou congelado não borra.
+- Tiras são `Beam` lisos nas cores da roupa, sem imagem; no máximo 250. Vermelho sozinho parecia sangue: o tênis mistura branco e preto (`trim`). Dentro do carro, no colo, preso ou congelado não borra.
 - Na loja ele respira nos mesmos 12 quadros (atributo `Frames` do rig, `RigPreview`). Teste: `FilmSpec`.
 
 ## 20. Efeitos visuais
@@ -824,6 +830,7 @@ Para fechar: `OpenToAll = false`; aí só os ADMs (`igzfzlhdushccifxu` e `hcccfb
 | Bloquear (na hora certa: aparar) | F | L2 | Bloquear |
 | Web-Man: teia (no ar, segurar); soltar da variante | Espaço | A | Pular / Soltar |
 | Web-Man: recolher / alongar a linha | F / C (ou Ctrl) | L2 / B | Recolher / Alongar |
+| Web-Man: escalar (no ar, contra a parede); saltar dela; soltar | direcional; Espaço; C (ou Ctrl) | direcional; A; B | direcional; Saltar; Soltar |
 | Web-Man: quebrar a guarda (no chão) | segurar o clique | segurar R2 | segurar Golpe |
 | Esquiva / Impulso no ar | Ctrl | B | Esquivar |
 | Golpes Q E R, especial G | Q E R G | X Y R1 L1 | botões |
@@ -881,7 +888,7 @@ Fora do jogo: `builders/` (lobby, HUD, menus, menu de teste, corpo inicial, roup
 | Debug / DebugState | C→S / S→C | menu de teste, quem `AdminRules` deixa (beta: todos) |
 
 **Atributos do Player:** Credits, EquippedHero, Skin_<id>, ProfileLoaded, ProfileTemporary, Team, InMatch, Alive, Eliminated, Lives, CharacterId, CharacterName, RespawnAt, TrainDoor, Charge, Cooldown_Q/E/R, TouchControls, AtWheel, Lifted, ShopFree, Kind (Hero ou Variant, também no time neutro), BotWar, War ("Bot 1|Bot 2"), EmoteWheel (ids separados por vírgula); Covered (posto pelo próprio cliente).
-**Do personagem:** Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Grabbed, HasteUntil, Channel (também Riposte, Answer, Carry), AimDir, FrozenAt, FrozenUntil, FrozenHits, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear; Web-Man: Web ("wall", "tie", "back"), WebOn, WebLeft, AnswerUntil; SenseAt (quando o reflexo volta), WrapUntil (qualquer um amarrado).
+**Do personagem:** Wall (o lado de fora da parede que o Web-Man escala), Team, Kind, CharacterId, CanFly, Flying, WalkBase, Blocking, StunUntil, KnockUntil, ShieldUntil, BlindUntil, Fade, Grabbed, HasteUntil, Channel (também Riposte, Answer, Carry), AimDir, FrozenAt, FrozenUntil, FrozenHits, Heat, OverheatUntil, Carrying, Driving, DriveAt, DriveSide, DriveSteal, DriveCar, Emote, EmoteAt; carona: Lifted, LiftMode (offer, mate), LiftWith, LiftAt, LiftSide, LiftRun, LiftOff, LiftFrom, LiftEnd, RideCar, RideClear; Web-Man: Web ("wall", "tie", "back"), WebOn, WebLeft, AnswerUntil; SenseAt (quando o reflexo volta), WrapUntil (qualquer um amarrado).
 **Do carro:** VehicleId, Kind, Paint, Carried, Driven, Life, Broken, DoorAt, DoorSide, DoorOut ("step", "leap" ou "steal"), TakenAt, DriverAt (havia motorista). **No personagem, ao sair:** ExitAt, ExitSide, ExitKind, ExitCar.
 **`ReplicatedStorage.MatchState`:** Phase, PhaseEndsAt, StatusText, HeroesAlive/Total, VariantsAlive/Total, TrainArriveAt, EntranceAt, TruceUntil.
 **`ReplicatedStorage.CityState`:** TimeOfDay, News*, AlertRegion, AlertUntil, Taken_<veículo>.
@@ -901,7 +908,7 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 ## 26. Testes
 
 `ServerStorage/Tests`, rodam no **modo edição**: 32 arquivos de teste; em 29/12, com o Web-Man, passaram todos menos um: `MaskSpec` "barata" deu 2,5 ms por máscara (limite 2) e o código dela não mudou desde que passou. Suspeita: o aparelho mais lento naquele dia; em 30/12 passou rodando sozinho, depois de falhar junto com outros. `DriveSpec` pode falhar em "no volante" quando roda junto com muitos outros: repetir sozinho. `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Air 18, Cape 9, City 27, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 18, War 8, WebMan 22, Wiring 7.
+Air 18, Cape 9, City 27, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 18, War 8, WebMan 26, Film 5, Wiring 7.
 - `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 20 golpes acertando, errando e largando quem foi agarrado, as 5 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
@@ -1122,6 +1129,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 81. **Sinister e as animações refeitas no jogo** (30/12): "Coloca tudo isso no jogo o mark sinistro as animações etc". Compactador de clipes, dois testes novos, bot que completa a caçada e números dele acertados. A capa com ossos espera o OK do envio.
 82. **Golpes com estalo** (30/12): "Eu só acho que as animações estão suaves demais". Mesmas poses, tempo com contraste (seção 19).
 83. **Skin Miles do Web-Man** (30/12): 12 quadros por segundo e borrões como no vídeo dele. Três versões no mesmo dia: membro sempre escondido (estranho), sempre visível, e a final: some no soco, se multiplica no giro, fica na corrida.
+84. **Web-Man escala paredes e borrão da Miles mais forte** (30/12): "coloque uma habilidade nova no web-man que é escalar parede não faz como uma skill mais como uma habilidade". Seções 6 e 19.
 
 ---
 
@@ -1136,6 +1144,7 @@ Trocar só o título: `capa1_v2.py <pasta>/t1 1920 56 title` desenha a faixa de 
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroesUnbound.rbxl`: **versão atual**. Único lugar com os rigs dele.
+- `HeroesUnbound_antes_escalada.rbxl`: com a skin Miles, antes de escalar parede e do borrão mais forte.
 - `HeroesUnbound_antes_miles.rbxl`: com os golpes com estalo, antes da skin Miles (o Miles original ainda no Workspace).
 - `HeroesUnbound_antes_estalo.rbxl`: com o Sinister e as animações mais lisas, antes do estalo nos golpes.
 - `HeroesUnbound_antes_animacoes.rbxl`: antes das animações refeitas e do Sinister no jogo.
