@@ -58,7 +58,7 @@ return function(t: any)
 			t.eq(heroes[id].price, pair[1], `preço {id}`)
 			t.eq(heroes[id].health, pair[2], `vida {id}`)
 		end
-		local variantHealth = { Tyrant = 1000, Butcher = 1450, Comet = 800, Ember = 900, Sinister = 1000 }
+		local variantHealth = { Tyrant = 1000, Butcher = 1450, Comet = 800, Ember = 900, Sinister = 1120 }
 		for id, hp in variantHealth do
 			t.eq(variants[id].health, hp, `vida {id}`)
 		end

@@ -72,7 +72,13 @@ return function(t: any)
 			t.eq(Profiles.wearable(p.equippedSkins, false)[skin.owner], nil, `{skin.id}: sai de quem deixou de ser ADM`)
 			t.eq(Profiles.wearable(p.equippedSkins, true)[skin.owner], skin.id, `{skin.id}: fica no ADM`)
 		end
-		t.eq(n, 9, "uma por personagem")
+		local people = 0
+		for _, data in { HeroData, require(ReplicatedStorage.Shared.Config.VariantData) } :: { any } do
+			for _ in data do
+				people += 1
+			end
+		end
+		t.eq(n, people, "uma por personagem")
 		local p = profile(0)
 		ShopService.unlockAll(p)
 		t.eq(p.ownedSkins.MysticBe_Flare, nil, "pegar tudo não dá a skin do ADM")

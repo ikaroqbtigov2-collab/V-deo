@@ -1,6 +1,6 @@
 # Movesets das variantes
 
-Texto do dono (25/12/2026), 8 conjuntos de golpes. Quatro estão no jogo; os outros esperam uma variante nova.
+Texto do dono (25/12/2026), 8 conjuntos de golpes. Cinco estão no jogo; os outros esperam uma variante nova.
 
 | Moveset | Onde está |
 |---|---|
@@ -8,7 +8,8 @@ Texto do dono (25/12/2026), 8 conjuntos de golpes. Quatro estão no jogo; os out
 | 4 | Prisioneiro (`Butcher`) |
 | 2 | Mascarado (`Comet`) |
 | 3 | Invasor (`Ember`) |
-| 1, 5, 6, 8 | livres |
+| 1 | Sinister (`Sinister`) |
+| 5, 6, 8 | livres |
 
 Números e regras: `docs/JOGO.md`, seção 7. Skill 1, 2 e 3 = Q, E e R; Ultimate = G.
 

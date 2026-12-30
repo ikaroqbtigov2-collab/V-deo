@@ -360,6 +360,65 @@ return function(t: any)
 		end
 	end)
 
+	-- how far a pose goes in a frame: the most a limb turns, in degrees
+	local function turned(before: any, now: any): number
+		local most = 0
+		for _, part in { "T", "RA", "LA", "RL", "LL" } do
+			local _, turn = (before[part]:Inverse() * now[part]):ToAxisAngle()
+			most = math.max(most, math.deg(math.min(math.abs(turn), 2 * math.pi - math.abs(turn))))
+		end
+		return most
+	end
+
+	t.test("Sinister: os clipes não pulam", function()
+		local bad = {}
+		for id, c in t.fresh(Shared.Combat.SinisterClips) do
+			local before = nil
+			for f = 0, c.len do
+				local p = ClipPlayer.sample(id, f)
+				if before and turned(before, p) > 60 then
+					table.insert(bad, `{id} quadro {f}: {math.floor(turned(before, p))} graus`)
+				end
+				before = p
+			end
+		end
+		t.eq(#bad, 0, table.concat(bad, " | "))
+	end)
+
+	t.test("combos encadeados: um golpe sai do outro sem tranco", function()
+		local RigAnimator = t.fresh(Shared.Combat.RigAnimator)
+		local BrawlData = t.fresh(Shared.Combat.BrawlData)
+		local CharacterBuilder = t.fresh(Shared.Character.CharacterBuilder)
+		for _, id in { "Unbreakable", "WebMan", "Sinister" } do
+			local rig = CharacterBuilder.rig(id)
+			rig.Parent = Workspace
+			local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+			root.Anchored = true
+			root.CFrame = CFrame.new(AT)
+			local ok, err = pcall(function()
+				t.ok(RigAnimator.track(rig), `{id}: animado`)
+				local state, style = RigAnimator.tracked()[rig], BrawlData.style(id, false)
+				local clock, before, most = os.clock(), nil, 0
+				for f = 0, 130 do
+					local step = f // 19
+					if f % 19 == 0 and step >= 1 and step <= 4 then -- the pace of the server
+						RigAnimator.play(rig, Poses.blow(style, step), BrawlData.blow(style, step).contact, 0, clock)
+					end
+					clock += 1 / 60
+					RigAnimator.step(1 / 60, root.Position, clock)
+					if before and f > 19 then
+						most = math.max(most, turned(before, state.out))
+					end
+					before = state.out
+				end
+				t.ok(most > 8 and most < 42, `{id}: até {math.floor(most)} graus num quadro`)
+			end)
+			RigAnimator.untrack(rig)
+			rig:Destroy()
+			t.ok(ok, tostring(err))
+		end
+	end)
+
 	t.test("no jogador: os controles conhecem os golpes e a loja mostra a passiva", function()
 		local C = StarterPlayer.StarterPlayerScripts.Controllers
 		local channel, shop, main = (C.ChannelController :: any).Source, (C.ShopController :: any).Source, (StarterPlayer.StarterPlayerScripts:FindFirstChild("ClientMain", true) :: any).Source

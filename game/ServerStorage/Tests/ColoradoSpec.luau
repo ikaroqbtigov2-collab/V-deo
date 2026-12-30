@@ -551,7 +551,7 @@ return function(t: any)
 			end
 		end
 		for id, style in Poses.STYLE do
-			t.ok(HeroData[id] ~= nil, id)
+			t.ok(HeroData[id] ~= nil or (require(Shared.Config.VariantData) :: any)[id] ~= nil, id)
 			for _, name in style :: any do
 				for _, own in if type(name) == "table" then name else { name } do
 					t.ok(type(own) == "boolean" or ClipPlayer.exists(own), tostring(own))

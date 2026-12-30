@@ -190,7 +190,7 @@ FIGHT (Slice 3)
     AbilityKit      every data ability -> a spec of 6 kinds (dash, area, projectile, pull, shield, status);
                     OVERRIDES keyed by the real ability ids (CombatSpec checks every id exists); slot G = ult
                     (scaled by ULT_SCALE, paid with Charge = 1)
-    Poses           which clip each M1 step / dash / ability uses (Clips = data, ClipPlayer = sampler; Round 18)
+    Poses           which clip each M1 step / dash / ability uses (Clips = data, ClipPlayer = sampler; Round 18; ClipRows = decoder of the short form that tools/clip_pack.mjs writes; WebManClips2 = second half of WebManClips)
     RigAnimator     client pose engine: locomotion (walk, jump/fall, fly), attribute layers (Knocked, Hurt,
                     Block), one-shot actions; writes C0 (Transform does not move parts here). Rigs > 320 studs culled.
     CombatVfx       client effects (Neon cubes, rings, streaks, Highlight flash, camera shake); options from Ajustes.

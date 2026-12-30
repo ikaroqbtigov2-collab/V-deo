@@ -122,7 +122,7 @@ O que ele já reclamou. Conferir antes de entregar qualquer coisa parecida.
 ## 4. Estado
 
 **Pronto (conferido no modo edição):** partida completa, lobby com trem, HUD de PC e celular, loja e inventário, ajustes, luta,
-voo, 5 heróis, 4 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 3 danças),
+voo, 5 heróis, 5 variantes, cidade, trânsito, pedestres, destruição com fogo e desabamento, notícias, minimapa, dirigir, emotes (aba na loja, roleta, 3 danças),
 menu de teste com bots, aberto a todos no beta, e as cinco telas da fatia 4 (entrada das variantes, sorteio com figuras, fim de partida com destaques, loja, dicas), animação de roubar o carro, dirigir van, caminhão e ônibus, skin Yourself, van, caminhão e ônibus (com passageiros) e peças da rua detalhadas, skin de ADM Mystic Bê nos 8 personagens, time neutro e câmera Guerra bot no menu de teste.
 
 **Luta no chão e no céu** (28/12, seções 7 e 8): combo próprio de cada variante, habilidades que mudam com o pé no chão, combo do ar com três finais, perseguir, recompor, troca de golpes, aparar e salto de briga. Tudo no jogo, conferido no modo edição; **falta ele jogar**.
@@ -148,8 +148,8 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 - **Carona no voo** (herói que voa leva um que não voa): no jogo (seção 10), conferida só no modo edição; falta ele testar em partida.
 - **Música dos emotes:** BirdBrain usa "RetroSaken - Birdbrain Emote" (`rbxassetid://107937163498313`), pública e gratuita na Creator Store (Clippsly); achada pelo nome, nunca ouvida por mim: ele precisa dizer se é a certa e se casa com os passos. A do Konton Boogie não existe na biblioteca (procurado em 24/12 por nome, autor e em japonês): o corte está em `audio/emote_konton.mp3` (25,3 s, emenda sozinha) e só entra se ele enviar ou autorizar o envio, sabendo que é música de terceiros e pode ser recusada. **Ele autorizou**, mas falta o caminho: o Rustudio não lê o mp3 no celular (permissão do Android), o caminho das malhas (`CreateAssetAsync`) é para malha e imagem (não tentei com áudio) e a chave de API salva é recusada ("Invalid API Key"). Se ele enviar pelo site, basta o ID; depois é pôr em `AssetIds.Sounds.EmoteKonton`. O corte do BirdBrain do vídeo dele é `audio/emote_danca.mp3` (com ele, `soundSeconds` = 29.6). Sem ID a dança fica muda e a loja não diz "com música".
 - **Gráficos avançados** (seção 14): no jogo, conferido no modo edição; falta ele ver em jogo, no celular principalmente.
-- **Sinister, 5ª variante** (30/12): código, números e testes prontos **só no repositório** (`SinisterKit`, `SinisterClips`, `PreyController`, `SinisterNet`); **não está no lugar** ("não colocar no jogo ainda"): o rig com capa segue em `Workspace.Sinister`. Antes disso, reanimar Unbreakable, Web-Man e Sinister ("as animações atuais deles tão estranhas").
-- **Animações refeitas** (30/12): os clipes do Unbreakable, do Web-Man e do Sinister foram refeitos do zero, **só na página** "Animações refeitas" (seção 32). O jogo ainda usa os antigos do Unbreakable e do Web-Man. Quando ele pedir: seção 19, "Levar as animações refeitas".
+- **Sinister, 5ª variante** (30/12): **no jogo**, com sorteio, loja, menu de teste e bots (seção 7). A capa dele é o acessório duro do rig; a versão com ossos está pronta e conferida no motor, **falta só o OK dele para enviar a malha** (seção 7, "Capa do Sinister").
+- **Animações refeitas** (30/12): os clipes do Unbreakable, do Web-Man e do Sinister foram refeitos do zero e **estão no jogo** (seção 19). A página "Animações refeitas" (seção 32) mostra os mesmos.
 - **Capa ao vento** (Ímã e Charlie, os únicos com capa): **no jogo**, conferida no modo edição; falta ele ver em jogo. É só código, separada das animações (pedido dele). Manto e capa são **uma malha nossa** com 25 ossos (`tools/cape_mesh.py` a desenha; `106523696361710`, enviada com o sim dele; a primeira forma, `97468734771341`, saiu de uso), no lugar do acessório da loja `87869721048068`, que é de outro criador e não dobra. `Shared/Combat/CapeSim` = a rede de 7 × 5 pontos (vento, corpo, chão, não estica, contas puras); `CapeController` = liga a rede aos ossos no cliente, depois das poses e das cenas; nada vai pela rede. Longe da câmera ou acima do limite de Gráficos (2, 4 ou 8 capas) ela fica pendurada. Na loja também fica parada. A forma é a **segunda** (28/12: "Deixe o modelo mais parecido"): refeita do zero com a cara do manto antigo (gola em pé com corte, peitoral liso com painéis, dobras largas e panos em V); peitoral rígido, só a capa tem ossos. Comparação em `docs/capa_comparacao.png`. A malha antiga não foi reenviada com ossos porque é de outro criador.
 - Robux: estrutura pronta e **desligada** (`Config/RobuxConfig`, `RobuxService`), IDs vazios. Sem caixa aleatória paga.
 - Fechar o menu de teste e zerar os perfis do beta (seção 21).
@@ -159,7 +159,7 @@ roubo animado, janelas, avatar como skin (o avatar só carrega no jogo rodando).
 - "Sensibilidade do mouse" só age se o motor aceitar `UserGameSettings.MouseSensitivity`.
 - `AdminRules.UserIds` está vazio: com o menu fechado, o acesso depende do nick. Se um dos dois ADMs trocar de nick, perde o acesso.
 - O repositório não chega ao GitHub. Se o contêiner sumir, sobra o que está no arquivo do lugar (seção 32).
-- 4 variantes na reserva esperam rig (seção 7), e 4 movesets do dono estão livres (`docs/MOVESETS_VARIANTES.md`).
+- 4 variantes na reserva esperam rig (seção 7), e 3 movesets do dono estão livres (`docs/MOVESETS_VARIANTES.md`).
 
 ---
 
@@ -312,7 +312,7 @@ Não usar "Homem-Aranha" nem "Spider" no texto do jogo. É visivelmente parecido
 
 ## 7. Variantes
 
-4 variantes, todas voam. Dados em `Config/VariantData`; corpos em `ReplicatedStorage.VariantRigs` (⚠ só no arquivo do lugar).
+5 variantes, todas voam. Dados em `Config/VariantData`; corpos em `ReplicatedStorage.VariantRigs` (⚠ só no arquivo do lugar).
 **Dano real = número da tabela × 1,3** (`Power.Variant`). O id é antigo; o nome segue o rig novo.
 
 | Id | Nome no jogo | Vida | Estilo | Rig original |
@@ -321,9 +321,10 @@ Não usar "Homem-Aranha" nem "Spider" no texto do jogo. É visivelmente parecido
 | Butcher | Prisioneiro | 1450 | Lento e pesado | prisoner |
 | Comet | Mascarado | 800 | Muito rápido | Long mask |
 | Ember | Invasor | 900 | Controle | flaxan |
+| Sinister | Sinister | 1120 | Executor | Sinister |
 
-**Golpes** (rework de 25/12: 4 dos 8 movesets do dono, texto inteiro em `docs/MOVESETS_VARIANTES.md`; 1, 5, 6 e 8 estão livres).
-Números em `Combat/AbilityKit` (`BASE` e `OVERRIDES`), regras em `Services/Abilities/VariantKit`. G pago com a carga cheia; os que buscam um alvo devolvem 40% se não acharem ninguém.
+**Golpes** (rework de 25/12: 5 dos 8 movesets do dono, texto inteiro em `docs/MOVESETS_VARIANTES.md`; 5, 6 e 8 estão livres).
+Números em `Combat/AbilityKit` (`BASE` e `OVERRIDES`), regras em `Services/Abilities/VariantKit` (as do Sinister em `SinisterKit`). G pago com a carga cheia; os que buscam um alvo devolvem 40% se não acharem ninguém.
 
 | Id | Q | E | R | G |
 |---|---|---|---|---|
@@ -331,6 +332,7 @@ Números em `Combat/AbilityKit` (`BASE` e `OVERRIDES`), regras em `Services/Abil
 | Butcher | **Soco demolidor** (7 s): prepara .62 s, 25, raio 10, fura parede | **Arremesso de destroços** (9 s): pedaço do chão ou da parede, 21 + pedaços menores, explode raio 9 | **Queda meteórica** (14 s): sobe 58, cai na mira, 23, raio 16, sombra avisa | **Cidade em ruínas**: 4 golpes no chão, raio 17/21/26/34, dano 9/10/11/26; prédio por perto cai |
 | Comet | **Rasante** (7 s): mergulho até 70, 14, raio 12 | **Zigue-zague** (8 s): 3 avanços de 34, 7,5 cada, cada um para a mira | **Agarrão aéreo** (13 s): carrega 1,6 s voando para onde olha, arremessa 16; R de novo solta antes | **Caçada aérea**: 5 passadas de 7,5 e 27 contra o prédio mais perto |
 | Ember | **Finta** (7 s): vai de frente, desvia e bate por trás (18), bloqueio não ajuda | **Impacto sísmico** (10 s): 16, raio 16, derruba 1,5 s, pega até 10 de altura | **Interceptação** (12 s): até 125 em quem voa (26 em quem está no chão), 22, joga no chão | **Domínio aéreo**: vai de herói em herói (9 cada) e no fim 22 em todos |
+| Sinister | **Investida brutal** (9 s): reta de até 80 que não faz curva, agarra pelo rosto (6) e arrasta: 16 na parede ou 12 arremessado | **Quebra-defesa** (8 s): 4, 7 e 12; o 2º vence bloqueio, o último joga longe | **Caçada** (13 s): marca até 150 por 7 s, corre 30% mais e vê a presa através das paredes; de novo, a menos de 50: salto de 8 + 13 | **Execução**: ergue pela garganta (8), sobe 56, joga na rua (20) e cai com os dois pés (26), raio 14 |
 
 **Com o pé no chão** (sem voar e a menos de 4 studs do chão) a mesma tecla muda; a Interceptação continua a do céu se houver alguém no ar na mira. Números em `AbilityKit`, subtabela `street` de cada tipo; `AbilityKit.grounded(spec)` junta as duas; `VariantKit.form` escolhe na hora do golpe:
 
@@ -347,8 +349,16 @@ Números em `Combat/AbilityKit` (`BASE` e `OVERRIDES`), regras em `Services/Abil
 - **Agarrões** (`Services/Abilities/Grab`, atributo `Grabbed`): bloqueio não segura; não pega quem está invulnerável, dirigindo ou já preso. Soltar, morrer ou sair da partida desfaz a solda.
 - **Todo golpe tem uma espera no fim** (`outro`): é a hora de responder. Errar um agarrão recarrega mais rápido (`missCooldown`).
 - **Passivas** (`Combat/Passives`), uma por variante, texto na loja: Adrenalina (Calvo: +4% por acerto, até 28%, some em 4 s sem acertar), Força devastadora (Prisioneiro: quebra 40% mais, buraco 20% maior),
-  Instinto predatório (Mascarado: 25% de corrida e 15% de voo por 3 s depois de acertar), Leitura de combate (Invasor: depois de 4 golpes seguidos do mesmo herói em 5 s, sofre 30% menos dele).
+  Instinto predatório (Mascarado: 25% de corrida e 15% de voo por 3 s depois de acertar), Leitura de combate (Invasor: depois de 4 golpes seguidos do mesmo herói em 5 s, sofre 30% menos dele),
+  Sem misericórdia (Sinister: 25% mais dano em quem tem menos de 35% da vida).
 - **Movimento:** o servidor manda uma "perna" (`Combat/LegRules`: alvo ou ponto, velocidade, tempo) e o cliente do jogador move o próprio corpo por ela; o servidor confere a distância e decide o acerto. Bots usam a mesma conta.
+
+**Sinister** (moveset 1 do dono; 30/12):
+- Cada golpe tem forma de chão e de céu, como todos que voam. Combo próprio: garganta, canela, cotovelo e cravada (`BrawlData`). Clipes em `Combat/SinisterClips` (gerado), caminhos de quem é agarrado em `GrabPaths`.
+- `PreyController`: só quem marcou vê o contorno da presa e o tempo; quem foi marcado recebe "Você está sendo caçado". Se a presa foge até o fim, a espera é menor.
+- **Bots:** marcada a presa e a menos de 46, o salto vem antes de qualquer outro golpe (`BotBrain.cast`); antes ele marcava 6 vezes por luta e quase nunca saltava.
+- **Equilíbrio** (simulação, 14 a 16 lutas, ±12 pontos): sozinho ganha de Flare 92%, Magnet e Colorado 100%, Unbreakable 85%, Web-Man 32%; em dupla 0 a 21%; em trio 0%. Para chegar nisso: vida 1000 → 1120, agarrão mais largo (6,8), errar custa .1 s menos, a corrida da Execução dura .95 s. Contra o Web-Man era cerca de 10%. Se ficar forte demais, baixar primeiro a vida.
+- **Capa do Sinister:** é a malha original do rig (ele tem a autorização do dono do modelo), só com mais cortes nos mesmos planos para poder dobrar. `tools/sinister_cape.py` → `models/sinister_cape.bin` (7.686 triângulos) e `Combat/SinisterNet`; `builders/sinister_cape.luau` monta a peça `Mantle` com ossos, tag `Cape` e atributo `Net = "SinisterNet"`. Conferida no motor: parada é igual à dura; correndo, esvoaça sem rasgar. **Malha ainda não enviada.**
 
 **Reserva** (`Config/VariantReserve`, sem rig, fora do sorteio e da loja): Eclipse, Warden (Carcereiro), Howl (Uivo), Mirror (Reflexo).
 Os golpes delas já têm números no `AbilityKit`.
@@ -653,7 +663,7 @@ HUD do lobby: estado da partida, créditos, botões Loja / Inventário / Ajustes
 No celular o HUD se rearruma (`TOUCH_LAYOUT`) e aparecem direcional e botões; os botões do carro ficam na beira de cima, ao lado do placar: "Entrar no carro" / "Sair do carro" no mesmo lugar e "Pegar carro" / "Arremessar" ao lado (`TouchController.carSpots`). Eles só valem com um toque de verdade: dedo que arrasta mais de 14 px ou demora mais de 0,7 s não aperta (`bindTap`). Notícia e shift lock ficam abaixo dessa fileira.
 **Janelas:** loja, inventário e ajustes deixam o jogo à vista em volta e começam abaixo dos botões do Roblox (52 px ou mais): `ShopController.window`, `SettingsController.layout`. Ajustes tem duas colunas, ou uma na tela estreita, e rola se faltar altura; no topo, o botão das configurações gráficas avançadas (seção 14). O menu de teste encolhe no celular em pé.
 **Telas que se constroem sozinhas** (`Ui/Kit`): três palcos, PC 1280×720, celular deitado 844×390 e em pé 390×844; `Kit.view` escolhe e escala sem esticar, e tudo fica fora do recorte da câmera do celular. `Ui/Cover.set(motivo, ligado)` esconde HUD, toque, shift lock e menu de teste (atributo `Covered`); some só quando nenhum motivo sobra. Vigiadas por `ScreenSpec` em 6 tamanhos.
-**Sorteio:** a fita com as 4 variantes freia sozinha em 3,4 s e para na sorteada; depois nome, vida e golpes. Acaba em 8 s, antes da câmera do trem (9 s).
+**Sorteio:** a fita com as 5 variantes freia sozinha em 3,4 s e para na sorteada; depois nome, vida e golpes. Acaba em 8 s, antes da câmera do trem (9 s).
 **Fim de partida:** vencedores ao vivo na avenida (`Lobby/ResultSet`), três destaques (só do que alguém fez), "Você ganhou" linha a linha, tabela com a própria linha em creme. Só para quem jogou; o trânsito some perto da cena (atributo `ResultScene` do Workspace, só no cliente).
 **Dicas:** 4 (3 para quem não dirige), uma por vez, com anel no botão de verdade, na primeira partida depois da entrada. Guardadas em `tutorialDone`. "Rever" em Ajustes.
 **Roleta de emotes:** relógio de estação: mostrador redondo no meio, ponteiro de latão, 8 placas em volta (raio 176). Abre por cima do jogo, no lobby e na partida; solta o mouse mesmo com shift lock (`MovementController.freeMouse`).
@@ -715,7 +725,8 @@ Tudo por código, sem ID de animação: `RigAnimator` escreve o **C0** dos Motor
 - `Combat/VariantClips`: os clipes dos golpes novos das variantes (`calvo_*`, `prisioneiro_*`, `mascarado_*`, `invasor_*`, `variante_*` comuns e `agarrado`, de quem está preso), também à mão. `VariantController` põe o bloco de rua nas mãos do Prisioneiro, move o corpo e mostra a sombra da queda.
 - **Como os golpes refeitos são escritos** (30/12): as poses-chave em `docs/animacoes/golpe.js` (peito `trunk`, olhar, punhos e cotovelos **no espaço do corpo**, solas na rua; `air`/`under` no ar, `other` espelha) e o movimento em `docs/animacoes/fluxo.js`: braços andam como pontos vistos do peito (arco), toda curva é alisada duas vezes (sem canto na velocidade), partes com atraso, pé que muda de lugar é levantado, e `calm` espalha qualquer giro acima de 26° por quadro. `chain(CLIPS, chaves, golpes)` escreve **um combo inteiro como um movimento só** e corta em clipes (o corte cai 11 quadros depois do impacto, onde o jogo começa o próximo; quem para ali volta para a guarda de onde está): usado nos três combos do chão, no combo aéreo do Web-Man e no Quebra-defesa. `move` faz qualquer outro clipe e passa sozinho do alvo. Os impactos ficam exatos. Arquivos: `unbreakable_m1.js`, `unbreakable_clips.js`, `webman_m1.js`, `webman_clips.js`, `sinister_m1.js`, `sinister_clips.js`; os antigos em `docs/animacoes/antes/`.
   Cuidados: sola perto demais do quadril num passo agachado faz a perna virar de lado num quadro; antebraço que aponta para a frente numa pose e para trás na outra dá meia-volta. Foto não mostra: medir o salto de cada membro entre quadros (até ~2 studs por quadro² é ritmo de golpe).
-  **Levar as animações refeitas para o jogo:** `node tools/{unbreakable,webman,sinister}_clips.mjs` escreve os `*Clips.luau`. Hoje saem com 617 mil, 255 mil e 476 mil caracteres e o limite de um script é 200 mil: antes, tirar chaves que não mudam nada (o do Web-Man já faz isso) ou dividir em dois módulos. Conferir de novo o tempo dos golpes: nomes, duração e quadro do impacto são os mesmos dos antigos.
+  **Da página para o jogo:** `node tools/{unbreakable,webman,sinister}_clips.mjs` escreve os `*Clips.luau`. `tools/clip_pack.mjs` tira as chaves que a curva do jogo já faz sozinha (tolerância .8° e .012 stud), grava na forma curta que `Combat/ClipRows` lê, e divide em dois módulos quando passa de 185 mil letras (limite de um script: 200 mil). Hoje: Unbreakable 134 mil, Sinister 143 mil, Web-Man 184 + 95 mil (`WebManClips2`, lido pelo primeiro). Diferença entre página e jogo: até 1,5° e .013 stud em 123 clipes.
+  No jogo, em combo, giro máximo de um membro por quadro antes → agora: Unbreakable 45° → 25°, Web-Man 66° → 34° (no ar 46° → 27°), Sinister 152° → 27°. O `VariantSpec` guarda isso (8 a 42°).
 - **Emotes:** `docs/animacoes/danca.js` e `konton.js` (páginas `danca.html`, `konton.html`; lista `DANCES` do exportador) → `node tools/export_dance.mjs` → `Combat/EmoteFrames` (gerado) → `EmotePose.at(clipe, segundos)`. Corpo inteiro, repetem sem tranco.
   BirdBrain: 31,5 s, 160 batidas por minuto, blocado a olho dos 356 desenhos do vídeo (12 por segundo). É a camada mais fraca do `RigAnimator`: só no chão e quase parado; o tempo vem de `EmoteAt`, então todos veem o mesmo passo.
   `EmoteService` começa (dono, livre, no chão, devagar) e encerra (andou 2 studs, apanhou, lutou, voou, pulou). `EmoteSound` toca a música no corpo, no tempo da dança; recomeça junto com ela.
@@ -878,9 +889,9 @@ Exceção pensada: o motorista e quem voa simulam o próprio corpo; o servidor c
 
 ## 26. Testes
 
-`ServerStorage/Tests`, rodam no **modo edição**: 32 arquivos de teste; em 29/12, com o Web-Man, passaram todos menos um: `MaskSpec` "barata" deu 2,5 ms por máscara (limite 2) e o código dela não mudou desde que passou. Suspeita: o aparelho mais lento naquele dia; medir de novo com o Rustudio recém-aberto. `DriveSpec` pode falhar em "no volante" quando roda junto com muitos outros: repetir sozinho. `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
-Air 18, Cape 9, City 27, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 16, War 8, WebMan 22, Wiring 7.
-- `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 16 golpes acertando, errando e largando quem foi agarrado, as 4 passivas e o Contra-ataque. Rodar sozinho.
+`ServerStorage/Tests`, rodam no **modo edição**: 32 arquivos de teste; em 29/12, com o Web-Man, passaram todos menos um: `MaskSpec` "barata" deu 2,5 ms por máscara (limite 2) e o código dela não mudou desde que passou. Suspeita: o aparelho mais lento naquele dia; em 30/12 passou rodando sozinho, depois de falhar junto com outros. `DriveSpec` pode falhar em "no volante" quando roda junto com muitos outros: repetir sozinho. `GraphicsSpec` conta o que há no Workspace: rodar sem outro grupo ao mesmo tempo. ⚠ `DebugSpec` ao mesmo tempo que outro grupo fez o Rustudio parar de responder: rodar sozinho, e em 24/12 os 9 ligados às skins (Combat, Shop, Data, Profile, Debug, Match, Scene, Emote, Screen); os do time neutro e da Guerra bot (War, Debug, Combat, Match, Lift, Drive, Destruction, Street, Screen, Scene, Sound, Emote, Data, Wiring) rodaram de novo depois, e no fim os 22 arquivos passaram.
+Air 18, Cape 9, City 27, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32, Destruction 9, Draft 12, Drive 32, Edit 8, Emote 9, Graphics 12, HeroKit 12, Lift 20, Match 10, Profile 7, Scene 7, Screen 8, Shop 11, Sound 7, Street 6, Train 7, Unbreakable 14, Util 4, Variant 18, War 8, WebMan 22, Wiring 7.
+- `VariantSpec` monta um laboratório que move os corpos à mão (pernas e arremessos) e confere os 20 golpes acertando, errando e largando quem foi agarrado, as 5 passivas e o Contra-ataque. Rodar sozinho.
 - `WiringSpec` pega nomes de interface trocados e API proibida. `CityWorldSpec` confere o limite de peças.
 - ⚠ `CityWorldSpec` junto com outros testes ou com sobras de simulação dá "35018 peças": **rodar sozinho, com a cena limpa**.
 - ⚠ Grupos de testes rodando ao mesmo tempo podem deixar `*_TestClone`, `HeroKitLab` e `CombatEffects` presos na cena; `Destroy` por Luau não os tira,
@@ -888,7 +899,7 @@ Air 18, Cape 9, City 27, CityWorld 11, Colorado 20, Combat 30, Data 4, Debug 32,
 - ⚠ `DebugSpec` leva ~32 s (bots lutam em tempo real). Interrompido no meio, deixa `ServicesLab`, `Remotes`, `CityState`, `MatchBots` e corpos na cena: apagar antes de rodar de novo ou salvar.
 - **Testes sem o Rustudio, em menos de 1 s:** `python3 tools/sim/run.py AirSpec,VariantSpec --world` (mundo de mentira em `tools/sim/world.luau`; os que precisam dos rigs ou de `Source` falham lá, só por isso). `FightLab` é o laboratório de luta que os testes dividem.
 - **Teclas sem Play:** `tools/sim/run.py tools/sim/client.luau /dev/null --world` liga os controles de verdade num jogador falso e aperta soco, C, Ctrl, Espaço. `tools/sim/webman.luau` faz o mesmo com o Web-Man numa rua com paredes: balanço em cadeia, prender na variante, costas, chute, pousar.
-- **Equilíbrio:** `python3 tools/sim/duels.py 16` põe os bots para lutar partidas inteiras (4 variantes contra 1, 2 e 3 heróis, ~75 s). `Tyrant=930` testa outra vida, `with Magnet` só as lutas dele, `show` conta os golpes. `FlareBeam.damage=3` testa outro número de um golpe; `solo` e `duo` escolhem as lutas. Limites: rua vazia, sem carro nem gente de verdade. ±12 pontos com 16 lutas.
+- **Equilíbrio:** `python3 tools/sim/duels.py 16` põe os bots para lutar partidas inteiras (5 variantes contra 1, 2 e 3 heróis, ~8 min; uma só: `duels.py 14 Sinister`, 2 min). `Tyrant=930` testa outra vida, `with Magnet` só as lutas dele, `show` conta os golpes. `FlareBeam.damage=3` testa outro número de um golpe; `solo` e `duo` escolhem as lutas. Limites: rua vazia, sem carro nem gente de verdade. ±12 pontos com 16 lutas.
 - **Sem o Rustudio:** `tools/sim/run.py` roda os módulos da cidade no `luau` de linha de comando com um motor de mentira (`shim.luau`); `scene.luau` monta a rua e `shot.js` a desenha. Serve para contas e para ver modelos; três testes de pedestres falham nele por limite dele. Ele também roda contas de um teste qualquer (o GraphicsSpec quase inteiro). A prova é sempre o Rustudio.
 - ⚠ Física e `Humanoid.Died` não rodam no modo edição: sensação e rede ficam para o teste manual. Os testes de bots movem o corpo à mão.
 
@@ -1097,6 +1108,7 @@ Se a janela recarregar, ela volta vazia: abrir o arquivo do lugar. Reenviar do r
 78. **Sinister, 5ª variante** (30/12): "Escolha uma daqueles templates de moveset... faça a nova variante Sinister". Código e números prontos no repositório; tirado do lugar porque ele ainda não quer no jogo. Depois: a capa dele com ossos, como a do Ímã (ele tem a autorização do dono do modelo); a física já aparece na página, falta o jogo.
 79. **Animações refeitas** (30/12): "fazer um reanimate das animações do unbreakable do web-man e do sinister... tão estranhas então quero que vc capriche". 28 + 57 + 34 clipes refeitos e a página com adversário e antes/agora. Fora do jogo até ele pedir.
 80. **Animações refeitas, 2ª vez** (30/12): "As animações ainda estão estranhas agora elas parecem duras não parece algo bem feito". Motor novo (`fluxo.js`) e combos encadeados. No combo do Unbreakable: peito de 46° para 17° por quadro, pico de aceleração das pontas de 1,61 para 0,44 (a referência da skill, nota 8 de 10, tem 17° e 0,67).
+81. **Sinister e as animações refeitas no jogo** (30/12): "Coloca tudo isso no jogo o mark sinistro as animações etc". Compactador de clipes, dois testes novos, bot que completa a caçada e números dele acertados. A capa com ossos espera o OK do envio.
 
 ---
 
@@ -1111,7 +1123,8 @@ Trocar só o título: `capa1_v2.py <pasta>/t1 1920 56 title` desenha a faixa de 
 
 No celular dele, em `/sdcard/Download/`:
 - `HeroesUnbound.rbxl`: **versão atual**. Único lugar com os rigs dele.
-- `HeroisVsVariantes.rbxl`: a mesma versão, com o nome antigo (antes da troca de nome).
+- `HeroesUnbound_antes_animacoes.rbxl`: antes das animações refeitas e do Sinister no jogo.
+- `HeroisVsVariantes.rbxl`: versão com o nome antigo (antes da troca de nome).
 - `HeroisVsVariantes_antes_gente_viva.rbxl`: antes da gente da rua com vida própria e das curvas do trânsito.
 - `HeroisVsVariantes_antes_webman2.rbxl`: com os golpes novos do Unbreakable, antes do Web-Man no jogo.
 - `HeroisVsVariantes_antes_webman_jogo.rbxl`: antes dos golpes novos do Unbreakable e do Web-Man no jogo.

@@ -339,10 +339,19 @@ local function cast(bot: Bot, c: Combatant, target: Combatant, dist: number, t: 
 	end
 	-- the special as soon as it is there; else any
 	local slot = if slots[#slots] == "G" then "G" else slots[rng:NextInteger(1, #slots)]
+	local prey: any = (c.memo :: any).prey -- whom Sinister marked
+	local hunted = prey ~= nil and prey.who == target and at < prey.untilT
+	if hunted and slot ~= "G" then
+		for _, other in slots do
+			if (specs[other] :: any).kind == "stalk" then
+				slot = other -- marked and close: the leap, before anything else
+			end
+		end
+	end
 	local spec: any = specs[slot]
 	local quick = if spec.kind == "projectile" or spec.kind == "bolts" then spec.speed or 200 else 900
 	local aim = BotRules.lead(c.root.Position, target.root.Position, target.root.AssemblyLinearVelocity, quick, 0.03, rng)
-	bot.castAt = t + rng:NextNumber(2, 4.2)
+	bot.castAt = t + (if spec.kind == "stalk" and not hunted then rng:NextNumber(0.6, 1) else rng:NextNumber(2, 4.2))
 	CombatService.act(c.character, "Ability", slot, aim)
 	if spec.hold then
 		bot.release = { slot = slot, at = t + math.max(BotRules.Use[spec.kind].hold, spec.minTime or 0) }

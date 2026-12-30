@@ -180,13 +180,13 @@ local BASE: { [string]: Spec } = {
 	-- SinisterKit. grab = the damage of taking hold; open / damage = thrown away / into a wall; again = how soon the key answers
 	-- once somebody is marked; pounce = from how far he can land on them
 	maul = {
-		windup = 0.2, contact = 0.2, range = 80, speed = 195, runMax = 0.45, width = 5.6, grab = 6, carry = 62, carrySpeed = 150, damage = 16, open = 12, stun = 1.15, throw = 122, lift = 8,
-		throwContact = 0.233, breakRadius = 6, destroy = 45, outro = 0.3, missOutro = 0.45, missCooldown = 6, maxTime = 2.6, speedMult = 0.3, pose = "Maul",
+		windup = 0.2, contact = 0.2, range = 80, speed = 195, runMax = 0.45, width = 6.8, grab = 6, carry = 62, carrySpeed = 150, damage = 16, open = 12, stun = 1.15, throw = 122, lift = 8,
+		throwContact = 0.233, breakRadius = 6, destroy = 45, outro = 0.3, missOutro = 0.35, missCooldown = 6, maxTime = 2.6, speedMult = 0.3, pose = "Maul",
 		street = { range = 44, speed = 106, carry = 32, carrySpeed = 76, throw = 86, lift = 16, low = true },
 	},
 	breaker = {
 		windup = 0.2, contact = 0.2, range = 22, speed = 95, reach = 8, blows = { 4, 7 }, nextContact = 0.167, gap = 0.1, lastContact = 0.233, damage = 12, stun = 1.1, knock = 104, lift = 12,
-		breakRadius = 5, destroy = 40, outro = 0.35, missOutro = 0.4, missCooldown = 5, maxTime = 2.2, speedMult = 0.35, pose = "Break1Air",
+		breakRadius = 5, destroy = 40, outro = 0.35, missOutro = 0.3, missCooldown = 5, maxTime = 2.2, speedMult = 0.35, pose = "Break1Air",
 		street = { range = 20, speed = 88, knock = 88, lift = 18, low = true, pose = "Break1" },
 	},
 	stalk = {
@@ -195,7 +195,7 @@ local BASE: { [string]: Spec } = {
 		street = { speed = 128, low = true },
 	},
 	execution = {
-		windup = 0.2, contact = 0.2, range = 60, speed = 170, runMax = 0.7, keep = 10, grab = 8, lift = 0.42, rise = 56, riseSpeed = 150, hang = 0.4, throwContact = 0.267, fall = 170, damage = 20,
+		windup = 0.2, contact = 0.2, range = 60, speed = 170, runMax = 0.95, keep = 10, grab = 8, lift = 0.42, rise = 56, riseSpeed = 150, hang = 0.4, throwContact = 0.267, fall = 170, damage = 20,
 		finalDamage = 26, stun = 1.35, dive = 215, radius = 14, breakRadius = 12, destroy = 65, outro = 0.75, refund = 0.4, maxTime = 7, speedMult = 0.15, pose = "Maul",
 		street = { low = true, speed = 130 },
 	},
