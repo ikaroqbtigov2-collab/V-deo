@@ -1,120 +1,116 @@
-// Unbreakable: he throws the whole body into everything and never stands still. Format of briga_clips.js: named angles in
-// degrees, slides in studs, 60 frames a second. Slow into the load, fast into the blow, a long way out, nothing springs back.
-import { GUARD, HOVER, CHIN, leg, off, over, mirror, clip as put, blow as hitting } from './briga_clips.js';
-import { CLIPS as M1 } from './unbreakable_m1.js';
-export const CLIPS = {};
-const clip = (id, o, keys) => put(id, o, keys, CLIPS);
-const blow = (id, hit, len, load, strike, past, home = GUARD, leads) => hitting(id, hit, len, load, strike, past, home, leads, CLIPS);
+// Unbreakable's moves: he throws the whole body into everything. Made with golpe.js: a load, four frames, a pose that is held, and
+// home. Standing, the guard and the combo on the ground are in unbreakable_m1.js. Whoever he holds goes where GrabPaths says, so the
+// hands are placed there. `c`: said from the chest, for when he flies.
+import { move, but, under, other, air } from './golpe.js';
+import { CLIPS as M1, GUARD, straight, straight2, upper, upper2, hook, hook2 } from './unbreakable_m1.js';
+export const CLIPS = { ...M1 };
+const clip = (id, o, keys) => { CLIPS[id] = move({ late: { H: -1 }, ...o }, keys); };
 
-// His guard is no guard: chest forward, hands low and open, the weight already on the front foot.
-const READY = {
-	T: { lean: 16, twist: -20, up: -.42, forward: .1 }, H: { nod: -8, turn: 14 },
-	RA: { raise: 62, swing: 22, spread: 14, forward: .1, up: -.15 }, LA: { raise: 78, swing: 26, spread: 8, forward: .25, up: -.1 }, RL: leg(-22, -24, 7), LL: leg(-8, 20, 6),
-};
-const AFLOAT = {
-	T: { lean: 20, twist: -18 }, H: { nod: -14, turn: 12 }, RA: { raise: 52, swing: 18, spread: 18, forward: .05 }, LA: { raise: 70, swing: 24, spread: 10, forward: .2 },
-	RL: off(-16, -34, 6, { up: .1 }), LL: off(-6, 14, 6, { up: .45 }),
-};
-
-// Standing, the guard and the combo on the ground are in unbreakable_m1.js: hands and feet placed where they touch.
-Object.assign(CLIPS, M1);
+// Waiting in the air: upright, one knee up, hands low and closed.
+const AFLOAT = air({ T: { yaw: -26, into: 9, up: 0 }, H: [-2, -3, 0], RA: [[1.28, -.28, -.7], [1.62, -.62, 1.24]], LA: [[-.72, .42, -1.72], [-1.22, -.62, -.12]] });
 
 // Quebra-órbita ------------------------------------------------------------------------------------------------------------
 {
 	// on the street: from the knees to over the head, and he hangs there with nothing to cover him
-	const dip = { T: { lean: 44, twist: -56, tilt: 12, up: -1.3, forward: -.05 }, H: { nod: -30, turn: 44 }, RA: { raise: 12, swing: 16, spread: 20, forward: -.35, up: -.4 }, LA: { raise: 100, swing: 30, forward: .3 }, RL: leg(-32, -48, 9), LL: leg(-14, 46, 7) };
-	const rise = { T: { lean: -8, twist: 46, tilt: -6, up: -.3, forward: .75 }, H: { nod: 20, turn: -26 }, RA: { raise: 148, swing: 16, spread: -2, forward: .6, up: .55 }, LA: { raise: -34, spread: 24, forward: -.25 }, RL: leg(22, -34, 6), LL: leg(8, 22, 6) };
-	const top = { T: { lean: -20, twist: 76, tilt: -8, up: .6, forward: .8 }, H: { nod: 32, turn: -44 }, RA: { raise: 176, swing: 10, spread: 0, forward: .15, up: .8 }, LA: { raise: -48, spread: 30, forward: -.2 }, RL: off(26, -22, 5, { up: .6, forward: .55 }), LL: off(10, 52, 6, { up: 1.2, forward: .5 }) };
-	const open = { T: { lean: 30, twist: 40, tilt: 6, up: -.75, forward: .7 }, H: { nod: -20, turn: -24 }, RA: { raise: 40, spread: 40, swing: 0, forward: .1, up: -.2 }, LA: { raise: 6, spread: 40, swing: 0 }, RL: leg(14, -46, 9), LL: leg(4, 40, 8) };
-	clip('unb_orbita', { hit: 17, len: 86, hold: 28, leads: { T: 1, H: -2 } }, [[0, over(dip, { T: { up: -.9, lean: 34 } })], [9, dip], [12, over(dip, { T: { twist: -62, up: -1.36 } })], [17, rise], [21, over(rise, { T: { lean: -14, twist: 60, up: -.02 }, H: { nod: 26, turn: -36 }, RA: { raise: 164, up: .7, forward: .4 }, RL: { raise: -28, up: .22, forward: .2 }, LL: { raise: 36, up: .5, forward: .2 } })], [28, top], [42, open], [58, over(open, { T: { lean: 34, up: -.8 }, H: { nod: -26 } })], [86, READY]]);
-	// in the air: once round with the whole body, and the side of the fist at the end of it
-	const coil = { T: { lean: 12, twist: -58, tilt: 6, forward: -.1 }, H: { nod: -8, turn: 44 }, RA: { raise: 104, swing: 70, forward: .1 }, LA: { raise: 104, swing: 64, forward: .15 }, RL: off(0, 34, 6, { up: .65, hips: 1 }), LL: off(0, 12, 5, { up: .4, hips: 1 }) };
-	const half = { T: { lean: 26, twist: 150, tilt: 0, forward: .1 }, H: { nod: -10, turn: 30 }, RA: { raise: 100, swing: 60, forward: .1 }, LA: { raise: 100, swing: 60, forward: .1 }, RL: off(0, 14, 5, { up: .5, hips: 1 }), LL: off(0, 26, 5, { up: .5, hips: 1 }) };
-	const side = { T: { lean: 22, twist: 372, tilt: -14, forward: .8 }, H: { nod: -12, turn: -10 }, RA: { raise: 94, swing: 0, spread: 6, forward: .95 }, LA: { raise: 20, spread: 56, swing: 0, forward: -.2 }, RL: off(0, -46, 6, { up: .1, hips: 1 }), LL: off(0, 22, 8, { up: .55, hips: 1 }) };
-	clip('unb_giro', { hit: 20, len: 76, hold: 31, leads: { T: 1, H: 1 } }, [[0, coil], [6, over(coil, { T: { twist: -72 } })], [13, half], [20, side], [31, over(side, { T: { twist: 430, lean: 26 }, H: { turn: -40 }, RA: { swing: 40, raise: 88 } })], [48, over(side, { T: { twist: 408, lean: 34, tilt: 4, forward: .4 }, H: { nod: -20, turn: -30 }, RA: { raise: 50, spread: 34, swing: 0, forward: .2 }, RL: { raise: -20 } })], [76, over(AFLOAT, { T: { twist: 342 }, RL: { hips: 1 }, LL: { hips: 1 } })]]);
+	const run = { T: { yaw: -26, into: 26, up: -.72 }, H: [0, -4, 0], RA: [[1.5, -.95, .4], [1.15, -.35, 2.2]], LA: [[-.35, .2, -2.05], [-.92, -.85, -.5]], L: { x: -.38, z: -.85, yaw: 5, knee: .3 }, R: { x: .42, z: 1.15, yaw: 14, y: .08 } };
+	const dip = { T: { yaw: -62, into: 28, up: -1.12, forward: .05 }, H: [0, 2, 0], RA: [[1.3, -2.2, .1], [1.05, -.95, 1.65]], LA: [[-.22, .1, -2.05], [-.85, -.95, -.5]], L: { x: -.38, z: -.85, yaw: 5, knee: .42 }, R: { x: .45, z: 1.15, yaw: 24, knee: .1 } };
+	const on = but(upper, { T: { into: -2, up: .1, forward: .08 }, RA: [[.06, 2.5, -2.15], [.4, .56, -1.75]] });
+	const top = { T: { yaw: 66, into: -13, up: .78, forward: .7 }, H: [0, 14, 0], RA: [[-.02, 3.4, -1.45], [.35, 1.45, -1.72]], LA: [[-1.62, -.2, .3], [-.92, .6, 2.0]], R: { x: .3, z: -1.35, y: 1.5, yaw: 4, knee: .55 }, L: { x: -.22, z: .75, y: .62, yaw: 8 } };
+	const land = { T: { yaw: 30, into: 24, up: -.92, forward: .4 }, H: [0, -4, 0], RA: [[.85, -.6, -1.95], [1.2, -.75, .02]], LA: [[-1.35, -.4, -.45], [-1.3, -.35, 1.55]], R: { x: .42, z: -.8, yaw: 6, knee: .38 }, L: { x: -.4, z: .95, yaw: 18, knee: .08 } };
+	clip('unb_orbita', { hit: 17, len: 86, hold: 30, fast: 24 }, [[0, run], [8, dip], [12, but(dip, { T: { yaw: -4, up: -.05 } })], [17, on], [23, but(top, { T: { up: -.2 }, L: { y: -.15 }, R: { y: -.2 } })], [32, top], [40, but(top, { T: { up: -.06, yaw: 3 } })], [52, land], [60, but(land, { T: { up: .05 } })], [86, GUARD]]);
+	// in the air: once round with the whole body, and the fist at the end of it
+	const coil = air({ T: { yaw: -58, into: 10 }, H: [0, -2, 0], RA: [[1.55, .75, .5], [1.0, .5, 2.4]], LA: [[-.2, .7, -1.95], [-.72, -.42, -.42]] }, [.42, -2.35, .5], [-.42, -1.95, -.3]);
+	const ball = air({ T: { yaw: -40, into: 14 }, H: [0, 0, 0], RA: [[.6, .75, -1.35], [1.55, -.1, .2]], LA: [[-.35, .6, -1.6], [-1.3, -.15, -.1]] }, [.42, -2.1, .1], [-.42, -1.8, -.35]);
+	const fist = air({ T: { yaw: 70, into: 16, up: 0, forward: .85 }, H: [0, -4, 0], RA: [[-.05, .35, -3.85], [.32, .42, -1.88]], LA: [[-1.6, -.2, .1], [-.85, .35, 1.86]] }, [.42, -2.35, -.35], [-.42, -2.8, .55]);
+	clip('unb_giro', { hit: 20, len: 76, hold: 32, spin: [[0, 0], [5, -14], [20, 360], [76, 360]], fast: 24, late: {} }, [[0, coil], [8, ball], [15, but(coil, { T: { yaw: 16 } })], [20, fist], [32, but(fist, { T: { yaw: 5, into: 2 }, RA: [[-.25, .22, -3.88], [.26, .36, -1.95]] })], [50, but(fist, { T: { yaw: -40, forward: -.4 }, RA: [[.75, -.1, -2.1], [1.3, -.45, -.25]], LA: [[-1.25, -.1, -.6], [-1.45, -.5, 1.3]] })], [76, AFLOAT]]);
 }
 
 // Perseguição: he goes low along the street, or straight as a post through the air --------------------------------------
+const slide = (k = 0) => ({ T: { yaw: 24 + k, into: 42, up: -1.0 - .02 * k, forward: .2 }, H: [0, -6, 0], RA: [[.1, .1, -2.75], [1.15, -.7, -1.42]], LA: { c: [[-2.0, -.75, .95 + .05 * k], [-1.55, .95, .2]] }, R: { x: .4, z: -1.0, yaw: 4, knee: .5 }, L: { x: -.34, z: 1.95 + .05 * k, y: .3, yaw: 6, knee: 0 } });
 {
-	const slide = k => ({ T: { lean: 40 + k, twist: 40, tilt: 8, up: -1.35 - k * .02, forward: .1 }, H: { nod: -30, turn: -30 }, RA: { raise: 64, swing: 70, spread: 0, forward: .35, up: -.15 }, LA: { raise: -34 - k * 2, spread: 40, swing: 0, forward: -.2, up: -.1 }, RL: leg(26, -58, 7, { forward: -.1 }), LL: leg(14, 62, 6, { forward: .15 }) });
-	clip('unb_deslize', { len: 24, loop: true, leads: {} }, [[0, slide(0)], [12, slide(3)], [24, slide(0)]]);
-	const lift = { T: { lean: 12, twist: 70, tilt: -14, up: -.25, forward: 1.45 }, H: { nod: -6, turn: -50 }, RA: { raise: 72, swing: 86, spread: -4, forward: .5, up: 0 }, LA: { raise: -44, spread: 34, forward: -.3 }, RL: leg(34, -44, 7), LL: leg(16, 28, 7) };
-	clip('unb_desequilibra', { hit: 5, len: 50, hold: 16, leads: { H: -2 } }, [[0, slide(3)], [5, lift], [16, over(lift, { T: { lean: 4, up: -.12, forward: 1.55, twist: 78 }, H: { nod: 2 } })], [50, READY]]);
-	const spear = k => ({ T: { lean: 74 + k, twist: 26, tilt: 4, up: .1, forward: .3 }, H: { nod: -62, turn: -16 }, RA: { raise: 122, swing: 52, spread: 0, forward: .5, up: .1 }, LA: { raise: -8 - k, spread: 14, swing: 0, forward: 0 }, RL: off(6, -78 - k, 5, { up: .05 }), LL: off(2, -52 - k, 6, { up: .3 }) });
-	clip('unb_lanca', { len: 24, loop: true, leads: {} }, [[0, spear(0)], [12, spear(4)], [24, spear(0)]]);
-	const body = { T: { lean: 30, twist: 76, tilt: -10, up: .1, forward: 1.2 }, H: { nod: -20, turn: -50 }, RA: { raise: 88, swing: 84, spread: 0, forward: .55 }, LA: { raise: -30, spread: 44, forward: -.2 }, RL: off(26, -36, 7, { up: .2 }), LL: off(10, 34, 8, { up: .7 }) };
-	clip('unb_corpo', { hit: 5, len: 48, hold: 15, leads: { H: -2 } }, [[0, spear(4)], [5, body], [15, over(body, { T: { lean: 20, twist: 88, forward: 1.3 }, LL: { raise: 42 } })], [48, AFLOAT]]);
+	clip('unb_deslize', { len: 24, loop: true, late: {} }, [[0, slide(0)], [12, slide(3)], [24, slide(0)]]);
+	const lift = { T: { yaw: 72, into: 20, up: -.42, forward: 1.35 }, H: [0, -4, 0], RA: [[-1.02, .5, -2.45], [.95, .38, -2.55]], LA: [[-1.6, -.45, .1], [-.75, .15, 1.8]], R: { x: .32, z: -1.75, yaw: 4, knee: .38 }, L: { x: -.32, z: .55, yaw: 20 } };
+	clip('unb_desequilibra', { hit: 5, len: 50, hold: 16 }, [[0, slide(3)], [5, lift], [17, but(lift, { T: { yaw: 5, forward: .12, up: .06, into: -3 } })], [32, but(lift, { T: { yaw: -46, forward: -.75 }, RA: [[.35, .2, -2.1], [1.2, -.5, -.45]], LA: [[-1.05, .1, -1.2], [-1.4, -.6, .6]], R: { z: .55 } })], [50, GUARD]]);
+	// one fist ahead and the rest of him behind it
+	const spear = k => ({ T: { twist: 0, lean: 76 + k, tilt: 0, up: .1, forward: .3 }, H: [0, -2, 0], RA: { c: [[.95, 3.5, -.25 - .03 * k], [1.32, 1.55, -.05]] }, LA: { c: [[-1.62, -1.0, .1 + .04 * k], [-1.52, 1, .05]] }, R: under({ into: 76 + k, up: .1, forward: .3 }, [.42, -3, .1 + .03 * k], { yaw: 2 }), L: under({ into: 76 + k, up: .1, forward: .3 }, [-.42, -2.7, -.08 - .03 * k], { yaw: 2, knee: .3 }) });
+	clip('unb_lanca', { len: 24, loop: true, late: {} }, [[0, spear(0)], [12, spear(4)], [24, spear(0)]]);
+	const body = air({ ...lift, T: { yaw: 72, into: 26, up: .1, forward: 1.2 }, RA: [[-1.02, 1.0, -2.35], [.95, .88, -2.45]], LA: [[-1.6, .1, 0], [-.75, .75, 1.7]] }, [.44, -2.15, -.55], [-.42, -2.9, .7]);
+	clip('unb_corpo', { hit: 5, len: 48, hold: 16 }, [[0, spear(4)], [5, body], [17, but(body, { T: { yaw: 5, forward: .1 } })], [48, AFLOAT]]);
 	// one more, before the other knows where he is
-	const near = mirror({ T: { lean: 16, twist: -40, tilt: 6, up: -.6, forward: .35 }, H: { nod: -10, turn: 32 }, RA: { raise: 62, swing: 34, spread: 22, forward: -.35 }, LA: CHIN.L, RL: leg(-26, -32, 8), LL: leg(-10, 30, 7) });
-	const snap = mirror({ T: { lean: 18, twist: 54, up: -.58, forward: 1.1 }, H: { nod: -10, turn: -34 }, RA: { raise: 116, swing: 44, forward: .8, up: .2 }, LA: CHIN.L, RL: leg(28, -44, 8), LL: leg(12, 32, 7) });
-	blow('unb_extra', 7, 34, near, snap, over(snap, { T: { twist: -68 }, H: { turn: 42 }, LA: { raise: 128, swing: 60 } }), READY);
-	const air = p => over(p, { T: { up: .05 }, RL: { ground: 0, up: .2 }, LL: { ground: 0, up: .5 } });
-	blow('unb_extra_ar', 7, 36, air(near), air(snap), air(over(snap, { T: { twist: -68 }, H: { turn: 42 }, LA: { raise: 128, swing: 60 } })), AFLOAT);
+	const near = { T: { yaw: 64, into: 6, up: -.4, forward: .5 }, H: [0, -4, -2], LA: [[-1.9, .55, .3], [-.8, .4, 1.95]], RA: [[-.25, .7, -2.0], [.72, -.5, -.85]], R: { x: .3, z: -.85, yaw: 5, knee: .3 }, L: { x: -.35, z: .95, yaw: 18, knee: .06 } };
+	const snap = but(other(straight), { T: { forward: .25 }, L: { z: -.2 } }), snap2 = but(other(straight2), { T: { forward: .3 }, L: { z: -.2 } });
+	clip('unb_extra', { hit: 7, len: 34, hold: 14 }, [[0, near], [3, but(near, { T: { yaw: 5 } })], [7, snap], [16, snap2], [34, GUARD]]);
+	const up = p => air(p, [.44, -2.85, .55], [-.44, -2.15, -.5], .3);
+	clip('unb_extra_ar', { hit: 7, len: 36, hold: 14 }, [[0, up(near)], [3, up(but(near, { T: { yaw: 5 } }))], [7, up(snap)], [16, up(snap2)], [36, AFLOAT]]);
 	// nobody there: the heels dig in, one hand on the asphalt, and it takes a while to stop
-	const skid = { T: { lean: 6, twist: 58, tilt: 16, up: -1.5, forward: -.3 }, H: { nod: -2, turn: -46 }, RA: { raise: 18, spread: 24, swing: 0, forward: .1, up: -.35 }, LA: { raise: 70, spread: 58, swing: 0 }, RL: leg(44, -56, 8), LL: leg(34, 64, 6, { forward: .1 }) };
-	clip('unb_derrapa', { len: 58, hit: 10, hold: 30, leads: { H: -2 } }, [[0, slide(3)], [10, skid], [30, over(skid, { T: { lean: 12, up: -1.4 }, LA: { raise: 58 } })], [58, READY]]);
+	const skid = { T: { yaw: 58, into: 6, side: -8, up: -1.25, forward: -.25 }, H: [0, 0, 0], RA: [[.75, -2.95, -1.45], [.72, -1.02, -.92]], LA: [[-1.75, .3, 1.3], [-.62, .1, .0]], R: { x: .35, z: -1.75, yaw: 4, knee: .25 }, L: { x: -.45, z: 1.15, yaw: 26, knee: .3 } };
+	clip('unb_derrapa', { len: 58, hit: 10, hold: 32 }, [[0, slide(3)], [10, skid], [32, but(skid, { T: { into: 4, up: .06 }, LA: [[-1.8, .05, 1.1], [-.68, .0, -.2]] })], [58, GUARD]]);
 }
 
 // Devolução expressa ---------------------------------------------------------------------------------------------------------
 {
 	// both arms wide before they shut: the moment to hit him
-	const wide = { T: { lean: 20, twist: 4, up: -.7, forward: -.1 }, H: { nod: -14 }, RA: { raise: 86, spread: 46, swing: 0, forward: .1 }, LA: { raise: 86, spread: 46, swing: 0, forward: .1 }, RL: leg(-10, -38, 9), LL: leg(6, 34, 8) };
-	const shut = { T: { lean: 30, twist: 10, up: -.72, forward: .7 }, H: { nod: -20, turn: -6 }, RA: { raise: 94, swing: 12, forward: .85 }, LA: { raise: 88, swing: 16, forward: .75 }, RL: leg(-4, -46, 8), LL: leg(8, 34, 8) };
-	clip('unb_agarra', { hit: 14, len: 52, hold: 24, leads: { H: -1 } }, [[0, over(READY, { RA: { spread: 24 }, LA: { spread: 22 } })], [8, wide], [14, shut], [24, over(shut, { T: { lean: 32 } })], [52, READY]]);
-	const loose = p => over(p, { T: { up: 0 }, RL: { ground: 0, up: .15, raise: -52 }, LL: { ground: 0, up: .5, raise: 10 } });
-	clip('unb_agarra_ar', { hit: 14, len: 52, hold: 24, leads: { H: -1 } }, [[0, over(AFLOAT, { RA: { spread: 24 }, LA: { spread: 22 } })], [8, loose(wide)], [14, loose(shut)], [24, loose(over(shut, { T: { lean: 34 } }))], [52, AFLOAT]]);
+	const wide = { T: { yaw: -12, into: 4, up: -.5, forward: -.05 }, H: [0, -3, 0], RA: [[2.75, .25, -1.5], [1.75, .25, .2]], LA: [[-2.75, .3, -1.4], [-1.7, .25, .28]], R: { x: .52, z: .8, yaw: 20, knee: .1 }, L: { x: -.42, z: -.75, yaw: 5, knee: .28 } };
+	const shut = { T: { yaw: -6, into: 24, up: -.62, forward: .62 }, H: [0, -4, 0], RA: [[.85, .05, -3.2], [1.42, -.35, -1.32]], LA: [[-.9, -.15, -3.1], [-1.45, -.4, -1.2]], R: { x: .46, z: .95, yaw: 16 }, L: { x: -.4, z: -1.15, yaw: 4, knee: .38 } };
+	clip('unb_agarra', { hit: 14, len: 52, hold: 24 }, [[0, GUARD], [7, wide], [10, but(wide, { T: { into: -2 } })], [14, shut], [26, but(shut, { T: { into: 3, up: -.05 } })], [52, GUARD]]);
+	const up = p => air(p, [.46, -2.9, .6], [-.44, -2.3, -.2], .5);
+	clip('unb_agarra_ar', { hit: 14, len: 52, hold: 24 }, [[0, AFLOAT], [7, up(wide)], [10, up(but(wide, { T: { into: -2 } }))], [14, up(shut)], [26, up(but(shut, { T: { into: 3 } }))], [52, AFLOAT]]);
 	// runs bent over him, one arm straight down on his chest, the other one working
-	const run = k => ({ T: { lean: 56, twist: 20 + k * 5, tilt: 6, up: -.95 - .08 * Math.abs(k), forward: .35 }, H: { nod: -42, turn: -14 }, RA: { raise: 64, swing: 12, spread: 0, forward: .65, up: -.55 }, LA: { raise: -26 + k * 26, spread: 14, swing: 0, forward: -.1 },
-		RL: k > 0 ? leg(14, -56, 8) : off(14, 46, 8, { up: .5, forward: .1 }), LL: k > 0 ? off(6, 50, 8, { up: .5, forward: .1 }) : leg(6, -56, 8) });
-	clip('unb_arrasta', { len: 24, loop: true, leads: {} }, [[0, run(1)], [6, over(run(1), { LA: { raise: -26 }, RL: { raise: -8 }, LL: { raise: 2, up: .1 } })], [12, run(-1)], [18, over(run(-1), { LA: { raise: -26 }, RL: { raise: 0, up: .1 }, LL: { raise: -6 } })], [24, run(1)]]);
+	const FR = { z: -1.2, y: 0, knee: .45 }, MI = { z: .35, y: 0, knee: .05 }, BK = { z: 1.75, y: .2, knee: 0 }, SW = { z: .3, y: 1.0, knee: .6 };
+	const run = (r, l, k, d) => ({ T: { yaw: 12 + 5 * k, into: 46, up: -.92 - d, forward: .3 }, H: [0, -4, 0], RA: [[.5, -1.95, -3.0], [1.12, -.85, -1.45]], LA: [[-1.75, -1.1 + .15 * k, .35 - .75 * k], [-1.62, -.2, -1.4 - .5 * k]], R: { x: .42, yaw: 5, ...r }, L: { x: -.4, yaw: 5, ...l } });
+	const gait = [run(FR, BK, -1, .1), run(MI, SW, 0, 0), run(BK, FR, 1, .1), run(SW, MI, 0, 0)];
+	clip('unb_arrasta', { len: 24, loop: true, late: {}, every: 2 }, [[0, gait[0]], [6, gait[1]], [12, gait[2]], [18, gait[3]], [24, gait[0]]]);
 	// pulls him up off the street with one hand and the other fist sends him
-	const yank = { T: { lean: 30, twist: 40, tilt: 8, up: -1.1, forward: .2 }, H: { nod: -18, turn: -28 }, RA: { raise: 84, swing: 24, forward: .55, up: -.1 }, LA: { raise: 14, spread: 18, swing: 10, forward: -.35, up: -.35 }, RL: leg(28, -44, 9), LL: leg(12, 44, 8) };
-	const send = mirror({ T: { lean: -6, twist: 52, tilt: -6, up: -.32, forward: .8 }, H: { nod: 16, turn: -30 }, RA: { raise: 138, swing: 14, forward: .75, up: .45 }, LA: { raise: 20, spread: 40, swing: 0, forward: -.25 }, RL: leg(26, -40, 7), LL: leg(10, 26, 7) });
-	clip('unb_devolve', { hit: 14, len: 66, hold: 26, leads: { T: 1, H: -2 } }, [[0, run(1)], [8, yank], [10, over(yank, { T: { twist: 46, up: -1.16 } })], [14, send], [26, over(send, { T: { lean: -14, twist: -72, up: -.2 }, H: { nod: 26, turn: 42 }, LA: { raise: 162, up: .65 } })], [66, READY]]);
+	const yank = { T: { yaw: 44, into: 16, up: -.85, forward: .1 }, H: [0, -4, 0], RA: [[.5, -.1, -2.5], [1.15, -.55, -.7]], LA: [[-1.42, -1.85, .5], [-.95, -.55, 1.95]], R: { x: .42, z: -.8, yaw: 5, knee: .38 }, L: { x: -.42, z: 1.0, yaw: 20, knee: .1 } };
+	const send = but(other(upper), { T: { forward: .1 } }), sent = but(other(upper2), { T: { forward: .1 } });
+	clip('unb_devolve', { hit: 14, len: 66, hold: 26 }, [[0, gait[0]], [7, yank], [10, but(yank, { T: { yaw: 5, up: -.08 } })], [14, send], [26, sent], [44, but(sent, { T: { yaw: 22, up: -.2 }, LA: [[-.55, .8, -2.1], [-1.05, -.55, -.7]], RA: [[1.2, .1, -.4], [1.3, -.45, 1.42]] })], [66, GUARD]]);
 	// in flight with him in both hands: leaning into the curve
-	const bend = k => ({ T: { lean: 62 + k, twist: 6, tilt: -20, up: .05, forward: .3 }, H: { nod: -50, tilt: 14 }, RA: { raise: 132, swing: 12, forward: .75 }, LA: { raise: 126, swing: 14, forward: .75 }, RL: off(4, -70 - k, 6, { up: .1 }), LL: off(0, -46 - k, 7, { up: .35 }) });
-	clip('unb_curva', { len: 24, loop: true, leads: {} }, [[0, bend(0)], [12, bend(4)], [24, bend(0)]]);
-	const back = { T: { lean: -34, twist: -30, tilt: 6, up: .15, forward: -.25 }, H: { nod: 10, turn: 18 }, RA: { raise: 178, swing: 6, forward: -.15, up: .55 }, LA: { raise: 170, swing: 10, forward: 0, up: .5 }, RL: off(-8, -46, 6, { up: .2 }), LL: off(-2, -20, 7, { up: .3 }) };
-	const hurl = { T: { lean: 62, twist: 26, up: -.2, forward: .75 }, H: { nod: -36, turn: -14 }, RA: { raise: 70, swing: 8, forward: .95, up: -.35 }, LA: { raise: 62, swing: 12, forward: .8, up: -.35 }, RL: off(8, 28, 8, { up: .6 }), LL: off(4, -30, 7, { up: .15 }) };
-	clip('unb_arremessa', { hit: 16, len: 64, hold: 28, leads: { T: 1, H: -3 } }, [[0, bend(0)], [9, back], [12, over(back, { T: { lean: -40 } })], [16, hurl], [28, over(hurl, { T: { lean: 72, twist: 34 }, RA: { raise: 50 }, LA: { raise: 44 } })], [64, AFLOAT]]);
+	const bend = k => { const T = { twist: 4, lean: 58 + k, tilt: -16, up: .05, forward: .3 }, S = { yaw: 0, into: 58 + k, side: -14, up: .05, forward: .3 }; return { T, H: [0, -2, -8], RA: [[.85, -.5, -3.25], [1.45, .05, -1.4]], LA: [[-.95, -.95, -3.05], [-1.5, -.55, -1.2]], R: under(S, [.42, -2.95, .15], { yaw: 3 }), L: under(S, [-.42, -2.45, -.05 - .03 * k], { yaw: 3, knee: .4 }) }; };
+	clip('unb_curva', { len: 24, loop: true, late: {} }, [[0, bend(0)], [12, bend(4)], [24, bend(0)]]);
+	const back = air({ T: { yaw: 0, into: -26, up: .15, forward: -.2 }, H: [0, 2, 0], RA: [[.85, 3.1, .3], [1.3, 1.15, .1]], LA: [[-.85, 3.1, .3], [-1.3, 1.15, .1]] }, [.46, -2.6, .6], [-.46, -2.6, .3]);
+	const hurl = air({ T: { yaw: 0, into: 52, up: -.1, forward: .75 }, H: [0, -8, 0], RA: [[.85, -1.55, -2.75], [1.22, -.02, -1.52]], LA: [[-.85, -1.55, -2.75], [-1.22, -.02, -1.52]] }, [.46, -2.85, .2], [-.46, -2.4, -.3]);
+	clip('unb_arremessa', { hit: 16, len: 64, hold: 28 }, [[0, bend(0)], [9, back], [12, but(back, { T: { into: -4 } })], [16, hurl], [28, but(hurl, { T: { into: 6 }, RA: [[.95, -1.85, -2.4], [1.24, -.18, -1.42]], LA: [[-.95, -1.85, -2.4], [-1.24, -.18, -1.42]] })], [64, AFLOAT]]);
 }
 
 // Não vou parar! ---------------------------------------------------------------------------------------------------------------
 {
 	// roars? no: breathes in, and goes
-	clip('unb_arranque', { hit: 14, len: 40, hold: 22, leads: { H: -2 } }, [[0, READY], [8, { T: { lean: 38, twist: -34, up: -1.2, forward: -.2 }, H: { nod: -26, turn: 26 }, RA: { raise: -20, spread: 26, forward: -.3 }, LA: { raise: 40, swing: 20, forward: .2 }, RL: leg(-26, -52, 8), LL: leg(-10, 50, 7) }], [14, { T: { lean: 48, twist: 30, up: -.9, forward: .6 }, H: { nod: -36, turn: -20 }, RA: { raise: 60, swing: 64, forward: .3 }, LA: { raise: -40, spread: 20, forward: -.3 }, RL: leg(16, -66, 7), LL: leg(6, 40, 7) }], [22, { T: { lean: 50, twist: 32, up: -.88, forward: .66 }, H: { nod: -38, turn: -22 }, RA: { raise: 62, swing: 66, forward: .3 }, LA: { raise: -44, spread: 20, forward: -.3 }, RL: leg(16, -68, 7), LL: leg(6, 36, 7) }], [40, READY]]);
+	const breathe = { T: { yaw: -34, into: 24, up: -.95, forward: -.1 }, H: [0, -2, 0], RA: [[1.75, -.95, .95], [1.35, .05, 2.3]], LA: [[-.45, .05, -2.05], [-.98, -.95, -.5]], L: { x: -.4, z: -.7, yaw: 5, knee: .4 }, R: { x: .45, z: 1.3, yaw: 16, y: .05 } };
+	const go = but(slide(), { T: { into: -4, up: .12, forward: .3 } });
+	clip('unb_arranque', { hit: 14, len: 40, hold: 24 }, [[0, GUARD], [8, breathe], [10, but(breathe, { T: { up: -.05 } })], [14, go], [26, but(go, { T: { into: 2, forward: .08 } })], [40, GUARD]]);
 	// once round with him at arm's length (the held one goes round with it: GrabPaths `spin`), and up he goes
-	const grip = { T: { lean: 16, twist: 0, up: -.75, forward: .3 }, H: { nod: -10 }, RA: { raise: 92, swing: 8, forward: .8 }, LA: { raise: 92, swing: 8, forward: .8 }, RL: leg(0, -26, 9, { hips: 1 }), LL: leg(0, 24, 9, { hips: 1 }) };
-	const lean = { T: { lean: -14, up: -.7, forward: -.15 }, H: { nod: 6 } };
-	const send = { T: { lean: -18, twist: 372, up: -.3, forward: .2 }, H: { nod: 26, turn: -6 }, RA: { raise: 164, swing: 4, forward: .4, up: .6 }, LA: { raise: 158, swing: 6, forward: .4, up: .55 }, RL: leg(0, -26, 9, { hips: 1 }), LL: leg(0, 20, 9, { hips: 1 }) };
-	const spin = (id, k) => clip(id, { hit: 30, len: 72, hold: 40, leads: { H: 1 } }, [[0, k(grip)], [6, k(over(grip, { T: { twist: -26 } }))], [16, k(over(over(grip, lean), { T: { twist: 150 }, RL: { raise: -14 }, LL: { raise: 14 } }))], [25, k(over(over(grip, lean), { T: { twist: 322, up: -.85 } }))], [30, k(send)], [40, k(over(send, { T: { lean: -22, twist: 384, up: -.2 } }))], [72, over(k === ground ? READY : AFLOAT, { T: { twist: 340 }, RL: { hips: 1 }, LL: { hips: 1 } })]]);
-	const ground = p => p, sky = p => over(p, { RL: { ground: 0, up: .15, raise: -30 }, LL: { ground: 0, up: .5 } });
-	spin('unb_rodopio', ground);
+	const spin = [[0, 0], [6, -26], [16, 150], [25, 322], [30, 372], [42, 376], [72, 360]];
+	const grip = { T: { yaw: 0, into: 12, up: -.6, forward: .3 }, H: [0, -4, 0], RA: [[.9, -.1, -2.95], [1.4, -.35, -1.05]], LA: [[-.9, -.1, -2.95], [-1.4, -.35, -1.05]], R: { x: .75, z: .3, yaw: 14, knee: .15 }, L: { x: -.72, z: -.4, yaw: 10, knee: .3 } };
+	const lean = but(grip, { T: { into: -28, up: -.1, forward: -.55 }, RA: [[.85, -.35, -2.95], [1.25, .1, -1.05]], LA: [[-.85, -.35, -2.95], [-1.25, .1, -1.05]], R: { z: -.75, knee: .1 }, L: { z: -.3 } });
+	const send = { T: { yaw: 0, into: -12, up: -.02, forward: .2 }, H: [0, 14, 0], RA: [[.8, 2.75, -1.55], [1.22, .85, -1.1]], LA: [[-.8, 2.75, -1.55], [-1.22, .85, -1.1]], R: { x: .55, z: .55, yaw: 14 }, L: { x: -.55, z: -.6, yaw: 8, knee: .1 } };
+	clip('unb_rodopio', { hit: 30, len: 72, hold: 42, late: {}, spin, fast: 34 }, [[0, grip], [6, but(grip, { T: { up: -.1 } })], [14, lean], [24, but(lean, { T: { up: -.12 } })], [30, send], [42, but(send, { T: { into: -2, up: .04 }, RA: [[.9, 2.8, -1.35], [1.26, .88, -.98]], LA: [[-.9, 2.8, -1.35], [-1.26, .88, -.98]] })], [58, but(GUARD, { T: { yaw: 20, up: .05 } })], [72, GUARD]]);
 	// the same up there, but the hands come down at the end of it
-	const spike = { T: { lean: 58, twist: 366, up: -.1, forward: .7 }, H: { nod: -34, turn: -4 }, RA: { raise: 66, swing: 8, forward: .95, up: -.35 }, LA: { raise: 62, swing: 8, forward: .85, up: -.35 }, RL: off(0, 26, 8, { up: .6, hips: 1 }), LL: off(0, -28, 7, { up: .15, hips: 1 }) };
-	const g = over(grip, { T: { up: 0 }, RL: { ground: 0, up: .15, raise: -34 }, LL: { ground: 0, up: .5 } });
-	clip('unb_rodopio_ar', { hit: 30, len: 72, hold: 41, leads: { H: 1 } }, [[0, g], [6, over(g, { T: { twist: -26 } })], [16, over(g, { T: { lean: -10, twist: 150 } })], [24, over(g, { T: { lean: -28, twist: 312, up: .1 }, H: { nod: 12 }, RA: { raise: 166, up: .5, forward: .1 }, LA: { raise: 162, up: .5, forward: .1 } })], [30, spike], [41, over(spike, { T: { lean: 68, twist: 374 }, RA: { raise: 48 }, LA: { raise: 44 } })], [72, over(AFLOAT, { T: { twist: 342 }, RL: { hips: 1 }, LL: { hips: 1 } })]]);
-	// from behind: the elbow comes back round into the kidneys
-	const turn = { T: { lean: 10, twist: 66, up: 0, forward: .1 }, H: { nod: -6, turn: -50 }, RA: { raise: 88, swing: 70, forward: .3 }, LA: { raise: 104, swing: 50, forward: .1 }, RL: off(20, -20, 7, { up: .3 }), LL: off(8, 24, 7, { up: .6 }) };
-	const chop = { T: { lean: 34, twist: -48, tilt: 10, up: -.1, forward: 1 }, H: { nod: -24, turn: 34 }, RA: { raise: 92, swing: -26, spread: 0, forward: .6, right: .1 }, LA: { raise: 108, swing: 30, forward: .7 }, RL: off(-22, -46, 6, { up: .1 }), LL: off(-8, 18, 7, { up: .5 }) };
-	blow('unb_costas', 9, 40, turn, chop, over(chop, { T: { twist: -62, lean: 40 }, H: { turn: 42 } }), AFLOAT);
+	const down = [[0, 0], [6, -26], [16, 150], [24, 312], [30, 366], [42, 368], [72, 360]], F = [.46, -2.85, .3], G = [-.46, -2.4, -.1];
+	const above = air({ T: { yaw: 0, into: -26, up: .15, forward: -.1 }, H: [0, 2, 0], RA: [[.85, 3.15, .1], [1.3, 1.2, .05]], LA: [[-.85, 3.15, .1], [-1.3, 1.2, .05]] }, F, G);
+	const spike = air({ T: { yaw: 0, into: 50, up: -.1, forward: .7 }, H: [0, -8, 0], RA: [[.85, -1.55, -2.7], [1.22, 0, -1.48]], LA: [[-.85, -1.55, -2.7], [-1.22, 0, -1.48]] }, F, G);
+	clip('unb_rodopio_ar', { hit: 30, len: 72, hold: 42, late: {}, spin: down, fast: 34 }, [[0, air(grip, F, G, .6)], [6, air(grip, F, G, .55)], [15, air(lean, F, G, .7)], [24, above], [26, but(above, { T: { into: -4 } })], [30, spike], [42, but(spike, { T: { into: 5 }, RA: [[.95, -1.85, -2.35], [1.24, -.16, -1.38]], LA: [[-.95, -1.85, -2.35], [-1.24, -.16, -1.38]] })], [72, AFLOAT]]);
+	// from behind: both hands on the shoulders and the knee into the kidneys
+	const reach = air({ T: { yaw: -30, into: 6, up: 0, forward: 0 }, H: [0, -2, 0], RA: [[.95, .8, -1.9], [1.5, .1, -.1]], LA: [[-.75, .9, -2.4], [-1.22, .2, -.6]] }, [.46, -2.9, .8], [-.46, -2.85, .3]);
+	const knee = { T: { yaw: 26, into: -16, up: .15, forward: .75 }, H: [0, -8, 0], RA: [[.9, .75, -2.55], [1.35, .15, -.75]], LA: [[-.9, .75, -2.4], [-1.4, .2, -.58]], R: { x: .3, z: -1.5, y: 1.3, yaw: 2, knee: 1.5 }, L: { x: -.35, z: .75, y: .1, yaw: 8 } };
+	clip('unb_costas', { hit: 9, len: 40, hold: 18 }, [[0, reach], [5, but(reach, { T: { yaw: -6, into: 4 } })], [9, knee], [20, but(knee, { T: { into: -3, forward: .1 } })], [40, AFLOAT]]);
 	// straight up with somebody by the collar
-	const climb = k => ({ T: { lean: 8 + k, twist: 14, up: .1, forward: .1 }, H: { nod: 20, turn: -8 }, RA: { raise: 150, swing: 8, forward: .5, up: .5 }, LA: { raise: -16 - k, spread: 16, swing: 0 }, RL: off(6, -14 - k, 5, { up: 0 }), LL: off(2, 26 - k, 6, { up: .55 }) });
-	clip('unb_subida', { len: 24, loop: true, leads: {} }, [[0, climb(0)], [12, climb(4)], [24, climb(0)]]);
+	const climb = k => air({ T: { yaw: 22, into: 4 + k * .5, up: .1, forward: .1 }, H: [0, 14, 0], RA: [[.6, 2.0, -2.25], [1.1, .5, -1.02]], LA: [[-1.55, -1.15 - .03 * k, .75], [-1.2, .78, .38]] }, [.4, -3, .25 + .03 * k], [-.42, -2.3, -.1]);
+	clip('unb_subida', { len: 24, loop: true, late: {} }, [[0, climb(0)], [12, climb(4)], [24, climb(0)]]);
 	// head first after him, fist after fist
-	const dive = { T: { lean: 104, twist: 46, up: 0, forward: .4 }, H: { nod: -66, turn: -28 }, RA: { raise: 122, swing: 6, forward: .95 }, LA: { raise: 100, swing: 34, spread: 14, forward: -.35 }, RL: off(10, -104, 6, { up: .1 }), LL: off(4, -78, 7, { up: .3 }) };
-	clip('unb_mergulho', { len: 20, loop: true, leads: {} }, [[0, dive], [3, over(dive, { T: { twist: 52 } })], [10, mirror(dive)], [13, over(mirror(dive), { T: { twist: -52 } })], [20, dive]]);
+	const dive = s => { const S = { into: 106, up: 0, forward: .4 }, a = [[.72 * s, 3.75, -.35], [1.2 * s, 1.82, -.1]], b = [[-1.4 * s, .75, -1.0], [-1.72 * s, -.85, .1]]; return { T: { twist: 9 * s, lean: 106, tilt: 0, up: 0, forward: .4 }, H: [0, -20, 0], RA: { c: s > 0 ? a : b }, LA: { c: s > 0 ? b : a }, R: under(S, [.42, -2.9, .2 - .2 * s], { yaw: 2, knee: .15 - .15 * s }), L: under(S, [-.42, -2.9, .2 + .2 * s], { yaw: 2, knee: .15 + .15 * s }) }; };
+	clip('unb_mergulho', { len: 20, loop: true, late: {}, every: 1 }, [[0, dive(1)], [4, dive(1)], [10, dive(-1)], [14, dive(-1)], [20, dive(1)]]);
 	// from above, with everything he has: comes in over the shoulder, ends with the arm in the road
-	const above = { T: { lean: -30, twist: -44, tilt: 8, up: .3, forward: -.2 }, H: { nod: -14, turn: 30 }, RA: { raise: 172, swing: 0, spread: 12, forward: -.4, up: .5 }, LA: { raise: 104, swing: 6, forward: .5 }, RL: off(-14, -58, 6, { up: .2 }), LL: off(-4, 30, 7, { up: .7 }) };
-	const fall = { T: { lean: 62, twist: 40, up: -.3, forward: .75 }, H: { nod: -36, turn: -24 }, RA: { raise: 78, swing: 8, forward: .95, up: -.4 }, LA: { raise: -40, spread: 30, forward: -.3 }, RL: off(16, -50, 7, { up: .15 }), LL: off(6, 34, 8, { up: .75 }) };
-	const road = { T: { lean: 66, twist: 40, tilt: -4, up: -1.7, forward: .65 }, H: { nod: -30, turn: -26 }, RA: { raise: 54, swing: 6, forward: .6, up: -.75 }, LA: { raise: -58, spread: 38, forward: -.2 }, RL: leg(24, -66, 10), LL: leg(10, 66, 9) };
-	clip('unb_final', { hit: 20, len: 116, hold: 58, leads: { T: 1, H: -3 } }, [[0, AFLOAT], [11, above], [15, over(above, { T: { lean: -36, up: .36 } })], [20, fall], [26, road], [58, over(road, { T: { lean: 62, up: -1.62 }, H: { nod: -40 } })], [84, { T: { lean: 34, twist: 16, up: -1, forward: .3 }, H: { nod: -24, turn: -12 }, RA: { raise: 26, swing: 10, spread: 10 }, LA: { raise: 34, swing: 24, spread: 6 }, RL: leg(4, -46, 9), LL: leg(4, 42, 8) }], [116, READY]]);
+	const above2 = air({ T: { yaw: -52, into: -16, up: .3, forward: -.15 }, H: [0, -10, 0], RA: [[1.55, 2.75, .35], [1.15, 1.2, 1.55]], LA: [[-.35, .85, -2.25], [-.85, -.1, -.6]] }, [.46, -2.5, .75], [-.46, -2.1, -.3]);
+	const fall = air({ T: { yaw: 48, into: 44, up: -.3, forward: .8 }, H: [0, -14, 0], RA: [[.2, -1.95, -3.05], [.55, -.35, -1.9]], LA: [[-1.65, .9, .7], [-.8, .65, .95]] }, [.44, -2.4, .1], [-.42, -2.9, .7]);
+	const road = { T: { yaw: 52, into: 52, up: -1.42, forward: .7 }, H: [0, -12, 0], RA: [[.3, -3.15, -2.65], [.65, -1.38, -1.8]], LA: [[-1.75, -.05, 1.25], [-.62, -.35, -.4]], R: { x: .42, z: -1.05, yaw: 6, knee: .5 }, L: { x: -.45, z: 2.05, yaw: 14, y: .08 } };
+	const rise = { T: { yaw: 10, into: 26, up: -.9, forward: .35 }, H: [0, -6, 0], RA: [[1.15, -1.35, -1.7], [1.4, -.6, .15]], LA: [[-1.2, -1.3, -1.35], [-1.45, -.7, .5]], R: { x: .45, z: -.85, yaw: 6, knee: .4 }, L: { x: -.45, z: 1.25, yaw: 12, y: .04 } };
+	clip('unb_final', { hit: 20, len: 116, hold: 60 }, [[0, AFLOAT], [11, above2], [15, but(above2, { T: { into: -4, yaw: -5 } })], [20, fall], [25, road], [60, but(road, { T: { into: -2, up: .04 } })], [84, rise], [116, GUARD]]);
 }
 
 // Won: drops the shoulders, wipes the face with the forearm, still looking for somebody else.
 {
-	const tired = { T: { lean: 18, twist: -8, up: -.35 }, H: { nod: -16, turn: 4 }, RA: { raise: 14, swing: 10, spread: 12 }, LA: { raise: 12, swing: 10, spread: 12 }, RL: leg(-8, -14, 9), LL: leg(4, 12, 8) };
-	const wipe = { T: { lean: 6, twist: 14, up: -.24 }, H: { nod: -10, turn: 6, tilt: -6 }, RA: { raise: 138, swing: 74, spread: 0, forward: .2, up: .2 }, LA: { raise: 8, swing: 8, spread: 11 }, RL: leg(2, -11, 9), LL: leg(8, 11, 8) };
-	const up = { T: { lean: -6, twist: -4, up: -.08 }, H: { nod: 4, turn: 6 }, RA: { raise: 16, swing: 6, spread: 18 }, LA: { raise: 14, swing: 6, spread: 18 }, RL: leg(-4, -7, 10), LL: leg(6, 7, 9) };
-	clip('unb_vitoria', { len: 168, hold: 132, leads: { H: -4 } }, [[0, READY], [22, tired], [40, over(tired, { T: { lean: 22, up: -.4 } })], [62, wipe], [82, over(wipe, { H: { turn: -16 }, RA: { swing: 40, raise: 128 } })], [112, up], [132, over(up, { T: { lean: -8 }, H: { turn: -4 } })], [168, over(up, { T: { lean: -5 }, H: { turn: -8 } })]]);
+	const st = (T, H, RA, LA) => ({ T: { yaw: -8, up: -.2, ...T }, H, RA, LA, R: { x: .62, z: .24, yaw: 14, knee: .1 }, L: { x: -.56, z: -.34, yaw: 6, knee: .2 } });
+	const low = { raise: 10, spread: 4, swing: 0, up: -.12 }, down = { raise: 4, spread: 5, swing: 0, up: -.02 };
+	const tired = st({ into: 18, up: -.42 }, [0, -26, 0], low, low), wipe = [[-.42, 1.35, -1.05], [1.42, .72, -1.38]], wiped = [[.55, 1.25, -1.35], [2.0, -.1, -.92]];
+	clip('unb_vitoria', { len: 168, hold: 132, late: { H: 2 } }, [[0, GUARD], [22, tired], [40, but(tired, { T: { up: -.04, into: 2 } })], [62, st({ yaw: 10, into: 4 }, [-6, -10, -3], wipe, low)], [80, st({ yaw: 14, into: 3 }, [14, -8, 3], wiped, low)], [108, st({ into: -3, up: -.14 }, [0, 6, 0], down, down)], [132, st({ into: -4, up: -.13 }, [18, 3, 2], down, down)], [168, st({ into: -2, up: -.15 }, [20, 1, 2], down, down)]]);
 }
