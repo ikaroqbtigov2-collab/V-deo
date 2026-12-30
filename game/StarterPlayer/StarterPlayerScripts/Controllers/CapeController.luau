@@ -1,5 +1,5 @@
 --!strict
--- The capes on screen (tag "Cape": the Magnet's mantle, a mesh with bones). Client only, nothing goes over the network:
+-- The capes on screen (tag "Cape": the Magnet's mantle and Sinister's cape, meshes with bones). Client only, nothing goes over the network:
 -- every client works out its own cloth. It never looks at which animation plays. Each frame, after everybody has been
 -- posed (cinematics too), it reads where the torso and the limbs are and lets CapeSim move the net; the bones follow.
 -- Far capes, and those past the limit of the setting "Gráficos", hang still. "Capas" (Gráficos avançados): on "Simples"
@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CapeNet = require(Shared:WaitForChild("Combat"):WaitForChild("CapeNet"))
+local SinisterNet = require(Shared:WaitForChild("Combat"):WaitForChild("SinisterNet"))
 local CapeSim = require(Shared:WaitForChild("Combat"):WaitForChild("CapeSim"))
 local Quality = require(Shared:WaitForChild("Util"):WaitForChild("Quality"))
 
@@ -21,7 +22,7 @@ local CapeController = {}
 
 local TAG = "Cape"
 local LIMBS = { "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
-local SEWN = CapeNet.COLS * CapeNet.PINNED
+local NETS: { [string]: CapeSim.Net } = { SinisterNet = SinisterNet } -- by the attribute Net of the piece; without it, the mantle
 local HALF_TIME = 70 -- studs: from here on a cape moves every other frame
 local GROUND_EVERY = 0.12 -- seconds between two looks at the ground
 local BREEZE, HIGH_WIND = 7, 13 -- studs/s in the street and over the roofs
@@ -79,8 +80,10 @@ function CapeController.add(piece: Instance): boolean
 	if model == nil or torso == nil or not torso:IsA("BasePart") then
 		return false
 	end
+	local net = NETS[piece:GetAttribute("Net") :: any] or CapeNet
 	local bones: { Bone } = {}
-	for n = SEWN + 1, #CapeNet.REST do
+	local SEWN = net.COLS * net.PINNED
+	for n = SEWN + 1, #net.REST do
 		local bone = piece:FindFirstChild(`Cape{n}`, true)
 		if bone == nil or not bone:IsA("Bone") then
 			return false
@@ -104,7 +107,7 @@ function CapeController.add(piece: Instance): boolean
 		blocks = blocks,
 		bones = bones,
 		into = table.create(#bones, CFrame.identity),
-		cape = CapeSim.new(),
+		cape = CapeSim.new(net),
 		floor = -math.huge,
 		lookAt = 0,
 		saved = 0,

@@ -49,6 +49,11 @@ return function(t: any)
 						l.S.hit(v, c, { amount = 7, stun = 0.4, guardCost = 1, melee = true, source = "m1" })
 					end
 					l.run(spec.maxTime + 0.4)
+					if ability.kind == "stalk" then -- the first press only marks; the second is the blow
+						t.eq(l.hurt(v), 0, "marcar não machuca")
+						l.cast(c, slot, v)
+						l.run(spec.maxTime + 0.4)
+					end
 					t.ok(l.hurt(v) > 0, `{ability.id}: acertou`)
 					local least, most = if slot == "G" then 45 else 9, if slot == "G" then 150 else 60
 					t.ok(l.hurt(v) >= least and l.hurt(v) <= most, `{ability.id}: dano {math.floor(l.hurt(v))}`)
@@ -314,7 +319,7 @@ return function(t: any)
 		end)
 	end)
 
-	t.test("textos: as quatro têm passiva e cada golpe tem explicação curta", function()
+	t.test("textos: todas têm passiva e cada golpe tem explicação curta", function()
 		for id, def in VariantData do
 			t.ok(def.passive and #def.passive.name > 3 and utf8.len(def.passive.text) <= 120, `{id}: passiva`)
 			for slot, a in def.abilities do

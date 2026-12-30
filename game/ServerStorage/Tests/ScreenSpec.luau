@@ -79,7 +79,7 @@ return function(t: any)
 			t.ok(at >= last and at - last <= speed + 1e-6, `freia no quadro {k}`)
 			last, speed = at, at - last
 		end
-		for _, id in { "Tyrant", "Butcher", "Comet", "Ember" } do
+		for _, id in { "Tyrant", "Butcher", "Comet", "Ember", "Sinister" } do
 			t.eq(Draw.card(math.floor(Draw.at(Draw.SPIN) + 0.5), id), id, "para no sorteado")
 		end
 		onEach(function(parent, view)

@@ -31,7 +31,7 @@ return function(t: any)
 			v += 1
 		end
 		t.eq(h, 5, "heróis")
-		t.eq(v, 4, "variantes")
+		t.eq(v, 5, "variantes")
 		t.eq(flying, 1, "só o Unbreakable voa sozinho")
 		t.eq(ground, 4, "heróis com deslocamento próprio")
 		for id, def in heroes do
@@ -46,8 +46,8 @@ return function(t: any)
 				sold += 1
 			end
 		end
-		t.eq(sold, 12, "skins: uma Yourself por personagem, a Charlie do Ímã, a Pim do Fulgor e a Prison Bean Hair do Prisioneiro")
-		t.eq(admin, 9, "Mystic Bê: uma por personagem, só do ADM")
+		t.eq(sold, 13, "skins: uma Yourself por personagem, a Charlie do Ímã, a Pim do Fulgor e a Prison Bean Hair do Prisioneiro")
+		t.eq(admin, 10, "Mystic Bê: uma por personagem, só do ADM")
 	end)
 
 	t.test("preços e vidas batem com a tabela", function()
@@ -58,7 +58,7 @@ return function(t: any)
 			t.eq(heroes[id].price, pair[1], `preço {id}`)
 			t.eq(heroes[id].health, pair[2], `vida {id}`)
 		end
-		local variantHealth = { Tyrant = 1000, Butcher = 1450, Comet = 800, Ember = 900 }
+		local variantHealth = { Tyrant = 1000, Butcher = 1450, Comet = 800, Ember = 900, Sinister = 1000 }
 		for id, hp in variantHealth do
 			t.eq(variants[id].health, hp, `vida {id}`)
 		end

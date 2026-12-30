@@ -33,9 +33,9 @@ local VariantController = {}
 local LINES = Color3.fromRGB(206, 200, 190)
 local SHADOW = Color3.fromRGB(26, 23, 21)
 local LINE_CLIPS = { mascarado_zigue1 = true, mascarado_zigue2 = true, variante_mergulho = true, calvo_corrida = true, invasor_finta = true, invasor_desvio = true, variante_agarrar = true, masc_rasteira = true, ar_baixo = true, ar_frente = true, ar_cima = true, unb_voador = true, unb_giro = true, unb_desequilibra = true, unb_corpo = true, unb_extra = true, unb_extra_ar = true, unb_costas = true, unb_final = true }
-local LINE_CHANNEL: { [string]: boolean } = { Pursuit = true, PursuitLow = true, Curve = true, Climb = true, Plunge = true, WebFly = true, WebDive = true } -- Unbreakable's
+local LINE_CHANNEL: { [string]: boolean } = { Pursuit = true, PursuitLow = true, Curve = true, Climb = true, Plunge = true, WebFly = true, WebDive = true, Maul = true, MaulAir = true, MaulDrag = true, MaulDragAir = true, Pounce = true, Gallows = true, Stomp = true } -- Unbreakable's
 local SCRAPE: { [string]: boolean } = { masc_rasteira = true, unb_derrapa = true } -- moves that drag along the street, and the channels that do
-local SCRAPE_CHANNEL: { [string]: boolean } = { Charge = true, Haul = true, PursuitLow = true, Drag = true }
+local SCRAPE_CHANNEL: { [string]: boolean } = { Charge = true, Haul = true, PursuitLow = true, Drag = true, Maul = true, MaulDrag = true }
 local SHAKE: { [string]: number } = { Punch = 0.12, Launch = 0.5, Slam = 0.95, Wreck = 1.1, Burst = 0.8, Rip = 0.3, Parry = 0.45, Catch = 0.2 }
 local SOUND: { [string]: string } = { Launch = "HitWeight", Slam = "Slam", Wreck = "Blast", Burst = "Slam", Rip = "Rumble", TakeOff = "TakeOff", Dash = "Dash", Catch = "HitWeight", Parry = "Block" }
 
@@ -327,7 +327,7 @@ end
 local function scrape(model: Model, root: BasePart, t: number)
 	local id = RigAnimator.doing(model, t)
 	local channel = model:GetAttribute("Channel")
-	local on = (sliding[model] or 0) > t or (id ~= nil and SCRAPE[id]) or (type(channel) == "string" and SCRAPE_CHANNEL[channel])
+	local on = (sliding[model] or 0) > t or (id ~= nil and SCRAPE[id]) or (type(channel) == "string" and SCRAPE_CHANNEL[channel]) or model:GetAttribute("GrabPath") == "face" -- by the face, along the street
 	if not on or t - (dusted[model] or -math.huge) < 0.055 or root.AssemblyLinearVelocity.Magnitude < 14 then
 		return
 	end

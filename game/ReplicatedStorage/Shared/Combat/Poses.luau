@@ -131,6 +131,24 @@ Poses.ABILITY = {
 	RelentlessSpinAir = "unb_rodopio_ar",
 	RelentlessBehind = "unb_costas",
 	RelentlessFinish = "unb_final",
+	Maul = "sin_bote",
+	MaulThrow = "sin_larga",
+	MaulThrowAir = "sin_larga_ar",
+	MaulWall = "sin_parede",
+	Break1 = "sin_quebra1",
+	Break2 = "sin_quebra2",
+	Break3 = "sin_quebra3",
+	Break1Air = "sin_quebra1_ar",
+	Break2Air = "sin_quebra2_ar",
+	Break3Air = "sin_quebra3_ar",
+	Mark = "sin_marca",
+	MarkAir = "sin_marca_ar",
+	PounceLand = "sin_cai",
+	PounceAir = "sin_pisa_ar",
+	Throat = "sin_agarra",
+	ThroatAir = "sin_agarra_ar",
+	GallowsThrow = "sin_arremessa",
+	StompLand = "sin_pisa",
 	WebStep = "web_passo",
 	WebTwo = "web_dois",
 	WebHand = "web_mao",
@@ -196,6 +214,13 @@ Poses.CHANNEL = {
 	Curve = "unb_curva",
 	Climb = "unb_subida",
 	Plunge = "unb_mergulho",
+	Maul = "sin_investida",
+	MaulAir = "sin_investida_ar",
+	MaulDrag = "sin_arrasta",
+	MaulDragAir = "sin_arrasta_ar",
+	Pounce = "sin_salto",
+	Gallows = "sin_subida",
+	Stomp = "sin_mergulho",
 	WebCircle = "web_roda",
 	WebFly = "web_voadora",
 	WebVolley = "web_rajada",
@@ -302,7 +327,12 @@ for _, id in { "web_jab", "web_cruzado", "web_giro", "web_mortal", "web_ar_soco"
 	Poses.FULL_BODY[id] = true
 end
 
-for _, style in { BrawlData.Ground.Tyrant, BrawlData.Ground.Butcher, BrawlData.Ground.Comet, BrawlData.Ground.Ember, BrawlData.Ground.Unbreakable, BrawlData.Ground.WebMan, BrawlData.Air, BrawlData.AirWeb, BrawlData.AirClumsy } do
+-- Sinister's: the same
+for _, id in { "sin_bote", "sin_investida", "sin_investida_ar", "sin_arrasta", "sin_arrasta_ar", "sin_larga", "sin_larga_ar", "sin_parede", "sin_quebra1", "sin_quebra2", "sin_quebra3", "sin_quebra1_ar", "sin_quebra2_ar", "sin_quebra3_ar", "sin_marca_ar", "sin_salto", "sin_cai", "sin_pisa_ar", "sin_agarra", "sin_agarra_ar", "sin_subida", "sin_arremessa", "sin_mergulho", "sin_pisa" } do
+	Poses.FULL_BODY[id] = true
+end
+
+for _, style in { BrawlData.Ground.Tyrant, BrawlData.Ground.Butcher, BrawlData.Ground.Comet, BrawlData.Ground.Ember, BrawlData.Ground.Sinister, BrawlData.Ground.Unbreakable, BrawlData.Ground.WebMan, BrawlData.Air, BrawlData.AirWeb, BrawlData.AirClumsy } do
 	for _, b in style.steps do
 		Poses.FULL_BODY[b.clip] = true
 	end
@@ -320,6 +350,7 @@ Poses.STYLE = {
 		thrown = "colorado_nocaute", win = "colorado_vitoria", defeat = "colorado_derrota", clumsy = true,
 	},
 	Unbreakable = { idle = "unb_parado", guard = "unb_guarda", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute", win = "unb_vitoria" },
+	Sinister = { idle = "sin_parado", guard = "sin_guarda", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute", win = "sin_vitoria" },
 	WebMan = {
 		idle = "web_parado", guard = "web_guarda", walk = "andar", run = "correr", hit = "golpeado", hardHit = "golpe_forte", thrown = "nocaute",
 		air = { rise = "pulo", fall = "web_queda", dive = "web_mergulho", fight = "web_ar_guarda" },

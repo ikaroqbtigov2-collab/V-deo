@@ -6,6 +6,7 @@
 --   reading     several blows from the same fighter in a row: that fighter hurts less while it goes on
 --   momentum    blows landed fill a bar; full, the next strong move breaks a guard and shoves whoever is around. A strong
 --               move that catches nobody takes part of it, and so does time without landing one. Never more damage
+--   mercy       whoever has little health left takes more from him
 --   sense       feels a blow meant for him, a charge or a thrown thing before it comes (WebLine). Reflex: every `reflex` seconds
 --               the first blow by hand misses him by itself, even in the middle of a combo. A dash just before a blow is
 --               a perfect dodge: the same, and `perfect` seconds off the wait. After both he may answer at once, harder
@@ -21,6 +22,8 @@ Passives.SIEGE = { power = 1.4, radius = 1.2 }
 Passives.PREDATOR = { speed = 1.25, flight = 1.15, seconds = 3 }
 Passives.READING = { blows = 4, seconds = 5, taken = 0.7 } -- 30% less
 
+Passives.MERCY = { below = 0.35, damage = 1.25 } -- under 35% of the health: 25% more
+
 Passives.SENSE = {
 	window = 0.45, again = 2.4, -- s between the dash and the blow; from one perfect dodge to the next
 	reflex = 10, perfect = 4, -- s: the wait of the reflex, and what a perfect dodge takes off it
@@ -35,10 +38,12 @@ function Passives.new(): Memo
 	return { stacks = 0, stackUntil = 0, reads = {}, momentum = 0, landedAt = -math.huge }
 end
 
--- Damage multiplier of whoever strikes.
-function Passives.outgoing(id: string?, m: Memo, now: number): number
+-- Damage multiplier of whoever strikes. `left` = the share of health the one struck still has.
+function Passives.outgoing(id: string?, m: Memo, now: number, left: number?): number
 	if id == "adrenaline" and now < m.stackUntil then
 		return 1 + m.stacks * Passives.ADRENALINE.step
+	elseif id == "mercy" and left and left <= Passives.MERCY.below then
+		return Passives.MERCY.damage
 	end
 	return 1
 end

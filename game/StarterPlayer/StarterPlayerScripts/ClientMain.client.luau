@@ -38,6 +38,7 @@ for _, name in {
 	"ColoradoController",
 	"VariantController",
 	"TraceController",
+	"PreyController",
 	"CarController",
 	"DriveController",
 	"LiftController",

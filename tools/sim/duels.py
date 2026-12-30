@@ -8,7 +8,7 @@ packs = [['Flare'], ['Magnet'], ['Colorado'], ['Unbreakable'], ['Flare', 'Magnet
 if 'with' in sys.argv: packs = [h for h in packs if sys.argv[sys.argv.index('with') + 1] in h]
 if 'solo' in sys.argv: packs = [h for h in packs if len(h) == 1]
 if 'duo' in sys.argv: packs = [h for h in packs if len(h) == 2]
-only = [v for v in ['Tyrant', 'Butcher', 'Comet', 'Ember'] if v in sys.argv] or ['Tyrant', 'Butcher', 'Comet', 'Ember']
+only = [v for v in ['Tyrant', 'Butcher', 'Comet', 'Ember', 'Sinister'] if v in sys.argv] or ['Tyrant', 'Butcher', 'Comet', 'Ember', 'Sinister']
 def run(j):
     v, h = j
     f = tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False)

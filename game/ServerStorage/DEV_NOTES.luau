@@ -325,7 +325,7 @@ NEXT STEP
   Variants: 4, each a whole rig made by the user, in ReplicatedStorage.VariantRigs (not in the repo: it
   lives in the place file; SourceName = its old name). Ability kits did not change:
     Tyrant = Calvo (Bald), Butcher = Prisioneiro (prisoner), Comet = Mascarado (Long mask),
-    Ember = Invasor (flaxan). VariantReserve keeps Eclipse, Warden, Howl, Mirror until they get a rig.
+    Ember = Invasor (flaxan), Sinister = Sinister (SinisterKit, SinisterClips, PreyController). VariantReserve keeps Eclipse, Warden, Howl, Mirror until they get a rig.
     * CharacterBuilder.wear(body, template) copies colours, head mesh, face, clothes and accessories; the
       body keeps its joints. VariantPicker repeats a variant only when a team is bigger than the list (5v5).
     * The 16 old variant skins left SkinData (they were pieces over the old bodies). Old ids still in a

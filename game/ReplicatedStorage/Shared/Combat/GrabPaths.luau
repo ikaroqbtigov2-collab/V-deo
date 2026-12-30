@@ -118,6 +118,70 @@ GrabPaths.PATHS = {
 			{ t = 9 * F, y = 1.7, z = -2.3, pitch = -14 },
 		},
 	},
+	-- Sinister's. The face in his right hand: round his side and down behind him, along the asphalt
+	face = {
+		pose = "sin_arrastado",
+		keys = {
+			{ t = 0, x = 0.4, y = -0.4, z = -3.4, pitch = 0, turn = 0 },
+			{ t = 5 * F, x = -0.5, y = -0.9, z = -3.6, pitch = -34, turn = -58 },
+			{ t = 13 * F, x = -1.75, y = -1.97, z = -2.24, pitch = -84, turn = -180 },
+		},
+	},
+	-- the same in flight: they trail like a rag
+	face_air = {
+		pose = "sin_arrastado",
+		keys = {
+			{ t = 0, x = 0.4, y = -0.4, z = -3.4, pitch = 0, turn = 0 },
+			{ t = 5 * F, x = -0.5, y = -0.9, z = -3.4, pitch = -30, turn = -58 },
+			{ t = 13 * F, x = -1.75, y = -2, z = -1.8, pitch = -70, turn = -180 },
+		},
+	},
+	-- from back there round to the front, feet out, and gone
+	face_throw = {
+		pose = "levado",
+		keys = {
+			{ t = 0, x = -1.75, y = -1.97, z = -2.4, pitch = -84, turn = -180 },
+			{ t = 9 * F, x = -1.7, y = -1.65, z = -3.97, pitch = -80, turn = -90 },
+			{ t = 14 * F, x = 0.35, y = -0.5, z = -4.7, pitch = -60, turn = 0 },
+		},
+	},
+	-- or into what was in the way, the head first
+	face_wall = {
+		pose = "levado",
+		keys = {
+			{ t = 0, x = -1.75, y = -1.97, z = -2.4, pitch = -84, turn = -180 },
+			{ t = 3 * F, x = -1.2, y = -1.4, z = -3.4, pitch = -50, turn = -80 },
+			{ t = 6 * F, x = 0.1, y = -0.45, z = -4, pitch = -9, turn = 0 },
+		},
+	},
+	-- by the throat, off the ground, at the end of one arm
+	throat = {
+		pose = "sin_suspenso",
+		keys = {
+			{ t = 0, x = 0.15, y = -0.05, z = -3.55, pitch = 0 },
+			{ t = 20 * F, x = 0.32, y = 1.12, z = -3.36, pitch = -6 },
+		},
+	},
+	-- from there over the head and down
+	throat_down = {
+		pose = "levado",
+		keys = {
+			{ t = 0, x = 0.35, y = 1.18, z = -3.26, pitch = -6 },
+			{ t = 5 * F, x = 0.8, y = 3.1, z = -1.1, pitch = 34 },
+			{ t = 9 * F, x = 1, y = 2.1, z = 1.8, pitch = 72 },
+			{ t = 12 * F, x = 1, y = 2.34, z = 2.1, pitch = 92 },
+			{ t = 16 * F, x = 0.35, y = -2.2, z = -2.2, pitch = 80 },
+		},
+	},
+	-- under his knee: on the back, the chest beneath his fist
+	pin = {
+		pose = "levado",
+		keys = {
+			{ t = 0, y = 0, z = -2.9, pitch = 0 },
+			{ t = 3 * F, y = -1.2, z = -2.6, pitch = 46 },
+			{ t = 6 * F, y = -2.45, z = -1.9, pitch = 90 },
+		},
+	},
 } :: { [string]: Path }
 
 function GrabPaths.seconds(id: string): number

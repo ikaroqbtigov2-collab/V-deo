@@ -130,7 +130,7 @@ local SCREENS: { [string]: () -> () } = {
 	SeeTrainLeave = train("Leave"),
 	SeeWheel = EmoteController.open,
 	SeeDraw = function()
-		DrawController.play(({ "Tyrant", "Butcher", "Comet", "Ember" })[math.random(1, 4)])
+		DrawController.play(({ "Tyrant", "Butcher", "Comet", "Ember", "Sinister" })[math.random(1, 5)])
 	end,
 	SeeResult = ResultController.preview,
 	SeeTips = TipsController.again,

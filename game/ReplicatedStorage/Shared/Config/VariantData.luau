@@ -9,7 +9,7 @@ local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 
--- passive.id: Shared/Combat/Passives. The kinds of the abilities: Services/Abilities/VariantKit.
+-- passive.id: Shared/Combat/Passives. The kinds of the abilities: Services/Abilities/VariantKit; Sinister's: SinisterKit.
 local VariantData: { [string]: Types.VariantDef } = {
 	Tyrant = {
 		id = "Tyrant",
@@ -78,6 +78,23 @@ local VariantData: { [string]: Types.VariantDef } = {
 			G = { id = "EmberDominion", name = "Domínio aéreo", kind = "dominion", text = "Vai de herói em herói, no ar ou no chão, e no fim joga todos longe de uma vez." },
 		},
 		palette = { primary = rgb(20, 122, 130), secondary = rgb(206, 206, 212), accent = rgb(58, 66, 74), effect = rgb(255, 130, 30) },
+	},
+	Sinister = {
+		id = "Sinister",
+		name = "Sinister",
+		health = 1000,
+		style = "Executor",
+		order = 5,
+		description = "Escolhe um herói e não larga mais. Quanto mais perto do fim, mais forte ele bate.",
+		rig = "Sinister", -- the body: ReplicatedStorage.VariantRigs
+		passive = { id = "mercy", name = "Sem misericórdia", text = "Causa 25% mais dano em heróis com menos de 35% da vida." },
+		abilities = {
+			Q = { id = "SinisterMaul", name = "Investida brutal", kind = "maul", text = "Avança em linha reta, agarra pelo rosto e arrasta até uma parede ou arremessa. Não faz curva." },
+			E = { id = "SinisterBreaker", name = "Quebra-defesa", kind = "breaker", text = "Três golpes, cada um mais forte. O segundo quebra o bloqueio e o último joga longe." },
+			R = { id = "SinisterStalk", name = "Caçada", kind = "stalk", text = "Marca um herói por 7 segundos: corre mais e vê onde ele está. De novo: salta em cima dele." },
+			G = { id = "SinisterExecution", name = "Execução", kind = "execution", text = "Ergue pela garganta, sobe aos céus, joga contra a rua e cai com os dois pés em cima." },
+		},
+		palette = { primary = rgb(22, 22, 24), secondary = rgb(212, 176, 42), accent = rgb(58, 52, 38), effect = rgb(206, 168, 62) },
 	},
 }
 

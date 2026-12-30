@@ -177,6 +177,28 @@ local BASE: { [string]: Spec } = {
 		breakRadius = 12, destroy = 65, outro = 0.6, refund = 0.4, maxTime = 7, speedMult = 0.2, pose = "RelentlessStart",
 		street = { low = true },
 	},
+	-- SinisterKit. grab = the damage of taking hold; open / damage = thrown away / into a wall; again = how soon the key answers
+	-- once somebody is marked; pounce = from how far he can land on them
+	maul = {
+		windup = 0.2, contact = 0.2, range = 80, speed = 195, runMax = 0.45, width = 5.6, grab = 6, carry = 62, carrySpeed = 150, damage = 16, open = 12, stun = 1.15, throw = 122, lift = 8,
+		throwContact = 0.233, breakRadius = 6, destroy = 45, outro = 0.3, missOutro = 0.45, missCooldown = 6, maxTime = 2.6, speedMult = 0.3, pose = "Maul",
+		street = { range = 44, speed = 106, carry = 32, carrySpeed = 76, throw = 86, lift = 16, low = true },
+	},
+	breaker = {
+		windup = 0.2, contact = 0.2, range = 22, speed = 95, reach = 8, blows = { 4, 7 }, nextContact = 0.167, gap = 0.1, lastContact = 0.233, damage = 12, stun = 1.1, knock = 104, lift = 12,
+		breakRadius = 5, destroy = 40, outro = 0.35, missOutro = 0.4, missCooldown = 5, maxTime = 2.2, speedMult = 0.35, pose = "Break1Air",
+		street = { range = 20, speed = 88, knock = 88, lift = 18, low = true, pose = "Break1" },
+	},
+	stalk = {
+		windup = 0.267, contact = 0.267, range = 150, seconds = 7, haste = 1.3, again = 0.45, pounce = 50, speed = 170, runMax = 0.5, keep = 9.5, first = 8, damage = 13, stun = 1.15, knock = 22,
+		drop = 135, radius = 8, breakRadius = 6, destroy = 45, outro = 0.35, missOutro = 0.5, missCooldown = 8, maxTime = 2.6, speedMult = 0.45,
+		street = { speed = 128, low = true },
+	},
+	execution = {
+		windup = 0.2, contact = 0.2, range = 60, speed = 170, runMax = 0.7, keep = 10, grab = 8, lift = 0.42, rise = 56, riseSpeed = 150, hang = 0.4, throwContact = 0.267, fall = 170, damage = 20,
+		finalDamage = 26, stun = 1.35, dive = 215, radius = 14, breakRadius = 12, destroy = 65, outro = 0.75, refund = 0.4, maxTime = 7, speedMult = 0.15, pose = "Maul",
+		street = { low = true, speed = 130 },
+	},
 	-- WebManKit. The webs reach `range`; slip = seconds the step to the side goes past a blow; spin = seconds of a turn on the line
 	webdance = {
 		windup = 0.083, contact = 0.083, range = 24, speed = 115, keep = 9.5, damage = 5, finalDamage = 10, stun = 1.05, knock = 62, lift = 14, outro = 0.2, missOutro = 0.45, missCooldown = 5,
@@ -288,6 +310,11 @@ local OVERRIDES: { [string]: Spec } = {
 	EmberQuake = { cooldown = 10 },
 	EmberIntercept = { cooldown = 12 },
 	EmberDominion = { damage = 9, range = 60, stun = 1.3, knock = 95 },
+	-- Sinister
+	SinisterMaul = { cooldown = 9 },
+	SinisterBreaker = { cooldown = 8 },
+	SinisterStalk = { cooldown = 13 },
+	SinisterExecution = { damage = 20, radius = 14, range = 60, stun = 1.35 },
 	-- Eclipse
 	EclipseDarkPulse = { speed = 110, damage = 14 },
 	EclipsePull = { range = 30 },

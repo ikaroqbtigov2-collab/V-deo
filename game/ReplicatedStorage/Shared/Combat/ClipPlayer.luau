@@ -1,5 +1,5 @@
 --!strict
--- Turns the R6 clips (Clips, BrawlClips, UnbreakableClips and WebManClips, exported from the pages, and ColoradoClips and VariantClips, written by hand) into joint CFrames. R6 has no elbow and no knee: the arm block reads as
+-- Turns the R6 clips (Clips, BrawlClips, UnbreakableClips, WebManClips and SinisterClips, exported from the pages, and ColoradoClips and VariantClips, written by hand) into joint CFrames. R6 has no elbow and no knee: the arm block reads as
 -- the forearm and the leg block as the shin, because each limb turns AND slides a little out of its
 -- socket. Every channel is a monotone cubic through its keys: continuous speed, never past a key.
 --
@@ -13,9 +13,10 @@ local ColoradoClips = require(script.Parent.ColoradoClips)
 local VariantClips = require(script.Parent.VariantClips)
 local UnbreakableClips = require(script.Parent.UnbreakableClips)
 local WebManClips = require(script.Parent.WebManClips)
+local SinisterClips = require(script.Parent.SinisterClips)
 
 local Clips: { [string]: Baked.Clip } = table.clone(Baked)
-for _, own in { BrawlClips, ColoradoClips, VariantClips, UnbreakableClips, WebManClips } do
+for _, own in { BrawlClips, ColoradoClips, VariantClips, UnbreakableClips, WebManClips, SinisterClips } do
 	for id, clip in own do
 		Clips[id] = clip
 	end

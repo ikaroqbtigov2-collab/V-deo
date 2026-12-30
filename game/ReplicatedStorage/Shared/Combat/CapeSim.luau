@@ -3,6 +3,7 @@
 --!optimize 2
 -- How a cape hangs, sways and flies. Sums only, and no animation: it is told where the torso is, how it moved and how
 -- the air blows, and a small net of points (CapeNet: 5 x 7, the first two rows sewn under the cowl) finds its own way.
+-- Each shape of cape has its net (CapeNet = the Magnet's mantle, SinisterNet); a net is worked out once (CapeSim.cloth).
 -- The first version, approved by the owner, is docs/animacoes/capa.js. CapeController draws it with the mesh's bones.
 -- Lengths are studs; in the space of a torso the back is +Z.
 
@@ -10,10 +11,7 @@ local CapeNet = require(script.Parent.CapeNet)
 
 local CapeSim = {}
 
-local COLS, ROWS = CapeNet.COLS, CapeNet.ROWS
-local SEWN = COLS * CapeNet.PINNED
-local REST = CapeNet.REST
-local COUNT = #REST
+export type Net = { COLS: number, ROWS: number, PINNED: number, SKIN: number?, CENTRE: Vector3, REST: { Vector3 } }
 
 CapeSim.FEEL = {
 	gravity = 40, -- heavy cloth: it falls soon and never floats
@@ -32,20 +30,40 @@ local SKIN = 0.2 -- the cloth stays this far from the body: the folds need room
 local STEP = CapeSim.STEP
 
 export type Block = { cf: CFrame, half: Vector3 }
-export type Cape = { p: { Vector3 }, old: { Vector3 }, last: CFrame?, was: { CFrame }, left: number, time: number }
+-- A net worked out. What holds two points together: from, to, its length at rest and the share of a round each end moves.
+-- rope = how far down its column a point is: the cloth is never longer; home = bone at rest <- how the net is turned there.
+export type Cloth = {
+	net: Net, sewn: number, count: number, skin: number,
+	from: { number }, to: { number }, length: { number }, ka: { number }, kb: { number }, rope: { number }, home: { CFrame },
+}
+export type Cape = { cloth: Cloth, p: { Vector3 }, old: { Vector3 }, last: CFrame?, was: { CFrame }, left: number, time: number }
 
--- What holds two points together: from, to, its length at rest and the share of a round each end moves.
-local FROM: { number }, TO: { number }, LENGTH: { number }, KA: { number }, KB: { number } = {}, {}, {}, {}, {}
-local ROPE: { number } = {} -- how far down its column a point is: the cloth is never longer
-do
+-- How the net is turned at a point (across, down).
+local function facing(net: Net, p: { Vector3 }, n: number, i: number, j: number): CFrame
+	local COLS = net.COLS
+	local across = p[if i < COLS then n + 1 else n] - p[if i > 1 then n - 1 else n]
+	local down = p[if j < net.ROWS - 1 then n + COLS else n] - p[n - COLS]
+	local up = -down.Unit
+	local x = (across - up * across:Dot(up)).Unit
+	return CFrame.fromMatrix(p[n], x, up, x:Cross(up))
+end
+
+local cloths: { [Net]: Cloth } = {}
+function CapeSim.cloth(net: Net): Cloth
+	if cloths[net] then
+		return cloths[net]
+	end
+	local COLS, ROWS, REST = net.COLS, net.ROWS, net.REST
+	local SEWN = COLS * net.PINNED
+	local c: Cloth = { net = net, sewn = SEWN, count = #REST, skin = net.SKIN or SKIN, from = {}, to = {}, length = {}, ka = {}, kb = {}, rope = {}, home = {} }
 	local function link(a: number, b: number, k: number)
 		local wa, wb = if a <= SEWN then 0 else 1, if b <= SEWN then 0 else 1
 		if wa + wb > 0 then
-			table.insert(FROM, a)
-			table.insert(TO, b)
-			table.insert(LENGTH, (REST[a] - REST[b]).Magnitude)
-			table.insert(KA, k * wa / (wa + wb))
-			table.insert(KB, k * wb / (wa + wb))
+			table.insert(c.from, a)
+			table.insert(c.to, b)
+			table.insert(c.length, (REST[a] - REST[b]).Magnitude)
+			table.insert(c.ka, k * wa / (wa + wb))
+			table.insert(c.kb, k * wb / (wa + wb))
 		end
 	end
 	local bend = CapeSim.FEEL.bend
@@ -68,9 +86,14 @@ do
 			if j < ROWS - 2 then
 				link(n, n + 2 * COLS, bend)
 			end
-			ROPE[n] = if n <= SEWN then 0 else ROPE[n - COLS] + (REST[n] - REST[n - COLS]).Magnitude
+			c.rope[n] = if n <= SEWN then 0 else c.rope[n - COLS] + (REST[n] - REST[n - COLS]).Magnitude
+			if n > SEWN then
+				c.home[n] = facing(net, REST, n, i, j):Inverse() * CFrame.new(REST[n])
+			end
 		end
 	end
+	cloths[net] = c
+	return c
 end
 
 -- The wind at a place: a steady part, and gusts that travel with it. `toward` = the way it blows, radians about Y (0 = +Z).
@@ -84,14 +107,16 @@ function CapeSim.wind(t: number, at: Vector3, toward: number, force: number): Ve
 	return Vector3.new((dx + dz * side) * f, f * 0.1 * math.sin(t * 1.3 - along * 1.6), (dz - dx * side) * f)
 end
 
-function CapeSim.new(): Cape
-	return { p = table.create(COUNT, Vector3.zero), old = table.create(COUNT, Vector3.zero), last = nil, was = {}, left = 0, time = 0 }
+-- `net`: which shape (nil = the Magnet's mantle).
+function CapeSim.new(net: Net?): Cape
+	local cloth = CapeSim.cloth(net or CapeNet)
+	return { cloth = cloth, p = table.create(cloth.count, Vector3.zero), old = table.create(cloth.count, Vector3.zero), last = nil, was = {}, left = 0, time = 0 }
 end
 
 -- Back to how it hangs at rest.
 function CapeSim.reset(cape: Cape, torso: CFrame)
-	for n = 1, COUNT do
-		local at = torso * REST[n]
+	for n, rest in cape.cloth.net.REST do
+		local at = torso * rest
 		cape.p[n], cape.old[n] = at, at
 	end
 	cape.last, cape.left = torso, 0
@@ -100,11 +125,11 @@ end
 
 -- A block, ready for the question "how far along `back` until I am out?" (e = the face on that side, i = 1 / speed).
 type Wall = { at: Vector3, x: Vector3, y: Vector3, z: Vector3, hx: number, hy: number, hz: number, ex: number, ey: number, ez: number, ix: number, iy: number, iz: number }
-local function wall(block: Block, back: Vector3): Wall
+local function wall(block: Block, back: Vector3, skin: number): Wall
 	local cf, half = block.cf, block.half
 	local x, y, z = cf.XVector, cf.YVector, cf.ZVector
 	local dx, dy, dz = back:Dot(x), back:Dot(y), back:Dot(z)
-	local hx, hy, hz = half.X + SKIN, half.Y + SKIN, half.Z + SKIN
+	local hx, hy, hz = half.X + skin, half.Y + skin, half.Z + skin
 	local function inverse(d: number): number
 		return if math.abs(d) > 1e-3 then 1 / d else 1e3
 	end
@@ -118,12 +143,16 @@ end
 local function tick(cape: Cape, torso: CFrame, blocks: { Block }, blow: Vector3, floor: number, ripples: number?)
 	local feel = CapeSim.FEEL
 	local p, old = cape.p, cape.old
+	local cloth = cape.cloth
+	local COLS, ROWS, REST = cloth.net.COLS, cloth.net.ROWS, cloth.net.REST
+	local SEWN, COUNT, PINNED = cloth.sewn, cloth.count, cloth.net.PINNED
+	local FROM, TO, LENGTH, KA, KB, ROPE = cloth.from, cloth.to, cloth.length, cloth.ka, cloth.kb, cloth.rope
 	cape.time += STEP
 	local time = cape.time
 	local keep, sq = math.exp(-feel.calm * STEP), STEP * STEP
 	local fall = Vector3.new(0, -feel.gravity * sq, 0)
 	local push, drag, wave, top = feel.push, feel.drag, ripples or feel.wave, feel.top
-	for j = CapeNet.PINNED, ROWS - 1 do
+	for j = PINNED, ROWS - 1 do
 		local row = j / (ROWS - 1)
 		for i = 1, COLS do
 			local n = j * COLS + i
@@ -154,7 +183,7 @@ local function tick(cape: Cape, torso: CFrame, blocks: { Block }, blow: Vector3,
 	local back, up = torso.ZVector, torso.YVector
 	local walls = table.create(#blocks) :: { Wall }
 	for k, block in blocks do
-		walls[k] = wall(block, back)
+		walls[k] = wall(block, back, cloth.skin)
 	end
 	for round = 1, CapeSim.ROUNDS do
 		for c, a in FROM do
@@ -237,7 +266,7 @@ function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, 
 		for b, block in blocks do
 			moving[b] = { cf = if was[b] then was[b]:Lerp(block.cf, k / ticks) else block.cf, half = block.half }
 		end
-		for n = SEWN + 1, COUNT do
+		for n = cape.cloth.sewn + 1, cape.cloth.count do
 			p[n] += carried
 			old[n] += carried
 		end
@@ -249,20 +278,6 @@ function CapeSim.step(cape: Cape, dt: number, torso: CFrame, blocks: { Block }, 
 	cape.last = torso
 end
 
--- How the net is turned at a point (across, down).
-local function facing(p: { Vector3 }, n: number, i: number, j: number): CFrame
-	local across = p[if i < COLS then n + 1 else n] - p[if i > 1 then n - 1 else n]
-	local down = p[if j < ROWS - 1 then n + COLS else n] - p[n - COLS]
-	local up = -down.Unit
-	local x = (across - up * across:Dot(up)).Unit
-	return CFrame.fromMatrix(p[n], x, up, x:Cross(up))
-end
-
-local HOME: { CFrame } = {} -- bone at rest <- how the net is turned there
-for n = SEWN + 1, COUNT do
-	HOME[n] = facing(REST, n, (n - 1) % COLS + 1, (n - 1) // COLS):Inverse() * CFrame.new(REST[n])
-end
-
 -- Where each bone goes, as Bone.Transform (from its own rest, in the space of the torso). Fills `into`, from the first
 -- point that is not sewn. `folds`: the small folds of "Capas: Detalhada", which only show and never move the net.
 -- `stiff` (0..1): how much of it is the hard cape of "Simples".
@@ -272,6 +287,9 @@ function CapeSim.pose(cape: Cape, into: { CFrame }, folds: boolean?, stiff: numb
 		return
 	end
 	local p = cape.p
+	local cloth = cape.cloth
+	local net, HOME = cloth.net, cloth.home
+	local COLS, ROWS, REST, SEWN, COUNT = net.COLS, net.ROWS, net.REST, cloth.sewn, cloth.count
 	local hard = stiff or 0
 	if folds or hard > 0 then
 		local back, t = last.ZVector, cape.time
@@ -285,7 +303,7 @@ function CapeSim.pose(cape: Cape, into: { CFrame }, folds: boolean?, stiff: numb
 	end
 	for n = SEWN + 1, COUNT do
 		local rest = REST[n]
-		local now = last:ToObjectSpace(facing(p, n, (n - 1) % COLS + 1, (n - 1) // COLS) * HOME[n])
+		local now = last:ToObjectSpace(facing(net, p, n, (n - 1) % COLS + 1, (n - 1) // COLS) * HOME[n])
 		into[n - SEWN] = CFrame.new(-rest) * now
 	end
 end

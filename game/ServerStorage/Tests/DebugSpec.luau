@@ -904,7 +904,7 @@ return function(t: any)
 	end)
 
 	t.test("quatro variantes: no máximo duas em cima, um combo por vez", function()
-		flightLab({ "Tyrant", "Butcher", "Comet", "Ember" }, function(l, _, step)
+		flightLab({ "Tyrant", "Butcher", "Comet", "Ember", "Sinister" }, function(l, _, step)
 			l.Debug.run(l.player, "Immortal", true)
 			local most = 0
 			local last: any, lastAt = nil, 0

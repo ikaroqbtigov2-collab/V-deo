@@ -99,6 +99,17 @@ BrawlData.Ground = {
 			blow("inv_palmas", 15, 1.179, { gap = 3.9, push = 0, damage = 12, stun = 0.9, react = "dobrar", size = 1.7 }),
 		},
 	},
+	-- Sinister: only where it hurts. The throat, the shin, the jaw, and the face into the street
+	Sinister = {
+		id = "Sinister",
+		final = "drop",
+		steps = {
+			blow("sin_garganta", 8, 0.317, { gap = 3.5, push = 0.9, damage = 7, react = "recuar" }),
+			blow("sin_canela", 8, 0.317, { gap = 3.2, push = 0.5, damage = 7, react = "girar" }),
+			blow("sin_cotovelo", 8, 0.317, { gap = 2.9, push = 0.6, damage = 7, react = "recuar", size = 1.2 }),
+			blow("sin_crava", 14, 1.179, { gap = 3.3, push = 0, damage = 12, stun = 0.9, react = "dobrar", size = 1.8 }),
+		},
+	},
 	-- Unbreakable: an overhand, a hook, the shoulder, and a punch that takes him off the ground
 	Unbreakable = {
 		id = "Unbreakable",

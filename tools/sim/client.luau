@@ -95,7 +95,7 @@ step(0.1) check(root.AssemblyLinearVelocity.Magnitude < 5, `parou no ar ({math.f
 me:SetAttribute("Channel", "Clash") sent = {} press(nil, M)() check(last("M1") ~= nil, "troca de golpes: cada aperto conta") me:SetAttribute("Channel", nil) me:SetAttribute("StunUntil", 0)
 fx("ClashPress", { count = 1, theirs = 0 }) fx("Notice", { text = "x" })
 -- the others' swings, everyone's styles
-for _, id in { "Usual", "Tyrant", "Butcher", "Comet", "Ember", "Air", "AirClumsy" } do for s = 1, 4 do fx("Swing", { who = foe, step = s, mode = "down", style = id }) step(0.1) end end
+for _, id in { "Usual", "Tyrant", "Butcher", "Comet", "Ember", "Sinister", "Air", "AirClumsy" } do for s = 1, 4 do fx("Swing", { who = foe, step = s, mode = "down", style = id }) step(0.1) end end
 fx("VariantFx", { who = foe, name = "Launch", pos = other.Position, dir = Vector3.new(0, 0, -1), slide = me }) step(0.4)
 fx("Dash", { who = foe, dir = "L" })
 -- held by somebody, down on the street

@@ -30,7 +30,7 @@
 -- (DestructionService.sweep); a thrown victim that breaks a wall takes Smash.slamDamage once.
 --
 -- Abilities that last (a held laser, a car in the air) are channels: one at a time per combatant, opened
--- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit, UnbreakableKit, WebManKit; WebLine = Web-Man's webs) through the `kit` table below. A stun,
+-- by the hero kits in Services/Abilities (LaserKit, MagnetKit, ColoradoKit, VariantKit, SinisterKit, UnbreakableKit, WebManKit; WebLine = Web-Man's webs) through the `kit` table below. A stun,
 -- death or the end of the match closes them.
 --
 -- Passives (`passive` in VariantData and HeroData, Passives): hit() asks them on the way out, on the way in and when a blow landed;
@@ -77,6 +77,7 @@ local MagnetKit = require(Abilities:WaitForChild("MagnetKit"))
 local ColoradoKit = require(Abilities:WaitForChild("ColoradoKit"))
 local VariantKit = require(Abilities:WaitForChild("VariantKit"))
 local UnbreakableKit = require(Abilities:WaitForChild("UnbreakableKit"))
+local SinisterKit = require(Abilities:WaitForChild("SinisterKit"))
 local WebManKit = require(Abilities:WaitForChild("WebManKit"))
 local WebLine = require(Abilities:WaitForChild("WebLine"))
 local Projectiles = require(Abilities:WaitForChild("Projectiles"))
@@ -700,7 +701,7 @@ function CombatService.hit(a: Combatant, v: Combatant, o: HitOpts): boolean
 	local t = now()
 	local fromFront = CombatRules.inFront(v.root.Position, v.root.CFrame.LookVector, a.root.Position, CombatConfig.Block.frontDot)
 	local amount = o.amount * ((CombatConfig.Power :: any)[Teams.role(a.team, a.kind)] or 1) * CombatRules.outgoingMult(a.state, t)
-		* Passives.outgoing(a.passive, a.memo, t) * Passives.incoming(v.passive, v.memo, a, t)
+		* Passives.outgoing(a.passive, a.memo, t, v.humanoid.Health / math.max(v.humanoid.MaxHealth, 1)) * Passives.incoming(v.passive, v.memo, a, t)
 	local r = CombatRules.resolveHit(v.state, t, { amount = amount, stun = o.stun, guardCost = o.guardCost, fromFront = fromFront })
 	local pos = v.root.Position
 	if r.dodged then
@@ -1504,7 +1505,7 @@ local function onAbility(c: Combatant, slot: any, aimArg: any)
 	end
 	c.aim = validUnit(aimArg) or c.aim
 	spec = VariantKit.form(kit, c, spec) -- some of the variants' change with the feet on the ground
-	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind] or UnbreakableKit.run[spec.kind] or WebManKit.run[spec.kind]
+	local kitRun = LaserKit.run[spec.kind] or MagnetKit.run[spec.kind] or ColoradoKit.run[spec.kind] or VariantKit.run[spec.kind] or SinisterKit.run[spec.kind] or UnbreakableKit.run[spec.kind] or WebManKit.run[spec.kind]
 	if c.driving and not AbilityKit.atWheel(spec.kind) then
 		return
 	elseif c.lifted and (t < c.liftReady or not AbilityKit.onLift(spec.kind)) then

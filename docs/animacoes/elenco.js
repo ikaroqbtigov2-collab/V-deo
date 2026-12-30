@@ -59,8 +59,9 @@ export function body(rig) {
 	const group = new THREE.Group(), bones = rig.joints.map(() => new THREE.Bone()), one = new THREE.Matrix4();
 	const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
 	for (const b of bones) b.matrixWorldAutoUpdate = b.matrixAutoUpdate = false;
-	for (const [g, m] of rig.pieces) {
+	for (const [g, m, name] of rig.pieces) {
 		const o = new THREE.SkinnedMesh(g, m);
+		o.name = name;
 		o.bind(skeleton, one);
 		o.bindMode = 'detached';
 		o.frustumCulled = false;
