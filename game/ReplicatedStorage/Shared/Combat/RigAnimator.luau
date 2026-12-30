@@ -44,6 +44,7 @@ type Rig = {
 	motors: { [string]: Motor6D },
 	rest: { [string]: CFrame }, -- rotation of each joint's own frame
 	out: Pose, -- on screen now
+	past: Pose, -- on screen the frame before
 	offset: { [string]: CFrame }, -- what was on screen minus the new layer, faded to nothing
 	fadeAt: number,
 	fadeTime: number,
@@ -154,6 +155,7 @@ function RigAnimator.track(model: Model): boolean
 		motors = motors,
 		rest = rest,
 		out = idle,
+		past = idle,
 		offset = {},
 		fadeAt = 0,
 		fadeTime = 0,
@@ -958,8 +960,18 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 	-- once, so a limb always goes round the same way, and the new layer's own motion shows from its
 	-- first frame.
 	if changedTop or changedBase then
+		local struck = changedTop and action ~= nil and top == `action{action.serial}`
 		for _, part in ClipPlayer.PARTS do
-			rig.offset[part] = difference((rig.out :: any)[part], (pose :: any)[part])
+			local shown: CFrame = (rig.out :: any)[part]
+			if struck then -- a blow goes on from where the body was going, not from a frame standing still
+				local past: CFrame = (rig.past :: any)[part]
+				local turn, move = shown.Rotation * past.Rotation:Inverse(), shown.Position - past.Position
+				local _, angle = turn:ToAxisAngle()
+				if move.Magnitude < 0.8 and math.min(angle, 2 * math.pi - angle) < 0.5 then
+					shown = CFrame.new(shown.Position + move) * turn * shown.Rotation
+				end
+			end
+			rig.offset[part] = difference(shown, (pose :: any)[part])
 		end
 		rig.fadeAt = t
 		rig.fadeTime = if changedTop then fade else (BASE_FADE :: any)[base]
@@ -975,7 +987,7 @@ local function stepRig(rig: Rig, dt: number, t: number, st: number)
 		end
 		pose = faded
 	end
-	rig.out = pose
+	rig.past, rig.out = rig.out, pose
 	pose = armOnLine(rig, pose, not frozen and not knocked and model:GetAttribute("Grabbed") == nil)
 	pose = aimHead(rig, pose, channel ~= nil and Poses.HEAD_AIMS[channel] == true and not stunned and not knocked, dt)
 	settleSize(rig, dt)

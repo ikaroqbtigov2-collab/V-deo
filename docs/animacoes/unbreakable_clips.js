@@ -92,7 +92,7 @@ const slide = (k = 0) => ({ T: { yaw: 24 + k, into: 42, up: -1.0 - .02 * k, forw
 	// from behind: both hands on the shoulders and the knee into the kidneys
 	const reach = air({ T: { yaw: -30, into: 6, up: 0, forward: 0 }, H: [0, -2, 0], RA: [[.95, .8, -1.9], [1.5, .1, -.1]], LA: [[-.75, .9, -2.4], [-1.22, .2, -.6]] }, [.46, -2.9, .8], [-.46, -2.85, .3]);
 	const knee = { T: { yaw: 26, into: -16, up: .15, forward: .75 }, H: [0, -8, 0], RA: [[.9, .75, -2.55], [1.35, .15, -.75]], LA: [[-.9, .75, -2.4], [-1.4, .2, -.58]], R: { x: .3, z: -1.5, y: 1.3, yaw: 2, knee: 1.5 }, L: { x: -.35, z: .75, y: .1, yaw: 8 } };
-	clip('unb_costas', { hit: 9, len: 40, hold: 18 }, [[0, reach], [5, but(reach, { T: { yaw: -6, into: 4 } })], [9, knee], [20, but(knee, { T: { into: -3, forward: .1 } })], [40, AFLOAT]]);
+	clip('unb_costas', { hit: 9, len: 40, hold: 18, sharp: .25, soft: { F: 1.6 } }, [[0, reach], [5, but(reach, { T: { yaw: -6, into: 4 } })], [9, knee], [20, but(knee, { T: { into: -3, forward: .1 } })], [40, AFLOAT]]);
 	// straight up with somebody by the collar
 	const climb = k => air({ T: { yaw: 22, into: 4 + k * .5, up: .1, forward: .1 }, H: [0, 14, 0], RA: [[.6, 2.0, -2.25], [1.1, .5, -1.02]], LA: [[-1.55, -1.15 - .03 * k, .75], [-1.2, .78, .38]] }, [.4, -3, .25 + .03 * k], [-.42, -2.3, -.1]);
 	clip('unb_subida', { len: 24, loop: true, late: {} }, [[0, climb(0)], [12, climb(4)], [24, climb(0)]]);

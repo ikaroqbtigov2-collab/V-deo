@@ -109,12 +109,12 @@ function angles(k, s, { q, c }, l) {
 }
 // No limb turns faster than this many degrees a frame. Where one does (a foot that goes over the hip, a forearm that is straight up and
 // changes side), the turn is spread over the frames around it until it no longer does. Frames in `keep` stay as they are.
-const FAST = 26;
-function calm(list, keep, loop) {
-	const n = list.length, idx = i => loop ? (i % (n - 1) + n - 1) % (n - 1) : clamp(i, 0, n - 1);
+const FAST = 26, STRIKE = 40;
+function calm(list, keep, loop, struck) {
+	const n = list.length, most = i => struck(i) ? STRIKE : FAST, idx = i => loop ? (i % (n - 1) + n - 1) % (n - 1) : clamp(i, 0, n - 1);
 	for (let i = 1; i < n; i++) list[i].q = like(list[i].q, list[i - 1].q);
 	for (let pass = 0; pass < 60; pass++) {
-		const hot = new Set(); for (let i = 1; i < n; i++) if (apart(list[i].q, list[i - 1].q) > FAST) for (let d = -3; d < 3; d++) hot.add(idx(i + d));
+		const hot = new Set(); for (let i = 1; i < n; i++) if (apart(list[i].q, list[i - 1].q) > most(i)) for (let d = -3; d < 3; d++) hot.add(idx(i + d));
 		if (!hot.size) break;
 		const next = new Map(); for (const i of hot) { if (keep.has(i)) continue; const a = list[idx(i - 1)], b = list[i], c = list[idx(i + 1)], q = like(a.q, b.q).map((v, k) => v / 4 + b.q[k] / 2 + like(c.q, b.q)[k] / 4), m = Math.hypot(...q); next.set(i, { q: q.map(v => v / m), c: b.c.map((v, k) => a.c[k] / 4 + v / 2 + c.c[k] / 4) }); }
 		if (!next.size) break;
@@ -123,17 +123,34 @@ function calm(list, keep, loop) {
 	return list;
 }
 // The way an arm or a leg is turned on itself goes on from the frame before, or a limb that passes the vertical would spin.
-function steady(list, most, loop) { for (let round = 0; round < (loop ? 4 : 1); round++) { if (round) list[0] = { ...list[0], q: list.at(-1).q }; for (let i = 1; i < list.length; i++) { const was = matrix(list[i - 1].q), now = matrix(list[i].q), t = settle(was, now, most); if (t) list[i] = { ...list[i], q: quat(mul(now, Y(t))) }; } } return list; }
+function steady(list, most, loop, struck) { for (let round = 0; round < (loop ? 4 : 1); round++) { if (round) list[0] = { ...list[0], q: list.at(-1).q }; for (let i = 1; i < list.length; i++) { const was = matrix(list[i - 1].q), now = matrix(list[i].q), t = settle(was, now, struck(i) ? most * 1.5 : most); if (t) list[i] = { ...list[i], q: quat(mul(now, Y(t))) }; } } return list; }
 const tidy = p => { const o = {}; for (const k in p) { o[k] = {}; for (const n in p[k]) { const q = +p[k][n].toFixed(n === 'forward' || n === 'up' || n === 'right' ? 3 : 1); if (q || n === 'hips') o[k][n] = q; } } return o; };
 // at(frame) -> a clip, with a key in each of the frames
-export function clip(at, { len, hit = null, hold = null, loop = false, frames, more, round }) {
-	const all = Array.from({ length: len + 1 }, (_, f) => solve(at(f), more && (p => more(f, p)), round?.(f) ?? 0)), keep = new Set([...(loop ? [] : [0, len]), ...(hit ? [hit] : [])]), want = new Set(frames), keys = [];
+export function clip(at, { len, hit = null, hold = null, loop = false, frames, more, round, hits = [] }) {
+	const all = Array.from({ length: len + 1 }, (_, f) => solve(at(f), more && (p => more(f, p)), round?.(f) ?? 0)), keep = new Set([...(loop ? [] : [0, len]), ...(hit ? [hit] : [])]), want = new Set(frames), keys = [], struck = f => hits.some(h => f > h - 5 && f < h + 4);
 	for (const [k, s] of LIMBS) {
-		const list = calm(steady(all.map(p => limb(k, s, p[k])), k[1] === 'A' ? ROLL : 2 * ROLL, loop), keep, loop); let last;
+		const list = calm(steady(all.map(p => limb(k, s, p[k])), k[1] === 'A' ? ROLL : 2 * ROLL, loop, struck), keep, loop, struck); let last;
 		all.forEach((p, f) => { p[k] = last = angles(k, s, list[f], last); });
 	}
 	all.forEach((p, f) => { if (!frames || want.has(f)) keys.push({ f, p: tidy(p) }); });
-	return { len, hit, hold, loop, leads: {}, keys };
+	const out = { len, hit, hold, loop, leads: {}, keys }; let peak = 0, far = 0; // the most anything turns (degrees) and a leg goes (studs) in one frame
+	const seen = (p, n) => quat(n === 'T' ? chest(p.T) : n === 'H' ? mul(chest(p.T), mul(mul(Y(p.H.turn ?? 0), X(p.H.nod ?? 0)), Z(-(p.H.tilt ?? 0)))) : n[1] === 'A' ? mul(chest(p.T), turnOf(n, n === 'RA' ? 1 : -1, p[n])) : turnOf(n, n === 'RL' ? 1 : -1, p[n]));
+	for (let f = 1; f <= len; f++) for (const n of ['T', 'H', 'RA', 'LA', 'RL', 'LL']) peak = Math.max(peak, apart(seen(all[f - 1], n), seen(all[f], n)));
+	for (let f = 1; f <= len; f++) for (const [k, s] of LIMBS.slice(2)) { const [a, b] = [all[f - 1][k], all[f][k]].map(e => { const m = turnOf(k, s, e), j = [s + (e.right ?? 0), -1 + (e.up ?? 0), -(e.forward ?? 0)]; return plus(j, go(m, [-.5 * s, 0, 0])); }); far = Math.max(far, Math.hypot(...plus(a, b, -1))); }
+	return Object.defineProperties(out, { peak: { value: peak }, far: { value: far } });
+}
+// The time of a blow. The road says where he passes; this says when: he waits a moment longer on the load, goes out in three frames,
+// stops against whoever he hit (never quite still) and hurries into what comes next. hits: frames of contact; k: how hard, 0 = even.
+export function snap(hits, len, k = 1) {
+	const p = [[0, 0]];
+	hits.forEach((h, i) => {
+		const a = i ? p.at(-1)[0] : Math.max(0, h - 11), c = i + 1 < hits.length ? Math.round((h + hits[i + 1]) / 2 + 1.5) : Math.min(len, h + 18), w = Math.min(1, (h - a) / 7), z = Math.min(1, (c - h) / 11);
+		if (a > p.at(-1)[0]) p.push([a, a]);
+		p.push([h - 3 * w, h - (3 + 1.7 * k) * w], [h, h], [h + 1.5 * z, h + (1.5 + 1.1 * k) * z], [h + 5 * z, h + (5 - .7 * k) * z]);
+		p.push([c, c]);
+	});
+	if (p.at(-1)[0] < len) p.push([len, len]);
+	return road(p.map(q => q[0]), p.map(q => q[1]), false, len);
 }
 const sum = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), soft = u => { u = clamp(u, 0, 1); return u * u * u * (u * (6 * u - 15) + 10); };
 export const mix = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);

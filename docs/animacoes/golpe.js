@@ -2,7 +2,7 @@
 // robot: the chest starts it and the arm comes behind, it is fastest AT the target and goes through it, the feet stay where they
 // are and turn on the ball or take a step, and the end of one blow is the beginning of the next.
 import { arm, trunk, look, place } from './passo.js';
-import { row, flow, clip, through, homeward, mix, round as turned } from './fluxo.js';
+import { row, flow, clip, through, homeward, mix, round as turned, snap } from './fluxo.js';
 
 // A pose. T: { yaw, into, side, up, forward, right }; H: where he looks [yaw, chin up, ear down]; RA/LA: [fist, elbow] in the space of
 // the body (x right, y up, z back, street at -3), the same said from the chest as { c: [fist, elbow] }, or the plain angles; R/L: the soles { x, z, y, yaw, knee }.
@@ -35,7 +35,7 @@ function beyond(on, from) { // the pose a little further along the way he came
 	const d = on.map((v, i) => v - from[i]), low = Math.min(on[10] + on[3], on[16] + on[3]) < -2.1; // a hand on the street does not go through it
 	return on.map((v, i) => { if (i < 6) return low && i !== 0 ? v : v + Math.max(-MOST[i], Math.min(MOST[i], d[i] * PAST[i])); if (i < 9 || i > 20 || low) return v; return v + Math.max(-REACH, Math.min(REACH, d[i] * ARM)); });
 }
-export function move({ len, hit = null, hold = null, loop = false, late = {}, more, spin, fast = hit === null ? 0 : hit + 14, every = loop ? 3 : 2, soft, lag, still = false }, keys) {
+export function move({ len, hit = null, hold = null, loop = false, late = {}, more, spin, fast = hit === null ? 0 : hit + 14, every = loop ? 3 : 2, soft, lag, still = false, sharp = 1 }, keys) {
 	const posed = keys.map(([f, q]) => [f, row(pose(q))]), list = posed.map(([f, r]) => [f, [...r]]), at = [];
 	const h = hit > 2 ? list.findIndex(k => k[0] === hit) : -1;
 	if (h > 0 && h < list.length - 1) {
@@ -44,21 +44,26 @@ export function move({ len, hit = null, hold = null, loop = false, late = {}, mo
 		if (!still && room >= 7) { const far = beyond(on, load[1]); if (list[h + 2]) next[1] = mix(next[1], list[h + 2][1], .1); list.splice(h + 1, 0, [hit + Math.min(5, Math.round(room * .4)), far]); }
 	}
 	const wide = loop ? Math.min(7, len / 22) : 0, right = h > 0 && list[h][1][11] - list[h][1][4] < list[h][1][17] - list[h][1][4];
-	const parts = loop ? Object.fromEntries(['T', 'H', 'RA', 'LA', 'F'].map(k => [k, Math.max(1, wide)])) : { T: 1.4, H: 2.4, RA: 1.3, LA: 1.3, F: 1.1 }, lags = loop || spin ? late : h > 0 ? { H: 1.5, RA: right ? .6 : 2, LA: right ? 2 : .6, F: -.8 } : { H: 1.5, RA: 1.2, LA: 1.8 };
+	const parts = loop ? Object.fromEntries(['T', 'H', 'RA', 'LA', 'F'].map(k => [k, Math.max(1, wide)])) : { T: 1.2, H: 2, RA: 1, LA: 1, F: 1 }, lags = loop || spin ? late : h > 0 ? { H: 1.5, RA: right ? .6 : 2, LA: right ? 2 : .6, F: -.8 } : { H: 1.5, RA: 1.2, LA: 1.8 };
 	const road = flow(list, { loop, len, lag: { ...lags, ...lag }, soft: { ...parts, ...soft } }), fixed = loop ? [] : [posed[0], ...(h > 0 ? [posed.find(k => k[0] === hit)] : []), posed.at(-1)];
 	for (let f = 0; f < len; f += f < fast ? 1 : every) at.push(f);
 	at.push(len);
-	return clip(fixed.length ? through(road, fixed) : road, { len, hit, hold, loop, frames: at, more, round: spin && turned(spin, len) });
+	const way = fixed.length ? through(road, fixed) : road, turn = spin && turned(spin, len), struck = h > 0 && !loop;
+	const made = k => { const when = struck ? snap([hit], len, k) : f => f; return clip(f => way(when(f)), { len, hit, hold, loop, frames: at, more, round: turn && (f => turn(when(f))), hits: struck ? [hit] : [] }); };
+	if (!struck) return made(0);
+	// as hard as this blow can take: a turn on the spot or a long way round is quick already
+	let best; for (const k of [1, .75, .5, .25, 0].filter(k => k <= sharp)) { const c = made(k); if (c.peak <= 44 && c.far <= 1) return c; if (!best || Math.max(c.peak / 44, c.far) < Math.max(best.peak / 44, best.far) - .02) best = c; }
+	return best;
 }
 // A combo is ONE movement cut into its blows: where one goes through, the next is already being loaded. keys: [[frame, pose]] of the
 // whole of it; blows: [{ id, at: frame of the contact, hit: the same in the clip, len, home }]. The game starts the next clip at the
 // frame this one would go on with; whoever stops there goes home from wherever he is.
 export function chain(out, keys, blows, o = {}) {
-	const list = keys.map(([f, q]) => [f, row(pose(q))]), end = list.at(-1)[0], road = through(flow(list, { len: end, lag: { H: 1.5, RA: .5, LA: .5, F: -.5 }, soft: { T: 1.7, H: 2.4, RA: 1.4, LA: 1.4, F: 1.1 }, ...o }), [list[0], ...blows.map(b => list.find(k => k[0] === b.at)), list.at(-1)], 2.5);
+	const list = keys.map(([f, q]) => [f, row(pose(q))]), end = list.at(-1)[0], road = through(flow(list, { len: end, lag: { H: 1.5, RA: .5, LA: .5, F: -.5 }, soft: { T: 1.4, H: 3.5, RA: 1, LA: 1, F: 1 }, ...o }), [list[0], ...blows.map(b => list.find(k => k[0] === b.at)), list.at(-1)], 2.5), when = snap(blows.map(b => b.at), end, o.snap ?? 1);
 	blows.forEach((b, i) => {
-		const from = b.at - b.hit, n = blows[i + 1], cut = n && n.at - n.hit - from + 2, at = f => road(from + f), frames = [];
+		const from = b.at - b.hit, n = blows[i + 1], cut = n && n.at - n.hit - from + 2, at = f => road(when(from + f)), frames = [];
 		for (let f = 0; f <= b.len; f += f < b.hit + 14 ? 1 : 2) frames.push(f); if (frames.at(-1) !== b.len) frames.push(b.len);
-		out[b.id] = clip(n ? homeward(at, cut, row(pose(b.home)), b.len - cut) : at, { len: b.len, hit: b.hit, hold: b.hold ?? b.hit + 10, frames });
+		out[b.id] = clip(n ? homeward(at, cut, row(pose(b.home)), b.len - cut) : at, { len: b.len, hit: b.hit, hold: b.hold ?? b.hit + 10, frames, hits: [b.hit, ...(n ? [b.hit + n.at - b.at] : [])] });
 	});
 	return road;
 }
