@@ -1,9 +1,8 @@
 -- Sinister's own cape as one piece with bones, moved by CapeController (attribute Net = "SinisterNet"). Edit mode only.
 -- 1. put models/sinister_cape.bin in ServerStorage.SinCapeData (base64 of zstd, StringValues "01", "02"... of 60000 letters)
 -- 2. capeMesh() builds the EditableMesh; put(part, centre, Net, rig) hangs the piece on the torso and takes the hard cape away
--- 3. NOT SENT YET: the mesh goes to the owner's account only with their OK:
---    A:CreateAssetAsync(m, Enum.AssetType.Mesh, { Name, Description, CreatorId, CreatorType }) inside task.spawn,
---    then A:CreateMeshPartAsync(Content.fromUri("rbxassetid://<id>")) and put(...) on ReplicatedStorage.VariantRigs.Sinister
+-- 3. sent once with the owner's OK: rbxassetid://73853362703374 (another shape = another upload = ask again). To hang it again:
+--    A:CreateMeshPartAsync(Content.fromUri("rbxassetid://73853362703374")) and put(...) on ReplicatedStorage.VariantRigs.Sinister
 local A=game:GetService("AssetService") local E=game:GetService("EncodingService")
 local PICTURE="rbxassetid://133931743944542"
 local function capeMesh()

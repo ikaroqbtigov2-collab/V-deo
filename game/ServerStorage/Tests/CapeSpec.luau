@@ -167,6 +167,56 @@ return function(t: any)
 		end
 	end)
 
+	t.test("Sinister: a capa original dele com 25 ossos, no lugar da dura, presa nos ombros, e balança", function()
+		local Net = t.fresh(ReplicatedStorage.Shared.Combat.SinisterNet)
+		local Capes = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.CapeController)
+		local template = ReplicatedStorage.VariantRigs.Sinister
+		t.eq(template:FindFirstChild("Accessory (Meshes/Mark Cape (2))"), nil, "a dura saiu")
+		local rig = CharacterBuilder.rig("CapeTest", CFrame.new(0, 2000, 0))
+		CharacterBuilder.wear(rig, template)
+		CharacterBuilder.wear(rig, template)
+		local found = 0
+		for _, d in rig:GetDescendants() do
+			if d:HasTag("Cape") then
+				found += 1
+			end
+			if d:IsA("BasePart") then
+				d.Anchored = true
+			end
+		end
+		rig.Parent = Workspace
+		local ok, err = pcall(function()
+			t.eq(found, 1, "uma capa")
+			local piece = rig.Mantle
+			t.ok(piece:IsA("MeshPart") and piece.MeshId ~= "" and piece.TextureID ~= "", "malha e figura")
+			t.ok((piece.Position - rig.Torso.CFrame * Net.CENTRE).Magnitude < 0.01, "nos ombros")
+			local first = Net.COLS * Net.PINNED + 1
+			for n = first, #Net.REST do
+				local bone = piece:FindFirstChild(`Cape{n}`, true)
+				t.ok(bone and (bone.Position - (Net.REST[n] - Net.CENTRE)).Magnitude < 0.01, `osso {n} no lugar`)
+			end
+			t.ok(Capes.add(piece), "entrou")
+			local hem = piece:FindFirstChild(`Cape{#Net.REST - 2}`, true) :: Bone
+			local function lift(speed: number): number
+				for i = 1, 90 do
+					for _, part in rig:GetChildren() do
+						if part:IsA("BasePart") then
+							part.CFrame += Vector3.new(0, 0, -speed / 60)
+						end
+					end
+					Capes.step(1 / 60, rig.Torso.Position + Vector3.new(0, 3, 12), 100 + i / 60)
+				end
+				local at = piece.CFrame * CFrame.new(Net.REST[#Net.REST - 2] - Net.CENTRE) * hem.Transform
+				return rig.Torso.Position.Y - at.Position.Y
+			end
+			local standing, running = lift(0), lift(60)
+			t.ok(standing > 2.2, `parada, cai ({standing})`)
+			t.ok(running < standing - 0.8, `correndo, sobe ({running})`)
+		end)
+		rig:Destroy()
+		t.ok(ok, tostring(err))
+	end)
+
 	t.test("o controlador move os ossos de quem está perto e deixa quieto quem está longe", function()
 		local Capes = t.fresh(StarterPlayer.StarterPlayerScripts.Controllers.CapeController)
 		local template = CharacterBuilder.template("Magnet")
